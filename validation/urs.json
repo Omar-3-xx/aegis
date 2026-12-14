@@ -89,7 +89,7 @@
     {
       "id": "AC-04",
       "group": "Access control and segregation of duties",
-      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall sign in with a second factor (a code from an authenticator application).",
+      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. Signing in asks for the password only.",
       "source": "Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -433,6 +433,17 @@
       "group": "Document control",
       "text": "An SOP shall be written in AEGIS in the sections of the approved SOP template. AEGIS shall fill in the control details it holds (code, issue, department, the people who prepare, review and approve it, its forms and its change history), lay the text out as the controlled paper and make the PDF that is reviewed, signed and read. Every saved version of the text shall be kept and recorded in the audit trail with its fingerprint, the PDF shall record the fingerprint of the text it was made from, and no text shall be saved once the issue is approved.",
       "source": "Human Resources request, 14/12/2026; QAS001, Appendix II (SOP template)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-20",
+      "group": "Document control",
+      "text": "While an issue is Draft or In Review, Document Control or its author shall be able to correct its change summary (its line in the change history), giving a reason. The audit trail shall keep the old and the new wording. Once the issue is approved, its change summary shall be fixed with the rest of the issue.",
+      "source": "Human Resources request, 14/12/2026; QAS001, Change History",
       "criticality": "Medium",
       "depth": "Full",
       "risks": [

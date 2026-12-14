@@ -30,7 +30,9 @@ export function db(): Db {
 }
 
 export const SESSION_COOKIE = "aegis_session";
-export const ENROL_COOKIE = "aegis_enrol";
+export const SETUP_COOKIE = "aegis_setup";
+export const SETUP_PATH = "/set-up";
+const SETUP_MINUTES = 15;
 
 export function cookieBase() {
   return {
@@ -41,16 +43,33 @@ export function cookieBase() {
   } as const;
 }
 
-/** The person signed in through both steps, or null. Read once per request. */
+/** The person signed in, or null. Read once per request. */
 export const currentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   return token ? sessionUser(db(), token) : null;
 });
 
-/** The person half-way through signing in (password given, second factor still to come). */
-export async function pendingUser(): Promise<User | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  return token ? sessionUser(db(), token, Date.now(), "password") : null;
+/**
+ * Setting a password happens on two screens. Between them the HR id, the set-up code (still unspent: the domain
+ * checks it again before writing) and, for a first authenticator, its new key wait in an HttpOnly cookie sent only
+ * to the set-up screens, for 15 minutes.
+ */
+export type SetUpStarted = { hrId: string; code: string; secret?: string };
+
+export async function writeSetUp(started: SetUpStarted) {
+  const value = Buffer.from(JSON.stringify(started)).toString("base64url");
+  (await cookies()).set(SETUP_COOKIE, value, { ...cookieBase(), path: SETUP_PATH, maxAge: SETUP_MINUTES * 60 });
+}
+
+export async function readSetUp(): Promise<SetUpStarted | null> {
+  const value = (await cookies()).get(SETUP_COOKIE)?.value;
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as SetUpStarted;
+    return typeof parsed.hrId === "string" && typeof parsed.code === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function requireUser(): Promise<User> {

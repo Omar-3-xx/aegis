@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import {
-  attachDraftFile, attachWordSource, cancelDocument, createDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
+  attachDraftFile, attachWordSource, cancelDocument, correctChangeSummary, createDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { actorOf } from "@/lib/users";
@@ -38,6 +38,14 @@ export async function attachAction(code: string, issueId: number, _: ActState, f
   return act(page(code), async (store, user) => {
     attachDraftFile(store, user, issueId, await keepUpload(store, upload(form, "file"), "pdf"));
     return "The draft PDF is attached.";
+  });
+}
+
+/** DC-20: correct the issue's line in the change history while it is Draft or In Review. */
+export async function changeSummaryAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act([...page(code), `/documents/${code}/write`], (store, user) => {
+    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"));
+    return "The change summary is corrected. The old wording stays in the audit trail.";
   });
 }
 

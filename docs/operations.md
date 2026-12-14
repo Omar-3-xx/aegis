@@ -55,7 +55,8 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 
 1. Deploy with an empty data folder.
 2. `node scripts/bootstrap-admin.ts <HR id> "<name>" "<job title>"` prints a one-time set-up code for the first System
-   Administrator. They choose a password and set up their authenticator at first sign-in.
+   Administrator. They choose a password and set up their authenticator on the set-password screen. Signing in asks for the password
+   only; the authenticator code is asked again whenever a new password is set (AC-04).
 3. They give the second System Administrator their role (AEGIS warns while there is only one), then the Document
    Controller and the Quality Approver.
 4. "Read the staff list now" under Staff link creates every other account from Phoenix.

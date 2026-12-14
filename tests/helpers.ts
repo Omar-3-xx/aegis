@@ -7,7 +7,8 @@ import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
-import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
+import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
+import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
 /** An older store's schema: today's schema without what schema 5 added (the Annual Training Plan, TR-12). */
 export function beforeSchema5(sql: string): string {
@@ -51,9 +52,13 @@ export async function makeWorld() {
   return { db, dataDir, admin: fresh(admin), admin2, controller, approver, reviewer, author, dm, rep, rep2, inspector, fresh };
 }
 
-export async function givePassword(w: World, user: User, password = PASSWORD) {
-  const code = issueSetupCode(w.db, w.admin, user.id);
-  return setPasswordWithCode(w.db, user.hr_id, code, password);
+/** Gives a password with a set-up code; a privileged role sets up an authenticator with it (AC-04), whose key is returned. */
+export async function givePassword(w: World, user: User, password = PASSWORD, now = Date.now()) {
+  const code = issueSetupCode(w.db, w.admin, user.id, now);
+  const secret = secondFactorNeed(w.fresh(user)) === "enrol" ? newSecret() : null;
+  const factor = secret ? { code: codeAt(secret, now / 1000), secret } : undefined;
+  const saved = await setPasswordWithCode(w.db, user.hr_id, code, password, now, factor);
+  return Object.assign(saved, { authenticatorKey: secret });
 }
 
 export function pdfBytes(text: string): Uint8Array {
