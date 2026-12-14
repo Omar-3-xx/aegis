@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const ROLES = [
   "system_admin",
@@ -29,6 +29,38 @@ WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
   OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)
 )
 BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
+
+/**
+ * DC-02: the kinds of controlled document. Report (category R, QAR001) and Appendix (a numbered annex of a manual,
+ * SOP or policy, QAM001-A1) came in schema 4.
+ */
+export const DOC_TYPES = ["SOP", "Form", "Policy", "Manual", "Report", "Appendix"] as const;
+
+/** The documents table, written once and used by the schema and by migration 4, which rebuilds it. */
+function documentsTable(name: string): string {
+  return `CREATE TABLE ${name} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN (${DOC_TYPES.map((t) => `'${t}'`).join(", ")})),
+  department TEXT NOT NULL REFERENCES departments(code),
+  parent_id INTEGER REFERENCES documents(id),
+  seq INTEGER NOT NULL,
+  process_owner TEXT NOT NULL,
+  retention_class TEXT NOT NULL CHECK (retention_class IN ('pv_data', 'pv_document', 'patient', 'standard')),
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);`;
+}
+
+/** RT-02 and DC-03: the two triggers on the documents table, put back unchanged when migration 4 rebuilds it. */
+const DOCUMENTS_NO_DELETE = `CREATE TRIGGER documents_no_delete BEFORE DELETE ON documents
+BEGIN SELECT RAISE(ABORT, 'A document is never deleted.'); END;`;
+const DOCUMENTS_CODE_LOCKED = `-- DC-03: a code, once given, is never changed and never given again (UNIQUE above; documents are never deleted).
+CREATE TRIGGER documents_code_locked BEFORE UPDATE OF code, department, type, parent_id, seq ON documents
+BEGIN SELECT RAISE(ABORT, 'A document code never changes.'); END;`;
+
+const DOCUMENT_COLUMNS = "id, code, title, type, department, parent_id, seq, process_owner, retention_class, cancelled, created_at";
 
 /**
  * DC-19: the text of an SOP written in AEGIS. Each save is a new row, so every saved version stays; the paper and
@@ -122,19 +154,7 @@ CREATE TABLE files (
   stored_at TEXT NOT NULL
 );
 
-CREATE TABLE documents (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  code TEXT NOT NULL UNIQUE,
-  title TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('SOP', 'Form', 'Policy', 'Manual')),
-  department TEXT NOT NULL REFERENCES departments(code),
-  parent_id INTEGER REFERENCES documents(id),
-  seq INTEGER NOT NULL,
-  process_owner TEXT NOT NULL,
-  retention_class TEXT NOT NULL CHECK (retention_class IN ('pv_data', 'pv_document', 'patient', 'standard')),
-  cancelled INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
-);
+${documentsTable("documents")}
 
 CREATE TABLE issues (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -284,8 +304,7 @@ BEGIN SELECT RAISE(ABORT, 'Restore-test evidence can never be deleted.'); END;
 -- RT-02: nothing GxP is ever deleted in release 1.
 CREATE TRIGGER users_no_delete BEFORE DELETE ON users
 BEGIN SELECT RAISE(ABORT, 'A user is disabled, never deleted.'); END;
-CREATE TRIGGER documents_no_delete BEFORE DELETE ON documents
-BEGIN SELECT RAISE(ABORT, 'A document is never deleted.'); END;
+${DOCUMENTS_NO_DELETE}
 CREATE TRIGGER issues_no_delete BEFORE DELETE ON issues
 BEGIN SELECT RAISE(ABORT, 'A document issue is never deleted.'); END;
 CREATE TRIGGER reviews_no_delete BEFORE DELETE ON reviews
@@ -299,9 +318,7 @@ BEGIN SELECT RAISE(ABORT, 'A stored file is never changed.'); END;
 CREATE TRIGGER staff_reads_no_delete BEFORE DELETE ON staff_reads
 BEGIN SELECT RAISE(ABORT, 'A staff-link read is never deleted.'); END;
 
--- DC-03: a code, once given, is never changed and never given again (UNIQUE above; documents are never deleted).
-CREATE TRIGGER documents_code_locked BEFORE UPDATE OF code, department, type, parent_id, seq ON documents
-BEGIN SELECT RAISE(ABORT, 'A document code never changes.'); END;
+${DOCUMENTS_CODE_LOCKED}
 
 -- DC-05: an issue moves only along the allowed transitions (Appendix I of AEGIS-URS-001).
 CREATE TRIGGER issues_status_path BEFORE UPDATE OF status ON issues
@@ -356,4 +373,15 @@ ${LOCKED_AFTER_APPROVAL}
 `,
   // 3: DC-19, the text of an SOP written in AEGIS.
   3: SOP_TEXTS,
+  // 4: DC-02, two more kinds of document, Report and Appendix. SQLite cannot widen a CHECK in place, so the table is
+  // rebuilt (SQLite's own 12-step procedure, with foreign keys off for the step and checked before it commits):
+  // every row is copied with its id, and both triggers come back exactly as they were.
+  4: `
+${documentsTable("documents_new")}
+INSERT INTO documents_new (${DOCUMENT_COLUMNS}) SELECT ${DOCUMENT_COLUMNS} FROM documents;
+DROP TABLE documents;
+ALTER TABLE documents_new RENAME TO documents;
+${DOCUMENTS_NO_DELETE}
+${DOCUMENTS_CODE_LOCKED}
+`,
 };

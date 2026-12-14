@@ -104,7 +104,7 @@
     },
     "DC-02": {
       "method": "test",
-      "meets": "QAS001 codes proposed by the system: department + S + three digits; forms SOP-Fnn/Vnn."
+      "meets": "QAS001 codes proposed by the system: department + S, P, M or R + three digits; forms SOP-Fnn/Vnn; appendices parent-An (Documents, New document)."
     },
     "DC-03": {
       "method": "test",

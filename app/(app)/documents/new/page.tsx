@@ -13,7 +13,7 @@ export default async function NewDocument() {
   const store = db();
   const people = listUsers(store).filter((u) => u.status === "active");
   const parents = store
-    .prepare("SELECT code, title FROM documents WHERE type <> 'Form' AND cancelled = 0 ORDER BY code")
+    .prepare("SELECT code, title FROM documents WHERE type IN ('SOP', 'Policy', 'Manual') AND cancelled = 0 ORDER BY code")
     .all() as { code: string; title: string }[];
   return (
     <>
@@ -35,6 +35,8 @@ export default async function NewDocument() {
               <option value="Form">Form</option>
               <option value="Policy">Policy</option>
               <option value="Manual">Manual</option>
+              <option value="Report">Report</option>
+              <option value="Appendix">Appendix</option>
             </select>
           </label>
           <label className="fld">
@@ -46,13 +48,13 @@ export default async function NewDocument() {
                 </option>
               ))}
             </select>
-            <small>For a form, the parent SOP&apos;s department is used.</small>
+            <small>For a form or an appendix, the department of the document it belongs to is used.</small>
           </label>
         </div>
         <label className="fld">
-          <span>Parent SOP (forms only)</span>
+          <span>Belongs to (forms and appendices only)</span>
           <select name="parent" defaultValue="">
-            <option value="">Not a form</option>
+            <option value="">Stands on its own</option>
             {parents.map((p) => (
               <option key={p.code} value={p.code}>
                 {p.code} · {p.title}

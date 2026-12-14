@@ -76,6 +76,23 @@ name and a reason.
 Read-only look at the live store (no change is possible through it): `railway ssh` into `web` and open
 `/data/aegis.db` with `node:sqlite` and `readOnly: true`.
 
+## Loading papers into Document Control from the laptop
+
+Papers written outside AEGIS (the Phase 0 drafts, Quality's own forms) are loaded as Issue 01 Drafts through AEGIS's
+own functions, never by a raw insert, so every step is in the audit trail under the person it is done for:
+
+1. Put each PDF (and its Word source, if any) in one folder, named by its code, and write a short script that imports
+   `/app/src/lib/documents.ts`, `files.ts` and `users.ts`: `createDocument`, then `storeFile` and `attachDraftFile`
+   (PDF) or `attachWordSource` (.docx). The first load, 14 December 2026, is kept in
+   `QMS/Stage 0 - Paper/_load into AEGIS/`.
+2. Send the folder to the `web` service over ssh (base64 through `bash -s`) into `/tmp`, and check its fingerprint.
+3. On the service, from `/app`: `node scripts/backup.ts`, then the script with `--dry`, then the script itself, then
+   `node scripts/verify-chain.ts`.
+
+A code cannot be chosen: AEGIS gives the next free number for the department, kind and parent, so papers are loaded
+in code order (QAS001 before QAS002, F01 before F02), and the script stops if AEGIS would give a different code than
+the paper carries.
+
 ## Every night (after midnight, Cairo time)
 
 `node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, the

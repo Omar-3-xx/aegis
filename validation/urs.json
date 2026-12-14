@@ -258,7 +258,7 @@
     {
       "id": "DC-02",
       "group": "Document control",
-      "text": "SOP codes shall follow QAS001: department code, then S, then a three-digit number (for example QAS001). Form codes shall follow [SOP code]-F[nn]/V[nn]. The system shall propose the next free number.",
+      "text": "SOP codes shall follow QAS001: department code, then S, then a three-digit number (for example QAS001). Form codes shall follow [SOP code]-F[nn]/V[nn]. Policies, manuals and reports follow the same pattern with P, M and R (for example TMP001, QAM001, QAR001); an appendix of a manual, SOP or policy is [its code]-A[n] (for example QAM001-A1). The system shall propose the next free number.",
       "source": "QAS001 coding system",
       "criticality": "High",
       "depth": "Full",
