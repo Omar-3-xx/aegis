@@ -387,13 +387,27 @@ export function accessReport(db: Db) {
 }
 
 /** The very first System Administrator, created from the command line on a new store only. */
+/**
+ * The first System Administrator, at installation. Allowed only while AEGIS has no active System Administrator at
+ * all, so it works on an empty store and also after the staff link has already created everyone's account (the
+ * nightly run reads the staff list as soon as its token is set). An existing account is given the role; otherwise
+ * the account is made. The builder of AEGIS is refused (AC-08), as everywhere else.
+ */
 export function bootstrapAdmin(db: Db, person: NewPerson): User {
-  const count = (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
-  if (count > 0) throw new AegisError("The store already has accounts; use the People screen.");
+  if (adminCount(db) > 0) throw new AegisError("AEGIS already has a System Administrator; roles are given on the People screen.");
+  const builder = builderHrId();
+  if (builder && person.hrId.trim().toLowerCase() === builder.toLowerCase()) {
+    throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
+  }
   return tx(db, () => {
-    const user = createUser(db, SYSTEM, person, "First System Administrator, created at installation.");
+    const existing = userByHrId(db, person.hrId);
+    if (existing && existing.status !== "active") throw new AegisError("Roles can only be given to an active account.");
+    const user = existing ?? createUser(db, SYSTEM, person, "First System Administrator, created at installation.");
     db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'system_admin', ?)").run(user.id, nowIso());
-    audit(db, SYSTEM, { action: "Role granted", entity: "user", ref: user.name, summary: `System Administrator given to ${user.name} at installation.`, after: { roles: ["employee", "system_admin"] } });
+    audit(db, SYSTEM, {
+      action: "Role granted", entity: "user", ref: user.name, summary: `System Administrator given to ${user.name} at installation.`,
+      before: existing ? { roles: existing.roles } : undefined, after: { roles: [...(existing?.roles ?? ["employee"]), "system_admin"] },
+    });
     return getUser(db, user.id) as User;
   });
 }

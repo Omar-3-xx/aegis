@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { AegisError } from "../src/lib/audit.ts";
+import { AegisError, SYSTEM } from "../src/lib/audit.ts";
 import { codeAt } from "../src/lib/auth/totp.ts";
 import { createDocument, recordApproval } from "../src/lib/documents.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import {
-  accessReport, actorOf, checkSecondFactor, createSession, createUser, finishEnrolment, getUser, grantRole, issueSetupCode,
+  accessReport, actorOf, bootstrapAdmin, checkSecondFactor, createSession, createUser, finishEnrolment, getUser, grantRole, issueSetupCode,
   revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
 } from "../src/lib/users.ts";
+import { openDb } from "../src/lib/store/db.ts";
 import { auditActions, documentInReview, givePassword, makeWorld, PASSWORD, storePdf, TODAY } from "./helpers.ts";
 
 afterEach(() => {
@@ -112,6 +113,19 @@ describe("accounts and access", () => {
     expect(() => grantRole(w.db, w.admin, w.reviewer.id, "document_controller", "Trying.")).toThrow(/builder/);
     grantRole(w.db, w.admin, w.reviewer.id, "inspector", "Read-only access for the builder, allowed by Quality.");
     expect(getUser(w.db, w.reviewer.id)!.roles).toContain("inspector");
+  });
+
+  it("AC-08 AC-09 the first administrator can be made after the staff link made everyone's account, never twice and never the builder", () => {
+    const db = openDb(":memory:");
+    createUser(db, SYSTEM, { hrId: "T-21", name: "Mona Saleh", jobTitle: "IT Specialist", email: null }, "Joiner from the staff link.");
+    createUser(db, SYSTEM, { hrId: "T-22", name: "Sherif Adel", jobTitle: "HR Manager", email: null }, "Joiner from the staff link.");
+    process.env.AEGIS_BUILDER_HR_ID = "t-22";
+    expect(() => bootstrapAdmin(db, { hrId: "T-22", name: "Sherif Adel", jobTitle: "HR Manager", email: null })).toThrow(/builder/);
+    const admin = bootstrapAdmin(db, { hrId: "T-21", name: "Mona Saleh", jobTitle: "IT Specialist", email: null });
+    expect(admin.roles).toEqual(expect.arrayContaining(["employee", "system_admin"]));
+    expect((db.prepare("SELECT COUNT(*) AS n FROM users WHERE hr_id = 'T-21'").get() as { n: number }).n).toBe(1);
+    expect(() => bootstrapAdmin(db, { hrId: "T-23", name: "Another Person", jobTitle: "IT", email: null })).toThrow(/already has a System Administrator/);
+    expect(auditActions(db)).toContain("Role granted");
   });
 
   it("AC-09 only an administrator changes roles, with a reason, and two administrators always remain", async () => {
