@@ -15,6 +15,10 @@ their audit trail. A careless change here is a data-integrity finding at an insp
   line at the top of `RELEASES` in `src/lib/version.ts` with that change request as its `changeRef`.
 - No change goes live without its version, its change reference and green tests. No "small fix" skips this.
 - The builder of AEGIS holds no role in the live system except Inspector (`AEGIS_BUILDER_HR_ID`, AC-08).
+- **Lifted until validation** (owner's decision, 14 December 2026): Omar Gawish holds System Administrator while
+  AEGIS is built, and `AEGIS_BUILDER_HR_ID` is unset on Railway. **Before AEGIS-VP-001 is signed** he steps back to
+  Inspector, IT takes the System Administrator role, and `AEGIS_BUILDER_HR_ID=B-10` is set again: see
+  `docs/operations.md`, "Before validation: the builder steps down".
 
 ## 3. The record is never weakened
 
