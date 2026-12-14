@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.5.1",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The SOP paper (DC-19): a long step number such as 7.15.10 no longer touches its text; the steps of that section get a wider number column.",
+  },
+  {
     version: "1.5.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

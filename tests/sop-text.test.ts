@@ -126,6 +126,12 @@ describe("SOP writing", () => {
       '<p class="pp">Intro</p>', '<ul class="sq"><li>one</li></ul>', '<ul class="sq"><li>two</li></ul>',
       '<div class="np"><span class="n">1</span><span>first</span></div>', '<div class="np"><span class="n">2</span><span>second</span></div>',
     ]);
+    // A long step number ("7.15.10") widens the number column for every step of its text, so it never touches its words.
+    expect(prose("7.15.9. ninth\n- a point\n7.15.10. tenth")).toEqual([
+      '<div class="np w"><span class="n">7.15.9</span><span>ninth</span></div>', '<ul class="sq"><li>a point</li></ul>',
+      '<div class="np w"><span class="n">7.15.10</span><span>tenth</span></div>',
+    ]);
+    expect(prose("7.2.9. ninth\n7.2.10. tenth")[1]).toBe('<div class="np"><span class="n">7.2.10</span><span>tenth</span></div>');
   });
 
   it("DC-19 the paper is made only from a complete saved text; its PDF becomes the draft and records the text's fingerprint", async () => {
