@@ -48,6 +48,7 @@ describe("staff link", () => {
     const w = await makeWorld();
     const r = applyFeed(w.db, feedOf(w, (p) => [...p, joiner]), "file", TODAY);
     expect(r).toMatchObject({ result: "applied", joiners: 1, movers: 0, leavers: 0 });
+    expect(r.detail).toMatch(/ read: 1 joiner, 0 movers, 0 leavers\.$/);
     expect(applyFeed(w.db, feedOf(w), "file", TODAY)).toMatchObject({ result: "no_change" });
     expect(staffReads(w.db).map((s) => s.result)).toEqual(["no_change", "applied"]);
   });
