@@ -987,3 +987,45 @@ ul.sq li::before {
 .panel-plain p {
   margin: 0 0 8px;
 }
+
+/* BR-06: the three backup buttons, side by side on a computer, one under another on a phone. */
+.bk {
+  display: grid;
+  gap: 12px;
+}
+.bk p {
+  margin: 0;
+}
+.bk-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.bk-item {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  border-top: 2px solid var(--ink);
+  padding-top: 12px;
+}
+.bk-item .btn {
+  justify-self: stretch;
+}
+.bk button.link {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sig);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bk button.link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 720px) {
+  .bk-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -711,6 +711,17 @@
       "risks": []
     },
     {
+      "id": "BR-06",
+      "group": "Backup and restore",
+      "text": "Every person shall be able to take a backup copy to Google Drive, to a folder on their computer or to an external disk. A System Administrator's copy shall hold the whole system with its manifest; everyone else's copy shall hold their own record only. Every copy shall be recorded in the audit trail, and the copy kept away from the host shall be recorded only after it is checked against its manifest.",
+      "source": "QAS003 backup and recovery; owner's request, 14 December 2026",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-17"
+      ]
+    },
+    {
       "id": "CM-01",
       "group": "Compliance matrix and inspection",
       "text": "The system shall show a compliance matrix: each requirement of this URS, the function that meets it, its tests, the latest result, the evidence and the date of the last review.",
