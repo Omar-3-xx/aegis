@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.2.3",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Document Control or the author can correct an issue's change summary, its line in the change history, while the issue is Draft or In Review, giving a reason; the old wording stays in the audit trail (DC-20).",
+  },
+  {
     version: "1.2.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

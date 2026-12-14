@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, createDocument, distribution, dueForReview, getDocument, getIssue,
+  appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, correctChangeSummary, createDocument, distribution, dueForReview, getDocument, getIssue,
   formsOf, issuesOf, myDocuments, openRevision, overdueReviews, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
   reviewsOf, runEffectiveSwitch, searchEffective, sendForReview,
 } from "../src/lib/documents.ts";
@@ -11,7 +11,7 @@ import { addDepartment } from "../src/lib/settings.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { approve, auditActions, documentInReview, effectiveDocument, makeWorld, storePdf, TODAY } from "./helpers.ts";
+import { approve, auditActions, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, TODAY } from "./helpers.ts";
 
 describe("document control", () => {
   it("DC-01 DC-12 the register and master list carry every field", async () => {
@@ -252,5 +252,37 @@ describe("document control", () => {
     const { document } = effectiveDocument(w, { department: "PV", title: "PSMF", retention: "pv_document" });
     expect(document.retention_class).toBe("pv_document");
     expect(() => w.db.prepare("UPDATE documents SET retention_class = 'none' WHERE id = ?").run(document.id)).toThrow(/CHECK/);
+  });
+});
+
+describe("Change summary", () => {
+  it("DC-20 Document Control or the author corrects the change summary of an open issue, with a reason, and the old wording stays in the audit trail", async () => {
+    const w = await makeWorld();
+    const { document, issue } = documentInReview(w, { title: "Management of SOPs" });
+    const old = getIssue(w.db, issue.id)!.change_summary;
+    expect(() => correctChangeSummary(w.db, w.reviewer, issue.id, "First issue", "Matches Quality's original")).toThrow(/Only Document Control or the author/);
+    expect(() => correctChangeSummary(w.db, w.author, issue.id, "First issue", "")).toThrow(/reason/);
+    expect(() => correctChangeSummary(w.db, w.author, issue.id, "   ", "Matches Quality's original")).toThrow(/Write what this issue changes/);
+    expect(() => correctChangeSummary(w.db, w.author, issue.id, old, "Matches Quality's original")).toThrow(/already says that/);
+    expect(getIssue(w.db, issue.id)!.change_summary).toBe(old);
+
+    correctChangeSummary(w.db, w.author, issue.id, "  First   issue ", "Matches Quality's original");
+    expect(getIssue(w.db, issue.id)!.change_summary).toBe("First issue");
+    const row = lastAudit(w.db);
+    expect(row).toMatchObject({ action: "Change summary corrected", entity_ref: document.code, actor_name: w.author.name, reason: "Matches Quality's original" });
+    expect(JSON.parse(row.before_json as string)).toEqual({ changeSummary: old });
+    expect(JSON.parse(row.after_json as string)).toEqual({ changeSummary: "First issue" });
+
+    correctChangeSummary(w.db, w.controller, issue.id, "First issue of the SOP", "Document Control wording");
+    expect(getIssue(w.db, issue.id)!.change_summary).toBe("First issue of the SOP");
+    expect(auditActions(w.db).filter((a) => a === "Change summary corrected")).toHaveLength(2);
+  });
+
+  it("DC-20 once the issue is approved its change summary is fixed, in the code and in the schema", async () => {
+    const w = await makeWorld();
+    const { issue } = documentInReview(w);
+    approve(w, issue.id);
+    expect(() => correctChangeSummary(w.db, w.controller, issue.id, "First issue", "Matches Quality's original")).toThrow(/approved issue is locked/);
+    expect(() => w.db.prepare("UPDATE issues SET change_summary = 'First issue' WHERE id = ?").run(issue.id)).toThrow(/approved issue is locked/);
   });
 });
