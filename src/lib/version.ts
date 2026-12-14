@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.3.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A Backup screen for everyone, with three buttons: back up to Google Drive, to a folder on this computer, or to an external disk. A System Administrator copies the whole system; everyone else copies their own record; every copy is in the audit trail. The daily copy away from the host is recorded once checked, and AEGIS alerts the System Administrators when a week passes without one (BR-06, BR-01).",
+  },
+  {
     version: "1.2.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

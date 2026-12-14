@@ -103,12 +103,44 @@ the System Administrators and the others still run. Each result is in the audit 
 
 - Each backup is `backups/snapshots/<name>/` (a `VACUUM INTO` copy and `manifest.json` with every file's checksum, the
   record counts and the audit-chain head) plus the shared `backups/files/<sha256>`. Everything is written read-only.
-- The hosting platform's daily disk backup is the second layer. A weekly copy is kept away from the platform: set up
-  at hosting, and recorded in the computerised-systems SOP.
+- The hosting platform's daily disk backup is the second layer. A copy is kept away from the platform every day (at
+  least weekly is required): see "The copy away from the host" below.
 - The restore test restores into a temporary folder and checks the store's checksum, the audit chain (and that it
   still reaches the head recorded at backup), every file checksum and the record counts. The result is recorded in
   AEGIS (System screen) and a failure alerts the System Administrators.
 - A full restore drill of the whole service (BR-04) is carried out and recorded before go-live and once a year.
+
+## The Backup screen (BR-06, release 1.3.0)
+
+Everyone has **Backup** in the menu, with three buttons: **Back up to Google Drive**, **Back up to this computer**
+and **Back up to an external disk**. Each saves one ZIP file into a folder the person picks once (their Google Drive
+folder on the computer, a folder, or a folder on the disk); the browser remembers the folder. A browser that cannot
+write to a folder (a phone, Firefox, Safari) downloads the file instead.
+
+- A **System Administrator** copies the whole system: a backup taken at that moment, with its manifest, the database
+  and every stored file, each checked against its checksum before the file is handed over. It holds every person's
+  record and sign-in details: it is kept where only the System Administrators can reach it (BR-05).
+- **Everyone else** copies their own record only: account, roles, training record (CSV), the files attached to their
+  training, their own audit records and the notices prepared for them.
+- Every copy is in the audit trail ("Backup copy taken"), with where it was going.
+
+## The copy away from the host (BR-01)
+
+The owner's laptop keeps the weekly copy away from Railway, every day:
+
+- `scripts/off-host/copy-off-host.ps1` fetches the newest backup over ssh (`scripts/backup-out.ts`, base64 on the
+  wire), checks the database and every file against the manifest, keeps it in `F:\AEGIS Backups`, and only then
+  records "Backup copied away from the host" in AEGIS (`node scripts/backup-out.ts --checked ...`).
+- Every run it copies any missing ZIP to **Google Drive** (`<Google Drive>\My Drive\AEGIS Backups`, uploaded by
+  Google Drive for desktop, a folder of its own apart from anything of Phoenix) and to every plugged-in **external
+  disk that has an `AEGIS Backups` folder at its top**. A disk without that folder never receives a copy.
+- `scripts/off-host/install-task.ps1` installs it as the task "AEGIS Backup - Copy Away From Host" (every two hours
+  from 08:00 and at sign-in, catching up after the laptop was off, no window). One line per run, `OK` or `FAIL`, in
+  `F:\AEGIS Backups\copy-log.txt`. Nothing is ever deleted.
+- The nightly run checks it: when seven days pass without a copy away from the host, every System Administrator
+  gets a notice. The Backup screen shows the last one.
+- A rehearsal on a demonstration store: `copy-off-host.ps1 -LocalApp <app folder> -LocalData <a demo data folder>
+  -Folder <out> -SpreadTo <a folder>`.
 
 ## E-mail
 
