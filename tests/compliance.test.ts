@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { complianceMatrix, REQUIREMENT_ID } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
 import { prepareStore } from "../src/lib/setup.ts";
-import { APP_VERSION, releases } from "../src/lib/version.ts";
+import { APP_VERSION, recordRelease, releases, RELEASES } from "../src/lib/version.ts";
 import { auditActions, makeWorld } from "./helpers.ts";
 
 const root = process.cwd();
@@ -42,6 +42,24 @@ describe("compliance matrix", () => {
     prepareStore(w.db); // a second start records nothing twice
     expect(releases(w.db)).toEqual([expect.objectContaining({ version: APP_VERSION, change_ref: expect.any(String) })]);
     expect(auditActions(w.db).filter((a) => a === "Release installed")).toHaveLength(1);
+  });
+
+  it("CM-03 a deploy that carries several releases lists every one of them, oldest first, and nothing twice", async () => {
+    const w = await makeWorld();
+    const oldest = RELEASES.at(-1)!;
+    const between = RELEASES.slice(1, -1).map((r) => r.version);
+    expect(between.length).toBeGreaterThan(0);
+    // A store whose last start was on the first release, now started on the newest.
+    w.db.prepare("DELETE FROM releases").run();
+    w.db.prepare("INSERT INTO releases (version, released_on, change_ref, notes) VALUES (?, ?, ?, ?)").run(oldest.version, oldest.releasedOn, oldest.changeRef, oldest.notes);
+    const before = auditActions(w.db).filter((a) => a === "Release installed").length;
+    recordRelease(w.db);
+    recordRelease(w.db); // a second start records nothing twice
+    expect(releases(w.db).map((r) => r.version).sort()).toEqual(RELEASES.map((r) => r.version).sort());
+    const summaries = (w.db.prepare("SELECT summary FROM audit_events WHERE action = 'Release installed' ORDER BY seq").all() as { summary: string }[]).slice(before).map((r) => r.summary);
+    expect(summaries).toHaveLength(RELEASES.length - 1);
+    expect(summaries[0]).toContain(`AEGIS ${between.at(-1)} installed, together with ${APP_VERSION}`);
+    expect(summaries.at(-1)).toContain(`AEGIS ${APP_VERSION} installed (change control`);
   });
 
   it("NF-02 parameters are changed only by Quality, within their limits, with a reason, and recorded", async () => {
