@@ -58,8 +58,23 @@ describe("compliance matrix", () => {
     expect(releases(w.db).map((r) => r.version).sort()).toEqual(RELEASES.map((r) => r.version).sort());
     const summaries = (w.db.prepare("SELECT summary FROM audit_events WHERE action = 'Release installed' ORDER BY seq").all() as { summary: string }[]).slice(before).map((r) => r.summary);
     expect(summaries).toHaveLength(RELEASES.length - 1);
-    expect(summaries[0]).toContain(`AEGIS ${between.at(-1)} installed, together with ${APP_VERSION}`);
+    expect(summaries[0]).toContain(`AEGIS ${between.at(-1)} installed, together with a later release`);
     expect(summaries.at(-1)).toContain(`AEGIS ${APP_VERSION} installed (change control`);
+  });
+
+  it("CM-03 a gap below the newest release the store lists is filled too", async () => {
+    const w = await makeWorld();
+    // Live on 14 December 2026: 1.0.0 and 1.2.0 listed, 1.1.0 skipped by a deploy that carried two releases.
+    const keep = [RELEASES.at(-1)!, RELEASES[2]];
+    const gap = RELEASES.slice(3, -1).map((r) => r.version);
+    expect(gap.length).toBeGreaterThan(0);
+    w.db.prepare("DELETE FROM releases").run();
+    for (const r of keep) w.db.prepare("INSERT INTO releases (version, released_on, change_ref, notes) VALUES (?, ?, ?, ?)").run(r.version, r.releasedOn, r.changeRef, r.notes);
+    recordRelease(w.db);
+    expect(releases(w.db).map((r) => r.version).sort()).toEqual(RELEASES.map((r) => r.version).sort());
+    const before = (w.db.prepare("SELECT COUNT(*) AS n FROM audit_events").get() as { n: number }).n;
+    recordRelease(w.db); // a second start records nothing
+    expect((w.db.prepare("SELECT COUNT(*) AS n FROM audit_events").get() as { n: number }).n).toBe(before);
   });
 
   it("NF-02 parameters are changed only by Quality, within their limits, with a reason, and recorded", async () => {

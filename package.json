@@ -1,6 +1,6 @@
 {
   "name": "aegis",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "AEGIS, the Sato Pharma Quality Management System. Independent of Phoenix.",
   "packageManager": "pnpm@10.33.2",
