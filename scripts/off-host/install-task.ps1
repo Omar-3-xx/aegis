@@ -6,14 +6,16 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install-task.ps1 [-Script <path to copy-off-host.ps1>]
 param([string]$Script = (Join-Path $PSScriptRoot 'copy-off-host.ps1'))
 $ErrorActionPreference = 'Stop'
-$home_ = Join-Path $env:LOCALAPPDATA 'AEGIS'
+# In the user's own folder, never AppData\Local: an app installed from the Store (the Claude app among them) writes
+# AppData\Local into a private copy the Task Scheduler cannot see, and the task then ends at once, running nothing.
+$home_ = Join-Path $HOME '.aegis'
 New-Item -ItemType Directory -Force -Path $home_ | Out-Null
 # The task runs its own copy of the script, so a branch switch in the code folder never changes what runs at night.
 $installed = Join-Path $home_ 'copy-off-host.ps1'
 Copy-Item -LiteralPath $Script -Destination $installed -Force
 $name = 'AEGIS Backup - Copy Away From Host'
-$action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" `
-  -Argument "--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$installed`""
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+  -Argument "--headless powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$installed`""
 $every2h = New-ScheduledTaskTrigger -Once -At (Get-Date -Hour 8 -Minute 0 -Second 0) -RepetitionInterval (New-TimeSpan -Hours 2) -RepetitionDuration (New-TimeSpan -Days 3650)
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
