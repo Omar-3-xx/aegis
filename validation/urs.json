@@ -418,6 +418,17 @@
       ]
     },
     {
+      "id": "DC-18",
+      "group": "Document control",
+      "text": "Every role Quality grants the export right, the Inspector role included, shall be able to export any policy, SOP, form, master list or record it can open, as PDF or as Word. A PDF shall carry the marks of DC-11. A Word copy shall carry \"Uncontrolled copy\" and the issue number on every page and shall never be a controlled copy. Every export shall be recorded in the audit trail with who, what, which issue and when.",
+      "source": "Human Resources request, 14/12/2026; AEGIS Phase 0 readiness pack",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

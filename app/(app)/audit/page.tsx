@@ -95,6 +95,11 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
               Export CSV
             </a>
             <PrintButton record={recordAuditPrint} label="Print or save as PDF" />
+            {can(user, "exportCopies") ? (
+              <a className="btn ghost" href={`/word/list/audit-trail${params ? `?${params}` : ""}`}>
+                Word copy
+              </a>
+            ) : null}
           </div>
         </form>
       </Section>

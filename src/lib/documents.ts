@@ -4,10 +4,11 @@ import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showTime } from "./time.ts";
 import { assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
+import { DOCX_MIME } from "./word.ts";
 import { countOf } from "./words.ts";
 
 /**
- * Document control (DC-01 to DC-17), following QAS001: codes, the issue lifecycle of Appendix I of
+ * Document control (DC-01 to DC-18), following QAS001: codes, the issue lifecycle of Appendix I of
  * AEGIS-URS-001, review rounds, the paper-period approval (the wet-ink original is scanned and fixed by its
  * fingerprint), the automatic effective-date switch, periodic review and cancellation.
  */
@@ -57,6 +58,8 @@ export type IssueRow = {
   change_summary: string;
   file_sha256: string | null;
   scan_sha256: string | null;
+  /** DC-18: the editable Word source, from which an uncontrolled Word copy is made. Never the controlled file. */
+  word_sha256: string | null;
   approver_id: number | null;
   approved_on: string | null;
   approval_recorded_by: number | null;
@@ -201,6 +204,29 @@ export function attachDraftFile(db: Db, actor: User, issueId: number, fileHash: 
   tx(db, () => {
     db.prepare("UPDATE issues SET file_sha256 = ? WHERE id = ?").run(fileHash, issueId);
     audit(db, actorOf(actor), { action: "Draft file attached", entity: "document", ref: doc.code, summary: `Draft file attached to ${label(doc, issue)}.`, before: { file: issue.file_sha256 }, after: { file: fileHash } });
+  });
+}
+
+/**
+ * DC-18: the Word source of an issue, the editable file its PDF was made from. The PDF stays the file that is
+ * approved and read; the Word source only feeds the uncontrolled Word copy. Before approval Document Control or
+ * the author may attach or replace it. After approval Document Control may add it once, and it is then fixed
+ * like the rest of the issue (the schema refuses any later change).
+ */
+export function attachWordSource(db: Db, actor: User, issueId: number, fileHash: string) {
+  const { issue, doc } = needIssue(db, issueId);
+  const open = issue.status === "draft" || issue.status === "in_review";
+  if (!(can(actor, "manageDocuments") || (open && actor.id === issue.author_id))) throw new AegisError("Only Document Control or the author can attach the Word source.");
+  if (issue.status === "cancelled") throw new AegisError("A cancelled issue takes no Word source.");
+  if (!open && issue.word_sha256) throw new AegisError("This issue already has its Word source, and it is fixed. Any change needs a new issue.");
+  const file = db.prepare("SELECT mime FROM files WHERE sha256 = ?").get(fileHash) as { mime: string } | undefined;
+  if (!file || file.mime !== DOCX_MIME) throw new AegisError("The Word source must be a Word (.docx) file.");
+  tx(db, () => {
+    db.prepare("UPDATE issues SET word_sha256 = ? WHERE id = ?").run(fileHash, issueId);
+    audit(db, actorOf(actor), {
+      action: "Word source attached", entity: "document", ref: doc.code,
+      summary: `Word source attached to ${label(doc, issue)} (${STATUS_LABELS[issue.status]}).`, before: { word: issue.word_sha256 }, after: { word: fileHash },
+    });
   });
 }
 

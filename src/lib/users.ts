@@ -93,6 +93,8 @@ export const CAN = {
   manageSettings: ["quality_approver"] as Role[],
   runOperations: ["system_admin"] as Role[],
   readCompliance: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
+  /** DC-18: the export right. Word copies are uncontrolled, so only the roles that already read every issue hold it. */
+  exportCopies: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
 };
 
 export function can(user: User | null, what: keyof typeof CAN): boolean {

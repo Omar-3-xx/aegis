@@ -33,6 +33,11 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       >
         <p className="acts noprint" style={{ marginTop: 14 }}>
           <PrintButton record={recordAccessReportPrint} label="Print the access report" />
+          {can(user, "exportCopies") ? (
+            <a className="btn ghost" href={"/word/list/access-report"}>
+              Word copy
+            </a>
+          ) : null}
         </p>
       </PageHead>
 

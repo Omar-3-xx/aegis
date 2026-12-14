@@ -37,6 +37,11 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
       >
         <p className="acts noprint" style={{ marginTop: 14 }}>
           <PrintButton record={print} label="Print the record" />
+          {can(viewer, "exportCopies") ? (
+            <a className="btn ghost" href={`/word/list/training-record?hr=${encodeURIComponent(person.hr_id)}`}>
+              Word copy
+            </a>
+          ) : null}
           <Link className="btn ghost" href="/training">
             Back to training
           </Link>
