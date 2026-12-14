@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.2.1",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Every release is listed, even one that reached the host together with a later one: a deploy that jumps from 1.0.0 to 1.2.0 now records 1.1.0 as well, so the release list has no gaps (CM-03).",
+  },
+  {
     version: "1.2.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
@@ -30,13 +36,24 @@ export const RELEASES = [
 
 export const APP_VERSION: string = RELEASES[0].version;
 
-/** Records the running release once, when it first starts on a store. */
+/**
+ * Records the running release once, when it first starts on a store, and every release between it and the newest
+ * one the store already lists, oldest first: a deploy can carry several releases at once, and each is still listed.
+ * A new store lists only the release it starts on; the ones before it were never installed there.
+ */
 export function recordRelease(db: Db) {
-  const r = RELEASES[0];
-  if (db.prepare("SELECT 1 FROM releases WHERE version = ?").get(r.version)) return;
+  const listed = new Set((db.prepare("SELECT version FROM releases").all() as { version: string }[]).map((r) => r.version));
+  if (listed.has(RELEASES[0].version)) return;
+  const newestListed = RELEASES.findIndex((r) => listed.has(r.version));
+  const missing = (newestListed === -1 ? RELEASES.slice(0, 1) : RELEASES.slice(0, newestListed)).slice().reverse();
+  const running = RELEASES[0].version;
   tx(db, () => {
-    db.prepare("INSERT INTO releases (version, released_on, change_ref, notes) VALUES (?, ?, ?, ?)").run(r.version, r.releasedOn, r.changeRef, r.notes);
-    audit(db, SYSTEM, { action: "Release installed", entity: "release", ref: r.version, summary: `AEGIS ${r.version} installed (change control: ${r.changeRef}).`, after: r }, nowIso());
+    const at = nowIso();
+    for (const r of missing) {
+      db.prepare("INSERT INTO releases (version, released_on, change_ref, notes) VALUES (?, ?, ?, ?)").run(r.version, r.releasedOn, r.changeRef, r.notes);
+      const together = r.version === running ? "" : `, together with ${running}`;
+      audit(db, SYSTEM, { action: "Release installed", entity: "release", ref: r.version, summary: `AEGIS ${r.version} installed${together} (change control: ${r.changeRef}).`, after: r }, at);
+    }
   });
 }
 
