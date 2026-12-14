@@ -72,9 +72,13 @@ const NUMBERED = /^\s*(\d{1,2}(?:\.\d{1,2})*)[.)]\s+/;
 /**
  * Written text to blocks the paginator can place one by one. A blank line starts a new paragraph. Lines that start
  * with "-" are a list; lines that start with "1." are numbered steps. Nothing else is read as formatting.
+ * When any step number in the text is seven characters or longer ("7.15.10"), every step of that text gets the wider
+ * number column, so the number never touches its words and the steps of one section stay aligned.
  */
 export function prose(text: string): string[] {
   const out: string[] = [];
+  const wide = text.split("\n").some((l) => (l.match(NUMBERED)?.[1].length ?? 0) >= 7);
+  const np = wide ? "np w" : "np";
   for (const para of text.split(/\n\s*\n/)) {
     const lines = para.split("\n").filter((l) => l.trim());
     if (!lines.length) continue;
@@ -90,7 +94,7 @@ export function prose(text: string): string[] {
       } else if (NUMBERED.test(line)) {
         flush();
         const [, n] = line.match(NUMBERED)!;
-        out.push(`<div class="np"><span class="n">${esc(n)}</span><span>${esc(line.replace(NUMBERED, ""))}</span></div>`);
+        out.push(`<div class="${np}"><span class="n">${esc(n)}</span><span>${esc(line.replace(NUMBERED, ""))}</span></div>`);
       } else run.push(line);
     }
     flush();
@@ -221,6 +225,7 @@ function css(a: Assets): string {
   .pp b { color: ${K.ink}; font-weight: 600; }
   .pp.none { font-style: italic; color: ${K.grey}; }
   .np { display: grid; grid-template-columns: 8mm 1fr; margin: 1.6mm 0 0; font-size: 9.6pt; line-height: 1.5; color: ${K.ink2}; overflow-wrap: anywhere; }
+  .np.w { grid-template-columns: 11mm 1fr; }
   .np .n { font-family: ${TECH}; font-weight: 600; font-size: 9pt; color: ${K.sig}; }
   ul.sq { list-style: none; margin: 1.2mm 0 0; padding: 0; }
   ul.sq li { position: relative; padding: .5mm 0 .5mm 4mm; font-size: 9.6pt; line-height: 1.5; color: ${K.ink2}; overflow-wrap: anywhere; }
