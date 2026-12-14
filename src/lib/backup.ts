@@ -8,6 +8,7 @@ import { openDb, RECORD_TABLES, tx, type Db } from "./store/db.ts";
 import { SCHEMA_VERSION } from "./store/schema.ts";
 import { nowIso } from "./time.ts";
 import { APP_VERSION } from "./version.ts";
+import { countOf } from "./words.ts";
 
 /**
  * Backup and restore (BR-01 to BR-03). Each night AEGIS writes a consistent copy of the database (VACUUM INTO)
@@ -108,7 +109,7 @@ export function backup(db: Db, dataDir: string, now = Date.now()): Manifest {
   tx(db, () => {
     audit(db, SYSTEM, {
       action: problems.length ? "Backup taken with problems" : "Backup taken", entity: "backup", ref: name,
-      summary: `Backup ${name}: ${records} records in ${RECORD_TABLES.length} tables and ${fileRows.length} files.${problems.length ? ` Problems: ${problems.join("; ")}.` : ""}`,
+      summary: `Backup ${name}: ${countOf(records, "record")} in ${countOf(RECORD_TABLES.length, "table")} and ${countOf(fileRows.length, "file")}.${problems.length ? ` Problems: ${problems.join("; ")}.` : ""}`,
       after: { counts, chainHead: head, files: fileRows.length },
     }, nowIso(now));
     if (problems.length) alertAdmins(db, "The nightly backup found a problem", problems.join("\n"));
@@ -162,7 +163,7 @@ export function restoreTest(db: Db, dataDir: string, name?: string, now = Date.n
         const chain = verifyChain(restored, manifest.chainHead ?? undefined);
         const liveChain = manifest.chainHead ? verifyChain(db, manifest.chainHead) : verifyChain(db);
         chainOk = chain.ok && liveChain.ok;
-        notes.push(chain.ok ? `Restored audit chain intact: ${chain.count} records.` : `Restored audit chain broken: ${chain.problem}`);
+        notes.push(chain.ok ? `Restored audit chain intact: ${countOf(chain.count, "record")}.` : `Restored audit chain broken: ${chain.problem}`);
         if (!liveChain.ok) notes.push(`The live audit chain no longer holds this backup's records: ${liveChain.problem}`);
 
         const counts = countRecords(restored);
@@ -179,7 +180,7 @@ export function restoreTest(db: Db, dataDir: string, name?: string, now = Date.n
         const listed = new Set(manifest.files.map((f) => f.sha256));
         const unlisted = rows.filter((r) => !listed.has(r.sha256));
         filesOk = bad.length === 0 && unlisted.length === 0 && rows.length === manifest.files.length;
-        notes.push(filesOk ? `All ${rows.length} files match their checksums.` : `${bad.length} files missing or changed, ${unlisted.length} not in the manifest, ${rows.length} files against ${manifest.files.length} listed.`);
+        notes.push(filesOk ? (rows.length === 1 ? "The 1 file matches its checksum." : `All ${rows.length} files match their checksums.`) : `${countOf(bad.length, "file")} missing or changed, ${unlisted.length} not in the manifest, ${countOf(rows.length, "file")} against ${manifest.files.length} listed.`);
       } finally {
         restored.close();
       }

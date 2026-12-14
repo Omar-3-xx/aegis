@@ -4,6 +4,7 @@ import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showTime } from "./time.ts";
 import { assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
+import { countOf } from "./words.ts";
 
 /**
  * Document control (DC-01 to DC-17), following QAS001: codes, the issue lifecycle of Appendix I of
@@ -293,7 +294,7 @@ export function recordApproval(db: Db, controller: User, issueId: number, a: App
   if (!isDay(a.effectiveDate)) throw new AegisError("Please give the effective date.");
   const maxDays = num(db, "P-02");
   if (a.effectiveDate < a.approvedOn || daysBetween(a.approvedOn, a.effectiveDate) > maxDays) {
-    throw new AegisError(`The effective date must be on or after the signing date and within ${maxDays} days of it (P-02).`);
+    throw new AegisError(`The effective date must be on or after the signing date and within ${countOf(maxDays, "day")} of it (P-02).`);
   }
   if (!a.scanHash) throw new AegisError("Attach the scan of the signed original.");
   if (a.scanHash === issue.file_sha256) throw new AegisError("The scan must be the signed original, not the draft file.");

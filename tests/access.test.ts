@@ -4,6 +4,7 @@ import { codeAt } from "../src/lib/auth/totp.ts";
 import { createDocument, recordApproval } from "../src/lib/documents.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { addToMatrix } from "../src/lib/training.ts";
+import { countOf } from "../src/lib/words.ts";
 import {
   accessReport, actorOf, bootstrapAdmin, checkSecondFactor, createSession, createUser, finishEnrolment, getUser, grantRole, issueSetupCode,
   revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
@@ -148,6 +149,11 @@ describe("accounts and access", () => {
     expect(ahmed).toMatchObject({ status: "active", roles: ["Employee"] });
     expect(ahmed.lastSignIn).toBeTruthy();
     expect(report.find((r) => r.name === "Mona Adel")!.roles).toContain("Document Controller");
+  });
+
+  it("NF-05 a count reads as plain English: 1 record, 2 records, 1 person, 40 people", () => {
+    expect([countOf(1, "record"), countOf(2, "record"), countOf(0, "document")]).toEqual(["1 record", "2 records", "0 documents"]);
+    expect([countOf(1, "person", "people"), countOf(40, "person", "people")]).toEqual(["1 person", "40 people"]);
   });
 
   it("NF-05 people see plain messages, never internal details, and a refused sign-in says nothing about the account", async () => {
