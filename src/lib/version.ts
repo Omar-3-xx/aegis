@@ -9,10 +9,16 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
-    version: "1.4.0",
+    version: "1.5.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "The Annual Training Plan (QAS002-F08, TR-12): a plan a year, company-wide or for a department, approved by signature, assigned to the people each item covers, with each session and its attendance recorded. Training compliance (TR-13): done over due and on time, by kind, department, job title, document and person.",
+  },
+  {
+    version: "1.4.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A Backup screen for everyone, with three buttons: back up to Google Drive, to a folder on this computer, or to an external disk. A System Administrator copies the whole system; everyone else copies their own record; every copy is in the audit trail. The daily copy away from the host is recorded once checked, and AEGIS alerts the System Administrators when a week passes without one (BR-06, BR-01).",
   },
   {
     version: "1.3.0",

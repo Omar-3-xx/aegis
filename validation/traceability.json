@@ -290,6 +290,10 @@
       "method": "test",
       "meets": "Backup files are made read-only when written; the backup folder is reachable only on the host."
     },
+    "BR-06": {
+      "method": "test",
+      "meets": "Backup screen (app/(app)/backup) and its three buttons; backupCopyFor in src/lib/backup-copy.ts gives a System Administrator the whole system and everyone else their own record; every copy audited; the laptop copy (scripts/off-host) is recorded by recordOffHostCopy after its checksums are checked."
+    },
     "CM-01": {
       "method": "test",
       "meets": "This compliance matrix: requirement, function, tests, latest result, evidence and last review (Compliance)."

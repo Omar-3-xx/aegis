@@ -19,6 +19,7 @@ function linksFor(user: User) {
   if (can(user, "runOperations")) links.push({ href: "/staff-link", label: "Staff link" });
   if (can(user, "readCompliance")) links.push({ href: "/compliance", label: "Compliance" });
   if (can(user, "readCompliance") || can(user, "manageSettings")) links.push({ href: "/system", label: "System" });
+  links.push({ href: "/backup", label: "Backup" }); // BR-06: everyone backs up; the server decides what the copy holds
   return links;
 }
 
