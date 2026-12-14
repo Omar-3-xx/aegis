@@ -3,7 +3,7 @@ import { nowIso } from "./time.ts";
 
 /**
  * Notices AEGIS prepares for people. They wait in the outbox and are shown on the person's home screen. Nothing
- * is e-mailed in release 1: sending is switched on only by Quality's decision, once AEGIS is hosted (TR-09).
+ * is e-mailed in release 1: sending is switched on only by Quality's decision (TR-09).
  */
 export function alertAdmins(db: Db, subject: string, body: string) {
   const admins = db.prepare(
