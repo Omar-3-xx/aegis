@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { APP_VERSION } from "@/lib/version";
-import { Monogram } from "./ui";
+import { ShieldMark } from "./ui";
 
 /** The dark ground of the identity's cover, for the screens before a person is signed in. */
 export function Gate({ children }: { children: ReactNode }) {
@@ -8,7 +8,7 @@ export function Gate({ children }: { children: ReactNode }) {
     <div className="gate">
       <div className="bar-in">
         <span className="brand">
-          <Monogram />
+          <ShieldMark />
           <span>
             <span className="brand-name">AEGIS</span>
             <span className="brand-sub">Sato Quality Management System</span>

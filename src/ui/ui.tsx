@@ -100,13 +100,7 @@ export function PrintHead({ title, by }: { title: string; by: string }) {
   );
 }
 
-export function Monogram() {
-  return (
-    <span className="mono" aria-hidden="true">
-      A
-    </span>
-  );
-}
+export { ShieldMark } from "./shield";
 
 /** The millimetre scale across the head of every screen: the measuring mark of the AEGIS identity. */
 export function Scale() {
