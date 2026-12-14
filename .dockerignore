@@ -1,0 +1,12 @@
+node_modules
+.next
+.data
+.demo-data
+.git
+.claude
+QMS
+coverage
+*.cmd
+*.log
+.env
+.env.*

@@ -4,8 +4,34 @@
 
 - One Node.js 24 service with one disk. The store is `<data>/aegis.db` (SQLite, WAL) and the files are
   `<data>/files/<sha256>`, on the same disk, so one disk backup holds both. `AEGIS_DATA_DIR` names the data folder.
-- Hosting must be in Europe or Egypt, over HTTPS, with encrypted storage (NF-01). The decision and the set-up are the
-  owner's; nothing is hosted until he says so.
+- Hosting must be in Europe or Egypt, over HTTPS, with encrypted storage (NF-01). The owner chose Railway in Europe
+  on 14 December 2026: its own project, `aegis`, on the Railway account he already pays for, with nothing shared with
+  any other project there.
+
+## On Railway
+
+| Piece | Where |
+| --- | --- |
+| The image | `Dockerfile`: Node 24, `pnpm install --frozen-lockfile`, `pnpm build` (which type-checks everything first), then `next start` on the host's port |
+| The data | the service's disk, mounted at `/data` (`AEGIS_DATA_DIR`): `aegis.db`, `files/`, `backups/` |
+| The nightly run | `instrumentation-node.ts` runs `scripts/daily.ts` once a day after 00:30 Cairo time (`AEGIS_NIGHTLY=on`, set in the image); `nightly-last-day.txt` on the disk stops a second run after a restart |
+| The health page | `/api/healthz`: `ok`, `store`, `revision` (the commit, `AEGIS_REVISION`) and `lastBackup`. Open to everyone; it says nothing about any person or record |
+| Disk backups | Railway's daily (6 days) and weekly (27 days), switched on in the disk's settings: the second layer under AEGIS's own nightly backup |
+| A deploy | `node scripts/deploy.mjs https://<address>`: from a clean `main` only, linked to `aegis` only; it waits until the health page reports the new commit |
+
+Setting it up once, from `F:\AEGIS` on main:
+
+```
+railway init --name aegis
+railway add --service web
+railway scale --service web eu-west=1 us-west=0
+railway volume add --mount-path /data
+railway domain
+node scripts/deploy.mjs https://<the address railway domain printed>
+```
+
+Scale to Europe **before** adding the disk: the disk is made where the service is. Then, in Railway's settings for
+the service, set the health check to `/api/healthz`, and switch on the disk's daily and weekly backups.
 
 ## Settings
 
