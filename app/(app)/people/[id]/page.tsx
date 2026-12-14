@@ -7,7 +7,7 @@ import { getUser, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
-import { disableAction, enableAction, grantAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
+import { disableAction, enableAction, grantAction, jobTitleAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
 
 export const metadata = { title: "Person" };
 
@@ -51,6 +51,25 @@ export default async function Person({ params }: { params: Promise<{ id: string 
           ["Last sign-in", person.last_sign_in_at ? showTime(person.last_sign_in_at) : "Never"],
         ]}
       />
+
+      <Section title="Job title">
+        <ActionForm action={jobTitleAction.bind(null, person.id)} className="f">
+          <div className="row">
+            <label className="fld">
+              <span>Job title</span>
+              <input name="jobTitle" defaultValue={person.job_title} required />
+            </label>
+            <label className="fld">
+              <span>Reason</span>
+              <input name="reason" required />
+            </label>
+          </div>
+          <p className="small muted">For a person added by hand. A person in the Phoenix staff list keeps the job title Phoenix holds.</p>
+          <button className="btn" type="submit">
+            Change the job title
+          </button>
+        </ActionForm>
+      </Section>
 
       <Section title="Roles">
         <Table

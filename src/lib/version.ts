@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.5.3",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A person's job title (AC-02): a System Administrator corrects it on the person's page, with a reason, and the change is recorded in the audit trail. For a person added by hand; a person in the Phoenix staff list keeps the job title Phoenix holds.",
+  },
+  {
     version: "1.5.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

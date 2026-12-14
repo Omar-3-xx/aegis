@@ -6,7 +6,7 @@ import { publicMessage } from "../src/lib/errors.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
-  accessReport, actorOf, bootstrapAdmin, checkSetupCode, createSession, createUser, getUser, grantRole, issueSetupCode,
+  accessReport, actorOf, bootstrapAdmin, changeJobTitle, checkSetupCode, createSession, createUser, getUser, grantRole, issueSetupCode,
   revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
 } from "../src/lib/users.ts";
 import { openDb } from "../src/lib/store/db.ts";
@@ -25,6 +25,21 @@ function wrongCode(secret: string, now: number): string {
 }
 
 describe("accounts and access", () => {
+  it("AC-02 a System Administrator changes a job title only with a reason, and the change is audited", async () => {
+    const w = await makeWorld();
+    const person = createUser(w.db, actorOf(w.admin), { hrId: "ext-9", name: "Consultant Nine", jobTitle: "QA Manager (external Quality consultant)" }, "A consultant who is not in Phoenix.");
+    expect(() => changeJobTitle(w.db, w.admin, person.id, "Quality Consultant", "")).toThrow(/reason/);
+    expect(() => changeJobTitle(w.db, w.approver, person.id, "Quality Consultant", "His title is Quality Consultant.")).toThrow(AegisError);
+    expect(() => changeJobTitle(w.db, w.admin, person.id, "   ", "His title is Quality Consultant.")).toThrow(/cannot be empty/);
+    expect(getUser(w.db, person.id)!.job_title).toBe("QA Manager (external Quality consultant)");
+    changeJobTitle(w.db, w.admin, person.id, "  Quality Consultant ", "His title is Quality Consultant.");
+    expect(getUser(w.db, person.id)!.job_title).toBe("Quality Consultant");
+    expect(auditActions(w.db)).toContain("Job title changed");
+    const before = auditActions(w.db).length;
+    changeJobTitle(w.db, w.admin, person.id, "Quality Consultant", "Saved again with the same title.");
+    expect(auditActions(w.db).length).toBe(before);
+  });
+
   it("AC-01 one personal account per person: an HR id or e-mail is never used twice", async () => {
     const w = await makeWorld();
     expect(() => createUser(w.db, actorOf(w.admin), { hrId: "t-08", name: "Copy of Ahmed", jobTitle: "Medical Representative" }, "Trying a second account.")).toThrow(/already has an account/);
