@@ -2,7 +2,8 @@
 
 import { AegisError, audit, requireReason } from "@/lib/audit";
 import {
-  actorOf, assertCan, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser, type Role,
+  actorOf, assertCan, changeJobTitle, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser,
+  type Role,
 } from "@/lib/users";
 import { act, text, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
@@ -21,6 +22,13 @@ export async function createPersonAction(_: ActState, form: FormData): Promise<A
       managerHrId: text(form, "manager") || null,
     }, text(form, "reason"));
     return `Account created for ${person.name}. Give them a set-up code from their page.`;
+  });
+}
+
+export async function jobTitleAction(userId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(pages(userId), (store, user) => {
+    changeJobTitle(store, user, userId, text(form, "jobTitle"), text(form, "reason"));
+    return "Job title changed.";
   });
 }
 

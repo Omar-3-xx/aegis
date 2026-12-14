@@ -140,6 +140,27 @@ export function createUser(db: Db, actor: Actor, person: NewPerson, reason: stri
   return getUser(db, id) as User;
 }
 
+/**
+ * AC-02: a System Administrator corrects a person's job title, with a recorded reason. The staff link keeps the job
+ * title of a person it reads from Phoenix, so this is for a person added by hand, such as an external consultant.
+ */
+export function changeJobTitle(db: Db, admin: User, userId: number, jobTitle: string, reason: string, at = nowIso()) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target) throw new AegisError("Unknown person.");
+  const title = jobTitle.trim();
+  if (!title) throw new AegisError("A job title cannot be empty.");
+  if (title === target.job_title) return;
+  tx(db, () => {
+    db.prepare("UPDATE users SET job_title = ? WHERE id = ?").run(title, userId);
+    audit(db, actorOf(admin), {
+      action: "Job title changed", entity: "user", ref: target.name, summary: `Job title of ${target.name} changed to ${title}.`,
+      before: { jobTitle: target.job_title }, after: { jobTitle: title }, reason: why,
+    }, at);
+  });
+}
+
 function adminCount(db: Db, exceptUserId?: number): number {
   const row = db.prepare(
     `SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id
