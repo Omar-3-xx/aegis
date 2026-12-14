@@ -39,7 +39,7 @@
     },
     "AC-04": {
       "method": "test",
-      "meets": "Authenticator code required for Document Controller, Quality Approver and System Administrator (Sign in)."
+      "meets": "Authenticator code required from Document Controller, Quality Approver and System Administrator when a password is set with a set-up code, checked before the password is kept; five wrong codes lock the account and withdraw the set-up code (Set your password). Sign-in asks for the password only."
     },
     "AC-05": {
       "method": "test",
@@ -173,6 +173,10 @@
     "DC-19": {
       "method": "test",
       "meets": "Documents, Write the SOP: the template sections as a form (src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint."
+    },
+    "DC-20": {
+      "method": "test",
+      "meets": "Documents, an issue in Draft or In Review: Correct the change summary (correctChangeSummary in src/lib/documents.ts), Document Control or the author only, with a reason, audited with the old and the new wording; after approval the schema lock refuses it (issues_locked_after_approval)."
     },
     "TR-01": {
       "method": "test",

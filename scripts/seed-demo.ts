@@ -19,7 +19,7 @@ import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
 import {
-  actorOf, bootstrapAdmin, createUser, finishEnrolment, getUser, grantRole, issueSetupCode, PRIVILEGED, setPasswordWithCode, type Role, type User,
+  actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, PRIVILEGED, setPasswordWithCode, type Role, type User,
 } from "../src/lib/users.ts";
 
 const { PDFDocument, StandardFonts, rgb } = pdfLib;
@@ -73,13 +73,11 @@ const passwords = new Map<string, string>();
 for (const s of SPECS) {
   const user = who(s.hrId);
   const password = `Demo-${randomBytes(9).toString("base64url")}`;
-  await setPasswordWithCode(db, s.hrId, issueSetupCode(db, admin, user.id), password);
+  // A privileged role sets up its authenticator with its password, as on the set-password screen (AC-04).
+  const secret = user.roles.some((r) => PRIVILEGED.includes(r)) ? newSecret() : "";
+  const factor = secret ? { code: codeAt(secret, Math.floor(Date.now() / 1000) - 60), secret } : undefined;
+  await setPasswordWithCode(db, s.hrId, issueSetupCode(db, admin, user.id), password, Date.now() - 60_000, factor);
   passwords.set(s.hrId, password);
-  let secret = "";
-  if (user.roles.some((r) => PRIVILEGED.includes(r))) {
-    secret = newSecret();
-    finishEnrolment(db, user, secret, codeAt(secret, Math.floor(Date.now() / 1000) - 60), Date.now() - 60_000);
-  }
   lines.push(`${s.name} (${s.title}) · sign in with ${s.hrId} · password ${password}${secret ? ` · authenticator key ${secret}` : ""} · roles: ${user.roles.join(", ")}`);
 }
 

@@ -9,10 +9,22 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
-    version: "1.3.0",
+    version: "1.4.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "A Backup screen for everyone, with three buttons: back up to Google Drive, to a folder on this computer, or to an external disk. A System Administrator copies the whole system; everyone else copies their own record; every copy is in the audit trail. The daily copy away from the host is recorded once checked, and AEGIS alerts the System Administrators when a week passes without one (BR-06, BR-01).",
+  },
+  {
+    version: "1.3.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Signing in asks for the password only, every role alike. A Document Controller, Quality Approver or System Administrator gives their authenticator code when they set a new password with a set-up code (their first password, or a forgotten one), and sets up the authenticator on that screen the first time (AC-04).",
+  },
+  {
+    version: "1.2.3",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Document Control or the author can correct an issue's change summary, its line in the change history, while the issue is Draft or In Review, giving a reason; the old wording stays in the audit trail (DC-20).",
   },
   {
     version: "1.2.2",
