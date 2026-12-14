@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import {
-  attachDraftFile, cancelDocument, createDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
+  attachDraftFile, attachWordSource, cancelDocument, createDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { actorOf } from "@/lib/users";
@@ -38,6 +38,14 @@ export async function attachAction(code: string, issueId: number, _: ActState, f
   return act(page(code), async (store, user) => {
     attachDraftFile(store, user, issueId, await keepUpload(store, upload(form, "file"), "pdf"));
     return "The draft PDF is attached.";
+  });
+}
+
+/** DC-18: the Word source an uncontrolled Word copy is made from. */
+export async function attachWordAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    attachWordSource(store, user, issueId, await keepUpload(store, upload(form, "file"), "docx"));
+    return "The Word source is attached. Word copies are made from it, marked Uncontrolled copy on every page.";
   });
 }
 

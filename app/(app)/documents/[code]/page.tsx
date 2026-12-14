@@ -14,7 +14,7 @@ import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  approvalAction, attachAction, cancelAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
+  approvalAction, attachAction, attachWordAction, cancelAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -37,6 +37,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const readAll = can(user, "readAllIssues");
   const controller = can(user, "manageDocuments");
   const quality = can(user, "approveQuality");
+  const exporter = can(user, "exportCopies");
   const eff = effectiveIssue(store, doc.id);
   const open = openIssue(store, doc.id);
   const reviewer = open ? isReviewerOf(store, user.id, open.id) : false;
@@ -98,8 +99,31 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                     The signed original
                   </a>
                 ) : null}
+                {exporter && eff.word_sha256 ? (
+                  <a className="btn ghost" href={`/word/issue/${eff.id}`}>
+                    Word copy
+                  </a>
+                ) : null}
               </p>
-              <p className="small muted">Your copy is stamped For Information with your name and the time. The signed paper original is the official record.</p>
+              <p className="small muted">
+                Your copy is stamped For Information with your name and the time. The signed paper original is the official record.
+                {exporter && eff.word_sha256 ? " A Word copy says Uncontrolled copy on every page and is never a controlled copy." : ""}
+              </p>
+              {controller && !eff.word_sha256 ? (
+                <details className="panel">
+                  <summary>Add the Word source</summary>
+                  <ActionForm action={attachWordAction.bind(null, doc.code, eff.id)}>
+                    <label className="fld">
+                      <span>The Word file this issue was made from</span>
+                      <input type="file" name="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required />
+                      <small>Word copies are made from it, marked Uncontrolled copy on every page. The approved PDF stays the controlled file. Once added, it is fixed.</small>
+                    </label>
+                    <button className="btn" type="submit">
+                      Add
+                    </button>
+                  </ActionForm>
+                </details>
+              ) : null}
             </>
           ) : (
             <p className="empty">No issue is Effective yet.</p>
@@ -128,6 +152,18 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               ["Author", nameOf(open.author_id)],
               ["What changes", open.change_summary],
               ["Draft file", open.file_sha256 ? fileLink(open, "file", fileInfo(store, open.file_sha256)?.name ?? "Open the draft") : ""],
+              [
+                "Word source",
+                open.word_sha256 ? (
+                  exporter ? (
+                    <a key="w" href={`/word/issue/${open.id}`}>{fileInfo(store, open.word_sha256)?.name ?? "Word copy"}</a>
+                  ) : (
+                    fileInfo(store, open.word_sha256)?.name ?? "Attached"
+                  )
+                ) : (
+                  ""
+                ),
+              ],
               ...(open.status === "approved"
                 ? ([
                     ["Approved by", `${nameOf(open.approver_id)} on ${showDate(open.approved_on)}`],
@@ -146,6 +182,22 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                   <span>The draft, as a PDF</span>
                   <input type="file" name="file" accept="application/pdf" required />
                   <small>This is the file that will be approved, then read by everyone. A replaced file stays in the record.</small>
+                </label>
+                <button className="btn" type="submit">
+                  Attach
+                </button>
+              </ActionForm>
+            </details>
+          ) : null}
+
+          {((open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id)) || (open.status === "approved" && controller && !open.word_sha256) ? (
+            <details className="panel">
+              <summary>{open.word_sha256 ? "Replace the Word source" : "Attach the Word source"}</summary>
+              <ActionForm action={attachWordAction.bind(null, doc.code, open.id)}>
+                <label className="fld">
+                  <span>The Word file the PDF is made from</span>
+                  <input type="file" name="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required />
+                  <small>Optional. Word copies are made from it, marked Uncontrolled copy on every page. The PDF stays the file that is approved and read.</small>
                 </label>
                 <button className="btn" type="submit">
                   Attach

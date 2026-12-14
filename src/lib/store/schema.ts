@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const ROLES = [
   "system_admin",
@@ -15,6 +15,20 @@ export const ROLES = [
 ] as const;
 
 const roleList = ROLES.map((r) => `'${r}'`).join(",");
+
+/** DC-07 and DC-18: the approval lock, written once and used by the schema and by migration 2. */
+const LOCKED_AFTER_APPROVAL = `-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
+-- DC-18: its Word source may be added once after approval, but never replaced or removed.
+CREATE TRIGGER issues_locked_after_approval BEFORE UPDATE ON issues
+WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
+  NEW.file_sha256 IS NOT OLD.file_sha256 OR NEW.scan_sha256 IS NOT OLD.scan_sha256
+  OR NEW.approver_id IS NOT OLD.approver_id OR NEW.approved_on IS NOT OLD.approved_on
+  OR NEW.issue_date IS NOT OLD.issue_date OR NEW.effective_date IS NOT OLD.effective_date
+  OR NEW.author_id IS NOT OLD.author_id OR NEW.issue_no IS NOT OLD.issue_no OR NEW.document_id IS NOT OLD.document_id
+  OR NEW.change_summary IS NOT OLD.change_summary
+  OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)
+)
+BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
 
 export const SCHEMA = `
 CREATE TABLE settings (
@@ -109,6 +123,7 @@ CREATE TABLE issues (
   change_summary TEXT NOT NULL,
   file_sha256 TEXT REFERENCES files(sha256),
   scan_sha256 TEXT REFERENCES files(sha256),
+  word_sha256 TEXT REFERENCES files(sha256),
   approver_id INTEGER REFERENCES users(id),
   approved_on TEXT,
   approval_recorded_by INTEGER REFERENCES users(id),
@@ -277,16 +292,7 @@ WHEN NOT (
 )
 BEGIN SELECT RAISE(ABORT, 'That change of status is not allowed.'); END;
 
--- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
-CREATE TRIGGER issues_locked_after_approval BEFORE UPDATE ON issues
-WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
-  NEW.file_sha256 IS NOT OLD.file_sha256 OR NEW.scan_sha256 IS NOT OLD.scan_sha256
-  OR NEW.approver_id IS NOT OLD.approver_id OR NEW.approved_on IS NOT OLD.approved_on
-  OR NEW.issue_date IS NOT OLD.issue_date OR NEW.effective_date IS NOT OLD.effective_date
-  OR NEW.author_id IS NOT OLD.author_id OR NEW.issue_no IS NOT OLD.issue_no OR NEW.document_id IS NOT OLD.document_id
-  OR NEW.change_summary IS NOT OLD.change_summary
-)
-BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;
+${LOCKED_AFTER_APPROVAL}
 
 -- AC-08(a): approval needs a named approver who is not the author, a file and a signed scan.
 CREATE TRIGGER issues_approval_needs BEFORE UPDATE OF status ON issues
@@ -312,3 +318,16 @@ CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
 WHEN OLD.status = 'done'
 BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;
 `;
+
+/**
+ * The steps that bring an older store up to this schema, one per version. A step only adds: it never drops a
+ * record, and a trigger it replaces comes back at least as strict as before.
+ */
+export const MIGRATIONS: Record<number, string> = {
+  // 2: DC-18, the Word source of an issue, and the approval lock that now covers it.
+  2: `
+ALTER TABLE issues ADD COLUMN word_sha256 TEXT REFERENCES files(sha256);
+DROP TRIGGER issues_locked_after_approval;
+${LOCKED_AFTER_APPROVAL}
+`,
+};

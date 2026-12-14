@@ -166,6 +166,10 @@
       "method": "test",
       "meets": "Obsolete issues stay retrievable by Quality and the Inspector, marked Obsolete on every view and print."
     },
+    "DC-18": {
+      "method": "test",
+      "meets": "Export right for the roles that read every issue, the Inspector included. PDF: the stamped copy (DC-11) and the printed lists. Word: an uncontrolled copy from the issue's Word source, or of the master list, access report, a training record or the audit trail, marked Uncontrolled copy on every page; every export recorded (Documents, People, Training record, Audit trail)."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."

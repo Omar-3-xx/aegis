@@ -120,6 +120,11 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                 Show
               </button>
               <PrintButton record={printList} label="Print the master list" />
+              {can(user, "exportCopies") ? (
+                <a className="btn ghost" href="/word/list/master-list">
+                  Word copy
+                </a>
+              ) : null}
             </div>
           </form>
           <Table

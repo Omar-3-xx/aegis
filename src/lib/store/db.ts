@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { SCHEMA, SCHEMA_VERSION } from "./schema.ts";
+import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "./schema.ts";
 
 /**
  * The AEGIS store: one SQLite file (node's built-in driver), in WAL mode. Every domain function takes the
@@ -27,13 +27,17 @@ export function openDb(path: string): Db {
   return db;
 }
 
+/** A new store gets the whole schema; an older one runs each missing step of MIGRATIONS, all in one transaction. */
 function migrate(db: Db) {
   const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
   if (user_version >= SCHEMA_VERSION) return;
-  if (user_version !== 0) throw new Error(`AEGIS store is at schema ${user_version}; this release expects ${SCHEMA_VERSION}.`);
+  for (let v = user_version + 1; user_version !== 0 && v <= SCHEMA_VERSION; v++) {
+    if (!MIGRATIONS[v]) throw new Error(`AEGIS store is at schema ${user_version}; this release expects ${SCHEMA_VERSION}.`);
+  }
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.exec(SCHEMA);
+    if (user_version === 0) db.exec(SCHEMA);
+    else for (let v = user_version + 1; v <= SCHEMA_VERSION; v++) db.exec(MIGRATIONS[v]);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (error) {
