@@ -14,7 +14,6 @@ param(
   [string]$Target = 'a8b13d44-be3e-4b1d-bb21-95f11130f897@ssh.railway.com',
   [string]$Key = (Join-Path $HOME '.ssh\railway_phoenix_ed25519'),
   [string]$Folder = 'F:\AEGIS Backups',
-  [string]$Where = 'the System Administrator''s laptop (F:\AEGIS Backups) and its Google Drive',
   [string]$LocalApp = '',
   [string]$LocalData = '',
   [string[]]$SpreadTo = @()   # for a rehearsal: these folders instead of Google Drive and the external disks
@@ -87,8 +86,9 @@ function Test-Archive([string]$path) {
 function Get-Destinations {
   if ($SpreadTo.Count) { return $SpreadTo | ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null; [pscustomobject]@{ Name = $_; Path = $_ } } }
   $out = @()
-  $drive = Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.FileSystemLabel -eq 'Google Drive' -and $_.DriveLetter } |
-    ForEach-Object { "$($_.DriveLetter):\My Drive" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  # Google Drive for desktop's disk is missing from Get-Volume; the logical-disk list names it.
+  $drive = Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.VolumeName -eq 'Google Drive' } |
+    ForEach-Object { "$($_.DeviceID)\My Drive" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if ($drive) {
     $d = Join-Path $drive 'AEGIS Backups'
     New-Item -ItemType Directory -Force -Path $d | Out-Null
@@ -96,7 +96,7 @@ function Get-Destinations {
   }
   $usb = @()
   $usb += Get-Disk -ErrorAction SilentlyContinue | Where-Object { $_.BusType -eq 'USB' } | Get-Partition -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | ForEach-Object { [string]$_.DriveLetter }
-  $usb += Get-Volume -ErrorAction SilentlyContinue | Where-Object { $_.DriveType -eq 'Removable' -and $_.DriveLetter } | ForEach-Object { [string]$_.DriveLetter }
+  $usb += Get-CimInstance Win32_LogicalDisk -Filter 'DriveType = 2' -ErrorAction SilentlyContinue | ForEach-Object { $_.DeviceID.TrimEnd(':') }
   foreach ($letter in ($usb | Sort-Object -Unique)) {
     $d = "${letter}:\AEGIS Backups"
     if (Test-Path -LiteralPath $d) { $out += [pscustomobject]@{ Name = "external disk $letter"; Path = $d } }
@@ -106,6 +106,8 @@ function Get-Destinations {
 
 try {
   $done = @()
+  $fetched = $null
+  $reachedNames = @()
   $todayCairo = (Now-Cairo).ToString('yyyy-MM-dd')
   if (-not (Get-ChildItem -LiteralPath $Folder -Filter "AEGIS whole system $todayCairo *.zip" -ErrorAction SilentlyContinue)) {
     $b64 = (Invoke-Host 'node scripts/backup-out.ts | base64 -w0').Trim()
@@ -116,7 +118,7 @@ try {
     $sha = Get-Sha256 $bytes
     $name = "AEGIS whole system $todayCairo ($($manifest.name)).zip"
     Move-Item -LiteralPath $incoming -Destination (Join-Path $Folder $name) -Force
-    Invoke-Host ("node scripts/backup-out.ts --checked {0} {1} '{2}'" -f $manifest.name, $sha, ($Where -replace '[^A-Za-z0-9 ().,:\\-]', '')) | Out-Null
+    $fetched = [pscustomobject]@{ Backup = $manifest.name; Sha = $sha; Name = $name }
     $done += "fetched and checked $name ($([math]::Round($bytes.Length / 1MB, 1)) MB; $(@($manifest.files).Count) files)"
   }
   foreach ($dest in Get-Destinations) {
@@ -129,6 +131,12 @@ try {
       $copied += 1
     }
     if ($copied) { $done += "$copied copied to $($dest.Name)" }
+    if ($fetched -and (Test-Path -LiteralPath (Join-Path $dest.Path $fetched.Name))) { $reachedNames += $dest.Name }
+  }
+  if ($fetched) {
+    # Recorded in AEGIS only now, naming the places the copy really reached.
+    $reached = @($Folder) + @($reachedNames)
+    Invoke-Host ("node scripts/backup-out.ts --checked {0} {1} '{2}'" -f $fetched.Backup, $fetched.Sha, (("the laptop: " + ($reached -join ', ')) -replace '[^A-Za-z0-9 ().,:\\-]', '')) | Out-Null
   }
   Write-Log 'OK' ($(if ($done) { $done -join '; ' } else { 'nothing new' }))
 } catch {
