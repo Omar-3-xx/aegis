@@ -569,9 +569,11 @@
       "text": "Quality shall keep the Annual Training Plan (QAS002-F08) for each year, company-wide or for one department: each item's topic, target group, trainer, method and planned month. A Quality Approver who did not prepare the plan shall approve it with an electronic signature, after which each item is assigned to the people it covers. Quality shall record each session held and who attended; anyone absent stays open. A change after approval shall carry a reason and raise the plan's revision; a closed plan shall never change, and no plan or item shall be deleted.",
       "source": "QAS002 and form QAS002-F08 (Annual Training Plan); meeting with Quality, December 2026",
       "criticality": "Medium",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
-        "R-14"
+        "R-14",
+        "R-27",
+        "R-28"
       ]
     },
     {
@@ -582,7 +584,8 @@
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": [
-        "R-14"
+        "R-14",
+        "R-29"
       ]
     },
     {

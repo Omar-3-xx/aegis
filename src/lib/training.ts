@@ -15,7 +15,7 @@ export type TrainingRow = {
   user_id: number;
   document_id: number | null;
   issue_id: number | null;
-  kind: "issue" | "induction" | "joiner" | "mover" | "refresher" | "external" | "correction";
+  kind: "issue" | "induction" | "joiner" | "mover" | "refresher" | "external" | "correction" | "plan";
   title: string;
   assigned_at: string;
   due_on: string;
@@ -27,6 +27,8 @@ export type TrainingRow = {
   file_sha256: string | null;
   corrects_id: number | null;
   reason: string | null;
+  /** The Annual Training Plan item this assignment comes from (kind "plan" only; TR-12). */
+  plan_item_id: number | null;
 };
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
