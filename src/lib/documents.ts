@@ -246,6 +246,31 @@ export function attachWordSource(db: Db, actor: User, issueId: number, fileHash:
 }
 
 /**
+ * DC-19: the Effective copy of an uploaded paper. A paper made outside AEGIS is uploaded as the draft PDF and says
+ * Draft on it, as it was reviewed and signed; AEGIS cannot make it again (an SOP written in AEGIS gets its copy
+ * made by makeEffectiveCopy). Once the issue is approved, Document Control uploads the same paper printed with
+ * Effective on it, once. It becomes the copy people open; the approved draft and the signed scan stay as they are.
+ */
+export function attachEffectiveCopy(db: Db, actor: User, issueId: number, fileHash: string) {
+  const { issue, doc } = needIssue(db, issueId);
+  if (!can(actor, "manageDocuments")) throw new AegisError("Only Document Control adds the Effective copy.");
+  if (issue.status !== "approved" && issue.status !== "effective") throw new AegisError("The Effective copy is added only once the issue is approved.");
+  if (issue.effective_sha256) throw new AegisError("This issue already has its Effective copy, and it is fixed. Any change needs a new issue.");
+  if (fileHash === issue.file_sha256) throw new AegisError("That is the approved draft itself. Upload the paper printed with Effective on it.");
+  if (fileHash === issue.scan_sha256) throw new AegisError("That is the scan of the signed original. Upload the paper printed with Effective on it.");
+  const file = db.prepare("SELECT mime FROM files WHERE sha256 = ?").get(fileHash) as { mime: string } | undefined;
+  if (!file || file.mime !== "application/pdf") throw new AegisError("The Effective copy must be a PDF.");
+  tx(db, () => {
+    db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(fileHash, issueId);
+    audit(db, actorOf(actor), {
+      action: "Effective copy attached", entity: "document", ref: doc.code,
+      summary: `The Effective copy of ${label(doc, issue)} was attached; it is the copy people open. The approved draft and the signed original are unchanged.`,
+      after: { approvedFile: issue.file_sha256, file: fileHash },
+    });
+  });
+}
+
+/**
  * DC-20: the change summary is the issue's line in the change history ("First issue", "Adds the Warehouse codes").
  * While the issue is Draft or In Review, Document Control or the author may correct it, with a reason; the audit
  * trail keeps the old and the new wording. Once approved it is fixed with the rest of the issue (DC-07): the schema

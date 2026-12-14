@@ -12,7 +12,7 @@ export const RELEASES = [
     version: "1.5.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
-    notes: "The Effective copy of an SOP written in AEGIS (DC-19): once the issue is approved, AEGIS makes its paper again from the same approved text, so the copy people open says Effective on its cover and control page instead of Draft. The approved draft and the signed original stay exactly as signed, and the approved draft remains open to Quality and the inspector. An SOP approved before this release gets its copy from a button on its page.",
+    notes: "The Effective copy of an SOP written in AEGIS (DC-19): once the issue is approved, AEGIS makes its paper again from the same approved text, so the copy people open says Effective on its cover and control page instead of Draft. The approved draft and the signed original stay exactly as signed, and the approved draft remains open to Quality and the inspector. An SOP approved before this release gets its copy from a button on its page. A paper that was uploaded rather than written in AEGIS gets its Effective copy from Document Control, who uploads it once after approval.",
   },
   {
     version: "1.5.1",

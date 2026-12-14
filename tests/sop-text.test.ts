@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
-import { filesDir, readFile } from "../src/lib/files.ts";
+import { attachEffectiveCopy, createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
+import { filesDir, readFile, storeFile } from "../src/lib/files.ts";
 import {
   latestSopText, makeEffectiveCopy, makeSopPdf, missingParts, needsEffectiveCopy, normaliseSopText, saveSopText, sopFacts, sopTextHash, sopTextVersions, startingText,
   type SopFacts, type SopText,
@@ -239,6 +239,28 @@ describe("the Effective copy", () => {
     expect(needsEffectiveCopy(w.db, uploaded)).toBe(false);
     await expect(makeEffectiveCopy(w.db, w.controller, uploaded.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/was not made in AEGIS/);
     expect(getIssue(w.db, uploaded.id)!.effective_sha256).toBeNull();
+  });
+
+  it("DC-19 DC-07 an uploaded paper gets its Effective copy from Document Control, once: a PDF, after approval, never the draft or the scan", async () => {
+    const w = await makeWorld();
+    const { document, issue: inReview } = documentInReview(w, { title: "An SOP attached as a PDF" });
+    const early = storePdf(w, "printed Effective too early");
+    expect(() => attachEffectiveCopy(w.db, w.controller, inReview.id, early)).toThrow(/only once the issue is approved/);
+    const issue = approve(w, inReview.id);
+    const copy = storePdf(w, `${document.code} Effective copy`);
+    expect(() => attachEffectiveCopy(w.db, w.author, issue.id, copy)).toThrow(/Only Document Control/);
+    expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, issue.file_sha256!)).toThrow(/approved draft itself/);
+    expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, issue.scan_sha256!)).toThrow(/scan of the signed original/);
+    const picture = storeFile(w.db, filesDir(w.dataDir), "cover.png", "image/png", new Uint8Array([137, 80, 78, 71]));
+    expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, picture)).toThrow(/must be a PDF/);
+    expect(getIssue(w.db, issue.id)!.effective_sha256).toBeNull();
+
+    attachEffectiveCopy(w.db, w.controller, issue.id, copy);
+    expect(getIssue(w.db, issue.id)).toMatchObject({ file_sha256: issue.file_sha256, scan_sha256: issue.scan_sha256, effective_sha256: copy });
+    expect(lastAudit(w.db)).toMatchObject({ action: "Effective copy attached", entity_ref: document.code, actor_name: w.controller.name });
+    expect(JSON.parse(lastAudit(w.db).after_json as string)).toEqual({ approvedFile: issue.file_sha256, file: copy });
+    expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, storePdf(w, "a second copy"))).toThrow(/already has its Effective copy/);
+    expect(() => w.db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(early, issue.id)).toThrow(/approved issue is locked/);
   });
 
   it("DC-19 RT-02 a store made before the Effective copy is brought up to date with the column, the lock and the rule, and keeps its records", async () => {

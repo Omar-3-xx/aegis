@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import {
-  attachDraftFile, attachWordSource, cancelDocument, correctChangeSummary, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { approvedPaperText, makeEffectiveCopy } from "@/lib/sop-text";
@@ -103,6 +103,14 @@ export async function approvalAction(code: string, issueId: number, _: ActState,
 
 const effectiveCopy = (store: Parameters<typeof makeEffectiveCopy>[0], user: Parameters<typeof makeEffectiveCopy>[1], issueId: number) =>
   makeEffectiveCopy(store, user, issueId, dataDir(), (facts, t, savedAt) => sopPaperHtml(facts, t, showTime(savedAt)), printPdf);
+
+/** DC-19: adds the Effective copy of an approved paper that was uploaded, not written in AEGIS. */
+export async function attachEffectiveAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    attachEffectiveCopy(store, user, issueId, await keepUpload(store, upload(form, "file"), "pdf"));
+    return "The Effective copy is attached. It is the copy people open; the approved draft and the signed original are unchanged.";
+  });
+}
 
 /** DC-19: makes the Effective copy of an approved SOP written in AEGIS (for an issue approved before 1.5.2, or a retry). */
 export async function effectiveCopyAction(code: string, issueId: number, _: ActState, _form: FormData): Promise<ActState> {
