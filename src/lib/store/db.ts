@@ -34,15 +34,22 @@ function migrate(db: Db) {
   for (let v = user_version + 1; user_version !== 0 && v <= SCHEMA_VERSION; v++) {
     if (!MIGRATIONS[v]) throw new Error(`AEGIS store is at schema ${user_version}; this release expects ${SCHEMA_VERSION}.`);
   }
+  // Foreign keys are off while the steps run, because a step may rebuild a table (SQLite's 12-step procedure: a
+  // CHECK cannot be widened in place). Every reference is checked before the transaction commits.
+  db.exec("PRAGMA foreign_keys = OFF");
   db.exec("BEGIN IMMEDIATE");
   try {
     if (user_version === 0) db.exec(SCHEMA);
     else for (let v = user_version + 1; v <= SCHEMA_VERSION; v++) db.exec(MIGRATIONS[v]);
+    const broken = db.prepare("PRAGMA foreign_key_check").all();
+    if (broken.length) throw new Error(`The AEGIS store update would leave ${broken.length} broken reference(s). Nothing was changed.`);
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
   }
 }
 

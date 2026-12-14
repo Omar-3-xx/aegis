@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import {
-  canSeeIssue, codeWithVersion, distribution, effectiveIssue, formsOf, getDocument, getDocumentById, isReviewerOf, issuesOf, openIssue, pad, RETENTION_LABELS,
+  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, formsOf, getDocument, getDocumentById, isReviewerOf, issuesOf, openIssue, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
@@ -51,6 +51,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const deptName = departments(store).find((d) => d.code === doc.department)?.name ?? doc.department;
   const parent = doc.parent_id ? getDocumentById(store, doc.parent_id) : null;
   const forms = formsOf(store, doc.id);
+  const appendices = appendicesOf(store, doc.id);
   const issues = readAll ? issuesOf(store, doc.id) : [];
   const reviews = open && seeOpen ? reviewsOf(store, open.id) : [];
   const myOpenReview = reviews.find((r) => r.reviewer_id === user.id && !r.responded_at);
@@ -140,7 +141,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               ["Code", <span key="c" className="id">{doc.code}</span>],
               ["Kind", doc.type],
               ["Department", deptName],
-              ["Parent SOP", parent ? <Link key="p" className="id" href={`/documents/${parent.code}`}>{parent.code}</Link> : doc.type === "Form" ? "" : "Not a form"],
+              ["Belongs to", parent ? <Link key="p" className="id" href={`/documents/${parent.code}`}>{parent.code}</Link> : "Stands on its own"],
               ["Process owner", doc.process_owner],
               ["Retention", RETENTION_LABELS[doc.retention_class]],
             ]}
@@ -447,7 +448,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
       ) : null}
 
       {forms.length ? (
-        <Section title="Forms of this SOP" count={forms.length}>
+        <Section title={`Forms of this ${doc.type === "SOP" ? "SOP" : doc.type.toLowerCase()}`} count={forms.length}>
           <Table
             rows={forms}
             keyOf={(f) => f.id}
@@ -456,6 +457,21 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
             columns={[
               { label: "Code", width: "12rem", cell: (f) => <Link className="id" href={`/documents/${f.code}`}>{f.code}</Link> },
               { label: "Title", cell: (f) => f.title },
+            ]}
+          />
+        </Section>
+      ) : null}
+
+      {appendices.length ? (
+        <Section title="Appendices" count={appendices.length}>
+          <Table
+            rows={appendices}
+            keyOf={(a) => a.id}
+            empty=""
+            dim={(a) => !!a.cancelled}
+            columns={[
+              { label: "Code", width: "12rem", cell: (a) => <Link className="id" href={`/documents/${a.code}`}>{a.code}</Link> },
+              { label: "Title", cell: (a) => a.title },
             ]}
           />
         </Section>

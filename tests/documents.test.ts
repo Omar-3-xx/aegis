@@ -1,10 +1,15 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, createDocument, distribution, dueForReview, getDocument, getIssue,
-  issuesOf, myDocuments, openRevision, overdueReviews, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
+  appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, createDocument, distribution, dueForReview, getDocument, getIssue,
+  formsOf, issuesOf, myDocuments, openRevision, overdueReviews, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
   reviewsOf, runEffectiveSwitch, searchEffective, sendForReview,
 } from "../src/lib/documents.ts";
 import { addDepartment } from "../src/lib/settings.ts";
+import { openDb } from "../src/lib/store/db.ts";
+import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { approve, auditActions, documentInReview, effectiveDocument, makeWorld, storePdf, TODAY } from "./helpers.ts";
 
@@ -26,6 +31,67 @@ describe("document control", () => {
     expect(proposeCode(w.db, "Form", "QA", document.code).code).toBe("QAS001-F01");
     expect(codeWithVersion({ code: "QAS001-F01", type: "Form" }, 2)).toBe("QAS001-F01/V02");
     expect(() => proposeCode(w.db, "SOP", "ZZ")).toThrow(/department/);
+  });
+
+  it("DC-02 a report is coded R, and an appendix is numbered after the document it belongs to", async () => {
+    const w = await makeWorld();
+    const make = (type: "SOP" | "Manual" | "Report" | "Appendix" | "Form", title: string, department = "QA", parentCode?: string) =>
+      createDocument(w.db, w.controller, { type, department, parentCode, title, processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" }).document;
+    expect(proposeCode(w.db, "Report", "QA").code).toBe("QAR001");
+    expect(make("Report", "Gap Analysis Report").code).toBe("QAR001");
+    expect(make("Report", "QMS Implementation Plan").code).toBe("QAR002");
+    const manual = make("Manual", "Quality Manual");
+    expect(manual.code).toBe("QAM001");
+    const a1 = make("Appendix", "Organisation Structure", "HR", manual.code);
+    expect(a1).toMatchObject({ code: "QAM001-A1", department: "QA", parent_id: manual.id, seq: 1 });
+    // A form of the same parent is numbered apart from its appendices.
+    expect(make("Form", "Manual change request", "QA", manual.code).code).toBe("QAM001-F01");
+    expect(make("Appendix", "Roles and Responsibilities", "QA", manual.code).code).toBe("QAM001-A2");
+    expect(appendicesOf(w.db, manual.id).map((d) => d.code)).toEqual(["QAM001-A1", "QAM001-A2"]);
+    expect(formsOf(w.db, manual.id).map((d) => d.code)).toEqual(["QAM001-F01"]);
+    expect(codeWithVersion({ code: "QAM001-A1", type: "Appendix" }, 2)).toBe("QAM001-A1");
+    // An appendix needs a manual, SOP or policy; a report or another appendix cannot carry one, and neither can a form.
+    expect(() => proposeCode(w.db, "Appendix", "QA")).toThrow(/appendix needs its parent/);
+    expect(() => proposeCode(w.db, "Appendix", "QA", "QAR001")).toThrow(/appendix needs its parent/);
+    expect(() => proposeCode(w.db, "Appendix", "QA", "QAM001-A1")).toThrow(/appendix needs its parent/);
+    expect(() => proposeCode(w.db, "Form", "QA", "QAR001")).toThrow(/form needs its parent/);
+    expect(() => w.db.prepare("INSERT INTO documents (code, title, type, department, seq, process_owner, retention_class, created_at) VALUES ('QAX001', 't', 'Letter', 'QA', 1, 'x', 'standard', 'x')").run()).toThrow(/CHECK/);
+  });
+
+  it("DC-02 DC-03 RT-02 a store made before reports and appendices is rebuilt with every document, reference and lock kept", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aegis-v3-"));
+    try {
+      const path = join(dir, "aegis.db");
+      const v3 = SCHEMA.replace("'SOP', 'Form', 'Policy', 'Manual', 'Report', 'Appendix'", "'SOP', 'Form', 'Policy', 'Manual'");
+      expect(v3).not.toContain("'Report'");
+      const old = new (process.getBuiltinModule("node:sqlite").DatabaseSync)(path);
+      old.exec(v3);
+      old.exec("PRAGMA user_version = 3");
+      old.prepare("INSERT OR IGNORE INTO departments (code, name, created_at) VALUES ('QA', 'Quality Assurance', 'x')").run();
+      old.prepare("INSERT INTO users (id, hr_id, name, status, created_at) VALUES (7, 'Q-1', 'Author', 'active', 'x')").run();
+      old.prepare("INSERT INTO documents (id, code, title, type, department, seq, process_owner, retention_class, created_at) VALUES (4, 'QAS001', 'SOPs', 'SOP', 'QA', 1, 'QA', 'standard', 'a')").run();
+      old.prepare("INSERT INTO documents (id, code, title, type, department, parent_id, seq, process_owner, retention_class, created_at) VALUES (9, 'QAS001-F01', 'Request', 'Form', 'QA', 4, 1, 'QA', 'standard', 'b')").run();
+      old.prepare("INSERT INTO issues (id, document_id, issue_no, status, author_id, change_summary, created_at) VALUES (3, 9, 1, 'draft', 7, 'New.', 'c')").run();
+      expect(() => old.prepare("INSERT INTO documents (code, title, type, department, seq, process_owner, retention_class, created_at) VALUES ('QAR001', 't', 'Report', 'QA', 1, 'x', 'standard', 'x')").run()).toThrow(/CHECK/);
+      const before = old.prepare("SELECT * FROM documents ORDER BY id").all();
+      old.close();
+
+      const db = openDb(path);
+      expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
+      expect(db.prepare("SELECT * FROM documents ORDER BY id").all()).toEqual(before);
+      expect(db.prepare("SELECT document_id FROM issues WHERE id = 3").get()).toEqual({ document_id: 9 });
+      expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+      expect(() => db.prepare("DELETE FROM documents WHERE id = 9").run()).toThrow(/never deleted/);
+      expect(() => db.prepare("UPDATE documents SET code = 'QAS009' WHERE id = 4").run()).toThrow(/never changes/);
+      expect(() => db.prepare("INSERT INTO issues (document_id, issue_no, status, author_id, change_summary, created_at) VALUES (999, 1, 'draft', 7, 'x', 'x')").run()).toThrow(/FOREIGN KEY/);
+      db.prepare("INSERT INTO documents (code, title, type, department, seq, process_owner, retention_class, created_at) VALUES ('QAR001', 'Gap Analysis Report', 'Report', 'QA', 1, 'QA', 'standard', 'd')").run();
+      expect((db.prepare("SELECT id FROM documents WHERE code = 'QAR001'").get() as { id: number }).id).toBe(10);
+      db.close();
+    } finally {
+      // On Windows a store left open by a failed update cannot be removed; that must not hide the failure itself.
+      try { rmSync(dir, { recursive: true, force: true }); } catch { /* left in the temp folder */ }
+    }
   });
 
   it("DC-03 DC-14 a code is never given again, even after the document is cancelled", async () => {

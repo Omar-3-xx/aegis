@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.2.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Two more kinds of controlled document: a Report, coded with category R (QAR001), and an Appendix of a manual, SOP or policy, numbered after it (QAM001-A1). A document's page lists its appendices apart from its forms (DC-02).",
+  },
+  {
     version: "1.1.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

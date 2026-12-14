@@ -1,6 +1,7 @@
 import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
+import { DOC_TYPES } from "./store/schema.ts";
 import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showTime } from "./time.ts";
 import { assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
@@ -12,7 +13,7 @@ import { countOf } from "./words.ts";
  * AEGIS-URS-001, review rounds, the paper-period approval (the wet-ink original is scanned and fixed by its
  * fingerprint), the automatic effective-date switch, periodic review and cancellation.
  */
-export type DocType = "SOP" | "Form" | "Policy" | "Manual";
+export type DocType = (typeof DOC_TYPES)[number];
 export type IssueStatus = "draft" | "in_review" | "approved" | "effective" | "obsolete" | "cancelled";
 export type Retention = "pv_data" | "pv_document" | "patient" | "standard";
 
@@ -33,7 +34,14 @@ export const RETENTION_LABELS: Record<Retention, string> = {
   standard: "Other controlled document: the period set by the SOP of SOPs (P-04) after it becomes obsolete",
 };
 
-const CATEGORY: Record<Exclude<DocType, "Form">, string> = { SOP: "S", Policy: "P", Manual: "M" };
+const CATEGORY: Record<Exclude<DocType, "Form" | "Appendix">, string> = { SOP: "S", Policy: "P", Manual: "M", Report: "R" };
+
+/** A form belongs to an SOP; an appendix (annex) to a manual, an SOP or a policy. */
+export const PARENT_TYPES: Record<"Form" | "Appendix", DocType[]> = { Form: ["SOP", "Policy", "Manual"], Appendix: ["SOP", "Policy", "Manual"] };
+
+export function needsParent(type: DocType): type is "Form" | "Appendix" {
+  return type === "Form" || type === "Appendix";
+}
 
 export type DocumentRow = {
   id: number;
@@ -105,11 +113,16 @@ export function effectiveIssue(db: Db, documentId: number): IssueRow | null {
  * never given twice.
  */
 export function proposeCode(db: Db, type: DocType, department: string, parentCode?: string): { code: string; seq: number; parentId: number | null } {
-  if (type === "Form") {
+  if (needsParent(type)) {
     const parent = parentCode ? getDocument(db, parentCode) : null;
-    if (!parent || parent.type === "Form") throw new AegisError("A form needs its parent SOP.");
-    const { n } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM documents WHERE parent_id = ?").get(parent.id) as { n: number };
-    return { code: `${parent.code}-F${pad(n + 1, 2)}`, seq: n + 1, parentId: parent.id };
+    if (!parent || !PARENT_TYPES[type].includes(parent.type)) {
+      throw new AegisError(type === "Form" ? "A form needs its parent SOP." : "An appendix needs its parent manual, SOP or policy.");
+    }
+    // Forms and appendices are numbered apart: QAM001-F01 and QAM001-A1 can both exist.
+    const { n } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM documents WHERE parent_id = ? AND type = ?").get(parent.id, type) as { n: number };
+    // DC-02: a form is F + two digits (QAS001-F01); an appendix is A + its number, as the Quality Manual writes it (QAM001-A1).
+    const code = type === "Form" ? `${parent.code}-F${pad(n + 1, 2)}` : `${parent.code}-A${n + 1}`;
+    return { code, seq: n + 1, parentId: parent.id };
   }
   const dept = department.trim().toUpperCase();
   if (!db.prepare("SELECT 1 FROM departments WHERE code = ?").get(dept)) throw new AegisError("Unknown department code.");
@@ -141,7 +154,7 @@ export function createDocument(db: Db, controller: User, input: NewDocument): { 
   const author = getUser(db, input.authorId);
   if (!author || author.status !== "active") throw new AegisError("Please choose an active author.");
   return tx(db, () => {
-    const parent = input.type === "Form" && input.parentCode ? getDocument(db, input.parentCode) : null;
+    const parent = needsParent(input.type) && input.parentCode ? getDocument(db, input.parentCode) : null;
     const { code, seq, parentId } = proposeCode(db, input.type, parent?.department ?? input.department, input.parentCode);
     const at = nowIso();
     const dept = parent?.department ?? input.department.trim().toUpperCase();
@@ -501,7 +514,12 @@ export function openIssue(db: Db, documentId: number): IssueRow | null {
 }
 
 export function formsOf(db: Db, documentId: number): DocumentRow[] {
-  return db.prepare("SELECT * FROM documents WHERE parent_id = ? ORDER BY seq").all(documentId) as DocumentRow[];
+  return db.prepare("SELECT * FROM documents WHERE parent_id = ? AND type = 'Form' ORDER BY seq").all(documentId) as DocumentRow[];
+}
+
+/** DC-02: the appendices (annexes) of a manual, SOP or policy, in their order (QAM001-A1, -A2). */
+export function appendicesOf(db: Db, documentId: number): DocumentRow[] {
+  return db.prepare("SELECT * FROM documents WHERE parent_id = ? AND type = 'Appendix' ORDER BY seq").all(documentId) as DocumentRow[];
 }
 
 export function actorFor(user: User): Actor {
