@@ -49,6 +49,7 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 | `AEGIS_STAFF_FEED_TOKEN` | The same token set on Phoenix as `AEGIS_STAFF_FEED_TOKEN`. Never committed. |
 | `AEGIS_STAFF_FEED_FILE` | Instead of the two above: a file of the same shape (demonstration and tests). |
 | `AEGIS_BUILDER_HR_ID` | The builder's HR id: AEGIS refuses them any role but Inspector. **Unset since 14 December 2026, until validation** (see below). |
+| `AEGIS_CHROME` | The browser AEGIS prints SOP papers with. The image sets `/usr/bin/chromium`; on Windows AEGIS finds Chrome or Edge itself. |
 
 ## First start
 
@@ -104,3 +105,13 @@ only by Quality's decision.
 - Every other device, and every PDF AEGIS stamps on the server, uses the open pair shipped inside AEGIS under the SIL
   Open Font License: **Source Serif 4** for headlines and **Barlow Semi Condensed** for labels and numerals (the
   `@fontsource` packages; the stamp reads `src/fonts/*.woff`, which must ship with the service).
+
+## SOP papers (DC-19, release 1.1.0)
+
+- An SOP is written in AEGIS (**Write the SOP in AEGIS** on its document page): the author fills in the template's
+  sections, and AEGIS lays them out as the controlled paper in the AEGIS identity. Only the signatures are handwritten.
+- **Save and make the PDF** prints the paper with headless Chromium (installed in the image, with `fonts-dejavu-core`)
+  and attaches it as the issue's draft, so review, approval and the signed original follow the usual route.
+- If the browser is missing, the text still saves and the page says the browser that prints it is missing: install Chromium or
+  set `AEGIS_CHROME`.
+- Every saved text is kept (`sop_texts`, append-only); each paper's record names the exact text it was made from.

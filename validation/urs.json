@@ -429,6 +429,17 @@
       ]
     },
     {
+      "id": "DC-19",
+      "group": "Document control",
+      "text": "An SOP shall be written in AEGIS in the sections of the approved SOP template. AEGIS shall fill in the control details it holds (code, issue, department, the people who prepare, review and approve it, its forms and its change history), lay the text out as the controlled paper and make the PDF that is reviewed, signed and read. Every saved version of the text shall be kept and recorded in the audit trail with its fingerprint, the PDF shall record the fingerprint of the text it was made from, and no text shall be saved once the issue is approved.",
+      "source": "Human Resources request, 14/12/2026; QAS001, Appendix II (SOP template)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

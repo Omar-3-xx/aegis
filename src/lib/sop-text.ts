@@ -1,0 +1,289 @@
+import { AegisError, audit } from "./audit.ts";
+import {
+  attachDraftFile, codeWithVersion, formsOf, getDocumentById, getIssue, issuesOf, pad, reviewsOf, STATUS_LABELS,
+  type DocumentRow, type IssueRow, type IssueStatus,
+} from "./documents.ts";
+import { filesDir, sha256, storeFile } from "./files.ts";
+import { departments } from "./settings.ts";
+import { tx, type Db } from "./store/db.ts";
+import { cairoDay, nowIso, showDate } from "./time.ts";
+import { actorOf, can, getUser, listUsers, ROLE_LABELS, type User } from "./users.ts";
+
+/**
+ * DC-19: an SOP is written in AEGIS. The author fills in the sections of the approved SOP template (QAS001,
+ * Appendix II); AEGIS fills in everything it already knows (the code, the issue, the department, who prepares,
+ * reviews and approves it, the forms and the change history) and lays it out as the controlled paper. The paper is
+ * printed to the PDF that is reviewed, signed in wet ink and read. The only thing written by hand is the signature.
+ *
+ * Every save is kept (sop_texts is append-only) and recorded in the audit trail with the text's fingerprint; the
+ * PDF made from it records the same fingerprint, so a signed paper traces back to the exact text it came from.
+ */
+export type Pair = { term: string; meaning: string };
+export type Duty = { role: string; duties: string };
+export type Step = { heading: string; text: string };
+export type Appendix = { title: string; text: string };
+
+export type SopText = {
+  purpose: string;
+  scope: string;
+  definitions: Pair[];
+  abbreviations: Pair[];
+  responsibilities: Duty[];
+  procedure: Step[];
+  references: string[];
+  appendices: Appendix[];
+};
+
+export const EMPTY_SOP_TEXT: SopText = {
+  purpose: "",
+  scope: "",
+  definitions: [],
+  abbreviations: [],
+  responsibilities: [],
+  procedure: [],
+  references: [],
+  appendices: [],
+};
+
+/** The sections of the template, in the order the paper prints them (QAS001, Appendix II). */
+export const SOP_SECTIONS = [
+  "Purpose", "Scope", "Definitions", "Abbreviations", "Responsibilities", "Forms", "Procedure", "References", "Appendices",
+] as const;
+
+const MAX_FIELD = 20_000;
+const MAX_ROWS = 200;
+const MAX_TOTAL = 400_000;
+
+function clean(value: unknown, field: string): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value !== "string") throw new AegisError(`${field} must be text.`);
+  // Line ends become \n; control characters other than the line end and the tab are dropped.
+  const text = value.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/[ \t]+$/gm, "").trim();
+  if (text.length > MAX_FIELD) throw new AegisError(`${field} is longer than ${MAX_FIELD.toLocaleString("en")} characters.`);
+  return text;
+}
+
+function rows<T>(value: unknown, field: string, map: (row: Record<string, unknown>, i: number) => T, keep: (row: T) => boolean): T[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new AegisError(`${field} must be a list.`);
+  if (value.length > MAX_ROWS) throw new AegisError(`${field} has more than ${MAX_ROWS} rows.`);
+  return value.map((row, i) => map((row && typeof row === "object" ? row : {}) as Record<string, unknown>, i)).filter(keep);
+}
+
+/** Checks and tidies what the screen sends. Empty rows are dropped; nothing else is changed. */
+export function normaliseSopText(input: unknown): SopText {
+  const v = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const pair = (name: string) => (r: Record<string, unknown>, i: number): Pair => ({ term: clean(r.term, `${name}, row ${i + 1}`), meaning: clean(r.meaning, `${name}, row ${i + 1}`) });
+  const text: SopText = {
+    purpose: clean(v.purpose, "Purpose"),
+    scope: clean(v.scope, "Scope"),
+    definitions: rows(v.definitions, "Definitions", pair("Definitions"), (r) => !!(r.term || r.meaning)),
+    abbreviations: rows(v.abbreviations, "Abbreviations", pair("Abbreviations"), (r) => !!(r.term || r.meaning)),
+    responsibilities: rows(v.responsibilities, "Responsibilities", (r, i) => ({ role: clean(r.role, `Responsibilities, row ${i + 1}`), duties: clean(r.duties, `Responsibilities, row ${i + 1}`) }), (r) => !!(r.role || r.duties)),
+    procedure: rows(v.procedure, "Procedure", (r, i) => ({ heading: clean(r.heading, `Procedure, step ${i + 1}`), text: clean(r.text, `Procedure, step ${i + 1}`) }), (r) => !!(r.heading || r.text)),
+    references: [],
+    appendices: rows(v.appendices, "Appendices", (r, i) => ({ title: clean(r.title, `Appendices, row ${i + 1}`), text: clean(r.text, `Appendices, row ${i + 1}`) }), (r) => !!(r.title || r.text)),
+  };
+  // References arrive as plain strings (the stored text) or as { text } rows (the screen).
+  if (v.references !== undefined && v.references !== null) {
+    if (!Array.isArray(v.references)) throw new AegisError("References must be a list.");
+    if (v.references.length > MAX_ROWS) throw new AegisError(`References has more than ${MAX_ROWS} rows.`);
+    text.references = (v.references as unknown[])
+      .map((r, i) => clean(typeof r === "string" ? r : r && typeof r === "object" ? (r as { text?: unknown }).text : "", `References, row ${i + 1}`))
+      .filter(Boolean);
+  }
+  if (JSON.stringify(text).length > MAX_TOTAL) throw new AegisError("The SOP is too long to keep as one text. Move long material into an appendix form.");
+  return text;
+}
+
+/** What still has to be written before the paper can be printed for review. */
+export function missingParts(text: SopText): string[] {
+  const missing: string[] = [];
+  if (!text.purpose) missing.push("Purpose");
+  if (!text.scope) missing.push("Scope");
+  if (!text.responsibilities.length) missing.push("Responsibilities");
+  else if (text.responsibilities.some((r) => !r.role || !r.duties)) missing.push("a role or its duties in Responsibilities");
+  if (!text.procedure.length) missing.push("Procedure");
+  else if (text.procedure.some((s) => !s.heading || !s.text)) missing.push("a step heading or its text in Procedure");
+  if (text.definitions.some((d) => !d.term || !d.meaning)) missing.push("a term or its meaning in Definitions");
+  if (text.abbreviations.some((d) => !d.term || !d.meaning)) missing.push("an abbreviation or its meaning in Abbreviations");
+  if (text.appendices.some((a) => !a.title || !a.text)) missing.push("an appendix title or its text");
+  return missing;
+}
+
+/** The fingerprint of a text: the same text always gives the same fingerprint. */
+export function sopTextHash(text: SopText): string {
+  return sha256(new TextEncoder().encode(JSON.stringify(text)));
+}
+
+export type SavedSopText = { id: number; issue_id: number; text: SopText; sha256: string; saved_by: string; saved_at: string };
+
+export function latestSopText(db: Db, issueId: number): SavedSopText | null {
+  const row = db.prepare(
+    `SELECT s.id, s.issue_id, s.content, s.content_sha256, s.saved_at, u.name AS saved_by FROM sop_texts s JOIN users u ON u.id = s.saved_by
+     WHERE s.issue_id = ? ORDER BY s.id DESC LIMIT 1`,
+  ).get(issueId) as { id: number; issue_id: number; content: string; content_sha256: string; saved_at: string; saved_by: string } | undefined;
+  if (!row) return null;
+  return { id: row.id, issue_id: row.issue_id, text: normaliseSopText(JSON.parse(row.content)), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
+}
+
+export function sopTextVersions(db: Db, issueId: number): number {
+  return (db.prepare("SELECT COUNT(*) AS n FROM sop_texts WHERE issue_id = ?").get(issueId) as { n: number }).n;
+}
+
+/**
+ * The text an issue starts from: its own latest save, else the text of the issue before it (a revision starts from
+ * the current SOP), else the empty template.
+ */
+export function startingText(db: Db, issue: IssueRow): { text: SopText; from: "saved" | "previous" | "template" } {
+  const own = latestSopText(db, issue.id);
+  if (own) return { text: own.text, from: "saved" };
+  const before = issuesOf(db, issue.document_id).filter((i) => i.issue_no < issue.issue_no && i.status !== "cancelled");
+  for (const b of before) {
+    const prev = latestSopText(db, b.id);
+    if (prev) return { text: prev.text, from: "previous" };
+  }
+  return { text: structuredClone(EMPTY_SOP_TEXT), from: "template" };
+}
+
+function needWritable(db: Db, user: User, issueId: number): { issue: IssueRow; doc: DocumentRow } {
+  const issue = getIssue(db, issueId);
+  if (!issue) throw new AegisError("Unknown issue.");
+  const doc = getDocumentById(db, issue.document_id)!;
+  if (doc.type !== "SOP") throw new AegisError("Only an SOP is written in AEGIS. A form, policy or manual is attached as a PDF.");
+  if (!(can(user, "manageDocuments") || user.id === issue.author_id)) throw new AegisError("Only Document Control or the author can write this SOP.");
+  if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
+  return { issue, doc };
+}
+
+/** May this person write this issue's text? The same test the save runs, for the screens. */
+export function canWriteSop(db: Db, user: User, issueId: number): boolean {
+  try {
+    needWritable(db, user, issueId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Saves the SOP's text as a new version. Saving the same text again records nothing. */
+export function saveSopText(db: Db, user: User, issueId: number, input: unknown): { saved: boolean; sha256: string; missing: string[] } {
+  const { issue, doc } = needWritable(db, user, issueId);
+  const text = normaliseSopText(input);
+  const hash = sopTextHash(text);
+  const latest = latestSopText(db, issueId);
+  const missing = missingParts(text);
+  if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
+    audit(db, actorOf(user), {
+      action: "SOP text saved", entity: "document", ref: doc.code,
+      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]}).`,
+      before: latest ? { text: latest.sha256 } : null,
+      after: { text: hash, procedureSteps: text.procedure.length, stillToWrite: missing },
+    }, at);
+  });
+  return { saved: true, sha256: hash, missing };
+}
+
+export type Signatory = { step: "Prepared by" | "Reviewed by" | "Approved by"; name: string; title: string };
+
+/** Everything the paper prints that AEGIS already knows. Names are read from the accounts, never typed. */
+export type SopFacts = {
+  code: string;
+  title: string;
+  issueNo: string;
+  status: IssueStatus;
+  statusLabel: string;
+  department: string;
+  processOwner: string;
+  author: { name: string; title: string };
+  signatories: Signatory[];
+  approverShort: string;
+  forms: { code: string; title: string }[];
+  history: { issue: string; date: string; change: string }[];
+  issueDate: string;
+  effective: string;
+  nextReview: string;
+  printedOn: string;
+};
+
+export function sopFacts(db: Db, issueId: number, today = cairoDay()): SopFacts {
+  const issue = getIssue(db, issueId);
+  if (!issue) throw new AegisError("Unknown issue.");
+  const doc = getDocumentById(db, issue.document_id)!;
+  const author = getUser(db, issue.author_id)!;
+  const department = departments(db).find((d) => d.code === doc.department)?.name ?? doc.department;
+  const reviews = reviewsOf(db, issueId);
+  const round = reviews.length ? Math.max(...reviews.map((r) => r.round)) : 0;
+  const people = listUsers(db);
+  const reviewers = reviews.filter((r) => r.round === round).map((r) => people.find((p) => p.id === r.reviewer_id)!).filter(Boolean);
+  // The approver: the one who signed, once recorded; before that, the Quality Approver who can sign it, if there is
+  // exactly one (never the author, never a System Administrator). With more than one, the line names the role.
+  const signer = issue.approver_id ? people.find((p) => p.id === issue.approver_id) : null;
+  const candidates = people.filter((p) => p.status === "active" && p.roles.includes("quality_approver") && !p.roles.includes("system_admin") && p.id !== issue.author_id);
+  const approver = signer ?? (candidates.length === 1 ? candidates[0] : null);
+  const signatories: Signatory[] = [
+    { step: "Prepared by", name: author.name, title: author.job_title },
+    ...(reviewers.length
+      ? reviewers.map((r) => ({ step: "Reviewed by" as const, name: r.name, title: r.job_title }))
+      : [{ step: "Reviewed by" as const, name: "", title: "Named by Document Control when sent for review" }]),
+    approver ? { step: "Approved by", name: approver.name, title: approver.job_title || ROLE_LABELS.quality_approver } : { step: "Approved by", name: "", title: ROLE_LABELS.quality_approver },
+  ];
+  const forms = formsOf(db, doc.id).filter((f) => !f.cancelled).map((f) => {
+    const working = issuesOf(db, f.id).find((i) => i.status === "effective") ?? issuesOf(db, f.id).find((i) => i.status !== "cancelled" && i.status !== "obsolete");
+    return { code: working ? codeWithVersion(f, working.issue_no) : f.code, title: f.title };
+  });
+  const history = issuesOf(db, doc.id)
+    .filter((i) => i.status !== "cancelled" && i.issue_no <= issue.issue_no)
+    .sort((a, b) => a.issue_no - b.issue_no)
+    .map((i) => ({
+      issue: pad(i.issue_no, 2),
+      date: i.issue_date ? showDate(i.issue_date) : `${STATUS_LABELS[i.status]}, ${showDate(cairoDay(i.created_at))}`,
+      change: i.change_summary,
+    }));
+  return {
+    code: codeWithVersion(doc, issue.issue_no),
+    title: doc.title,
+    issueNo: pad(issue.issue_no, 2),
+    status: issue.status,
+    statusLabel: issue.status === "draft" ? "Draft" : issue.status === "in_review" ? "Draft for review" : STATUS_LABELS[issue.status],
+    department,
+    processOwner: doc.process_owner,
+    author: { name: author.name, title: author.job_title },
+    signatories,
+    approverShort: approver?.name ?? ROLE_LABELS.quality_approver,
+    forms,
+    history,
+    issueDate: issue.issue_date ? showDate(issue.issue_date) : "On approval",
+    effective: issue.effective_date ? showDate(issue.effective_date) : "Set at approval",
+    nextReview: issue.next_review_date ? showDate(issue.next_review_date) : "Set at approval",
+    printedOn: showDate(today),
+  };
+}
+
+/**
+ * Makes the paper's PDF from the latest saved text and attaches it as the issue's draft file, the file that is
+ * reviewed, signed and read. `print` turns the paper's HTML into PDF bytes (Chrome on the server; a stand-in in tests).
+ */
+export async function makeSopPdf(
+  db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+): Promise<{ sha256: string; text: string }> {
+  const { issue, doc } = needWritable(db, user, issueId);
+  const saved = latestSopText(db, issueId);
+  if (!saved) throw new AegisError("Save the SOP's text first.");
+  const missing = missingParts(saved.text);
+  if (missing.length) throw new AegisError(`Before the paper is made, please write: ${missing.join("; ")}.`);
+  const bytes = await print(paper(sopFacts(db, issueId), saved.text, saved.saved_at));
+  const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
+  tx(db, () => {
+    attachDraftFile(db, user, issueId, hash);
+    audit(db, actorOf(user), {
+      action: "SOP paper made", entity: "document", ref: doc.code,
+      summary: `The paper of ${doc.code} issue ${pad(issue.issue_no, 2)} was made from its saved text and attached as the draft PDF.`,
+      after: { text: saved.sha256, file: hash },
+    });
+  });
+  return { sha256: hash, text: saved.sha256 };
+}

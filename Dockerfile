@@ -4,6 +4,11 @@ FROM node:24-slim
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
+# DC-19: Chromium prints an SOP written in AEGIS to its PDF; DejaVu covers any character the shipped fonts do not.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+ENV AEGIS_CHROME=/usr/bin/chromium
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
