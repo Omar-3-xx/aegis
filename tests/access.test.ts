@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AegisError, SYSTEM } from "../src/lib/audit.ts";
-import { codeAt } from "../src/lib/auth/totp.ts";
+import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
 import { createDocument, recordApproval } from "../src/lib/documents.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
-  accessReport, actorOf, bootstrapAdmin, checkSecondFactor, createSession, createUser, finishEnrolment, getUser, grantRole, issueSetupCode,
+  accessReport, actorOf, bootstrapAdmin, checkSetupCode, createSession, createUser, getUser, grantRole, issueSetupCode,
   revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
 } from "../src/lib/users.ts";
 import { openDb } from "../src/lib/store/db.ts";
@@ -15,6 +15,14 @@ import { auditActions, documentInReview, givePassword, makeWorld, PASSWORD, stor
 afterEach(() => {
   delete process.env.AEGIS_BUILDER_HR_ID;
 });
+
+/** A six-digit code the authenticator does not show at that moment, nor in the step either side. */
+function wrongCode(secret: string, now: number): string {
+  for (let n = 0; ; n += 1) {
+    const candidate = String(n).padStart(6, "0");
+    if (matchStep(secret, candidate, now) === null) return candidate;
+  }
+}
 
 describe("accounts and access", () => {
   it("AC-01 one personal account per person: an HR id or e-mail is never used twice", async () => {
@@ -44,23 +52,56 @@ describe("accounts and access", () => {
     expect(JSON.stringify(stored)).not.toContain(code.replace(/-/g, ""));
   });
 
-  it("AC-04 privileged roles sign in with an authenticator code, and a code cannot be used twice", async () => {
+  it("AC-04 privileged roles give an authenticator code when they set a new password, never at sign-in, and a code cannot be used twice", async () => {
     const w = await makeWorld();
-    await givePassword(w, w.controller);
-    await givePassword(w, w.rep);
-    expect(await signIn(w.db, "T-08", PASSWORD)).toMatchObject({ ok: true, secondFactor: "none" });
-    expect(await signIn(w.db, "T-03", PASSWORD)).toMatchObject({ ok: true, secondFactor: "enrol" });
-    const now = Date.parse("2026-12-14T08:00:00Z");
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const hashOf = () => (w.db.prepare("SELECT password_hash FROM users WHERE id = ?").get(w.controller.id) as { password_hash: string | null }).password_hash;
+
+    // A role without the second factor sets its password with the set-up code alone.
+    expect(checkSetupCode(w.db, "T-08", issueSetupCode(w.db, w.admin, w.rep.id, t0), t0).secondFactor).toBe("none");
+
+    // First password of a privileged role: the authenticator is set up with it, and nothing is kept without a right code.
+    const first = issueSetupCode(w.db, w.admin, w.controller.id, t0);
+    expect(checkSetupCode(w.db, "T-03", first, t0).secondFactor).toBe("enrol");
     const secret = startEnrolment();
-    expect(finishEnrolment(w.db, w.controller, secret, "000000", now)).toBe(false);
-    expect(finishEnrolment(w.db, w.controller, secret, codeAt(secret, now / 1000), now)).toBe(true);
-    expect(await signIn(w.db, "T-03", PASSWORD)).toMatchObject({ ok: true, secondFactor: "enter" });
-    const later = now + 60_000;
+    await expect(setPasswordWithCode(w.db, "T-03", first, PASSWORD, t0)).rejects.toThrow(/authenticator code is not right/);
+    await expect(setPasswordWithCode(w.db, "T-03", first, PASSWORD, t0, { code: wrongCode(secret, t0), secret })).rejects.toThrow(/authenticator code is not right/);
+    expect(hashOf()).toBeNull();
+    await setPasswordWithCode(w.db, "T-03", first, PASSWORD, t0, { code: codeAt(secret, t0 / 1000), secret });
+    expect(w.fresh(w.controller).has_second_factor).toBe(1);
+
+    // Signing in asks for the password only, the privileged role included: a full session at once.
+    const signedIn = await signIn(w.db, "T-03", PASSWORD, t0 + 60_000);
+    expect(signedIn).toEqual({ ok: true, user: expect.objectContaining({ hr_id: "T-03" }) });
+
+    // A forgotten password: a new set-up code, and the authenticator already set up gives its code.
+    const later = t0 + 10 * 60_000;
+    const forgot = issueSetupCode(w.db, w.admin, w.controller.id, later);
+    expect(checkSetupCode(w.db, "T-03", forgot, later).secondFactor).toBe("enter");
+    const before = hashOf();
+    await expect(setPasswordWithCode(w.db, "T-03", forgot, "another passphrase 2026", later)).rejects.toThrow(/authenticator code is not right/);
+    expect(hashOf()).toBe(before);
     const code = codeAt(secret, later / 1000);
-    expect(checkSecondFactor(w.db, w.controller, code, later)).toBe(true);
-    expect(checkSecondFactor(w.db, w.controller, code, later)).toBe(false); // replayed
-    expect(checkSecondFactor(w.db, w.controller, "123456", later + 30_000)).toBe(false);
-    expect(auditActions(w.db)).toContain("Failed second factor");
+    await setPasswordWithCode(w.db, "T-03", forgot, "another passphrase 2026", later, { code });
+    expect(hashOf()).not.toBe(before);
+    const again = issueSetupCode(w.db, w.admin, w.controller.id, later);
+    await expect(setPasswordWithCode(w.db, "T-03", again, "a third passphrase 2026", later, { code })).rejects.toThrow(/already used/); // replayed
+    expect(auditActions(w.db)).toEqual(expect.arrayContaining(["Second factor set up", "Failed second factor", "Password set"]));
+  });
+
+  it("AC-04 AC-05 five wrong authenticator codes while setting a password lock the account and withdraw the set-up code", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const { authenticatorKey } = await givePassword(w, w.controller, PASSWORD, t0);
+    const later = t0 + 10 * 60_000;
+    const code = issueSetupCode(w.db, w.admin, w.controller.id, later);
+    for (let i = 0; i < 4; i += 1) {
+      await expect(setPasswordWithCode(w.db, "T-03", code, "another passphrase 2026", later, { code: wrongCode(authenticatorKey!, later) })).rejects.toThrow(/not right/);
+    }
+    await expect(setPasswordWithCode(w.db, "T-03", code, "another passphrase 2026", later, { code: wrongCode(authenticatorKey!, later) })).rejects.toThrow(/locked/);
+    await expect(setPasswordWithCode(w.db, "T-03", code, "another passphrase 2026", later, { code: codeAt(authenticatorKey!, later / 1000) })).rejects.toThrow(/do not match/);
+    expect(await signIn(w.db, "T-03", PASSWORD, later)).toMatchObject({ ok: false, message: expect.stringMatching(/locked/) });
+    expect(auditActions(w.db)).toContain("Account locked");
   });
 
   it("AC-05 five wrong passwords lock the account until an administrator unlocks it, and both are recorded", async () => {

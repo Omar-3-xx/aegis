@@ -24,7 +24,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         <button className="btn" type="submit">Sign in</button>
       </ActionForm>
       <p className="note small">
-        First time, or a new password? Use the one-time set-up code a System Administrator gave you: <Link href="/set-up">set your password</Link>.
+        First time, or forgot your password? Ask a System Administrator for a one-time set-up code, then <Link href="/set-up">set your password</Link>.
       </p>
     </Gate>
   );

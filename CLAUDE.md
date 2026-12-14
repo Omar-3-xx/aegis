@@ -8,7 +8,7 @@ record rules (§3).
 | Tests | `npm test` |
 | Tests as validation evidence | `npm run test:evidence` |
 | Dev server (port 3200) | `npm run dev` |
-| Demonstration (fictional people, port 3200) | `npm run demo`, or double-click `Start AEGIS.cmd`; codes: `node scripts/demo-code.ts DEMO-004` |
+| Demonstration (fictional people, port 3200) | `npm run demo`, or double-click `Start AEGIS.cmd`; authenticator codes (asked only when a new password is set): `node scripts/demo-code.ts DEMO-004` |
 | Demonstration store | `$env:AEGIS_DATA_DIR = ".demo-data"; node scripts/seed-demo.ts` |
 | First administrator on a new store | `node scripts/bootstrap-admin.ts <HR id> "<name>" "<job title>"` |
 | Nightly run | `node scripts/daily.ts` |

@@ -12,6 +12,6 @@ The Sato Pharma Quality Management System, release 1. Everything AEGIS lives in 
 
 1. Double-click **Start AEGIS.cmd**. The browser opens at http://localhost:3200 when AEGIS is ready (about a minute the first time). Close the window to stop it.
 2. Sign in with a demonstration account from `.demo-data\demo-accounts.txt`.
-3. A privileged role asks for an authenticator code: double-click **Demo code.cmd** and type the account's HR id, for example `DEMO-004`.
+3. Signing in asks for the password only. Setting a new password with a set-up code asks a privileged role for an authenticator code too: double-click **Demo code.cmd** and type the account's HR id, for example `DEMO-004`.
 
 Rules for anyone changing the code: [AGENTS.md](AGENTS.md). Running it for real: [docs/operations.md](docs/operations.md).
