@@ -54,15 +54,20 @@ export default async function People({ searchParams }: { searchParams: Promise<{
           empty="No one matches."
           dim={(u) => u.status !== "active"}
           columns={[
-            { label: "Name", width: "22%", cell: (u) => (admin ? <Link href={`/people/${u.id}`}>{u.name}</Link> : u.name) },
+            { label: "Name", width: "20%", cell: (u) => (admin ? <Link href={`/people/${u.id}`}>{u.name}</Link> : u.name) },
             { label: "Job title", cell: (u) => (<>{u.job_title}{u.department ? <div className="small muted">{u.department}</div> : null}</>) },
             { label: "Roles", width: "24%", cell: (u) => u.roles.map((r) => ROLE_LABELS[r]).join(", ") },
             {
-              label: "Status",
-              width: "8rem",
-              cell: (u) => (u.locked ? <Tag kind="locked">Locked</Tag> : <Tag kind={u.status}>{u.status === "active" ? "Active" : "Disabled"}</Tag>),
+              // Status and last sign-in share one column, so the job title keeps room for whole words.
+              label: "Status · last sign-in",
+              width: "12rem",
+              cell: (u) => (
+                <>
+                  {u.locked ? <Tag kind="locked">Locked</Tag> : <Tag kind={u.status}>{u.status === "active" ? "Active" : "Disabled"}</Tag>}
+                  <div className="small muted">{u.last_sign_in_at ? `Signed in ${showTime(u.last_sign_in_at)}` : "Never signed in"}</div>
+                </>
+              ),
             },
-            { label: "Last sign-in", width: "12rem", cell: (u) => <span className="small">{u.last_sign_in_at ? showTime(u.last_sign_in_at) : "Never"}</span> },
           ]}
         />
       </Section>
