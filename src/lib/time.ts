@@ -34,6 +34,11 @@ export function showDate(day: string | null | undefined): string {
   return `${String(d).padStart(2, "0")} ${month} ${y}`;
 }
 
+/** Shows every calendar date written inside a stored sentence (2026-12-17) as 17 Dec 2026. The record itself is unchanged. */
+export function datesIn(text: string): string {
+  return text.replace(/\b(\d{4}-\d{2}-\d{2})\b(?!T)/g, (day) => showDate(day));
+}
+
 export function isDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);

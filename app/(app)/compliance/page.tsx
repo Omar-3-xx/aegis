@@ -25,7 +25,7 @@ export default async function Compliance() {
             Each requirement, <em>and its proof.</em>
           </>
         }
-        lead={`Every requirement of the user requirements specification, the function that meets it, its tests and their latest result. The trace was last reviewed on ${showDate(m.reviewedOn)} by ${m.reviewedBy}.`}
+        lead={`Every requirement of the user requirements specification, the function that meets it, its tests and their latest result. ${m.reviewedBy ? `The trace was last reviewed on ${showDate(m.reviewedOn)} by ${m.reviewedBy}.` : `The trace was drafted on ${showDate(m.reviewedOn)} and waits for the Quality Approver review in validation.`}`}
       >
         <p className="acts noprint" style={{ marginTop: 14 }}>
           <PrintButton record={print} label="Print the matrix" />

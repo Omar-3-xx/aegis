@@ -8,7 +8,7 @@ import {
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
 import { departments, num } from "@/lib/settings";
-import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
+import { addDays, cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { can, has, listUsers, ROLE_LABELS } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
@@ -435,7 +435,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
             columns={[
               { label: "When", width: "12rem", cell: (a) => <span className="small">{showTime(a.at)}</span> },
               { label: "Who", width: "11rem", cell: (a) => a.actor_name },
-              { label: "What", cell: (a) => (<><b>{a.action}</b><div className="small">{a.summary}</div>{a.reason ? <div className="small muted">Reason: {a.reason}</div> : null}</>) },
+              { label: "What", cell: (a) => (<><b>{a.action}</b><div className="small">{datesIn(a.summary)}</div>{a.reason ? <div className="small muted">Reason: {a.reason}</div> : null}</>) },
             ]}
           />
           <p className="small">

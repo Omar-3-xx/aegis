@@ -202,7 +202,7 @@ export async function confirmRead(db: Db, user: User, trainingId: number, passwo
   if (!row.issue_id) throw new AegisError("This item is completed by Quality, not by a read confirmation.");
   if (row.passed === 0) throw new AegisError("The assessment was not passed. Please speak to Quality.");
   if (!(await confirmIdentity(db, user, password))) {
-    audit(db, SYSTEM, { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when confirming a read.` }, nowIso(now));
+    audit(db, { id: user.id, name: user.name }, { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when confirming a read.` }, nowIso(now));
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   const issue = db.prepare("SELECT i.issue_no, i.status, d.code, d.type FROM issues i JOIN documents d ON d.id = i.document_id WHERE i.id = ?").get(row.issue_id) as { issue_no: number; status: string; code: string; type: string };

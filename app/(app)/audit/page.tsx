@@ -1,5 +1,5 @@
 import { searchAudit, type AuditQuery } from "@/lib/audit";
-import { isDay, showDate, showTime } from "@/lib/time";
+import { isDay, showDate, showTime, datesIn } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm, PrintButton } from "@/ui/client";
@@ -14,7 +14,11 @@ function pretty(json: string | null): string {
   if (!json) return "";
   try {
     const v = JSON.parse(json) as Record<string, unknown>;
-    return Object.entries(v).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.join(", ") : typeof x === "object" && x !== null ? JSON.stringify(x) : String(x)}`).join(" · ");
+    const plain = (x: unknown) => {
+      const s = String(x);
+      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) ? showTime(s) : datesIn(s);
+    };
+    return Object.entries(v).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.map(plain).join(", ") : typeof x === "object" && x !== null ? JSON.stringify(x) : plain(x)}`).join(" · ");
   } catch {
     return json;
   }
@@ -108,8 +112,8 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
               label: "What happened",
               cell: (a) => (
                 <>
-                  <b>{a.action}</b> <span className="muted small">· {a.entity_ref}</span>
-                  <div className="small">{a.summary}</div>
+                  <b>{a.action}</b> <span className="muted small">· {datesIn(a.entity_ref)}</span>
+                  <div className="small">{datesIn(a.summary)}</div>
                   {a.reason ? <div className="small">Reason: {a.reason}</div> : null}
                   {a.before_json ? <div className="small muted">Before: {pretty(a.before_json)}</div> : null}
                   {a.after_json ? <div className="small muted">After: {pretty(a.after_json)}</div> : null}

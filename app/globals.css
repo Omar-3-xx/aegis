@@ -668,6 +668,7 @@ details.panel > :not(summary) {
 }
 .gate .lead {
   color: var(--ground-soft);
+  margin-bottom: 22px;
 }
 .gate .fld > span {
   color: var(--ground-soft);

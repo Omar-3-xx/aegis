@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { ROLES } from "@/lib/store/schema";
-import { showDate, showTime } from "@/lib/time";
+import { showDate, showTime, datesIn } from "@/lib/time";
 import { getUser, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
@@ -126,7 +126,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
           columns={[
             { label: "When", width: "12rem", cell: (a) => <span className="small">{showTime(a.at)}</span> },
             { label: "Who", width: "12rem", cell: (a) => a.actor_name },
-            { label: "What", cell: (a) => (<><b>{a.action}</b><div className="small">{a.summary}</div>{a.reason ? <div className="small muted">Reason: {a.reason}</div> : null}</>) },
+            { label: "What", cell: (a) => (<><b>{a.action}</b><div className="small">{datesIn(a.summary)}</div>{a.reason ? <div className="small muted">Reason: {a.reason}</div> : null}</>) },
           ]}
         />
       </Section>

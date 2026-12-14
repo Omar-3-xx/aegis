@@ -44,3 +44,13 @@ their audit trail. A careless change here is a data-integrity finding at an insp
 - Plain English for people. Names, never internal ids, wherever a name exists. Times stored in UTC and shown in Cairo
   time, with the zone named. Square edges and the AEGIS identity on every screen and paper.
 - No secret, password or real person's data in the repository. The demonstration store uses fictional people only.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
