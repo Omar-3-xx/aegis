@@ -196,6 +196,8 @@ export type SopFacts = {
   issueNo: string;
   status: IssueStatus;
   statusLabel: string;
+  /** Which paper this is: the draft that is reviewed and signed, or the Effective copy made from the approved text. */
+  copy: "draft" | "effective";
   department: string;
   processOwner: string;
   author: { name: string; title: string };
@@ -249,6 +251,7 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay()): SopFacts 
     issueNo: pad(issue.issue_no, 2),
     status: issue.status,
     statusLabel: issue.status === "draft" ? "Draft" : issue.status === "in_review" ? "Draft for review" : STATUS_LABELS[issue.status],
+    copy: "draft",
     department,
     processOwner: doc.process_owner,
     author: { name: author.name, title: author.job_title },
@@ -286,4 +289,62 @@ export async function makeSopPdf(
     });
   });
   return { sha256: hash, text: saved.sha256 };
+}
+
+/**
+ * The saved text an approved issue's file was made from, when AEGIS made that file (the "SOP paper made" record
+ * whose file is the issue's file). An uploaded draft has none: AEGIS cannot make a paper again from it.
+ */
+export function approvedPaperText(db: Db, issue: IssueRow): SavedSopText | null {
+  if (!issue.file_sha256) return null;
+  const doc = getDocumentById(db, issue.document_id);
+  if (!doc || doc.type !== "SOP") return null;
+  const made = db.prepare(
+    "SELECT after_json FROM audit_events WHERE action = 'SOP paper made' AND entity_ref = ? AND after_json IS NOT NULL ORDER BY seq DESC",
+  ).all(doc.code) as { after_json: string }[];
+  const record = made.map((r) => JSON.parse(r.after_json) as { text?: string; file?: string }).find((a) => a.file === issue.file_sha256);
+  if (!record?.text) return null;
+  const row = db.prepare(
+    `SELECT s.id, s.issue_id, s.content, s.content_sha256, s.saved_at, u.name AS saved_by FROM sop_texts s JOIN users u ON u.id = s.saved_by
+     WHERE s.issue_id = ? AND s.content_sha256 = ? ORDER BY s.id DESC LIMIT 1`,
+  ).get(issue.id, record.text) as { id: number; issue_id: number; content: string; content_sha256: string; saved_at: string; saved_by: string } | undefined;
+  if (!row) return null;
+  return { id: row.id, issue_id: row.issue_id, text: normaliseSopText(JSON.parse(row.content)), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
+}
+
+/** Can Document Control make this issue's Effective copy now? Approved or Effective, made in AEGIS, no copy yet. */
+export function needsEffectiveCopy(db: Db, issue: IssueRow): boolean {
+  return (issue.status === "approved" || issue.status === "effective") && !issue.effective_sha256 && !!approvedPaperText(db, issue);
+}
+
+/**
+ * DC-19: the Effective copy. The paper that was reviewed and signed in ink is the draft, and it says so; once the
+ * issue is approved it stays locked as it was signed. AEGIS then makes the paper again from the SAME approved text,
+ * with the approval filled in (status Effective, issue and effective dates, next review, the approver's name), and
+ * keeps it beside the draft as the copy people open. The draft, the signed scan and the text are never changed.
+ */
+export async function makeEffectiveCopy(
+  db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+): Promise<{ sha256: string }> {
+  if (!can(user, "manageDocuments")) throw new AegisError("Only Document Control makes the Effective copy.");
+  const issue = getIssue(db, issueId);
+  if (!issue) throw new AegisError("Unknown issue.");
+  const doc = getDocumentById(db, issue.document_id)!;
+  if (issue.status !== "approved" && issue.status !== "effective") throw new AegisError("The Effective copy is made only once the issue is approved.");
+  if (issue.effective_sha256) throw new AegisError("This issue already has its Effective copy.");
+  const source = approvedPaperText(db, issue);
+  if (!source) throw new AegisError("This issue's approved file was not made in AEGIS from its text, so AEGIS cannot make it again. The approved file stays the copy people open.");
+  const facts: SopFacts = { ...sopFacts(db, issueId), status: "effective", statusLabel: "Effective", copy: "effective" };
+  const bytes = await print(paper(facts, source.text, source.saved_at));
+  const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)} Effective copy.pdf`, "application/pdf", bytes);
+  tx(db, () => {
+    if (getIssue(db, issueId)!.effective_sha256) throw new AegisError("This issue already has its Effective copy.");
+    db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(hash, issueId);
+    audit(db, actorOf(user), {
+      action: "Effective copy made", entity: "document", ref: doc.code,
+      summary: `The Effective copy of ${doc.code} issue ${pad(issue.issue_no, 2)} was made from its approved text; it is the copy people open. The approved draft and the signed original are unchanged.`,
+      after: { text: source.sha256, approvedFile: issue.file_sha256, file: hash },
+    });
+  });
+  return { sha256: hash };
 }

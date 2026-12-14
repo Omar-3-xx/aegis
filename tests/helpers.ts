@@ -11,8 +11,19 @@ import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
 /** An older store's schema: today's schema without what schema 5 added (the Annual Training Plan, TR-12). */
-export function beforeSchema5(sql: string): string {
+/** The schema as it was before 6 (DC-19, the Effective copy): no column, no copy rule, the lock without it. */
+export function beforeSchema6(sql: string): string {
   const out = sql
+    .replace(/\n  effective_sha256 TEXT REFERENCES files\(sha256\),/, "")
+    .replace(/\n-- DC-19: its Effective copy[^\n]*/, "")
+    .replace(/\n  OR \(OLD\.effective_sha256 IS NOT NULL AND NEW\.effective_sha256 IS NOT OLD\.effective_sha256\)/, "")
+    .replace(/CREATE TRIGGER issues_effective_copy_after_approval[\s\S]*?END;/, "");
+  if (out.includes("effective_sha256")) throw new Error("beforeSchema6 left part of schema 6 behind.");
+  return out;
+}
+
+export function beforeSchema5(sql: string): string {
+  const out = beforeSchema6(sql)
     .replace(TRAINING_PLANS, "")
     .replace(TRAINING_PLAN_RULES, "")
     .replace(", 'correction', 'plan')", ", 'correction')")

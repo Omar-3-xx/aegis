@@ -3,10 +3,15 @@
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
 import {
-  attachDraftFile, attachWordSource, cancelDocument, correctChangeSummary, createDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
   type DocType, type Retention,
 } from "@/lib/documents";
+import { approvedPaperText, makeEffectiveCopy } from "@/lib/sop-text";
+import { dataDir } from "@/lib/store/db";
+import { showTime } from "@/lib/time";
 import { actorOf } from "@/lib/users";
+import { sopPaperHtml } from "@/paper/paper";
+import { printPdf } from "@/paper/print";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
 import { keepUpload } from "@/server/files";
@@ -83,7 +88,35 @@ export async function approvalAction(code: string, issueId: number, _: ActState,
   return act(page(code), async (store, user) => {
     const scanHash = await keepUpload(store, upload(form, "scan"), "pdf-or-image");
     recordApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
-    return "Approval recorded. Training is assigned and the issue becomes Effective on its effective date.";
+    const done = "Approval recorded. Training is assigned and the issue becomes Effective on its effective date.";
+    const issue = getIssue(store, issueId);
+    if (!issue || !approvedPaperText(store, issue)) return done;
+    // DC-19: the SOP was written in AEGIS, so its paper is made again from the approved text and says Effective.
+    try {
+      await effectiveCopy(store, user, issueId);
+      return `${done} The Effective copy of the paper is made: it is the copy people open.`;
+    } catch (e) {
+      return `${done} The Effective copy could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from this page.`;
+    }
+  });
+}
+
+const effectiveCopy = (store: Parameters<typeof makeEffectiveCopy>[0], user: Parameters<typeof makeEffectiveCopy>[1], issueId: number) =>
+  makeEffectiveCopy(store, user, issueId, dataDir(), (facts, t, savedAt) => sopPaperHtml(facts, t, showTime(savedAt)), printPdf);
+
+/** DC-19: adds the Effective copy of an approved paper that was uploaded, not written in AEGIS. */
+export async function attachEffectiveAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    attachEffectiveCopy(store, user, issueId, await keepUpload(store, upload(form, "file"), "pdf"));
+    return "The Effective copy is attached. It is the copy people open; the approved draft and the signed original are unchanged.";
+  });
+}
+
+/** DC-19: makes the Effective copy of an approved SOP written in AEGIS (for an issue approved before 1.5.2, or a retry). */
+export async function effectiveCopyAction(code: string, issueId: number, _: ActState, _form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    await effectiveCopy(store, user, issueId);
+    return "The Effective copy is made from the approved text. It says Effective and is the copy people open; the approved draft and the signed original are unchanged.";
   });
 }
 

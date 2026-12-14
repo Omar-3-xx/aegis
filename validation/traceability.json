@@ -172,7 +172,7 @@
     },
     "DC-19": {
       "method": "test",
-      "meets": "Documents, Write the SOP: the template sections as a form (src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint."
+      "meets": "Documents, Write the SOP: the template sections as a form (src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint. Once the issue is approved, the Effective copy (makeEffectiveCopy in src/lib/sop-text.ts) is printed again from the same approved text with Effective on its cover and control page and served as the issue's file; the signed draft stays as signed and readable by Quality and the Inspector, and the schema allows only that one copy after approval (issues_effective_copy_after_approval). An uploaded paper gets its Effective copy from Document Control after approval (attachEffectiveCopy in src/lib/documents.ts): a PDF, once, never the draft file or the signed scan."
     },
     "DC-20": {
       "method": "test",

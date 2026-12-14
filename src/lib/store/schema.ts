@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const ROLES = [
   "system_admin",
@@ -16,9 +16,13 @@ export const ROLES = [
 
 const roleList = ROLES.map((r) => `'${r}'`).join(",");
 
-/** DC-07 and DC-18: the approval lock, written once and used by the schema and by migration 2. */
-const LOCKED_AFTER_APPROVAL = `-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
--- DC-18: its Word source may be added once after approval, but never replaced or removed.
+/**
+ * DC-07, DC-18 and DC-19: the approval lock. `withEffectiveCopy` is the lock since schema 6; migration 2 keeps the
+ * text it was written with, so an old store passes through every step exactly as it did.
+ */
+const lockedAfterApproval = (withEffectiveCopy: boolean) => `-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
+-- DC-18: its Word source may be added once after approval, but never replaced or removed.${withEffectiveCopy ? `
+-- DC-19: its Effective copy (the SOP paper made again from the approved text) may be added once, never replaced.` : ""}
 CREATE TRIGGER issues_locked_after_approval BEFORE UPDATE ON issues
 WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
   NEW.file_sha256 IS NOT OLD.file_sha256 OR NEW.scan_sha256 IS NOT OLD.scan_sha256
@@ -26,9 +30,16 @@ WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
   OR NEW.issue_date IS NOT OLD.issue_date OR NEW.effective_date IS NOT OLD.effective_date
   OR NEW.author_id IS NOT OLD.author_id OR NEW.issue_no IS NOT OLD.issue_no OR NEW.document_id IS NOT OLD.document_id
   OR NEW.change_summary IS NOT OLD.change_summary
-  OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)
+  OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)${withEffectiveCopy ? `
+  OR (OLD.effective_sha256 IS NOT NULL AND NEW.effective_sha256 IS NOT OLD.effective_sha256)` : ""}
 )
 BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
+const LOCKED_AFTER_APPROVAL = lockedAfterApproval(true);
+
+/** DC-19: an Effective copy exists only for an approved issue; a draft's paper is its draft file, nothing else. */
+const EFFECTIVE_COPY_AFTER_APPROVAL = `CREATE TRIGGER issues_effective_copy_after_approval BEFORE UPDATE OF effective_sha256 ON issues
+WHEN NEW.effective_sha256 IS NOT NULL AND OLD.status NOT IN ('approved', 'effective')
+BEGIN SELECT RAISE(ABORT, 'The Effective copy is made only once the issue is approved.'); END;`;
 
 /**
  * DC-02: the kinds of controlled document. Report (category R, QAR001) and Appendix (a numbered annex of a manual,
@@ -273,6 +284,7 @@ CREATE TABLE issues (
   file_sha256 TEXT REFERENCES files(sha256),
   scan_sha256 TEXT REFERENCES files(sha256),
   word_sha256 TEXT REFERENCES files(sha256),
+  effective_sha256 TEXT REFERENCES files(sha256),
   approver_id INTEGER REFERENCES users(id),
   approved_on TEXT,
   approval_recorded_by INTEGER REFERENCES users(id),
@@ -423,6 +435,8 @@ BEGIN SELECT RAISE(ABORT, 'That change of status is not allowed.'); END;
 
 ${LOCKED_AFTER_APPROVAL}
 
+${EFFECTIVE_COPY_AFTER_APPROVAL}
+
 -- AC-08(a): approval needs a named approver who is not the author, a file and a signed scan.
 CREATE TRIGGER issues_approval_needs BEFORE UPDATE OF status ON issues
 WHEN NEW.status = 'approved' AND OLD.status <> 'approved' AND (
@@ -458,7 +472,7 @@ export const MIGRATIONS: Record<number, string> = {
   2: `
 ALTER TABLE issues ADD COLUMN word_sha256 TEXT REFERENCES files(sha256);
 DROP TRIGGER issues_locked_after_approval;
-${LOCKED_AFTER_APPROVAL}
+${lockedAfterApproval(false)}
 `,
   // 3: DC-19, the text of an SOP written in AEGIS.
   3: SOP_TEXTS,
@@ -486,5 +500,14 @@ ${TRAINING_INDEXES}
 ${TRAINING_NO_DELETE}
 ${TRAINING_DONE_LOCKED}
 ${TRAINING_PLAN_RULES}
+`,
+  // 6: DC-19, the Effective copy of an SOP paper: the paper made again from the approved text once the issue is
+  // approved, so the copy people open says Effective. The approved draft and the signed scan are untouched. The
+  // approval lock comes back with the new column in it, and a draft can never carry an Effective copy.
+  6: `
+ALTER TABLE issues ADD COLUMN effective_sha256 TEXT REFERENCES files(sha256);
+DROP TRIGGER issues_locked_after_approval;
+${LOCKED_AFTER_APPROVAL}
+${EFFECTIVE_COPY_AFTER_APPROVAL}
 `,
 };
