@@ -218,6 +218,14 @@
       "method": "test",
       "meets": "External training attached to the person record with its date and scan."
     },
+    "TR-12": {
+      "method": "test",
+      "meets": "Annual Training Plan: prepared with the routine items, approved by signature by someone who did not prepare it, assigned per scope and target, sessions and attendance recorded, revisions with a reason, closed and locked by the schema."
+    },
+    "TR-13": {
+      "method": "test",
+      "meets": "Training compliance for a year: done over due, on time, by kind, department, job title, document and person; nothing due shows no percentage; a manager sees their team."
+    },
     "SL-01": {
       "method": "test",
       "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",

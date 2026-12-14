@@ -11,7 +11,7 @@ import { addDepartment } from "../src/lib/settings.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { approve, auditActions, documentInReview, effectiveDocument, makeWorld, storePdf, TODAY } from "./helpers.ts";
+import { approve, auditActions, beforeSchema5, documentInReview, effectiveDocument, makeWorld, storePdf, TODAY } from "./helpers.ts";
 
 describe("document control", () => {
   it("DC-01 DC-12 the register and master list carry every field", async () => {
@@ -62,7 +62,7 @@ describe("document control", () => {
     const dir = mkdtempSync(join(tmpdir(), "aegis-v3-"));
     try {
       const path = join(dir, "aegis.db");
-      const v3 = SCHEMA.replace("'SOP', 'Form', 'Policy', 'Manual', 'Report', 'Appendix'", "'SOP', 'Form', 'Policy', 'Manual'");
+      const v3 = beforeSchema5(SCHEMA).replace("'SOP', 'Form', 'Policy', 'Manual', 'Report', 'Appendix'", "'SOP', 'Form', 'Policy', 'Manual'");
       expect(v3).not.toContain("'Report'");
       const old = new (process.getBuiltinModule("node:sqlite").DatabaseSync)(path);
       old.exec(v3);

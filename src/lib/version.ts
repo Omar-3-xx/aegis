@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.3.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The Annual Training Plan (QAS002-F08, TR-12): a plan a year, company-wide or for a department, approved by signature, assigned to the people each item covers, with each session and its attendance recorded. Training compliance (TR-13): done over due and on time, by kind, department, job title, document and person.",
+  },
+  {
     version: "1.2.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

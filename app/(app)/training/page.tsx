@@ -36,8 +36,18 @@ export default async function Training() {
             My training record
           </Link>
           {can(user, "manageTraining") || can(user, "seeOverdue") ? (
-            <Link className="btn ghost" href="/training/matrix">
-              Training matrix
+            <>
+              <Link className="btn ghost" href="/training/matrix">
+                Training matrix
+              </Link>
+              <Link className="btn ghost" href="/training/plan">
+                Annual training plan
+              </Link>
+            </>
+          ) : null}
+          {can(user, "manageTraining") || can(user, "seeOverdue") || isManagerOfAnyone(store, user) ? (
+            <Link className="btn ghost" href="/training/compliance">
+              Training compliance
             </Link>
           ) : null}
         </p>
