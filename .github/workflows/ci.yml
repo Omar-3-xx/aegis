@@ -28,6 +28,10 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    # On a pull request the leak scan lists the PR's commits, which needs this read permission.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:

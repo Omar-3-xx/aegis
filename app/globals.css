@@ -163,20 +163,17 @@ a:hover {
   border-bottom-color: var(--ground-sig);
 }
 
-/* ── The monogram: a double square with a serif A ── */
-.mono {
+/* ── The mark: the shield of record (src/ui/shield.tsx), on the dark ground of the bar and the gate ── */
+.shield {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1.5px solid currentColor;
-  outline: 1px solid currentColor;
-  outline-offset: 3px;
-  margin: 4px;
-  font-family: var(--serif);
-  font-size: 22px;
-  line-height: 1;
+  display: block;
+  height: 46px;
+  width: auto;
+  aspect-ratio: 78 / 100;
+  color: var(--ground-text);
+  --shield-engraving: var(--ground-soft);
+  --shield-ground: var(--ground);
+  --shield-node: var(--ground-sig);
 }
 
 /* ── The page ── */
