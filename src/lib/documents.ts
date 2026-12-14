@@ -68,6 +68,8 @@ export type IssueRow = {
   scan_sha256: string | null;
   /** DC-18: the editable Word source, from which an uncontrolled Word copy is made. Never the controlled file. */
   word_sha256: string | null;
+  /** DC-19: the Effective copy of an SOP written in AEGIS, made from the approved text. The copy people open. */
+  effective_sha256: string | null;
   approver_id: number | null;
   approved_on: string | null;
   approval_recorded_by: number | null;

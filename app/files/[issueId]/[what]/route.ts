@@ -14,6 +14,8 @@ import { db, SESSION_COOKIE } from "@/server/context";
  * "For Information" (or the issue's state, "not for use"), the person's name, the time in Cairo time and the issue.
  * A Draft, an Obsolete or a Cancelled issue also carries its state across the page. Every opening is recorded.
  * The scan of the signed original is for the roles that read every issue, as it was signed.
+ * DC-19: once an SOP written in AEGIS is approved, "file" is its Effective copy (made again from the approved text,
+ * so it says Effective); the approved draft, exactly as it was signed, stays open to the same roles as "approved".
  */
 const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ]/g, "?");
 
@@ -26,15 +28,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ issueId: s
   const issue = getIssue(store, Number(issueId));
   const doc = issue ? getDocumentById(store, issue.document_id) : null;
   const notFound = () => new Response("Not found.", { status: 404 });
-  if (!issue || !doc || (what !== "file" && what !== "scan")) return notFound();
+  if (!issue || !doc || (what !== "file" && what !== "scan" && what !== "approved")) return notFound();
   if (!canSeeIssue(user, issue, isReviewerOf(store, user.id, issue.id))) return notFound();
-  if (what === "scan" && !can(user, "readAllIssues")) return notFound();
-  const hash = what === "scan" ? issue.scan_sha256 : issue.file_sha256;
+  if ((what === "scan" || what === "approved") && !can(user, "readAllIssues")) return notFound();
+  const hash = what === "scan" ? issue.scan_sha256 : what === "approved" ? issue.file_sha256 : (issue.effective_sha256 ?? issue.file_sha256);
   if (!hash) return notFound();
   const info = fileInfo(store, hash);
   const bytes = readFile(filesDir(dataDir()), hash);
-  recordPrint(store, user, doc, issue, what);
-  const name = `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}${what === "scan" ? " signed original" : ""}`.replace(/[^\w .-]/g, "_");
+  recordPrint(store, user, doc, issue, what === "scan" ? "scan" : "file");
+  const name = `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}${what === "scan" ? " signed original" : what === "approved" ? " approved draft" : ""}`.replace(/[^\w .-]/g, "_");
   const headers = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",

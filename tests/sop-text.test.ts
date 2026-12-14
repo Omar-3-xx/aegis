@@ -1,15 +1,19 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { createDocument, getIssue, openRevision } from "../src/lib/documents.ts";
+import { createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { filesDir, readFile } from "../src/lib/files.ts";
 import {
-  latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, sopTextHash, sopTextVersions, startingText, type SopText,
+  latestSopText, makeEffectiveCopy, makeSopPdf, missingParts, needsEffectiveCopy, normaliseSopText, saveSopText, sopFacts, sopTextHash, sopTextVersions, startingText,
+  type SopFacts, type SopText,
 } from "../src/lib/sop-text.ts";
+import { openDb } from "../src/lib/store/db.ts";
+import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { esc, prose, sopPaperHtml } from "../src/paper/paper.ts";
 import { findChrome, printPdf } from "../src/paper/print.ts";
-import { approve, auditActions, documentInReview, lastAudit, makeWorld, pdfBytes, type World } from "./helpers.ts";
+import { approve, auditActions, beforeSchema6, documentInReview, effectiveDocument, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World } from "./helpers.ts";
 
 const FULL: SopText = {
   purpose: "This SOP sets out how a change is controlled.",
@@ -165,5 +169,107 @@ describe("SOP writing", () => {
     const docker = readFileSync(join(process.cwd(), "Dockerfile"), "utf8");
     expect(docker).toMatch(/apt-get install[^\n]*chromium/);
     expect(docker).toContain("AEGIS_CHROME=/usr/bin/chromium");
+  });
+});
+
+/** An SOP written in AEGIS, its paper made, reviewed and approved: Effective on TODAY, signed four days before. */
+async function approvedSopWrittenInAegis(w: World) {
+  const { document, issue } = draftSop(w);
+  const { sha256: text } = saveSopText(w.db, w.author, issue.id, FULL);
+  const { sha256: draft } = await makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint);
+  sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
+  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+  return { document, issue: approve(w, issue.id), text, draft };
+}
+
+describe("the Effective copy", () => {
+  it("DC-19 DC-07 once approved, the paper is made again from the approved text as the Effective copy; the signed draft stays as it was", async () => {
+    const w = await makeWorld();
+    const { document, issue, text, draft } = await approvedSopWrittenInAegis(w);
+    expect(issue.status).toBe("effective");
+    expect(needsEffectiveCopy(w.db, issue)).toBe(true);
+    await expect(makeEffectiveCopy(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/Only Document Control/);
+
+    let seen: { facts?: SopFacts; text?: SopText } = {};
+    const capture = (f: SopFacts, t: SopText, savedAt: string) => {
+      seen = { facts: f, text: t };
+      return sopPaperHtml(f, t, savedAt);
+    };
+    const copy = await makeEffectiveCopy(w.db, w.controller, issue.id, w.dataDir, capture, fakePrint);
+    expect(seen.facts).toMatchObject({
+      status: "effective", statusLabel: "Effective", copy: "effective", issueDate: "10 Dec 2026", effective: "14 Dec 2026", approverShort: w.approver.name,
+    });
+    expect(seen.text).toEqual(FULL);
+    const after = getIssue(w.db, issue.id)!;
+    expect(after).toMatchObject({ file_sha256: draft, effective_sha256: copy.sha256 });
+    expect(copy.sha256).not.toBe(draft);
+    expect(readFile(filesDir(w.dataDir), copy.sha256).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(lastAudit(w.db)).toMatchObject({ action: "Effective copy made", entity_ref: document.code, actor_name: w.controller.name });
+    expect(JSON.parse(lastAudit(w.db).after_json as string)).toEqual({ text, approvedFile: draft, file: copy.sha256 });
+
+    // Made once, then fixed: never made again, replaced or removed, and the signed draft is untouched.
+    expect(needsEffectiveCopy(w.db, after)).toBe(false);
+    await expect(makeEffectiveCopy(w.db, w.controller, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/already has its Effective copy/);
+    expect(() => w.db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(draft, issue.id)).toThrow(/approved issue is locked/);
+    expect(() => w.db.prepare("UPDATE issues SET effective_sha256 = NULL WHERE id = ?").run(issue.id)).toThrow(/approved issue is locked/);
+    expect(() => w.db.prepare("UPDATE issues SET file_sha256 = ? WHERE id = ?").run(copy.sha256, issue.id)).toThrow(/approved issue is locked/);
+  });
+
+  it("DC-19 the Effective copy says Effective on its cover and control page; the draft says draft, not for use", async () => {
+    const w = await makeWorld();
+    const { issue } = await approvedSopWrittenInAegis(w);
+    const facts = sopFacts(w.db, issue.id);
+    const draftHtml = sopPaperHtml({ ...facts, statusLabel: "Draft for review", copy: "draft" }, FULL, "10 Dec 2026, 12:00 Cairo time");
+    const copyHtml = sopPaperHtml({ ...facts, status: "effective", statusLabel: "Effective", copy: "effective" }, FULL, "10 Dec 2026, 12:00 Cairo time");
+    expect(draftHtml).toContain('<span class="tag tech">Draft for review</span>');
+    expect(draftHtml).toContain("draft, not for use");
+    expect(copyHtml).toContain('<span class="tag tech">Effective</span>');
+    expect(copyHtml).toContain('<span class="v">Effective</span>');
+    expect(copyHtml).toContain("<b>Effective copy</b> of issue 01");
+    expect(copyHtml).not.toContain("draft, not for use");
+    expect(copyHtml).not.toMatch(/>Draft/);
+  });
+
+  it("DC-19 a draft never carries an Effective copy, and an approved file AEGIS did not make is not made again", async () => {
+    const w = await makeWorld();
+    const { issue } = draftSop(w);
+    expect(() => w.db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(storePdf(w, "a stray copy"), issue.id)).toThrow(/only once the issue is approved/);
+    await expect(makeEffectiveCopy(w.db, w.controller, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/only once the issue is approved/);
+    const { issue: uploaded } = effectiveDocument(w, { title: "An SOP attached as a PDF" });
+    expect(needsEffectiveCopy(w.db, uploaded)).toBe(false);
+    await expect(makeEffectiveCopy(w.db, w.controller, uploaded.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/was not made in AEGIS/);
+    expect(getIssue(w.db, uploaded.id)!.effective_sha256).toBeNull();
+  });
+
+  it("DC-19 RT-02 a store made before the Effective copy is brought up to date with the column, the lock and the rule, and keeps its records", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aegis-v5-"));
+    try {
+      const path = join(dir, "aegis.db");
+      const old = new (process.getBuiltinModule("node:sqlite").DatabaseSync)(path);
+      old.exec(beforeSchema6(SCHEMA));
+      old.exec("PRAGMA user_version = 5");
+      old.prepare("INSERT OR IGNORE INTO departments (code, name, created_at) VALUES ('QA', 'Quality Assurance', 'x')").run();
+      old.prepare("INSERT INTO users (id, hr_id, name, status, created_at) VALUES (7, 'Q-1', 'Author', 'active', 'x')").run();
+      old.prepare("INSERT INTO documents (id, code, title, type, department, seq, process_owner, retention_class, created_at) VALUES (4, 'QAS001', 'SOPs', 'SOP', 'QA', 1, 'QA', 'standard', 'a')").run();
+      old.prepare("INSERT INTO issues (id, document_id, issue_no, status, author_id, change_summary, created_at) VALUES (3, 4, 1, 'effective', 7, 'New.', 'c')").run();
+      const before = old.prepare("SELECT * FROM issues ORDER BY id").all();
+      old.close();
+
+      const db = openDb(path);
+      expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
+      expect(db.prepare("SELECT * FROM issues ORDER BY id").all()).toEqual(before.map((r) => ({ ...(r as object), effective_sha256: null })));
+      const lock = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'issues_locked_after_approval'").get() as { sql: string };
+      expect(lock.sql).toContain("OLD.effective_sha256 IS NOT NULL AND NEW.effective_sha256 IS NOT OLD.effective_sha256");
+      expect(lock.sql).toContain("OLD.word_sha256 IS NOT NULL");
+      expect(lock.sql).toContain("NEW.file_sha256 IS NOT OLD.file_sha256");
+      expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'issues_effective_copy_after_approval'").get()).toEqual({ name: "issues_effective_copy_after_approval" });
+      expect(() => db.prepare("UPDATE issues SET change_summary = 'x' WHERE id = 3").run()).toThrow(/approved issue is locked/);
+      db.close();
+      const again = openDb(path); // a second start changes nothing
+      expect((again.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
+      again.close();
+    } finally {
+      try { rmSync(dir, { recursive: true, force: true }); } catch { /* left in the temp folder */ }
+    }
   });
 });

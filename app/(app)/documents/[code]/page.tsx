@@ -7,7 +7,7 @@ import {
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
-import { canWriteSop, latestSopText } from "@/lib/sop-text";
+import { canWriteSop, latestSopText, needsEffectiveCopy } from "@/lib/sop-text";
 import { departments, num } from "@/lib/settings";
 import { addDays, cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { can, has, listUsers, ROLE_LABELS } from "@/lib/users";
@@ -15,7 +15,7 @@ import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  approvalAction, attachAction, attachWordAction, cancelAction, changeSummaryAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
+  approvalAction, attachAction, attachWordAction, cancelAction, changeSummaryAction, effectiveCopyAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -104,6 +104,11 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                     The signed original
                   </a>
                 ) : null}
+                {readAll && eff.effective_sha256 ? (
+                  <a className="btn ghost" href={`/files/${eff.id}/approved`} target="_blank" rel="noopener">
+                    The approved draft
+                  </a>
+                ) : null}
                 {exporter && eff.word_sha256 ? (
                   <a className="btn ghost" href={`/word/issue/${eff.id}`}>
                     Word copy
@@ -111,9 +116,23 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                 ) : null}
               </p>
               <p className="small muted">
+                {eff.effective_sha256 ? "This is the Effective copy, made in AEGIS from the approved text. " : ""}
                 Your copy is stamped For Information with your name and the time. The signed paper original is the official record.
                 {exporter && eff.word_sha256 ? " A Word copy says Uncontrolled copy on every page and is never a controlled copy." : ""}
               </p>
+              {controller && needsEffectiveCopy(store, eff) ? (
+                <details className="panel" open>
+                  <summary>Make the Effective copy</summary>
+                  <p className="small">
+                    This SOP was written in AEGIS, and its approved paper still says Draft, as it was signed. AEGIS makes the paper again from the same approved text with the approval filled in, so the copy people open says Effective. The approved draft and the signed original stay exactly as they are.
+                  </p>
+                  <ActionForm action={effectiveCopyAction.bind(null, doc.code, eff.id)}>
+                    <button className="btn" type="submit">
+                      Make the Effective copy
+                    </button>
+                  </ActionForm>
+                </details>
+              ) : null}
               {controller && !eff.word_sha256 ? (
                 <details className="panel">
                   <summary>Add the Word source</summary>
