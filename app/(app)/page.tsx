@@ -138,7 +138,7 @@ export default async function Home() {
             { label: "Prepared", width: "14rem", cell: (n) => <span className="small">{showTime(n.created_at)}</span> },
           ]}
         />
-        <p className="small muted">Release 1 sends no e-mail. Notices wait here until Quality switches sending on, once AEGIS is hosted.</p>
+        <p className="small muted">Release 1 sends no e-mail. Notices wait here until Quality switches sending on.</p>
       </Section>
     </>
   );

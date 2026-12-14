@@ -304,7 +304,7 @@ export function overdue(db: Db, today = cairoDay(), managerHrId?: string): Overd
 
 /**
  * TR-09: one notice per manager per day, prepared in the outbox. Nothing is sent: sending is switched on only by
- * Quality's decision, once AEGIS is hosted.
+ * Quality's decision.
  */
 export function prepareOverdueNotices(db: Db, today = cairoDay()): number {
   const rows = overdue(db, today).filter((r) => r.manager_hr_id);

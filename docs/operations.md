@@ -79,7 +79,7 @@ the System Administrators and the others still run. Each result is in the audit 
 ## E-mail
 
 Release 1 sends no e-mail. Notices wait in the outbox and show on each person's home screen. Sending is switched on
-only by Quality's decision, once AEGIS is hosted.
+only by Quality's decision.
 
 ## Fonts (owner's choice, 14 December 2026)
 
