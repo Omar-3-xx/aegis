@@ -119,14 +119,16 @@ describe("export as PDF or Word (DC-18)", () => {
       const old = new sqlite.DatabaseSync(path);
       const v1 = SCHEMA.replace(/\s*word_sha256 TEXT REFERENCES files\(sha256\),/, "")
         .replace(/\n-- DC-18:[^\n]*/, "")
-        .replace(/\s*OR \(OLD\.word_sha256 IS NOT NULL AND NEW\.word_sha256 IS NOT OLD\.word_sha256\)/, "");
+        .replace(/\s*OR \(OLD\.word_sha256 IS NOT NULL AND NEW\.word_sha256 IS NOT OLD\.word_sha256\)/, "")
+        .replace(/CREATE TABLE sop_texts[\s\S]*?CREATE TRIGGER sop_texts_open_issue_only[\s\S]*?END;/, "");
       expect(v1).not.toContain("word_sha256");
+      expect(v1).not.toContain("sop_texts");
       old.exec(v1);
       old.exec("PRAGMA user_version = 1");
       old.prepare("INSERT INTO settings (key, value) VALUES ('P-01', '5')").run();
       old.close();
 
-      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2]);
+      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3]);
       const db = openDb(path);
       expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
       expect((db.prepare("PRAGMA table_info(issues)").all() as { name: string }[]).map((c) => c.name)).toContain("word_sha256");
@@ -134,6 +136,7 @@ describe("export as PDF or Word (DC-18)", () => {
       expect(lock.sql).toContain("OLD.word_sha256 IS NOT NULL");
       expect(lock.sql).toContain("NEW.file_sha256 IS NOT OLD.file_sha256");
       expect(db.prepare("SELECT value FROM settings WHERE key = 'P-01'").get()).toEqual({ value: "5" });
+      expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'sop_texts_open_issue_only'").get()).toEqual({ name: "sop_texts_open_issue_only" });
       db.close();
       const again = openDb(path); // a second start changes nothing
       expect((again.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);

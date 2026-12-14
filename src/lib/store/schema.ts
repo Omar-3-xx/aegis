@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const ROLES = [
   "system_admin",
@@ -28,6 +28,28 @@ WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
   OR NEW.change_summary IS NOT OLD.change_summary
   OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)
 )
+BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
+
+/**
+ * DC-19: the text of an SOP written in AEGIS. Each save is a new row, so every saved version stays; the paper and
+ * its PDF are made from the latest. A text is saved only while its issue is Draft or In Review, and never changed
+ * or deleted.
+ */
+const SOP_TEXTS = `CREATE TABLE sop_texts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  issue_id INTEGER NOT NULL REFERENCES issues(id),
+  content TEXT NOT NULL,
+  content_sha256 TEXT NOT NULL,
+  saved_by INTEGER NOT NULL REFERENCES users(id),
+  saved_at TEXT NOT NULL
+);
+CREATE INDEX sop_texts_issue ON sop_texts(issue_id, id);
+CREATE TRIGGER sop_texts_no_change BEFORE UPDATE ON sop_texts
+BEGIN SELECT RAISE(ABORT, 'A saved SOP text is never changed. Save a new version instead.'); END;
+CREATE TRIGGER sop_texts_no_delete BEFORE DELETE ON sop_texts
+BEGIN SELECT RAISE(ABORT, 'A saved SOP text is never deleted.'); END;
+CREATE TRIGGER sop_texts_open_issue_only BEFORE INSERT ON sop_texts
+WHEN (SELECT status FROM issues WHERE id = NEW.issue_id) NOT IN ('draft', 'in_review')
 BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
 
 export const SCHEMA = `
@@ -317,6 +339,8 @@ BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Appro
 CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
 WHEN OLD.status = 'done'
 BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;
+
+${SOP_TEXTS}
 `;
 
 /**
@@ -330,4 +354,6 @@ ALTER TABLE issues ADD COLUMN word_sha256 TEXT REFERENCES files(sha256);
 DROP TRIGGER issues_locked_after_approval;
 ${LOCKED_AFTER_APPROVAL}
 `,
+  // 3: DC-19, the text of an SOP written in AEGIS.
+  3: SOP_TEXTS,
 };

@@ -80,5 +80,5 @@ export function tx<T>(db: Db, work: () => T): T {
 /** The tables a backup counts and a restore test compares (BR-02). */
 export const RECORD_TABLES = [
   "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
-  "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases",
+  "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases", "sop_texts",
 ] as const;

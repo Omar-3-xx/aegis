@@ -170,6 +170,10 @@
       "method": "test",
       "meets": "Export right for the roles that read every issue, the Inspector included. PDF: the stamped copy (DC-11) and the printed lists. Word: an uncontrolled copy from the issue's Word source, or of the master list, access report, a training record or the audit trail, marked Uncontrolled copy on every page; every export recorded (Documents, People, Training record, Audit trail)."
     },
+    "DC-19": {
+      "method": "test",
+      "meets": "Documents, Write the SOP: the template sections as a form (src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."

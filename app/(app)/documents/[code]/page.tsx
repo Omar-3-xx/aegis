@@ -7,6 +7,7 @@ import {
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
+import { canWriteSop, latestSopText } from "@/lib/sop-text";
 import { departments, num } from "@/lib/settings";
 import { addDays, cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { can, has, listUsers, ROLE_LABELS } from "@/lib/users";
@@ -59,6 +60,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const dist = readAll && eff ? distribution(store, eff.id) : [];
   const shown = eff ?? open;
   const displayCode = shown ? codeWithVersion(doc, shown.issue_no) : doc.code;
+  // DC-19: an SOP is written in AEGIS; the paper made from its text becomes the draft PDF.
+  const writable = !!open && seeOpen && doc.type === "SOP" && canWriteSop(store, user, open.id);
+  const written = open && seeOpen && doc.type === "SOP" ? latestSopText(store, open.id) : null;
 
   return (
     <>
@@ -173,6 +177,28 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                 : []),
             ]}
           />
+
+          {writable || written ? (
+            <div className="panel-plain">
+              <p className="acts">
+                {writable ? (
+                  <a className="btn" href={`/documents/${doc.code}/write`}>
+                    {written ? "Continue writing the SOP" : "Write the SOP in AEGIS"}
+                  </a>
+                ) : null}
+                {written ? (
+                  <a className="btn ghost" href={`/documents/${doc.code}/paper`} target="_blank" rel="noopener">
+                    Preview the paper
+                  </a>
+                ) : null}
+              </p>
+              <p className="small muted">
+                {written
+                  ? `Written in AEGIS: saved ${showTime(written.saved_at)} by ${written.saved_by}.${writable ? " On the writing page, Save and make the PDF attaches the paper as the draft." : ""}`
+                  : "Fill in the sections of the SOP template. AEGIS lays it out as the controlled paper and attaches its PDF as the draft. Only the signature is written by hand."}
+              </p>
+            </div>
+          ) : null}
 
           {(open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id) ? (
             <details className="panel">

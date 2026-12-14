@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.1.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "An SOP is written in AEGIS: the author fills in the sections of the SOP template, AEGIS fills in the control details and lays it out as the controlled paper, and its PDF becomes the draft that is reviewed, signed in ink and read (DC-19).",
+  },
+  {
     version: "1.0.0",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
