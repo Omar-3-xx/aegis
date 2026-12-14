@@ -15,7 +15,7 @@ import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  approvalAction, attachAction, attachWordAction, cancelAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
+  approvalAction, attachAction, attachWordAction, cancelAction, changeSummaryAction, periodicAction, returnAction, reviewAction, revisionAction, sendForReviewAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -212,6 +212,26 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                 </label>
                 <button className="btn" type="submit">
                   Attach
+                </button>
+              </ActionForm>
+            </details>
+          ) : null}
+
+          {(open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id) ? (
+            <details className="panel">
+              <summary>Correct the change summary</summary>
+              <ActionForm action={changeSummaryAction.bind(null, doc.code, open.id)}>
+                <label className="fld">
+                  <span>What this issue changes</span>
+                  <textarea name="summary" defaultValue={open.change_summary} maxLength={500} rows={2} required />
+                  <small>This is the issue&apos;s line in the change history, printed on the paper. The old wording stays in the audit trail.</small>
+                </label>
+                <label className="fld">
+                  <span>Reason for the correction</span>
+                  <input name="reason" minLength={5} required />
+                </label>
+                <button className="btn" type="submit">
+                  Correct
                 </button>
               </ActionForm>
             </details>
