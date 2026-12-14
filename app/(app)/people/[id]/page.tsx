@@ -1,0 +1,135 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { searchAudit } from "@/lib/audit";
+import { ROLES } from "@/lib/store/schema";
+import { showDate, showTime } from "@/lib/time";
+import { getUser, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/users";
+import { db, requireCan } from "@/server/context";
+import { ActionForm } from "@/ui/client";
+import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
+import { disableAction, enableAction, grantAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
+
+export const metadata = { title: "Person" };
+
+function Reasoned({ action, label, warn }: { action: Parameters<typeof ActionForm>[0]["action"]; label: string; warn?: boolean }) {
+  return (
+    <ActionForm action={action} className="acts">
+      <input name="reason" placeholder="Reason" aria-label="Reason" required style={{ flex: "1 1 12rem", width: "auto" }} />
+      <button className={warn ? "btn warn small" : "btn small"} type="submit">
+        {label}
+      </button>
+    </ActionForm>
+  );
+}
+
+export default async function Person({ params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireCan("manageUsers");
+  const store = db();
+  const person = getUser(store, Number((await params).id));
+  if (!person) notFound();
+  const manager = person.manager_hr_id ? listUsers(store).find((u) => u.hr_id.toLowerCase() === person.manager_hr_id!.toLowerCase()) : null;
+  const history = searchAudit(store, { ref: person.name, limit: 30 }).filter((a) => a.entity === "user" || a.entity === "security");
+  const missing = ROLES.filter((r) => !person.roles.includes(r));
+
+  return (
+    <>
+      <PageHead eyebrow="Account" title={person.name} lead={person.job_title}>
+        <p className="small" style={{ marginTop: 10 }}>
+          <Link href="/people">Back to people</Link> · <Link href={`/training/record/${encodeURIComponent(person.hr_id)}`}>Training record</Link>
+        </p>
+      </PageHead>
+      <Facts
+        items={[
+          ["Status", person.locked ? <Tag key="l" kind="locked">Locked</Tag> : <Tag key="s" kind={person.status}>{person.status === "active" ? "Active" : "Disabled"}</Tag>],
+          ["Department", person.department],
+          ["Line manager", manager?.name ?? (person.manager_hr_id ? "Not in AEGIS" : "")],
+          ["Work e-mail", person.email],
+          ["Joined", showDate(person.joined_on)],
+          ["Left", showDate(person.left_on)],
+          ["Password", person.has_password ? "Set by the person" : "Not set yet: give a set-up code"],
+          ["Authenticator", person.has_second_factor ? "Set up" : person.roles.some((r) => PRIVILEGED.includes(r)) ? "Set up at the next sign-in" : "Not needed for this role"],
+          ["Last sign-in", person.last_sign_in_at ? showTime(person.last_sign_in_at) : "Never"],
+        ]}
+      />
+
+      <Section title="Roles">
+        <Table
+          rows={person.roles}
+          keyOf={(r) => r}
+          empty="No roles."
+          columns={[
+            { label: "Role", width: "30%", cell: (r) => ROLE_LABELS[r] },
+            { label: "Remove", cell: (r) => (r === "employee" ? <span className="small muted">Every account holds it</span> : <Reasoned action={revokeAction.bind(null, person.id, r)} label="Remove" warn />) },
+          ]}
+        />
+        {person.status === "active" && missing.length ? (
+          <ActionForm action={grantAction.bind(null, person.id)} className="f" >
+            <div className="row" style={{ marginTop: 14 }}>
+              <label className="fld">
+                <span>Give a role</span>
+                <select name="role">
+                  {missing.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="fld">
+                <span>Reason</span>
+                <input name="reason" required />
+              </label>
+            </div>
+            <p className="small muted">A System Administrator never approves, and the author of an issue never reviews or approves it: AEGIS refuses both.</p>
+            <button className="btn" type="submit">
+              Give the role
+            </button>
+          </ActionForm>
+        ) : null}
+      </Section>
+
+      <Section title="Sign-in">
+        {person.status === "active" ? (
+          <>
+            <h3 className="sub">Set-up code</h3>
+            <p className="small muted">For a first password or a forgotten one. AEGIS never shows or sends a password.</p>
+            <ActionForm action={setupCodeAction.bind(null, person.id)} className="f" confirm={`Issue a new set-up code for ${person.name}?`}>
+              <button className="btn ghost" type="submit">
+                Issue a set-up code
+              </button>
+            </ActionForm>
+          </>
+        ) : null}
+        {person.locked ? (
+          <>
+            <h3 className="sub">Unlock after five failed sign-ins</h3>
+            <Reasoned action={unlockAction.bind(null, person.id)} label="Unlock" />
+          </>
+        ) : null}
+        <h3 className="sub">{person.status === "active" ? "Disable the account" : "Enable the account"}</h3>
+        {person.status === "active" ? (
+          person.id === admin.id ? (
+            <p className="small muted">You cannot disable your own account.</p>
+          ) : (
+            <Reasoned action={disableAction.bind(null, person.id)} label="Disable" warn />
+          )
+        ) : (
+          <Reasoned action={enableAction.bind(null, person.id)} label="Enable" />
+        )}
+      </Section>
+
+      <Section title="Account history" count={history.length}>
+        <Table
+          rows={history}
+          keyOf={(a) => a.seq}
+          empty="Nothing recorded yet."
+          columns={[
+            { label: "When", width: "12rem", cell: (a) => <span className="small">{showTime(a.at)}</span> },
+            { label: "Who", width: "12rem", cell: (a) => a.actor_name },
+            { label: "What", cell: (a) => (<><b>{a.action}</b><div className="small">{a.summary}</div>{a.reason ? <div className="small muted">Reason: {a.reason}</div> : null}</>) },
+          ]}
+        />
+      </Section>
+    </>
+  );
+}

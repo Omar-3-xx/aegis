@@ -1,0 +1,309 @@
+{
+  "reviewedOn": "2026-12-14",
+  "reviewedBy": "Draft: awaiting the Quality Approver review in stage 3",
+  "items": {
+    "GEN-01": {
+      "method": "inspection",
+      "meets": "Own folder, git history, database, file store and accounts; the only link to Phoenix is the one-way staff feed (src/lib/staff-link.ts).",
+      "evidence": "Hosting record (stage 3)"
+    },
+    "GEN-02": {
+      "method": "test",
+      "meets": "Approval records the wet-ink signed original: its scan, signer and date (Documents, Record approval)."
+    },
+    "GEN-03": {
+      "method": "test",
+      "meets": "Times stored in UTC, shown in Cairo time with the zone named (src/lib/time.ts); exports name the zone."
+    },
+    "GEN-04": {
+      "method": "inspection",
+      "meets": "People and departments shown by name on every screen and print.",
+      "evidence": "Screen walkthrough (stage 3)"
+    },
+    "GEN-05": {
+      "method": "inspection",
+      "meets": "Every screen checked at desktop width and at 375 px with no sideways scrolling.",
+      "evidence": "Screenshots, desktop and phone"
+    },
+    "AC-01": {
+      "method": "test",
+      "meets": "One account per HR id and per e-mail; no generic accounts (People)."
+    },
+    "AC-02": {
+      "method": "test",
+      "meets": "Accounts come from the staff link or from a System Administrator with a reason (People, Staff link)."
+    },
+    "AC-03": {
+      "method": "test",
+      "meets": "Minimum 12 characters, scrypt salted hash, never shown; first password set with a one-time set-up code (Sign in)."
+    },
+    "AC-04": {
+      "method": "test",
+      "meets": "Authenticator code required for Document Controller, Quality Approver and System Administrator (Sign in)."
+    },
+    "AC-05": {
+      "method": "test",
+      "meets": "Locks after 5 failures; only a System Administrator unlocks, both audited (People)."
+    },
+    "AC-06": {
+      "method": "test",
+      "meets": "Session ends after 15 minutes without activity."
+    },
+    "AC-07": {
+      "method": "test",
+      "meets": "Six roles; every action checks the role in the domain code, not only on screen."
+    },
+    "AC-08": {
+      "method": "test",
+      "meets": "Author never reviews or approves; administrator never approver; builder holds only Inspector. Enforced in code and database triggers."
+    },
+    "AC-09": {
+      "method": "test",
+      "meets": "Roles granted and removed only by a System Administrator, with a reason; at least two administrators kept (People)."
+    },
+    "AC-10": {
+      "method": "test",
+      "meets": "Leaver disabled automatically on the leaving date from the staff link."
+    },
+    "AC-11": {
+      "method": "test",
+      "meets": "User access report: every user, role, status and last sign-in, printable (People, Access report)."
+    },
+    "AT-01": {
+      "method": "test",
+      "meets": "Every change writes its audit record in the same transaction (src/lib/audit.ts)."
+    },
+    "AT-02": {
+      "method": "test",
+      "meets": "Database triggers refuse any change or deletion of an audit record."
+    },
+    "AT-03": {
+      "method": "test",
+      "meets": "SHA-256 hash chain; verification reports the first broken record (Audit trail, Verify; npm run verify-chain)."
+    },
+    "AT-04": {
+      "method": "test",
+      "meets": "A change to a GxP record refuses to save without a reason."
+    },
+    "AT-05": {
+      "method": "test",
+      "meets": "No purge exists; audit records have no delete path at all."
+    },
+    "AT-06": {
+      "method": "test",
+      "meets": "Search by person, record, action and period; CSV and print export; reviews recorded (Audit trail)."
+    },
+    "AT-07": {
+      "method": "inspection",
+      "meets": "Each record carries a plain-language sentence of what happened.",
+      "evidence": "Inspector walkthrough (stage 3)"
+    },
+    "DC-01": {
+      "method": "test",
+      "meets": "Register of controlled documents with every DC-01 field (Documents)."
+    },
+    "DC-02": {
+      "method": "test",
+      "meets": "QAS001 codes proposed by the system: department + S + three digits; forms SOP-Fnn/Vnn."
+    },
+    "DC-03": {
+      "method": "test",
+      "meets": "A code is unique for all time, cancelled codes included (database constraint)."
+    },
+    "DC-04": {
+      "method": "test",
+      "meets": "Controlled department list from QAS001; Quality adds one with a reason (System)."
+    },
+    "DC-05": {
+      "method": "test",
+      "meets": "Issue states move only along Appendix I (database trigger)."
+    },
+    "DC-06": {
+      "method": "test",
+      "meets": "Reviewers named by Document Control; due after P-01 working days; overdue flagged."
+    },
+    "DC-07": {
+      "method": "test",
+      "meets": "Scan of the signed original attached; file and scan fixed by SHA-256; locked after approval (database trigger)."
+    },
+    "DC-08": {
+      "method": "test",
+      "meets": "Effective date within P-02; the daily switch makes the new issue Effective and the old one Obsolete together."
+    },
+    "DC-09": {
+      "method": "test",
+      "meets": "Employees see only the Effective issue; other states only for the roles that need them, marked on every view."
+    },
+    "DC-10": {
+      "method": "test",
+      "meets": "My documents: what the job title requires; search across Effective documents."
+    },
+    "DC-11": {
+      "method": "test",
+      "meets": "Every copy opened for print or download carries For Information, the name, the time and the issue."
+    },
+    "DC-12": {
+      "method": "test",
+      "meets": "Master list with every DC-12 column, printable in the company format (Documents, Master list)."
+    },
+    "DC-13": {
+      "method": "test",
+      "meets": "Documents due for periodic review; outcome No change or Revise recorded."
+    },
+    "DC-14": {
+      "method": "test",
+      "meets": "Cancellation needs the QAS001-F01 reference, a justification and the Quality Approver; the code is retired."
+    },
+    "DC-15": {
+      "method": "test",
+      "meets": "A form is created under its parent SOP; its version changes only through a new issue."
+    },
+    "DC-16": {
+      "method": "test",
+      "meets": "Distribution record of each Effective issue: who is assigned and who has confirmed reading."
+    },
+    "DC-17": {
+      "method": "test",
+      "meets": "Obsolete issues stay retrievable by Quality and the Inspector, marked Obsolete on every view and print."
+    },
+    "TR-01": {
+      "method": "test",
+      "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."
+    },
+    "TR-02": {
+      "method": "test",
+      "meets": "On approval, training assigned to every active holder of the job title, due before the effective date."
+    },
+    "TR-03": {
+      "method": "test",
+      "meets": "Joiner from the staff link: induction due within P-05 and every document of the job title."
+    },
+    "TR-04": {
+      "method": "test",
+      "meets": "Mover: every document of the new title not yet confirmed at its current issue."
+    },
+    "TR-05": {
+      "method": "test",
+      "meets": "Annual refresher on the P-06 date, once a year."
+    },
+    "TR-06": {
+      "method": "test",
+      "meets": "Read and understood: password entered again; the statement names the code and issue (level 1 acknowledgement)."
+    },
+    "TR-07": {
+      "method": "test",
+      "meets": "Assessment score recorded against the P-07 pass mark."
+    },
+    "TR-08": {
+      "method": "test",
+      "meets": "Individual training record, printable with every document, issue, date and status."
+    },
+    "TR-09": {
+      "method": "test",
+      "meets": "Overdue list for Quality and each line manager; notices prepared in the outbox and never sent in release 1."
+    },
+    "TR-10": {
+      "method": "test",
+      "meets": "No delete; a completed record is locked (database trigger); corrections are new entries with a reason."
+    },
+    "TR-11": {
+      "method": "test",
+      "meets": "External training attached to the person record with its date and scan."
+    },
+    "SL-01": {
+      "method": "test",
+      "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",
+      "evidence": "Phoenix PR 1104, merged 14 Dec 2026"
+    },
+    "SL-02": {
+      "method": "test",
+      "meets": "The feed is parsed strictly to the nine SL-02 fields."
+    },
+    "SL-03": {
+      "method": "test",
+      "meets": "Nightly read (npm run daily) and Sync now; each read recorded with time, counts and result (Staff link)."
+    },
+    "SL-04": {
+      "method": "test",
+      "meets": "Each read compared with the last: joiners, movers and leavers audited and acted on."
+    },
+    "SL-05": {
+      "method": "test",
+      "meets": "A failed or empty read changes nothing and alerts the administrators; a read over P-08 is held for a decision."
+    },
+    "SL-06": {
+      "method": "test",
+      "meets": "HR id is the permanent key; a change of name updates the name without breaking earlier records."
+    },
+    "RT-01": {
+      "method": "test",
+      "meets": "Every document carries a retention class from RT-01 (Documents)."
+    },
+    "RT-02": {
+      "method": "test",
+      "meets": "No delete anywhere in release 1: database triggers refuse it on every GxP table."
+    },
+    "RT-03": {
+      "method": "procedure",
+      "meets": "Each release is tested against a copy of the live store before it goes live (computerised-systems SOP).",
+      "evidence": "Release test record per release"
+    },
+    "BR-01": {
+      "method": "procedure",
+      "meets": "Nightly backup of the database and every file (npm run daily); weekly copy away from the host set up at hosting.",
+      "evidence": "Hosting record (stage 3)"
+    },
+    "BR-02": {
+      "method": "test",
+      "meets": "Manifest: record count per table, audit chain head and a checksum for every file."
+    },
+    "BR-03": {
+      "method": "test",
+      "meets": "Weekly restore test into a temporary folder; chain, files and counts checked; result kept in AEGIS (System)."
+    },
+    "BR-04": {
+      "method": "procedure",
+      "meets": "Full restore drill before go-live and every year (computerised-systems SOP).",
+      "evidence": "Drill record (stage 3)"
+    },
+    "BR-05": {
+      "method": "test",
+      "meets": "Backup files are made read-only when written; the backup folder is reachable only on the host."
+    },
+    "CM-01": {
+      "method": "test",
+      "meets": "This compliance matrix: requirement, function, tests, latest result, evidence and last review (Compliance)."
+    },
+    "CM-02": {
+      "method": "test",
+      "meets": "The Inspector role reads documents, training, the audit trail and this matrix, and can change nothing."
+    },
+    "CM-03": {
+      "method": "test",
+      "meets": "Version and release list with date and change control reference (System)."
+    },
+    "NF-01": {
+      "method": "procedure",
+      "meets": "Hosted in Europe with HTTPS and an encrypted disk.",
+      "evidence": "Hosting record (stage 3)"
+    },
+    "NF-02": {
+      "method": "test",
+      "meets": "Parameters, roles and departments changed only by authorised roles, each change audited with a reason."
+    },
+    "NF-03": {
+      "method": "procedure",
+      "meets": "After validation every change passes change control approved by Quality (computerised-systems SOP).",
+      "evidence": "Change control records"
+    },
+    "NF-04": {
+      "method": "inspection",
+      "meets": "Tested with 500 users and 2,000 documents in stage 3.",
+      "evidence": "Performance test record (stage 3)"
+    },
+    "NF-05": {
+      "method": "test",
+      "meets": "People see plain messages; internal errors are logged, not shown; security events audited."
+    }
+  }
+}

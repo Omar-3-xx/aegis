@@ -1,0 +1,35 @@
+{
+  "name": "aegis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AEGIS, the Sato Pharma Quality Management System. Independent of Phoenix.",
+  "packageManager": "pnpm@10.33.2",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3200",
+    "build": "next build",
+    "start": "next start --port 3200",
+    "test": "vitest run",
+    "test:evidence": "vitest run --reporter=default --reporter=json --outputFile=validation/results.json",
+    "verify-chain": "node scripts/verify-chain.ts",
+    "backup": "node scripts/backup.ts",
+    "restore-test": "node scripts/restore-test.ts",
+    "daily": "node scripts/daily.ts",
+    "seed-demo": "node scripts/seed-demo.ts",
+    "bootstrap-admin": "node scripts/bootstrap-admin.ts"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "pdf-lib": "1.17.1",
+    "qrcode-generator": "1.4.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9",
+    "vitest": "^3"
+  }
+}

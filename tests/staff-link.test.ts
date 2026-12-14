@@ -1,0 +1,150 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { verifyChain } from "../src/lib/audit.ts";
+import { applyFeed, decideHeldRead, diff, fetchFeed, parseFeed, staffReads, type Feed, type FeedPerson } from "../src/lib/staff-link.ts";
+import { addToMatrix, trainingOf } from "../src/lib/training.ts";
+import { getUser, listUsers, userByHrId } from "../src/lib/users.ts";
+import { auditActions, effectiveDocument, makeWorld, TODAY, type World } from "./helpers.ts";
+
+afterEach(() => vi.unstubAllGlobals());
+
+function feedOf(w: World, change: (people: FeedPerson[]) => FeedPerson[] = (p) => p): Feed {
+  const people: FeedPerson[] = listUsers(w.db).map((u) => ({
+    hrId: u.hr_id, fullName: u.name, workEmail: u.email, jobTitle: u.job_title, department: u.department, managerHrId: u.manager_hr_id,
+    status: "active", joiningDate: u.joined_on ?? "2025-01-05", leavingDate: null,
+  }));
+  return { generatedAt: "2026-12-14T00:30:00.000Z", employees: change(people) };
+}
+
+const joiner: FeedPerson = {
+  hrId: "T-20", fullName: "Nour Hassan", workEmail: "nour.hassan@example.test", jobTitle: "Medical Representative", department: "Sales",
+  managerHrId: "T-07", status: "active", joiningDate: "2026-12-13", leavingDate: null,
+};
+
+describe("staff link", () => {
+  it("SL-01 the feed is read one way, with its own token, and nothing is ever sent to Phoenix", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ generatedAt: "2026-12-14T00:30:00.000Z", employees: [] }), { status: 200 });
+    });
+    await fetchFeed("https://phoenix.example.test/api/integrations/aegis/staff", "feed-token-for-tests");
+    expect(calls).toHaveLength(1);
+    expect(calls[0].init.method ?? "GET").toBe("GET");
+    expect(calls[0].init.body).toBeUndefined();
+    expect((calls[0].init.headers as Record<string, string>).authorization).toBe("Bearer feed-token-for-tests");
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 401 }));
+    await expect(fetchFeed("https://phoenix.example.test/x", "wrong")).rejects.toThrow(/401/);
+  });
+
+  it("SL-02 only the nine agreed fields are kept, and a malformed list is refused", () => {
+    const feed = parseFeed({ generatedAt: "x", employees: [{ ...joiner, salary: 9000, nationalId: "29801010101010" }] });
+    expect(Object.keys(feed.employees[0]).sort()).toEqual(["department", "fullName", "hrId", "jobTitle", "joiningDate", "leavingDate", "managerHrId", "status", "workEmail"]);
+    expect(() => parseFeed({ employees: [] })).toThrow(/expected form/);
+    expect(() => parseFeed({ generatedAt: "x", employees: [{ ...joiner, status: "maybe" }] })).toThrow(/status/);
+    expect(() => parseFeed({ generatedAt: "x", employees: [joiner, { ...joiner, hrId: "t-20" }] })).toThrow(/twice/);
+  });
+
+  it("SL-03 each read is recorded with its time, counts and result", async () => {
+    const w = await makeWorld();
+    const r = applyFeed(w.db, feedOf(w, (p) => [...p, joiner]), "file", TODAY);
+    expect(r).toMatchObject({ result: "applied", joiners: 1, movers: 0, leavers: 0 });
+    expect(applyFeed(w.db, feedOf(w), "file", TODAY)).toMatchObject({ result: "no_change" });
+    expect(staffReads(w.db).map((s) => s.result)).toEqual(["no_change", "applied"]);
+  });
+
+  it("SL-04 AC-02 TR-03 a joiner gets an account, induction and the documents of the job title", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports" });
+    addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Every rep reports adverse events.", TODAY);
+    applyFeed(w.db, feedOf(w, (p) => [...p, joiner]), "Phoenix", TODAY);
+    const nour = userByHrId(w.db, "T-20")!;
+    expect(nour).toMatchObject({ name: "Nour Hassan", status: "active", roles: ["employee"], joined_on: "2026-12-13" });
+    const items = trainingOf(w.db, nour.id);
+    expect(items.map((t) => [t.kind, t.due_on])).toEqual([["induction", "2027-01-12"], ["joiner", "2027-01-12"]]);
+    expect(auditActions(w.db)).toEqual(expect.arrayContaining(["Account created", "Training assigned", "Staff list read"]));
+  });
+
+  it("SL-04 TR-04 a mover's change is recorded and the new title's documents are assigned", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const { document } = effectiveDocument(w, { title: "Field coaching" });
+    addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers coach.", TODAY);
+    const r = applyFeed(w.db, feedOf(w, (p) => p.map((x) => (x.hrId === "T-08" ? { ...x, jobTitle: "District Manager", managerHrId: null } : x))), "Phoenix", TODAY);
+    expect(r).toMatchObject({ result: "applied", movers: 1 });
+    expect(getUser(w.db, w.rep.id)).toMatchObject({ job_title: "District Manager", manager_hr_id: null });
+    expect(trainingOf(w.db, w.rep.id)).toHaveLength(1);
+    const moved = w.db.prepare("SELECT before_json, after_json FROM audit_events WHERE action = 'Mover from the staff list'").get() as { before_json: string; after_json: string };
+    expect(JSON.parse(moved.before_json).jobTitle).toBe("Medical Representative");
+    expect(JSON.parse(moved.after_json).jobTitle).toBe("District Manager");
+  });
+
+  it("SL-04 AC-10 a leaver is disabled on the leaving date, not before", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const leaving = (date: string) => feedOf(w, (p) => p.map((x) => (x.hrId === "T-09" ? { ...x, leavingDate: date } : x)));
+    expect(applyFeed(w.db, leaving("2026-12-31"), "Phoenix", TODAY)).toMatchObject({ leavers: 0 });
+    expect(getUser(w.db, w.rep2.id)!.status).toBe("active");
+    expect(applyFeed(w.db, leaving("2026-12-31"), "Phoenix", "2026-12-31")).toMatchObject({ result: "applied", leavers: 1 });
+    expect(getUser(w.db, w.rep2.id)).toMatchObject({ status: "disabled", left_on: "2026-12-31" });
+  });
+
+  it("SL-04 someone missing from the list is a leaver with no date; a returner is never re-enabled by the link", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    applyFeed(w.db, feedOf(w, (p) => p.filter((x) => x.hrId !== "T-09")), "Phoenix", TODAY);
+    expect(getUser(w.db, w.rep2.id)).toMatchObject({ status: "disabled", left_on: null });
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY); // Rania is in the list again
+    expect(getUser(w.db, w.rep2.id)!.status).toBe("disabled");
+    expect(auditActions(w.db).filter((a) => a === "Returner in the staff list")).toHaveLength(1);
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE 'Rania Fathy is back%'").get()).toEqual({ n: 2 });
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    expect(auditActions(w.db).filter((a) => a === "Returner in the staff list")).toHaveLength(1); // told once, not every night
+  });
+
+  it("SL-05 a failed or empty read changes nothing and alerts the administrators", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const before = listUsers(w.db).filter((u) => u.status === "active").length;
+    expect(applyFeed(w.db, { generatedAt: "x", employees: [] }, "Phoenix", TODAY)).toMatchObject({ result: "failed" });
+    expect(listUsers(w.db).filter((u) => u.status === "active")).toHaveLength(before);
+    const alerts = w.db.prepare("SELECT u.name FROM outbox o JOIN users u ON u.id = o.to_user_id ORDER BY u.name").all();
+    expect(alerts).toEqual([{ name: "Hana Mostafa" }, { name: "Tarek Selim" }]);
+  });
+
+  it("SL-05 a read that would disable more than the P-08 share is held until an administrator decides", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const cut = feedOf(w, (p) => p.filter((x) => !["T-08", "T-09"].includes(x.hrId)));
+    const held = applyFeed(w.db, cut, "Phoenix", TODAY);
+    expect(held).toMatchObject({ result: "held", leavers: 2 });
+    expect(getUser(w.db, w.rep.id)!.status).toBe("active");
+    expect(() => decideHeldRead(w.db, w.approver, held.readId, true, TODAY)).toThrow(/role does not allow/);
+    const released = decideHeldRead(w.db, w.admin, held.readId, true, TODAY);
+    expect(released).toMatchObject({ result: "applied", leavers: 2 });
+    expect(getUser(w.db, w.rep.id)!.status).toBe("disabled");
+    expect(staffReads(w.db)[1]).toMatchObject({ result: "released", decided_by_name: "Hana Mostafa" });
+    expect(() => decideHeldRead(w.db, w.admin, held.readId, true, TODAY)).toThrow(/not waiting/);
+  });
+
+  it("SL-06 the HR id is the key: a new name keeps every earlier record", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports" });
+    addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Every rep reports adverse events.", TODAY);
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const r = applyFeed(w.db, feedOf(w, (p) => p.map((x) => (x.hrId === "T-09" ? { ...x, hrId: "t-09", fullName: "Rania Fathy Ibrahim" } : x))), "Phoenix", TODAY);
+    expect(r).toMatchObject({ joiners: 0, movers: 0, leavers: 0 });
+    const rania = getUser(w.db, w.rep2.id)!;
+    expect(rania.name).toBe("Rania Fathy Ibrahim");
+    expect(trainingOf(w.db, rania.id)).toHaveLength(1);
+    expect(auditActions(w.db)).toContain("Name changed from the staff list");
+    expect(verifyChain(w.db).ok).toBe(true);
+  });
+
+  it("SL-04 the comparison itself reports joiners, movers and leavers without changing anything", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const changes = diff(w.db, feedOf(w, (p) => [...p.filter((x) => x.hrId !== "T-09").map((x) => (x.hrId === "T-08" ? { ...x, department: "Medical" } : x)), joiner]), TODAY);
+    expect(changes.map((c) => c.kind).sort()).toEqual(["joiner", "leaver", "mover"]);
+    expect(getUser(w.db, w.rep2.id)!.status).toBe("active");
+  });
+});

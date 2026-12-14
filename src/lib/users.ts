@@ -1,0 +1,399 @@
+import { createHash, randomBytes } from "node:crypto";
+import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { checkPasswordRules, hashPassword, verifyPassword } from "./auth/password.ts";
+import { matchStep, newSecret } from "./auth/totp.ts";
+import { ROLES } from "./store/schema.ts";
+import { tx, type Db } from "./store/db.ts";
+import { nowIso } from "./time.ts";
+
+/**
+ * People, roles and sign-in (AC-01 to AC-11). One personal account per employee, keyed by the Phoenix HR id
+ * (SL-06). Roles are granted by a System Administrator with a reason; segregation of duties is enforced here
+ * and again by triggers in the schema (AC-08).
+ */
+export type Role = (typeof ROLES)[number];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  system_admin: "System Administrator",
+  document_controller: "Document Controller",
+  quality_approver: "Quality Approver",
+  reviewer: "Reviewer",
+  employee: "Employee",
+  inspector: "Inspector (read only)",
+};
+
+/** Roles that sign in with a second factor (AC-04). */
+export const PRIVILEGED: Role[] = ["system_admin", "document_controller", "quality_approver"];
+
+export const LOCK_AFTER = 5;
+export const IDLE_MINUTES = 15;
+const SETUP_HOURS = 72;
+
+export type User = {
+  id: number;
+  hr_id: string;
+  name: string;
+  email: string | null;
+  job_title: string;
+  department: string | null;
+  manager_hr_id: string | null;
+  status: "active" | "disabled";
+  joined_on: string | null;
+  left_on: string | null;
+  must_change_password: number;
+  has_password: number;
+  has_second_factor: number;
+  locked: number;
+  failed_attempts: number;
+  last_sign_in_at: string | null;
+  roles: Role[];
+};
+
+const USER_COLUMNS = `id, hr_id, name, email, job_title, department, manager_hr_id, status, joined_on, left_on,
+  must_change_password, password_hash IS NOT NULL AS has_password, totp_secret IS NOT NULL AS has_second_factor,
+  locked, failed_attempts, last_sign_in_at`;
+
+function withRoles(db: Db, row: Omit<User, "roles"> | undefined): User | null {
+  if (!row) return null;
+  const roles = (db.prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role").all(row.id) as { role: Role }[]).map((r) => r.role);
+  return { ...row, roles };
+}
+
+export function getUser(db: Db, id: number): User | null {
+  return withRoles(db, db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE id = ?`).get(id) as Omit<User, "roles"> | undefined);
+}
+
+export function userByHrId(db: Db, hrId: string): User | null {
+  return withRoles(db, db.prepare(`SELECT ${USER_COLUMNS} FROM users WHERE hr_id = ?`).get(hrId.trim()) as Omit<User, "roles"> | undefined);
+}
+
+export function listUsers(db: Db): User[] {
+  const rows = db.prepare(`SELECT ${USER_COLUMNS} FROM users ORDER BY status, name`).all() as Omit<User, "roles">[];
+  return rows.map((r) => withRoles(db, r) as User);
+}
+
+export function actorOf(user: Pick<User, "id" | "name">): Actor & { id: number } {
+  return { id: user.id, name: user.name };
+}
+
+export function has(user: Pick<User, "roles" | "status"> | null, ...roles: Role[]): boolean {
+  return !!user && user.status === "active" && roles.some((r) => user.roles.includes(r));
+}
+
+/** Who may do what. The Inspector is read-only everywhere (CM-02). */
+export const CAN = {
+  manageDocuments: ["document_controller"] as Role[],
+  approveQuality: ["quality_approver"] as Role[],
+  readAllIssues: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
+  manageTraining: ["document_controller", "quality_approver"] as Role[],
+  seeOverdue: ["document_controller", "quality_approver", "inspector"] as Role[],
+  manageUsers: ["system_admin"] as Role[],
+  readAudit: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
+  reviewAudit: ["quality_approver"] as Role[],
+  manageSettings: ["quality_approver"] as Role[],
+  runOperations: ["system_admin"] as Role[],
+  readCompliance: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
+};
+
+export function can(user: User | null, what: keyof typeof CAN): boolean {
+  return has(user, ...CAN[what]);
+}
+
+export function assertCan(user: User | null, what: keyof typeof CAN): asserts user is User {
+  if (!can(user, what)) throw new AegisError("Your role does not allow this.");
+}
+
+export type NewPerson = {
+  hrId: string;
+  name: string;
+  email?: string | null;
+  jobTitle: string;
+  department?: string | null;
+  managerHrId?: string | null;
+  joinedOn?: string | null;
+};
+
+/** AC-02: an account comes from the staff link, or from a System Administrator with a recorded reason. */
+export function createUser(db: Db, actor: Actor, person: NewPerson, reason: string, at = nowIso()): User {
+  const why = actor === SYSTEM ? reason : requireReason(reason);
+  const hrId = person.hrId.trim();
+  const name = person.name.trim();
+  if (!hrId || !name) throw new AegisError("An account needs the person's HR id and full name.");
+  if (db.prepare("SELECT 1 FROM users WHERE hr_id = ?").get(hrId)) throw new AegisError("This person already has an account. Accounts are never shared or duplicated.");
+  const email = person.email?.trim() || null;
+  if (email && db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) throw new AegisError("That e-mail address already belongs to another account.");
+  const result = db.prepare(
+    `INSERT INTO users (hr_id, name, email, job_title, department, manager_hr_id, status, joined_on, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+  ).run(hrId, name, email, person.jobTitle.trim(), person.department?.trim() || null, person.managerHrId?.trim() || null, person.joinedOn ?? null, at);
+  const id = Number(result.lastInsertRowid);
+  db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'employee', ?)").run(id, at);
+  audit(db, actor, {
+    action: "Account created", entity: "user", ref: name, summary: `Account created for ${name} (${person.jobTitle}).`,
+    after: { name, jobTitle: person.jobTitle, department: person.department ?? null, roles: ["employee"] }, reason: why,
+  }, at);
+  return getUser(db, id) as User;
+}
+
+function adminCount(db: Db, exceptUserId?: number): number {
+  const row = db.prepare(
+    `SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id
+     WHERE r.role = 'system_admin' AND u.status = 'active' AND u.id IS NOT ?`,
+  ).get(exceptUserId ?? null) as { n: number };
+  return row.n;
+}
+
+export function builderHrId(): string | null {
+  return process.env.AEGIS_BUILDER_HR_ID?.trim() || null;
+}
+
+/** AC-08 and AC-09: a role is granted only by an administrator, with a reason, within segregation of duties. */
+export function grantRole(db: Db, admin: User, userId: number, role: Role, reason: string) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target) throw new AegisError("Unknown person.");
+  if (target.status !== "active") throw new AegisError("Roles can only be given to an active account.");
+  if (target.roles.includes(role)) return;
+  if (role === "quality_approver" && target.roles.includes("system_admin")) throw new AegisError("A System Administrator cannot also be a Quality Approver.");
+  if (role === "system_admin" && target.roles.includes("quality_approver")) throw new AegisError("A Quality Approver cannot also be a System Administrator.");
+  const builder = builderHrId();
+  if (builder && target.hr_id.toLowerCase() === builder.toLowerCase() && role !== "inspector" && role !== "employee") {
+    throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
+  }
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, ?, ?)").run(userId, role, at);
+    audit(db, actorOf(admin), {
+      action: "Role granted", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} given to ${target.name}.`,
+      before: { roles: target.roles }, after: { roles: [...target.roles, role] }, reason: why,
+    }, at);
+  });
+}
+
+export function revokeRole(db: Db, admin: User, userId: number, role: Role, reason: string) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target || !target.roles.includes(role)) return;
+  if (role === "system_admin" && adminCount(db, userId) < 2) {
+    throw new AegisError("AEGIS must keep at least two System Administrators. Give the role to someone else first.");
+  }
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = ?").run(userId, role);
+    audit(db, actorOf(admin), {
+      action: "Role removed", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} removed from ${target.name}.`,
+      before: { roles: target.roles }, after: { roles: target.roles.filter((r) => r !== role) }, reason: why,
+    }, at);
+  });
+}
+
+export function systemAdminCount(db: Db): number {
+  return adminCount(db);
+}
+
+/** AC-10: a leaver's account is disabled; their records stay, attributed to them. */
+export function disableUser(db: Db, actor: Actor, userId: number, leftOn: string | null, reason: string, at = nowIso()) {
+  const target = getUser(db, userId);
+  if (!target || target.status === "disabled") return;
+  if (target.roles.includes("system_admin") && actor !== SYSTEM && adminCount(db, userId) < 2) {
+    throw new AegisError("AEGIS must keep at least two System Administrators. Give the role to someone else first.");
+  }
+  db.prepare("UPDATE users SET status = 'disabled', left_on = ? WHERE id = ?").run(leftOn, userId);
+  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  audit(db, actor, {
+    action: "Account disabled", entity: "user", ref: target.name, summary: `Account of ${target.name} disabled${leftOn ? ` (left ${leftOn})` : ""}.`,
+    before: { status: "active" }, after: { status: "disabled", leftOn }, reason,
+  }, at);
+}
+
+export function enableUser(db: Db, admin: User, userId: number, reason: string) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target || target.status === "active") return;
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("UPDATE users SET status = 'active', left_on = NULL WHERE id = ?").run(userId);
+    audit(db, actorOf(admin), { action: "Account enabled", entity: "user", ref: target.name, summary: `Account of ${target.name} enabled again.`, before: { status: "disabled" }, after: { status: "active" }, reason: why }, at);
+  });
+}
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * A set-up code lets a person choose their own password the first time, or after a reset. It is shown once to
+ * the administrator to hand over in person; only its hash is kept, and it expires after 72 hours. No password
+ * is ever shown, printed or sent (AC-03).
+ */
+export function issueSetupCode(db: Db, admin: User, userId: number, now = Date.now()): string {
+  assertCan(admin, "manageUsers");
+  const target = getUser(db, userId);
+  if (!target || target.status !== "active") throw new AegisError("Set-up codes are only for active accounts.");
+  const code = randomBytes(9).toString("base64url").toUpperCase().replace(/[^A-Z0-9]/g, "7").slice(0, 12);
+  tx(db, () => {
+    db.prepare("INSERT INTO setup_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at")
+      .run(userId, hashToken(code), now + SETUP_HOURS * 3_600_000);
+    audit(db, actorOf(admin), { action: "Set-up code issued", entity: "user", ref: target.name, summary: `A set-up code was issued to ${target.name}.` }, nowIso(now));
+  });
+  return code.match(/.{1,4}/g)!.join("-");
+}
+
+export async function setPasswordWithCode(db: Db, hrId: string, code: string, password: string, now = Date.now()): Promise<User> {
+  checkPasswordRules(password);
+  const user = userByHrId(db, hrId);
+  const row = user ? (db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined) : undefined;
+  const clean = code.replace(/[\s-]/g, "").toUpperCase();
+  if (!user || user.status !== "active" || !row || row.expires_at < now || row.code_hash !== hashToken(clean)) {
+    throw new AegisError("That HR id and set-up code do not match, or the code has expired.");
+  }
+  const hash = await hashPassword(password);
+  tx(db, () => {
+    db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0, locked = 0 WHERE id = ?").run(hash, user.id);
+    db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
+    audit(db, actorOf(user), { action: "Password set", entity: "user", ref: user.name, summary: `${user.name} chose a password with a set-up code.` }, nowIso(now));
+  });
+  return getUser(db, user.id) as User;
+}
+
+export type SignInResult =
+  | { ok: false; message: string }
+  | { ok: true; user: User; secondFactor: "none" | "enter" | "enrol" };
+
+const GENERIC_REFUSAL = "That HR id or password is not right.";
+
+/** AC-05: five failures in a row lock the account until an administrator unlocks it. */
+export async function signIn(db: Db, login: string, password: string, now = Date.now()): Promise<SignInResult> {
+  const key = login.trim();
+  const row = db.prepare("SELECT id, password_hash FROM users WHERE hr_id = ? OR email = ?").get(key, key) as
+    | { id: number; password_hash: string | null }
+    | undefined;
+  const good = await verifyPassword(password, row?.password_hash ?? null);
+  const at = nowIso(now);
+  const user = row ? getUser(db, row.id) : null;
+  if (!user) {
+    audit(db, SYSTEM, { action: "Failed sign-in", entity: "security", ref: key.slice(0, 60) || "(blank)", summary: "Sign-in refused: unknown account." }, at);
+    return { ok: false, message: GENERIC_REFUSAL };
+  }
+  if (user.status !== "active") {
+    audit(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is disabled.` }, at);
+    return { ok: false, message: "This account is disabled." };
+  }
+  if (user.locked) {
+    audit(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked.` }, at);
+    return { ok: false, message: "This account is locked. Ask a System Administrator to unlock it." };
+  }
+  if (!good) {
+    const failures = user.failed_attempts + 1;
+    const lock = failures >= LOCK_AFTER ? 1 : 0;
+    tx(db, () => {
+      db.prepare("UPDATE users SET failed_attempts = ?, locked = ? WHERE id = ?").run(failures, lock, user.id);
+      audit(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Wrong password for ${user.name} (${failures} in a row).` }, at);
+      if (lock) audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked after ${LOCK_AFTER} failed sign-ins.` }, at);
+    });
+    return { ok: false, message: lock ? "This account is now locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
+  }
+  const needsFactor = user.roles.some((r) => PRIVILEGED.includes(r));
+  const secondFactor = !needsFactor ? "none" : user.has_second_factor ? "enter" : "enrol";
+  if (secondFactor === "none") completeSignIn(db, user, now);
+  return { ok: true, user, secondFactor };
+}
+
+export function completeSignIn(db: Db, user: User, now = Date.now()) {
+  const at = nowIso(now);
+  tx(db, () => {
+    db.prepare("UPDATE users SET failed_attempts = 0, last_sign_in_at = ? WHERE id = ?").run(at, user.id);
+    audit(db, actorOf(user), { action: "Signed in", entity: "security", ref: user.name, summary: `${user.name} signed in.` }, at);
+  });
+}
+
+/** AC-04: a code works once; the same code cannot be replayed within its 90-second window. */
+export function checkSecondFactor(db: Db, user: User, code: string, now = Date.now()): boolean {
+  const row = db.prepare("SELECT totp_secret, totp_last_step FROM users WHERE id = ?").get(user.id) as { totp_secret: string | null; totp_last_step: number | null };
+  const step = row.totp_secret ? matchStep(row.totp_secret, code, now) : null;
+  const ok = step !== null && (row.totp_last_step === null || step > row.totp_last_step);
+  if (ok) db.prepare("UPDATE users SET totp_last_step = ? WHERE id = ?").run(step, user.id);
+  else audit(db, SYSTEM, { action: "Failed second factor", entity: "user", ref: user.name, summary: `Wrong or reused authenticator code for ${user.name}.` }, nowIso(now));
+  return ok;
+}
+
+export function startEnrolment(): string {
+  return newSecret();
+}
+
+export function finishEnrolment(db: Db, user: User, secret: string, code: string, now = Date.now()): boolean {
+  const step = matchStep(secret, code, now);
+  if (step === null) return false;
+  tx(db, () => {
+    db.prepare("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?").run(secret, step, user.id);
+    audit(db, actorOf(user), { action: "Second factor set up", entity: "user", ref: user.name, summary: `${user.name} set up an authenticator application.` }, nowIso(now));
+  });
+  return true;
+}
+
+export function unlockUser(db: Db, admin: User, userId: number, reason: string) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target) return;
+  tx(db, () => {
+    db.prepare("UPDATE users SET locked = 0, failed_attempts = 0 WHERE id = ?").run(userId);
+    audit(db, actorOf(admin), { action: "Account unlocked", entity: "user", ref: target.name, summary: `The account of ${target.name} was unlocked.`, reason: why });
+  });
+}
+
+/** Level 1 signature: the person enters their own password again at the moment of signing (TR-06). */
+export async function confirmIdentity(db: Db, user: User, password: string): Promise<boolean> {
+  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string | null };
+  return verifyPassword(password, row.password_hash);
+}
+
+// Sessions (AC-06): a random token in an HttpOnly cookie; only its hash is stored; idle for 15 minutes ends it.
+export function createSession(db: Db, userId: number, stage: "password" | "full", now = Date.now()): string {
+  const token = randomBytes(32).toString("base64url");
+  db.prepare("INSERT INTO sessions (token_hash, user_id, stage, created_at, last_seen) VALUES (?, ?, ?, ?, ?)").run(hashToken(token), userId, stage, now, now);
+  return token;
+}
+
+export function upgradeSession(db: Db, token: string) {
+  db.prepare("UPDATE sessions SET stage = 'full' WHERE token_hash = ?").run(hashToken(token));
+}
+
+export function sessionUser(db: Db, token: string, now = Date.now(), stage: "password" | "full" = "full"): User | null {
+  const row = db.prepare("SELECT user_id, stage, last_seen FROM sessions WHERE token_hash = ?").get(hashToken(token)) as
+    | { user_id: number; stage: string; last_seen: number }
+    | undefined;
+  if (!row) return null;
+  if (now - row.last_seen > IDLE_MINUTES * 60_000) {
+    db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+    return null;
+  }
+  if (row.stage !== stage) return null;
+  db.prepare("UPDATE sessions SET last_seen = ? WHERE token_hash = ?").run(now, hashToken(token));
+  const user = getUser(db, row.user_id);
+  return user && user.status === "active" ? user : null;
+}
+
+export function endSession(db: Db, token: string) {
+  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
+}
+
+/** AC-11: the user access report, for the periodic access review. */
+export function accessReport(db: Db) {
+  return listUsers(db).map((u) => ({ name: u.name, jobTitle: u.job_title, department: u.department, status: u.status, roles: u.roles.map((r) => ROLE_LABELS[r]), lastSignIn: u.last_sign_in_at }));
+}
+
+/** The very first System Administrator, created from the command line on a new store only. */
+export function bootstrapAdmin(db: Db, person: NewPerson): User {
+  const count = (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
+  if (count > 0) throw new AegisError("The store already has accounts; use the People screen.");
+  return tx(db, () => {
+    const user = createUser(db, SYSTEM, person, "First System Administrator, created at installation.");
+    db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'system_admin', ?)").run(user.id, nowIso());
+    audit(db, SYSTEM, { action: "Role granted", entity: "user", ref: user.name, summary: `System Administrator given to ${user.name} at installation.`, after: { roles: ["employee", "system_admin"] } });
+    return getUser(db, user.id) as User;
+  });
+}

@@ -1,0 +1,157 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { num } from "@/lib/settings";
+import { cairoDay, showDate, showTime } from "@/lib/time";
+import { canSeeRecordOf, trainingOf } from "@/lib/training";
+import { can, userByHrId } from "@/lib/users";
+import { db, requireUser } from "@/server/context";
+import { ActionForm, PrintButton } from "@/ui/client";
+import { Facts, PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
+import { recordListPrint } from "../../../documents/actions";
+import { assessmentAction, completeAction, correctAction, externalAction } from "../../actions";
+
+export const metadata = { title: "Training record" };
+
+const KIND: Record<string, string> = {
+  issue: "Document", induction: "Induction", joiner: "Joiner", mover: "New job title", refresher: "Annual refresher", external: "Outside AEGIS", correction: "Correction",
+};
+
+export default async function Record({ params }: { params: Promise<{ hrId: string }> }) {
+  const viewer = await requireUser();
+  const store = db();
+  const person = userByHrId(store, decodeURIComponent((await params).hrId));
+  if (!person || !canSeeRecordOf(store, viewer, person)) notFound();
+  const rows = trainingOf(store, person.id);
+  const quality = can(viewer, "manageTraining");
+  const today = cairoDay();
+  const done = rows.filter((r) => r.status === "done").length;
+  const print = recordListPrint.bind(null, `training record of ${person.name}`);
+
+  return (
+    <>
+      <PrintHead title={`Training record · ${person.name}`} by={viewer.name} />
+      <PageHead
+        eyebrow="Individual training record · QAS002"
+        title={person.name}
+        lead={`${done} completed, ${rows.filter((r) => r.status === "open").length} open. Every confirmation shows the document, its issue and the time it was signed.`}
+      >
+        <p className="acts noprint" style={{ marginTop: 14 }}>
+          <PrintButton record={print} label="Print the record" />
+          <Link className="btn ghost" href="/training">
+            Back to training
+          </Link>
+        </p>
+      </PageHead>
+      <Facts
+        items={[
+          ["Job title", person.job_title],
+          ["Department", person.department],
+          ["Joined", showDate(person.joined_on)],
+          ["Account", <Tag key="s" kind={person.status}>{person.status === "active" ? "Active" : "Disabled"}</Tag>],
+        ]}
+      />
+
+      <Section title="Training" count={rows.length}>
+        <Table
+          rows={rows}
+          keyOf={(r) => r.id}
+          empty="Nothing assigned yet."
+          dim={(r) => r.status === "superseded"}
+          columns={[
+            { label: "Kind", width: "8.5rem", cell: (r) => <span className="micro">{KIND[r.kind] ?? r.kind}</span> },
+            {
+              label: "Training",
+              cell: (r) => (
+                <>
+                  {r.title}
+                  {r.statement ? <div className="small muted">{r.statement}</div> : null}
+                  {r.reason ? <div className="small muted">Reason: {r.reason}</div> : null}
+                  {r.score !== null ? <div className="small">Assessment {r.score}%: {r.passed ? "passed" : "not passed"}</div> : null}
+                  {r.file_sha256 ? <div className="small muted">Scan kept in AEGIS</div> : null}
+                </>
+              ),
+            },
+            {
+              label: "Status",
+              width: "9rem",
+              cell: (r) =>
+                r.status === "open" ? <Tag kind={r.due_on < today ? "overdue" : "open"}>{r.due_on < today ? "Overdue" : "Open"}</Tag> : <Tag kind={r.status}>{r.status === "done" ? "Done" : "Superseded"}</Tag>,
+            },
+            { label: "Due", width: "7.5rem", cell: (r) => showDate(r.due_on) },
+            { label: "Completed", width: "11rem", cell: (r) => <span className="small">{!r.done_at ? "" : r.issue_id || r.kind === "correction" ? showTime(r.done_at) : showDate(r.done_at.slice(0, 10))}</span> },
+            ...(quality
+              ? [
+                  {
+                    label: "Quality",
+                    width: "15rem",
+                    cell: (r: (typeof rows)[number]) => (
+                      <>
+                        {r.status === "open" && r.issue_id ? (
+                          <details className="panel noprint">
+                            <summary className="small">Assessment score</summary>
+                            <ActionForm action={assessmentAction.bind(null, r.id)} className="f">
+                              <input type="number" name="score" min={0} max={100} required aria-label="Score" />
+                              <small className="muted">Pass mark {num(store, "P-07")}%</small>
+                              <button className="btn small" type="submit">Record</button>
+                            </ActionForm>
+                          </details>
+                        ) : null}
+                        {r.status === "open" && !r.issue_id ? (
+                          <details className="panel noprint">
+                            <summary className="small">Record as held</summary>
+                            <ActionForm action={completeAction.bind(null, r.id)} className="f">
+                              <input type="date" name="heldOn" max={today} required aria-label="Held on" />
+                              <input name="note" placeholder="Note" aria-label="Note" />
+                              <input type="file" name="scan" accept="application/pdf,image/png,image/jpeg" aria-label="Attendance sheet scan" />
+                              <button className="btn small" type="submit">Record</button>
+                            </ActionForm>
+                          </details>
+                        ) : null}
+                        {r.status === "done" && r.kind !== "correction" ? (
+                          <details className="panel noprint">
+                            <summary className="small">Correct this entry</summary>
+                            <ActionForm action={correctAction.bind(null, r.id)} className="f">
+                              <textarea name="correction" placeholder="The correction" required aria-label="Correction" />
+                              <input name="reason" placeholder="Reason" required aria-label="Reason" />
+                              <button className="btn small" type="submit">Add correction</button>
+                            </ActionForm>
+                          </details>
+                        ) : null}
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Section>
+
+      {quality ? (
+        <Section title="Training held outside AEGIS">
+          <details className="panel">
+            <summary>Add classroom, external or pharmacovigilance training</summary>
+            <ActionForm action={externalAction.bind(null, person.id)}>
+              <label className="fld">
+                <span>What it was</span>
+                <input name="title" required />
+              </label>
+              <div className="row">
+                <label className="fld">
+                  <span>Held on</span>
+                  <input type="date" name="heldOn" max={today} required />
+                </label>
+                <label className="fld">
+                  <span>Scan of the sheet or certificate</span>
+                  <input type="file" name="scan" accept="application/pdf,image/png,image/jpeg" />
+                </label>
+              </div>
+              <button className="btn" type="submit">
+                Add to the record
+              </button>
+            </ActionForm>
+          </details>
+        </Section>
+      ) : null}
+    </>
+  );
+}

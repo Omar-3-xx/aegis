@@ -1,0 +1,250 @@
+import { AegisError, audit, SYSTEM } from "./audit.ts";
+import { alertAdmins } from "./notices.ts";
+import { num } from "./settings.ts";
+import { tx, type Db } from "./store/db.ts";
+import { cairoDay, isDay, nowIso } from "./time.ts";
+import { onJoiner, onMover } from "./training.ts";
+import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, type User } from "./users.ts";
+
+/**
+ * The staff link (SL-01 to SL-06). AEGIS reads Phoenix's staff list one way, read-only, with its own token
+ * (Phoenix route GET /api/integrations/aegis/staff, live since PR 1104). Each read is compared with the last
+ * accepted one; every joiner, mover and leaver is written to the audit trail and drives accounts and training.
+ * AEGIS never writes to Phoenix.
+ */
+export type FeedPerson = {
+  hrId: string;
+  fullName: string;
+  workEmail: string | null;
+  jobTitle: string;
+  department: string | null;
+  managerHrId: string | null;
+  status: "active" | "left";
+  joiningDate: string;
+  leavingDate: string | null;
+};
+
+export type Feed = { generatedAt: string; employees: FeedPerson[] };
+
+const FIELDS = ["hrId", "fullName", "workEmail", "jobTitle", "department", "managerHrId", "status", "joiningDate", "leavingDate"] as const;
+
+/** Reads the feed strictly: the nine fields of the Phoenix contract and nothing else (SL-02). */
+export function parseFeed(raw: unknown): Feed {
+  if (!raw || typeof raw !== "object") throw new AegisError("The staff list is not in the expected form.");
+  const { generatedAt, employees } = raw as { generatedAt?: unknown; employees?: unknown };
+  if (typeof generatedAt !== "string" || !Array.isArray(employees)) throw new AegisError("The staff list is not in the expected form.");
+  const seen = new Set<string>();
+  const out: FeedPerson[] = [];
+  for (const e of employees) {
+    if (!e || typeof e !== "object") throw new AegisError("A staff record is not in the expected form.");
+    const r = e as Record<string, unknown>;
+    const str = (k: string) => (typeof r[k] === "string" ? (r[k] as string).trim() : null);
+    const hrId = str("hrId");
+    const fullName = str("fullName");
+    const status = r.status;
+    if (!hrId || !fullName || (status !== "active" && status !== "left")) throw new AegisError("A staff record is missing its HR id, name or status.");
+    const key = hrId.toLowerCase();
+    if (seen.has(key)) throw new AegisError("The staff list names one person twice.");
+    seen.add(key);
+    const joiningDate = str("joiningDate") ?? "";
+    const leavingDate = str("leavingDate");
+    out.push({
+      hrId, fullName, status,
+      workEmail: str("workEmail") || null,
+      jobTitle: str("jobTitle") ?? "",
+      department: str("department") || null,
+      managerHrId: str("managerHrId") || null,
+      joiningDate: isDay(joiningDate) ? joiningDate : "",
+      leavingDate: leavingDate && isDay(leavingDate) ? leavingDate : null,
+    });
+  }
+  return { generatedAt, employees: out };
+}
+
+export async function fetchFeed(url: string, token: string): Promise<Feed> {
+  const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, signal: AbortSignal.timeout(30_000), cache: "no-store" });
+  if (!response.ok) throw new AegisError(`Phoenix answered ${response.status}.`);
+  return parseFeed(await response.json());
+}
+
+type Snapshot = Map<string, FeedPerson>;
+
+function loadSnapshot(db: Db): Snapshot {
+  const rows = db.prepare("SELECT hr_key, record FROM staff_snapshot").all() as { hr_key: string; record: string }[];
+  return new Map(rows.map((r) => [r.hr_key, JSON.parse(r.record) as FeedPerson]));
+}
+
+export type Change =
+  | { kind: "joiner"; person: FeedPerson }
+  | { kind: "mover"; person: FeedPerson; before: FeedPerson }
+  | { kind: "rename"; person: FeedPerson; before: FeedPerson }
+  | { kind: "details"; person: FeedPerson; before: FeedPerson }
+  | { kind: "leaver"; hrId: string; name: string; leftOn: string | null }
+  | { kind: "returner"; person: FeedPerson; name: string };
+
+/**
+ * SL-04: the differences between this read and the last. A leaver counts on their leaving date; someone still
+ * serving notice stays active until then. Someone who disappears from the list is a leaver with no date.
+ */
+export function diff(db: Db, feed: Feed, today = cairoDay()): Change[] {
+  const before = loadSnapshot(db);
+  const changes: Change[] = [];
+  const users = new Map(listUsers(db).map((u) => [u.hr_id.toLowerCase(), u]));
+  for (const p of feed.employees) {
+    const key = p.hrId.toLowerCase();
+    const user = users.get(key);
+    const old = before.get(key);
+    const gone = p.status === "left" || (p.leavingDate !== null && p.leavingDate <= today);
+    if (gone) {
+      if (user && user.status === "active") changes.push({ kind: "leaver", hrId: p.hrId, name: user.name, leftOn: p.leavingDate });
+      continue;
+    }
+    if (!user) {
+      changes.push({ kind: "joiner", person: p });
+      continue;
+    }
+    if (user.status !== "active") {
+      // A returner is never re-enabled by the link: a System Administrator decides (AC-10).
+      if (!old || old.status === "left" || (old.leavingDate !== null && old.leavingDate <= today)) changes.push({ kind: "returner", person: p, name: user.name });
+      continue;
+    }
+    const was: FeedPerson = old ?? { hrId: user.hr_id, fullName: user.name, workEmail: user.email, jobTitle: user.job_title, department: user.department, managerHrId: user.manager_hr_id, status: "active", joiningDate: user.joined_on ?? "", leavingDate: null };
+    const titleMoved = was.jobTitle.toLowerCase() !== p.jobTitle.toLowerCase();
+    const lineMoved = (was.department ?? "") !== (p.department ?? "") || (was.managerHrId ?? "").toLowerCase() !== (p.managerHrId ?? "").toLowerCase();
+    if (titleMoved || lineMoved) changes.push({ kind: "mover", person: p, before: was });
+    else if (was.fullName !== p.fullName) changes.push({ kind: "rename", person: p, before: was });
+    else if ((was.workEmail ?? "") !== (p.workEmail ?? "")) changes.push({ kind: "details", person: p, before: was });
+  }
+  const inFeed = new Set(feed.employees.map((p) => p.hrId.toLowerCase()));
+  for (const [key, old] of before) {
+    if (inFeed.has(key)) continue;
+    const user = users.get(key);
+    if (user && user.status === "active") changes.push({ kind: "leaver", hrId: old.hrId, name: user.name, leftOn: null });
+  }
+  return changes;
+}
+
+export type ReadOutcome = { result: "applied" | "no_change" | "held" | "failed"; readId: number; joiners: number; movers: number; leavers: number; detail: string };
+
+function recordRead(db: Db, source: string, result: ReadOutcome["result"], counts: { total: number; joiners: number; movers: number; leavers: number }, detail: string, payload: string | null): number {
+  const r = db.prepare(
+    "INSERT INTO staff_reads (at, source, result, total, joiners, movers, leavers, detail, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(nowIso(), source, result, counts.total, counts.joiners, counts.movers, counts.leavers, detail, payload);
+  return Number(r.lastInsertRowid);
+}
+
+/** A failed read changes nothing and alerts the System Administrators (SL-05). */
+export function recordFailedRead(db: Db, source: string, problem: string): ReadOutcome {
+  return tx(db, () => {
+    const id = recordRead(db, source, "failed", { total: 0, joiners: 0, movers: 0, leavers: 0 }, problem, null);
+    audit(db, SYSTEM, { action: "Staff list read failed", entity: "staff-link", ref: `read ${id}`, summary: `The staff list could not be read: ${problem} Nothing was changed.` });
+    alertAdmins(db, "AEGIS could not read the Phoenix staff list", `${problem} Nothing was changed. AEGIS keeps the last list and tries again tonight.`);
+    return { result: "failed", readId: id, joiners: 0, movers: 0, leavers: 0, detail: problem };
+  });
+}
+
+/**
+ * Applies one read (SL-03 to SL-05). An empty list changes nothing. A read that would disable more than the
+ * P-08 share of active users is held until a System Administrator confirms it.
+ */
+export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay(), confirmedBy?: User): ReadOutcome {
+  if (!feed.employees.length) return recordFailedRead(db, source, "The staff list came back empty.");
+  const changes = diff(db, feed, today);
+  const counts = {
+    total: feed.employees.length,
+    joiners: changes.filter((c) => c.kind === "joiner").length,
+    movers: changes.filter((c) => c.kind === "mover").length,
+    leavers: changes.filter((c) => c.kind === "leaver").length,
+  };
+  const active = (db.prepare("SELECT COUNT(*) AS n FROM users WHERE status = 'active'").get() as { n: number }).n;
+  const holdShare = num(db, "P-08");
+  if (!confirmedBy && active > 0 && (counts.leavers * 100) / active > holdShare) {
+    return tx(db, () => {
+      const detail = `${counts.leavers} of ${active} active users would be disabled, more than ${holdShare}%. Held for a System Administrator.`;
+      const id = recordRead(db, source, "held", counts, detail, JSON.stringify(feed));
+      audit(db, SYSTEM, { action: "Staff list read held", entity: "staff-link", ref: `read ${id}`, summary: detail });
+      alertAdmins(db, "A staff-list read is waiting for you", detail);
+      return { result: "held" as const, readId: id, ...counts, detail };
+    });
+  }
+  return tx(db, () => {
+    const at = nowIso();
+    for (const c of changes) {
+      if (c.kind === "joiner") {
+        const p = c.person;
+        const existing = db.prepare("SELECT 1 FROM users WHERE email = ?").get(p.workEmail ?? "");
+        const user = createUser(db, SYSTEM, { hrId: p.hrId, name: p.fullName, email: existing ? null : p.workEmail, jobTitle: p.jobTitle, department: p.department, managerHrId: p.managerHrId, joinedOn: p.joiningDate || null }, "Joiner from the Phoenix staff list.", at);
+        onJoiner(db, user.id, today);
+      } else if (c.kind === "returner") {
+        audit(db, SYSTEM, { action: "Returner in the staff list", entity: "user", ref: c.name, summary: `${c.name} is active in the Phoenix staff list again. The account stays disabled until a System Administrator enables it.` }, at);
+        alertAdmins(db, `${c.name} is back in the staff list`, `${c.name} is active in Phoenix again. Their AEGIS account stays disabled until you enable it under People.`);
+      } else if (c.kind === "leaver") {
+        const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(c.hrId) as { id: number };
+        disableUser(db, SYSTEM, user.id, c.leftOn, c.leftOn ? "Leaver from the Phoenix staff list." : "No longer in the Phoenix staff list (leaving date unknown).", at);
+      } else {
+        const p = c.person;
+        const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(p.hrId) as { id: number };
+        db.prepare("UPDATE users SET name = ?, email = COALESCE(?, email), job_title = ?, department = ?, manager_hr_id = ? WHERE id = ?")
+          .run(p.fullName, p.workEmail, p.jobTitle, p.department, p.managerHrId, user.id);
+        const action = c.kind === "mover" ? "Mover from the staff list" : c.kind === "rename" ? "Name changed from the staff list" : "Details changed from the staff list";
+        audit(db, SYSTEM, {
+          action, entity: "user", ref: p.fullName,
+          summary: c.kind === "mover" ? `${p.fullName} moved: ${c.before.jobTitle} to ${p.jobTitle}.` : c.kind === "rename" ? `${c.before.fullName} is now named ${p.fullName}.` : `Contact details of ${p.fullName} updated.`,
+          before: { name: c.before.fullName, jobTitle: c.before.jobTitle, department: c.before.department, manager: c.before.managerHrId },
+          after: { name: p.fullName, jobTitle: p.jobTitle, department: p.department, manager: p.managerHrId },
+        }, at);
+        if (c.kind === "mover" && c.before.jobTitle.toLowerCase() !== p.jobTitle.toLowerCase()) onMover(db, user.id, today);
+      }
+    }
+    db.exec("DELETE FROM staff_snapshot");
+    const put = db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)");
+    for (const p of feed.employees) put.run(p.hrId.toLowerCase(), JSON.stringify(p));
+    const result = changes.length ? "applied" : "no_change";
+    const detail = `${counts.total} people read: ${counts.joiners} joiners, ${counts.movers} movers, ${counts.leavers} leavers.`;
+    const id = recordRead(db, source, result, counts, detail, null);
+    if (confirmedBy) db.prepare("UPDATE staff_reads SET decided_by = ? WHERE id = ?").run(confirmedBy.id, id);
+    audit(db, confirmedBy ? actorOf(confirmedBy) : SYSTEM, { action: "Staff list read", entity: "staff-link", ref: `read ${id}`, summary: detail }, at);
+    return { result, readId: id, ...counts, detail };
+  });
+}
+
+/** SL-05: a System Administrator releases or discards a held read. */
+export function decideHeldRead(db: Db, admin: User, readId: number, release: boolean, today = cairoDay()): ReadOutcome | null {
+  assertCan(admin, "runOperations");
+  const row = db.prepare("SELECT id, result, payload FROM staff_reads WHERE id = ?").get(readId) as { id: number; result: string; payload: string | null } | undefined;
+  if (!row || row.result !== "held" || !row.payload) throw new AegisError("That read is not waiting for a decision.");
+  const feed = parseFeed(JSON.parse(row.payload));
+  db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
+  audit(db, actorOf(admin), { action: release ? "Held read released" : "Held read discarded", entity: "staff-link", ref: `read ${readId}`, summary: `${admin.name} ${release ? "released" : "discarded"} held staff-list read ${readId}.` });
+  return release ? applyFeed(db, feed, `release of read ${readId}`, today, admin) : null;
+}
+
+export function staffReads(db: Db, limit = 30) {
+  return db.prepare("SELECT s.*, u.name AS decided_by_name FROM staff_reads s LEFT JOIN users u ON u.id = s.decided_by ORDER BY s.id DESC LIMIT ?").all(limit) as {
+    id: number; at: string; source: string; result: string; total: number; joiners: number; movers: number; leavers: number; detail: string; decided_by_name: string | null;
+  }[];
+}
+
+/** Where the list comes from: the Phoenix route, or a file of the same shape until the token is set. */
+export function feedSource(): { kind: "url"; url: string; token: string } | { kind: "file"; path: string } | null {
+  const url = process.env.AEGIS_STAFF_FEED_URL?.trim();
+  const token = process.env.AEGIS_STAFF_FEED_TOKEN?.trim();
+  if (url && token) return { kind: "url", url, token };
+  const path = process.env.AEGIS_STAFF_FEED_FILE?.trim();
+  return path ? { kind: "file", path } : null;
+}
+
+export async function syncNow(db: Db, readFile: (path: string) => string, today = cairoDay()): Promise<ReadOutcome> {
+  const source = feedSource();
+  if (!source) return recordFailedRead(db, "not set", "No staff-list source is set (AEGIS_STAFF_FEED_URL and token, or a file).");
+  try {
+    const feed = source.kind === "url" ? await fetchFeed(source.url, source.token) : parseFeed(JSON.parse(readFile(source.path)));
+    return applyFeed(db, feed, source.kind === "url" ? "Phoenix" : "file", today);
+  } catch (error) {
+    return recordFailedRead(db, source.kind === "url" ? "Phoenix" : "file", error instanceof AegisError ? error.message : "The staff list could not be read.");
+  }
+}
+
+export function userFor(db: Db, id: number) {
+  return getUser(db, id);
+}

@@ -1,0 +1,80 @@
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { SCHEMA, SCHEMA_VERSION } from "./schema.ts";
+
+/**
+ * The AEGIS store: one SQLite file (node's built-in driver), in WAL mode. Every domain function takes the
+ * database as its first argument, so each test runs on its own throwaway database.
+ *
+ * The record-protecting rules are written into the schema itself as triggers (schema.ts), so they hold even
+ * for someone who opens the file directly: no audit record can be changed or deleted (AT-02), nothing GxP is
+ * ever deleted (RT-02), an approved issue's fingerprints are locked (DC-07) and a document keeps one
+ * Effective issue at most (DC-08).
+ *
+ * Server code only.
+ */
+export type Db = DatabaseSync;
+
+export function openDb(path: string): Db {
+  const sqlite = process.getBuiltinModule("node:sqlite");
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new sqlite.DatabaseSync(path);
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA busy_timeout = 5000");
+  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+  migrate(db);
+  return db;
+}
+
+function migrate(db: Db) {
+  const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+  if (user_version >= SCHEMA_VERSION) return;
+  if (user_version !== 0) throw new Error(`AEGIS store is at schema ${user_version}; this release expects ${SCHEMA_VERSION}.`);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(SCHEMA);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function dataDir(): string {
+  return process.env.AEGIS_DATA_DIR ?? resolve(process.cwd(), ".data");
+}
+
+const holder = globalThis as { __aegisDb?: Db };
+
+export function getDb(): Db {
+  if (!holder.__aegisDb) holder.__aegisDb = openDb(process.env.AEGIS_DB_PATH ?? resolve(dataDir(), "aegis.db"));
+  return holder.__aegisDb;
+}
+
+const depth = new WeakMap<Db, number>();
+
+/** Runs work as one transaction; a nested call becomes a savepoint, so a failure undoes only its own part. */
+export function tx<T>(db: Db, work: () => T): T {
+  const level = depth.get(db) ?? 0;
+  const name = `sp${level}`;
+  db.exec(level === 0 ? "BEGIN IMMEDIATE" : `SAVEPOINT ${name}`);
+  depth.set(db, level + 1);
+  try {
+    const result = work();
+    db.exec(level === 0 ? "COMMIT" : `RELEASE ${name}`);
+    return result;
+  } catch (error) {
+    db.exec(level === 0 ? "ROLLBACK" : `ROLLBACK TO ${name}; RELEASE ${name}`);
+    throw error;
+  } finally {
+    depth.set(db, level);
+  }
+}
+
+/** The tables a backup counts and a restore test compares (BR-02). */
+export const RECORD_TABLES = [
+  "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
+  "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases",
+] as const;

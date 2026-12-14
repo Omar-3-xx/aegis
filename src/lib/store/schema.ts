@@ -1,0 +1,314 @@
+/**
+ * The AEGIS schema. Times are ISO strings in UTC (GEN-03); calendar dates (effective, due, review) are
+ * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
+ * against a direct edit of the file, not only through the application.
+ */
+export const SCHEMA_VERSION = 1;
+
+export const ROLES = [
+  "system_admin",
+  "document_controller",
+  "quality_approver",
+  "reviewer",
+  "employee",
+  "inspector",
+] as const;
+
+const roleList = ROLES.map((r) => `'${r}'`).join(",");
+
+export const SCHEMA = `
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE releases (
+  version TEXT PRIMARY KEY,
+  released_on TEXT NOT NULL,
+  change_ref TEXT NOT NULL,
+  notes TEXT NOT NULL
+);
+
+CREATE TABLE departments (
+  code TEXT PRIMARY KEY CHECK (length(code) = 2 AND code = upper(code)),
+  name TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  hr_id TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
+  email TEXT COLLATE NOCASE,
+  job_title TEXT NOT NULL DEFAULT '',
+  department TEXT,
+  manager_hr_id TEXT COLLATE NOCASE,
+  status TEXT NOT NULL CHECK (status IN ('active', 'disabled')),
+  joined_on TEXT,
+  left_on TEXT,
+  password_hash TEXT,
+  must_change_password INTEGER NOT NULL DEFAULT 1,
+  totp_secret TEXT,
+  totp_last_step INTEGER,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked INTEGER NOT NULL DEFAULT 0,
+  last_sign_in_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX users_email ON users(email) WHERE email IS NOT NULL;
+
+CREATE TABLE user_roles (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  role TEXT NOT NULL CHECK (role IN (${roleList})),
+  granted_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, role)
+);
+
+CREATE TABLE sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  stage TEXT NOT NULL CHECK (stage IN ('password', 'full')),
+  created_at INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL
+);
+
+CREATE TABLE setup_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id),
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE files (
+  sha256 TEXT PRIMARY KEY CHECK (length(sha256) = 64),
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  mime TEXT NOT NULL,
+  stored_at TEXT NOT NULL
+);
+
+CREATE TABLE documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('SOP', 'Form', 'Policy', 'Manual')),
+  department TEXT NOT NULL REFERENCES departments(code),
+  parent_id INTEGER REFERENCES documents(id),
+  seq INTEGER NOT NULL,
+  process_owner TEXT NOT NULL,
+  retention_class TEXT NOT NULL CHECK (retention_class IN ('pv_data', 'pv_document', 'patient', 'standard')),
+  cancelled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE issues (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  issue_no INTEGER NOT NULL CHECK (issue_no >= 1),
+  status TEXT NOT NULL CHECK (status IN ('draft', 'in_review', 'approved', 'effective', 'obsolete', 'cancelled')),
+  author_id INTEGER NOT NULL REFERENCES users(id),
+  change_summary TEXT NOT NULL,
+  file_sha256 TEXT REFERENCES files(sha256),
+  scan_sha256 TEXT REFERENCES files(sha256),
+  approver_id INTEGER REFERENCES users(id),
+  approved_on TEXT,
+  approval_recorded_by INTEGER REFERENCES users(id),
+  issue_date TEXT,
+  effective_date TEXT,
+  next_review_date TEXT,
+  last_reviewed_on TEXT,
+  obsolete_on TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (document_id, issue_no)
+);
+CREATE UNIQUE INDEX one_effective_issue ON issues(document_id) WHERE status = 'effective';
+CREATE UNIQUE INDEX one_open_issue ON issues(document_id) WHERE status IN ('draft', 'in_review', 'approved');
+
+CREATE TABLE reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  issue_id INTEGER NOT NULL REFERENCES issues(id),
+  round INTEGER NOT NULL,
+  reviewer_id INTEGER NOT NULL REFERENCES users(id),
+  assigned_at TEXT NOT NULL,
+  due_on TEXT NOT NULL,
+  responded_at TEXT,
+  outcome TEXT CHECK (outcome IN ('no_comments', 'comments')),
+  comments TEXT,
+  UNIQUE (issue_id, round, reviewer_id)
+);
+
+CREATE TABLE matrix (
+  job_title TEXT NOT NULL COLLATE NOCASE,
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (job_title, document_id)
+);
+
+CREATE TABLE training (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  document_id INTEGER REFERENCES documents(id),
+  issue_id INTEGER REFERENCES issues(id),
+  kind TEXT NOT NULL CHECK (kind IN ('issue', 'induction', 'joiner', 'mover', 'refresher', 'external', 'correction')),
+  title TEXT NOT NULL,
+  assigned_at TEXT NOT NULL,
+  due_on TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('open', 'done', 'superseded')),
+  done_at TEXT,
+  statement TEXT,
+  score INTEGER,
+  passed INTEGER,
+  file_sha256 TEXT REFERENCES files(sha256),
+  corrects_id INTEGER REFERENCES training(id),
+  reason TEXT
+);
+CREATE INDEX training_by_user ON training(user_id, status);
+
+CREATE TABLE staff_reads (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  source TEXT NOT NULL,
+  result TEXT NOT NULL CHECK (result IN ('applied', 'no_change', 'held', 'failed', 'released', 'discarded')),
+  total INTEGER NOT NULL DEFAULT 0,
+  joiners INTEGER NOT NULL DEFAULT 0,
+  movers INTEGER NOT NULL DEFAULT 0,
+  leavers INTEGER NOT NULL DEFAULT 0,
+  detail TEXT NOT NULL DEFAULT '',
+  payload TEXT,
+  decided_by INTEGER REFERENCES users(id)
+);
+
+CREATE TABLE staff_snapshot (
+  hr_key TEXT PRIMARY KEY,
+  record TEXT NOT NULL
+);
+
+CREATE TABLE audit_events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  actor_id INTEGER,
+  actor_name TEXT NOT NULL,
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  entity_ref TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  before_json TEXT,
+  after_json TEXT,
+  reason TEXT,
+  prev_hash TEXT NOT NULL,
+  hash TEXT NOT NULL UNIQUE
+);
+CREATE INDEX audit_by_entity ON audit_events(entity, entity_ref);
+CREATE INDEX audit_by_actor ON audit_events(actor_id);
+
+CREATE TABLE audit_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reviewer_id INTEGER NOT NULL REFERENCES users(id),
+  period_from TEXT NOT NULL,
+  period_to TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  reviewed_at TEXT NOT NULL
+);
+
+CREATE TABLE restore_tests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  backup_name TEXT NOT NULL,
+  chain_ok INTEGER NOT NULL,
+  files_ok INTEGER NOT NULL,
+  counts_ok INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  detail TEXT NOT NULL
+);
+
+CREATE TABLE outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_user_id INTEGER NOT NULL REFERENCES users(id),
+  about_user_id INTEGER REFERENCES users(id),
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  sent_at TEXT
+);
+
+-- AT-02: the audit trail is append-only, for every user and for a direct edit of the file.
+CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'An audit record can never be changed.'); END;
+CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'An audit record can never be deleted.'); END;
+CREATE TRIGGER audit_reviews_no_change BEFORE UPDATE ON audit_reviews
+BEGIN SELECT RAISE(ABORT, 'An audit review record can never be changed.'); END;
+CREATE TRIGGER audit_reviews_no_delete BEFORE DELETE ON audit_reviews
+BEGIN SELECT RAISE(ABORT, 'An audit review record can never be deleted.'); END;
+CREATE TRIGGER restore_tests_no_change BEFORE UPDATE ON restore_tests
+BEGIN SELECT RAISE(ABORT, 'Restore-test evidence can never be changed.'); END;
+CREATE TRIGGER restore_tests_no_delete BEFORE DELETE ON restore_tests
+BEGIN SELECT RAISE(ABORT, 'Restore-test evidence can never be deleted.'); END;
+
+-- RT-02: nothing GxP is ever deleted in release 1.
+CREATE TRIGGER users_no_delete BEFORE DELETE ON users
+BEGIN SELECT RAISE(ABORT, 'A user is disabled, never deleted.'); END;
+CREATE TRIGGER documents_no_delete BEFORE DELETE ON documents
+BEGIN SELECT RAISE(ABORT, 'A document is never deleted.'); END;
+CREATE TRIGGER issues_no_delete BEFORE DELETE ON issues
+BEGIN SELECT RAISE(ABORT, 'A document issue is never deleted.'); END;
+CREATE TRIGGER reviews_no_delete BEFORE DELETE ON reviews
+BEGIN SELECT RAISE(ABORT, 'A review record is never deleted.'); END;
+CREATE TRIGGER training_no_delete BEFORE DELETE ON training
+BEGIN SELECT RAISE(ABORT, 'A training record is never deleted.'); END;
+CREATE TRIGGER files_no_delete BEFORE DELETE ON files
+BEGIN SELECT RAISE(ABORT, 'A stored file is never deleted.'); END;
+CREATE TRIGGER files_no_change BEFORE UPDATE ON files
+BEGIN SELECT RAISE(ABORT, 'A stored file is never changed.'); END;
+CREATE TRIGGER staff_reads_no_delete BEFORE DELETE ON staff_reads
+BEGIN SELECT RAISE(ABORT, 'A staff-link read is never deleted.'); END;
+
+-- DC-03: a code, once given, is never changed and never given again (UNIQUE above; documents are never deleted).
+CREATE TRIGGER documents_code_locked BEFORE UPDATE OF code, department, type, parent_id, seq ON documents
+BEGIN SELECT RAISE(ABORT, 'A document code never changes.'); END;
+
+-- DC-05: an issue moves only along the allowed transitions (Appendix I of AEGIS-URS-001).
+CREATE TRIGGER issues_status_path BEFORE UPDATE OF status ON issues
+WHEN NOT (
+  NEW.status = OLD.status
+  OR (OLD.status = 'draft' AND NEW.status IN ('in_review', 'cancelled'))
+  OR (OLD.status = 'in_review' AND NEW.status IN ('draft', 'approved', 'cancelled'))
+  OR (OLD.status = 'approved' AND NEW.status = 'effective')
+  OR (OLD.status = 'effective' AND NEW.status = 'obsolete')
+)
+BEGIN SELECT RAISE(ABORT, 'That change of status is not allowed.'); END;
+
+-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
+CREATE TRIGGER issues_locked_after_approval BEFORE UPDATE ON issues
+WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
+  NEW.file_sha256 IS NOT OLD.file_sha256 OR NEW.scan_sha256 IS NOT OLD.scan_sha256
+  OR NEW.approver_id IS NOT OLD.approver_id OR NEW.approved_on IS NOT OLD.approved_on
+  OR NEW.issue_date IS NOT OLD.issue_date OR NEW.effective_date IS NOT OLD.effective_date
+  OR NEW.author_id IS NOT OLD.author_id OR NEW.issue_no IS NOT OLD.issue_no OR NEW.document_id IS NOT OLD.document_id
+  OR NEW.change_summary IS NOT OLD.change_summary
+)
+BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;
+
+-- AC-08(a): approval needs a named approver who is not the author, a file and a signed scan.
+CREATE TRIGGER issues_approval_needs BEFORE UPDATE OF status ON issues
+WHEN NEW.status = 'approved' AND OLD.status <> 'approved' AND (
+  NEW.approver_id IS NULL OR NEW.approver_id = NEW.author_id
+  OR NEW.file_sha256 IS NULL OR NEW.scan_sha256 IS NULL OR NEW.effective_date IS NULL
+)
+BEGIN SELECT RAISE(ABORT, 'Approval needs an approver who is not the author, the file and the signed scan.'); END;
+
+-- AC-08(a): an author never reviews the same issue.
+CREATE TRIGGER reviews_not_author BEFORE INSERT ON reviews
+WHEN NEW.reviewer_id = (SELECT author_id FROM issues WHERE id = NEW.issue_id)
+BEGIN SELECT RAISE(ABORT, 'The author of an issue cannot review it.'); END;
+
+-- AC-08(b): a System Administrator never holds the Quality Approver role.
+CREATE TRIGGER roles_admin_not_approver BEFORE INSERT ON user_roles
+WHEN (NEW.role = 'quality_approver' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'system_admin'))
+  OR (NEW.role = 'system_admin' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'quality_approver'))
+BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Approver.'); END;
+
+-- TR-10: a completed training record is never changed; a correction is a new entry.
+CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
+WHEN OLD.status = 'done'
+BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;
+`;

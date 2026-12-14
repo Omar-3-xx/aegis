@@ -1,0 +1,94 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, sendForReview, attachDraftFile, type DocType, type Retention } from "../src/lib/documents.ts";
+import { filesDir, storeFile } from "../src/lib/files.ts";
+import { prepareStore } from "../src/lib/setup.ts";
+import { openDb, type Db } from "../src/lib/store/db.ts";
+import { addDays } from "../src/lib/time.ts";
+import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
+
+/** A test value only: no real account uses it. */
+export const PASSWORD = "test-only passphrase 2026";
+export const TODAY = "2026-12-14"; // a Monday
+
+export type World = Awaited<ReturnType<typeof makeWorld>>;
+
+/** A fresh store with one person in each role. Every test builds its own and shares nothing. */
+export async function makeWorld() {
+  const db = openDb(":memory:");
+  prepareStore(db);
+  const dataDir = mkdtempSync(join(tmpdir(), "aegis-test-"));
+  const admin = bootstrapAdmin(db, { hrId: "T-01", name: "Hana Mostafa", jobTitle: "IT Manager", email: "hana@example.test" });
+  const person = (hrId: string, name: string, jobTitle: string, roles: Role[] = [], managerHrId: string | null = null): User => {
+    const u = createUser(db, actorOf(admin), { hrId, name, jobTitle, managerHrId, joinedOn: "2025-01-05" }, "Account for the test suite.");
+    for (const r of roles) grantRole(db, admin, u.id, r, "Role for the test suite.");
+    return getUser(db, u.id)!;
+  };
+  const admin2 = person("T-02", "Tarek Selim", "IT Officer", ["system_admin"]);
+  const controller = person("T-03", "Mona Adel", "QA Specialist", ["document_controller"]);
+  const approver = person("T-04", "Youssef Kamal", "Quality Manager", ["quality_approver"]);
+  const reviewer = person("T-05", "Salma Hegazy", "Pharmacovigilance Officer", ["reviewer"]);
+  const author = person("T-06", "Dina Lotfy", "HR Specialist", ["reviewer"]);
+  const dm = person("T-07", "Laila Mansour", "District Manager");
+  const rep = person("T-08", "Ahmed Samir", "Medical Representative", [], "T-07");
+  const rep2 = person("T-09", "Rania Fathy", "Medical Representative", [], "T-07");
+  const inspector = person("T-10", "Sherif Nabil", "Internal Auditor", ["inspector"]);
+  const fresh = (u: User) => getUser(db, u.id)!;
+  return { db, dataDir, admin: fresh(admin), admin2, controller, approver, reviewer, author, dm, rep, rep2, inspector, fresh };
+}
+
+export async function givePassword(w: World, user: User, password = PASSWORD) {
+  const code = issueSetupCode(w.db, w.admin, user.id);
+  return setPasswordWithCode(w.db, user.hr_id, code, password);
+}
+
+export function pdfBytes(text: string): Uint8Array {
+  return new TextEncoder().encode(`%PDF-1.4\n% ${text}\n%%EOF\n`);
+}
+
+export function storePdf(w: World, text: string): string {
+  return storeFile(w.db, filesDir(w.dataDir), `${text}.pdf`, "application/pdf", pdfBytes(text));
+}
+
+type DocOptions = { type?: DocType; department?: string; parentCode?: string; title?: string; retention?: Retention; author?: User };
+
+/** A new document taken to In Review with one review recorded, ready for its approval. */
+export function documentInReview(w: World, opts: DocOptions = {}, today = TODAY) {
+  const author = opts.author ?? w.author;
+  const { document, issue } = createDocument(w.db, w.controller, {
+    type: opts.type ?? "SOP", department: opts.department ?? "QA", parentCode: opts.parentCode, title: opts.title ?? "Preparation and control of SOPs",
+    processOwner: "Quality Assurance", retention: opts.retention ?? "standard", authorId: author.id, requestRef: "QAS001-F01 request 2026-001",
+  });
+  attachDraftFile(w.db, w.controller, issue.id, storePdf(w, `${document.code} draft ${issue.issue_no} ${Math.random()}`));
+  sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], today);
+  const review = reviewsOf(w.db, issue.id)[0];
+  recordReview(w.db, w.reviewer, review.id, "no_comments", "");
+  return { document, issue: getIssue(w.db, issue.id)! };
+}
+
+/** Records the wet-ink approval; with the default dates the issue becomes Effective on TODAY. */
+export function approve(w: World, issueId: number, effectiveDate = TODAY, approvedOn = addDays(effectiveDate, -4), today = TODAY) {
+  const scan = storePdf(w, `signed original ${issueId} ${Math.random()}`);
+  recordApproval(w.db, w.controller, issueId, { approverId: w.approver.id, approvedOn, scanHash: scan, effectiveDate }, today);
+  return getIssue(w.db, issueId)!;
+}
+
+export function effectiveDocument(w: World, opts: DocOptions = {}) {
+  const { document, issue } = documentInReview(w, opts);
+  return { document, issue: approve(w, issue.id) };
+}
+
+export function auditActions(db: Db): string[] {
+  return (db.prepare("SELECT action FROM audit_events ORDER BY seq").all() as { action: string }[]).map((r) => r.action);
+}
+
+export function lastAudit(db: Db) {
+  return db.prepare("SELECT * FROM audit_events ORDER BY seq DESC LIMIT 1").get() as Record<string, unknown>;
+}
+
+/** Removes the record-protecting triggers, as someone editing the database file directly could. */
+export function stripProtection(db: Db) {
+  const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all() as { name: string }[];
+  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`);
+}

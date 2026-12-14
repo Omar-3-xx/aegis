@@ -1,0 +1,58 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { complianceMatrix, REQUIREMENT_ID } from "../src/lib/compliance.ts";
+import { getParam, setParam } from "../src/lib/settings.ts";
+import { prepareStore } from "../src/lib/setup.ts";
+import { APP_VERSION, releases } from "../src/lib/version.ts";
+import { auditActions, makeWorld } from "./helpers.ts";
+
+const root = process.cwd();
+const testNames = readdirSync(join(root, "tests"))
+  .filter((f) => f.endsWith(".test.ts"))
+  .flatMap((f) => [...readFileSync(join(root, "tests", f), "utf8").matchAll(/\bit\("([^"]+)"/g)].map((m) => m[1]));
+
+describe("compliance matrix", () => {
+  it("CM-01 every requirement of the URS is traced to the function that meets it", () => {
+    const m = complianceMatrix(root);
+    expect(m.document).toBe("AEGIS-URS-001");
+    expect(m.rows).toHaveLength(73);
+    for (const row of m.rows) {
+      expect(row.meets, row.id).not.toBe("Not traced");
+      expect(["test", "inspection", "procedure"], row.id).toContain(row.method);
+    }
+  });
+
+  it("CM-01 every requirement verified by test has at least one automated test named for it", () => {
+    const tested = new Set(testNames.flatMap((n) => n.match(REQUIREMENT_ID) ?? []));
+    const missing = complianceMatrix(root).rows.filter((r) => r.method === "test" && !tested.has(r.id)).map((r) => r.id);
+    expect(missing).toEqual([]);
+  });
+
+  it("CM-01 the risk assessment's test depth is carried for every requirement", () => {
+    const m = complianceMatrix(root);
+    const count = (d: string) => m.rows.filter((r) => r.depth === d).length;
+    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([49, 20, 4]);
+  });
+
+  it("CM-03 the version shown is the released version, and each release is listed with its change control reference", async () => {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
+    expect(APP_VERSION).toBe(pkg.version);
+    const w = await makeWorld();
+    prepareStore(w.db); // a second start records nothing twice
+    expect(releases(w.db)).toEqual([expect.objectContaining({ version: APP_VERSION, change_ref: expect.any(String) })]);
+    expect(auditActions(w.db).filter((a) => a === "Release installed")).toHaveLength(1);
+  });
+
+  it("NF-02 parameters are changed only by Quality, within their limits, with a reason, and recorded", async () => {
+    const w = await makeWorld();
+    expect(() => setParam(w.db, w.admin, "P-01", "7", "SOP of SOPs issue 05.")).toThrow(/role does not allow/);
+    expect(() => setParam(w.db, w.approver, "P-01", "7", "")).toThrow(/reason/);
+    expect(() => setParam(w.db, w.approver, "P-01", "0", "SOP of SOPs issue 05.")).toThrow(/whole number from 1 to 30/);
+    expect(() => setParam(w.db, w.approver, "P-06", "7-1", "QAS002 issue 03.")).toThrow(/MM-DD/);
+    setParam(w.db, w.approver, "P-01", "7", "SOP of SOPs issue 05.");
+    expect(getParam(w.db, "P-01")).toBe(7);
+    const row = w.db.prepare("SELECT summary, reason FROM audit_events WHERE action = 'Parameter changed'").get();
+    expect(row).toEqual({ summary: "P-01 Review comments due changed from 5 to 7.", reason: "SOP of SOPs issue 05." });
+  });
+});

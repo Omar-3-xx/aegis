@@ -1,0 +1,503 @@
+import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { num } from "./settings.ts";
+import { tx, type Db } from "./store/db.ts";
+import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showTime } from "./time.ts";
+import { assignForIssue, supersedeOpenTraining } from "./training.ts";
+import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
+
+/**
+ * Document control (DC-01 to DC-17), following QAS001: codes, the issue lifecycle of Appendix I of
+ * AEGIS-URS-001, review rounds, the paper-period approval (the wet-ink original is scanned and fixed by its
+ * fingerprint), the automatic effective-date switch, periodic review and cancellation.
+ */
+export type DocType = "SOP" | "Form" | "Policy" | "Manual";
+export type IssueStatus = "draft" | "in_review" | "approved" | "effective" | "obsolete" | "cancelled";
+export type Retention = "pv_data" | "pv_document" | "patient" | "standard";
+
+export const STATUS_LABELS: Record<IssueStatus, string> = {
+  draft: "Draft",
+  in_review: "In Review",
+  approved: "Approved",
+  effective: "Effective",
+  obsolete: "Obsolete",
+  cancelled: "Cancelled",
+};
+
+/** RT-01: the retention classes, longest that applies. */
+export const RETENTION_LABELS: Record<Retention, string> = {
+  pv_data: "Pharmacovigilance data on a product: licence life plus at least 10 years",
+  pv_document: "Pharmacovigilance document, PV SOP or PSMF: licence life plus at least 5 years",
+  patient: "Patient-related document: kept for life",
+  standard: "Other controlled document: the period set by the SOP of SOPs (P-04) after it becomes obsolete",
+};
+
+const CATEGORY: Record<Exclude<DocType, "Form">, string> = { SOP: "S", Policy: "P", Manual: "M" };
+
+export type DocumentRow = {
+  id: number;
+  code: string;
+  title: string;
+  type: DocType;
+  department: string;
+  parent_id: number | null;
+  seq: number;
+  process_owner: string;
+  retention_class: Retention;
+  cancelled: number;
+  created_at: string;
+};
+
+export type IssueRow = {
+  id: number;
+  document_id: number;
+  issue_no: number;
+  status: IssueStatus;
+  author_id: number;
+  change_summary: string;
+  file_sha256: string | null;
+  scan_sha256: string | null;
+  approver_id: number | null;
+  approved_on: string | null;
+  approval_recorded_by: number | null;
+  issue_date: string | null;
+  effective_date: string | null;
+  next_review_date: string | null;
+  last_reviewed_on: string | null;
+  obsolete_on: string | null;
+  created_at: string;
+};
+
+export function pad(n: number, width: number): string {
+  return String(n).padStart(width, "0");
+}
+
+/** DC-02: the code as QAS001 writes it. A form's displayed code carries its version: QAS001-F01/V02. */
+export function codeWithVersion(doc: Pick<DocumentRow, "code" | "type">, issueNo: number): string {
+  return doc.type === "Form" ? `${doc.code}/V${pad(issueNo, 2)}` : doc.code;
+}
+
+export function getDocument(db: Db, code: string): DocumentRow | null {
+  return (db.prepare("SELECT * FROM documents WHERE code = ?").get(code.trim().toUpperCase()) as DocumentRow | undefined) ?? null;
+}
+
+export function getDocumentById(db: Db, id: number): DocumentRow | null {
+  return (db.prepare("SELECT * FROM documents WHERE id = ?").get(id) as DocumentRow | undefined) ?? null;
+}
+
+export function getIssue(db: Db, id: number): IssueRow | null {
+  return (db.prepare("SELECT * FROM issues WHERE id = ?").get(id) as IssueRow | undefined) ?? null;
+}
+
+export function issuesOf(db: Db, documentId: number): IssueRow[] {
+  return db.prepare("SELECT * FROM issues WHERE document_id = ? ORDER BY issue_no DESC").all(documentId) as IssueRow[];
+}
+
+export function effectiveIssue(db: Db, documentId: number): IssueRow | null {
+  return (db.prepare("SELECT * FROM issues WHERE document_id = ? AND status = 'effective'").get(documentId) as IssueRow | undefined) ?? null;
+}
+
+/**
+ * DC-02 and DC-03: the next free number. Every code ever given counts, cancelled ones included, so a code is
+ * never given twice.
+ */
+export function proposeCode(db: Db, type: DocType, department: string, parentCode?: string): { code: string; seq: number; parentId: number | null } {
+  if (type === "Form") {
+    const parent = parentCode ? getDocument(db, parentCode) : null;
+    if (!parent || parent.type === "Form") throw new AegisError("A form needs its parent SOP.");
+    const { n } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM documents WHERE parent_id = ?").get(parent.id) as { n: number };
+    return { code: `${parent.code}-F${pad(n + 1, 2)}`, seq: n + 1, parentId: parent.id };
+  }
+  const dept = department.trim().toUpperCase();
+  if (!db.prepare("SELECT 1 FROM departments WHERE code = ?").get(dept)) throw new AegisError("Unknown department code.");
+  const { n } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM documents WHERE department = ? AND type = ? AND parent_id IS NULL").get(dept, type) as { n: number };
+  if (n + 1 > 999) throw new AegisError("This department has used every number for this kind of document.");
+  return { code: `${dept}${CATEGORY[type]}${pad(n + 1, 3)}`, seq: n + 1, parentId: null };
+}
+
+export type NewDocument = {
+  type: DocType;
+  department: string;
+  parentCode?: string;
+  title: string;
+  processOwner: string;
+  retention: Retention;
+  authorId: number;
+  requestRef: string;
+  changeSummary?: string;
+};
+
+/** A new document starts as issue 01, Draft, from a request under QAS001-F01. */
+export function createDocument(db: Db, controller: User, input: NewDocument): { document: DocumentRow; issue: IssueRow } {
+  assertCan(controller, "manageDocuments");
+  const title = input.title.trim();
+  if (title.length < 3) throw new AegisError("Please give the document's title.");
+  if (!input.processOwner.trim()) throw new AegisError("Please name the process owner.");
+  if (!input.requestRef.trim()) throw new AegisError("Please give the QAS001-F01 request reference.");
+  if (!(input.retention in RETENTION_LABELS)) throw new AegisError("Please choose the retention class.");
+  const author = getUser(db, input.authorId);
+  if (!author || author.status !== "active") throw new AegisError("Please choose an active author.");
+  return tx(db, () => {
+    const parent = input.type === "Form" && input.parentCode ? getDocument(db, input.parentCode) : null;
+    const { code, seq, parentId } = proposeCode(db, input.type, parent?.department ?? input.department, input.parentCode);
+    const at = nowIso();
+    const dept = parent?.department ?? input.department.trim().toUpperCase();
+    const result = db.prepare(
+      `INSERT INTO documents (code, title, type, department, parent_id, seq, process_owner, retention_class, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(code, title, input.type, dept, parentId, seq, input.processOwner.trim(), input.retention, at);
+    const documentId = Number(result.lastInsertRowid);
+    const issue = db.prepare(
+      `INSERT INTO issues (document_id, issue_no, status, author_id, change_summary, created_at) VALUES (?, 1, 'draft', ?, ?, ?)`,
+    ).run(documentId, author.id, input.changeSummary?.trim() || "New document.", at);
+    audit(db, actorOf(controller), {
+      action: "Document created", entity: "document", ref: code,
+      summary: `${code} ${title} created as issue 01, Draft (request ${input.requestRef.trim()}).`,
+      after: { code, title, type: input.type, department: dept, processOwner: input.processOwner.trim(), retention: input.retention, author: author.name, request: input.requestRef.trim() },
+    }, at);
+    return { document: getDocumentById(db, documentId)!, issue: getIssue(db, Number(issue.lastInsertRowid))! };
+  });
+}
+
+/** A revision opens the next issue as a Draft. Only one issue can be open at a time. */
+export function openRevision(db: Db, actor: User, code: string, authorId: number, changeSummary: string): IssueRow {
+  if (!can(actor, "manageDocuments") && !can(actor, "approveQuality")) throw new AegisError("Your role does not allow this.");
+  const doc = getDocument(db, code);
+  if (!doc) throw new AegisError("Unknown document.");
+  if (doc.cancelled) throw new AegisError("This document is cancelled. Its code is retired.");
+  const summary = requireReason(changeSummary);
+  const author = getUser(db, authorId);
+  if (!author || author.status !== "active") throw new AegisError("Please choose an active author.");
+  if (db.prepare("SELECT 1 FROM issues WHERE document_id = ? AND status IN ('draft','in_review','approved')").get(doc.id)) {
+    throw new AegisError("This document already has an issue in progress.");
+  }
+  return tx(db, () => {
+    const { n } = db.prepare("SELECT MAX(issue_no) AS n FROM issues WHERE document_id = ?").get(doc.id) as { n: number };
+    const at = nowIso();
+    const r = db.prepare("INSERT INTO issues (document_id, issue_no, status, author_id, change_summary, created_at) VALUES (?, ?, 'draft', ?, ?, ?)")
+      .run(doc.id, n + 1, author.id, summary, at);
+    audit(db, actorOf(actor), { action: "Revision opened", entity: "document", ref: code, summary: `${code} issue ${pad(n + 1, 2)} opened as Draft.`, after: { author: author.name, changes: summary }, reason: summary }, at);
+    return getIssue(db, Number(r.lastInsertRowid))!;
+  });
+}
+
+function needIssue(db: Db, issueId: number): { issue: IssueRow; doc: DocumentRow } {
+  const issue = getIssue(db, issueId);
+  if (!issue) throw new AegisError("Unknown issue.");
+  return { issue, doc: getDocumentById(db, issue.document_id)! };
+}
+
+function label(doc: DocumentRow, issue: Pick<IssueRow, "issue_no">): string {
+  return `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}`;
+}
+
+/** The draft file can be replaced while the issue is Draft or In Review; never after approval (DC-07). */
+export function attachDraftFile(db: Db, actor: User, issueId: number, fileHash: string) {
+  const { issue, doc } = needIssue(db, issueId);
+  if (!(can(actor, "manageDocuments") || actor.id === issue.author_id)) throw new AegisError("Only Document Control or the author can attach the draft.");
+  if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
+  const file = db.prepare("SELECT mime FROM files WHERE sha256 = ?").get(fileHash) as { mime: string } | undefined;
+  if (!file || file.mime !== "application/pdf") throw new AegisError("The issue's file must be the PDF that will be approved and read.");
+  tx(db, () => {
+    db.prepare("UPDATE issues SET file_sha256 = ? WHERE id = ?").run(fileHash, issueId);
+    audit(db, actorOf(actor), { action: "Draft file attached", entity: "document", ref: doc.code, summary: `Draft file attached to ${label(doc, issue)}.`, before: { file: issue.file_sha256 }, after: { file: fileHash } });
+  });
+}
+
+/** DC-06: Document Control names the reviewers. None may be the author (AC-08). */
+export function sendForReview(db: Db, controller: User, issueId: number, reviewerIds: number[], today = cairoDay()) {
+  assertCan(controller, "manageDocuments");
+  const { issue, doc } = needIssue(db, issueId);
+  if (issue.status !== "draft") throw new AegisError("Only a Draft can be sent for review.");
+  if (!issue.file_sha256) throw new AegisError("Attach the draft file first.");
+  const ids = [...new Set(reviewerIds)];
+  if (!ids.length) throw new AegisError("Name at least one reviewer.");
+  const reviewers = ids.map((id) => getUser(db, id));
+  for (const r of reviewers) {
+    if (!r || r.status !== "active") throw new AegisError("Every reviewer must have an active account.");
+    if (r.id === issue.author_id) throw new AegisError("The author of an issue cannot review it.");
+    if (!has(r, "reviewer", "quality_approver", "document_controller")) throw new AegisError(`${r.name} does not hold the Reviewer role.`);
+  }
+  const due = addWorkingDays(today, num(db, "P-01"));
+  tx(db, () => {
+    const { n } = db.prepare("SELECT COALESCE(MAX(round), 0) AS n FROM reviews WHERE issue_id = ?").get(issueId) as { n: number };
+    const at = nowIso();
+    for (const r of reviewers) db.prepare("INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on) VALUES (?, ?, ?, ?, ?)").run(issueId, n + 1, r!.id, at, due);
+    db.prepare("UPDATE issues SET status = 'in_review' WHERE id = ?").run(issueId);
+    audit(db, actorOf(controller), {
+      action: "Sent for review", entity: "document", ref: doc.code,
+      summary: `${label(doc, issue)} sent for review to ${reviewers.map((r) => r!.name).join(", ")}, due ${due}.`,
+      before: { status: "draft" }, after: { status: "in_review", reviewers: reviewers.map((r) => r!.name), due, round: n + 1 },
+    }, at);
+  });
+}
+
+export type ReviewRow = { id: number; issue_id: number; round: number; reviewer_id: number; reviewer_name: string; assigned_at: string; due_on: string; responded_at: string | null; outcome: "no_comments" | "comments" | null; comments: string | null };
+
+export function reviewsOf(db: Db, issueId: number): ReviewRow[] {
+  return db.prepare(
+    `SELECT r.*, u.name AS reviewer_name FROM reviews r JOIN users u ON u.id = r.reviewer_id WHERE r.issue_id = ? ORDER BY r.round DESC, u.name`,
+  ).all(issueId) as ReviewRow[];
+}
+
+export function recordReview(db: Db, reviewer: User, reviewId: number, outcome: "no_comments" | "comments", comments: string) {
+  const review = db.prepare("SELECT * FROM reviews WHERE id = ?").get(reviewId) as ReviewRow | undefined;
+  if (!review) throw new AegisError("Unknown review.");
+  if (review.reviewer_id !== reviewer.id) throw new AegisError("Only the named reviewer can record this review.");
+  if (review.responded_at) throw new AegisError("This review has already been recorded.");
+  const { issue, doc } = needIssue(db, review.issue_id);
+  if (issue.status !== "in_review") throw new AegisError("This issue is no longer in review.");
+  const text = comments.trim();
+  if (outcome === "comments" && text.length < 3) throw new AegisError("Please write your comments.");
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("UPDATE reviews SET responded_at = ?, outcome = ?, comments = ? WHERE id = ?").run(at, outcome, outcome === "comments" ? text : null, reviewId);
+    audit(db, actorOf(reviewer), {
+      action: "Review recorded", entity: "document", ref: doc.code,
+      summary: `${reviewer.name} reviewed ${label(doc, issue)}: ${outcome === "comments" ? "comments" : "no comments"}.`,
+      after: { outcome, comments: outcome === "comments" ? text : null },
+    }, at);
+  });
+}
+
+export function returnToDraft(db: Db, controller: User, issueId: number, reason: string) {
+  assertCan(controller, "manageDocuments");
+  const why = requireReason(reason);
+  const { issue, doc } = needIssue(db, issueId);
+  if (issue.status !== "in_review") throw new AegisError("Only an issue in review can go back to Draft.");
+  tx(db, () => {
+    db.prepare("UPDATE issues SET status = 'draft' WHERE id = ?").run(issueId);
+    audit(db, actorOf(controller), { action: "Returned to Draft", entity: "document", ref: doc.code, summary: `${label(doc, issue)} returned to Draft for changes.`, before: { status: "in_review" }, after: { status: "draft" }, reason: why });
+  });
+}
+
+export type Approval = { approverId: number; approvedOn: string; scanHash: string; effectiveDate: string };
+
+/**
+ * DC-07 and DC-08: during the paper period, approval is the wet-ink signature. Document Control records it:
+ * the Quality Approver's name, the date, the scan of the signed original and the effective date. The draft file
+ * and the scan are then fixed by their fingerprints for ever. The author never approves (AC-08).
+ */
+export function recordApproval(db: Db, controller: User, issueId: number, a: Approval, today = cairoDay()) {
+  assertCan(controller, "manageDocuments");
+  const { issue, doc } = needIssue(db, issueId);
+  if (issue.status !== "in_review") throw new AegisError("Only an issue in review can be approved.");
+  const latest = reviewsOf(db, issueId);
+  const round = latest.length ? Math.max(...latest.map((r) => r.round)) : 0;
+  const open = latest.filter((r) => r.round === round && !r.responded_at);
+  if (!round || open.length) throw new AegisError("Every reviewer must record their review first.");
+  const approver = getUser(db, a.approverId);
+  if (!approver || !has(approver, "quality_approver")) throw new AegisError("The approver must hold the Quality Approver role.");
+  if (approver.id === issue.author_id) throw new AegisError("The author of an issue cannot approve it.");
+  if (approver.roles.includes("system_admin")) throw new AegisError("A System Administrator cannot approve.");
+  if (!isDay(a.approvedOn) || a.approvedOn > today) throw new AegisError("Please give the date the original was signed (not in the future).");
+  if (!isDay(a.effectiveDate)) throw new AegisError("Please give the effective date.");
+  const maxDays = num(db, "P-02");
+  if (a.effectiveDate < a.approvedOn || daysBetween(a.approvedOn, a.effectiveDate) > maxDays) {
+    throw new AegisError(`The effective date must be on or after the signing date and within ${maxDays} days of it (P-02).`);
+  }
+  if (!a.scanHash) throw new AegisError("Attach the scan of the signed original.");
+  if (a.scanHash === issue.file_sha256) throw new AegisError("The scan must be the signed original, not the draft file.");
+  const nextReview = addMonths(a.effectiveDate, num(db, "P-03"));
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare(
+      `UPDATE issues SET status = 'approved', approver_id = ?, approved_on = ?, scan_sha256 = ?, approval_recorded_by = ?,
+       issue_date = ?, effective_date = ?, next_review_date = ? WHERE id = ?`,
+    ).run(approver.id, a.approvedOn, a.scanHash, controller.id, a.approvedOn, a.effectiveDate, nextReview, issueId);
+    audit(db, actorOf(controller), {
+      action: "Approval recorded", entity: "document", ref: doc.code,
+      summary: `${label(doc, issue)} approved by ${approver.name} on ${a.approvedOn} (signed original scanned); effective ${a.effectiveDate}.`,
+      before: { status: "in_review" },
+      after: { status: "approved", approver: approver.name, approvedOn: a.approvedOn, file: issue.file_sha256, scan: a.scanHash, effectiveDate: a.effectiveDate, nextReview },
+    }, at);
+    const due = a.effectiveDate > today ? addDays(a.effectiveDate, -1) < today ? today : addDays(a.effectiveDate, -1) : today;
+    assignForIssue(db, issueId, due);
+  });
+  runEffectiveSwitch(db, today);
+}
+
+/**
+ * DC-08: on the effective date AEGIS makes the approved issue Effective and the previous issue Obsolete at the
+ * same moment, with no one's action. Safe to run any number of times.
+ */
+export function runEffectiveSwitch(db: Db, today = cairoDay()): number {
+  const due = db.prepare("SELECT * FROM issues WHERE status = 'approved' AND effective_date <= ? ORDER BY effective_date, id").all(today) as IssueRow[];
+  for (const issue of due) {
+    tx(db, () => {
+      const doc = getDocumentById(db, issue.document_id)!;
+      const previous = effectiveIssue(db, issue.document_id);
+      const at = nowIso();
+      if (previous) {
+        db.prepare("UPDATE issues SET status = 'obsolete', obsolete_on = ? WHERE id = ?").run(today, previous.id);
+        supersedeOpenTraining(db, previous.id);
+        audit(db, SYSTEM, { action: "Made Obsolete", entity: "document", ref: doc.code, summary: `${label(doc, previous)} became Obsolete when issue ${pad(issue.issue_no, 2)} became Effective.`, before: { status: "effective" }, after: { status: "obsolete" } }, at);
+      }
+      db.prepare("UPDATE issues SET status = 'effective' WHERE id = ?").run(issue.id);
+      audit(db, SYSTEM, { action: "Made Effective", entity: "document", ref: doc.code, summary: `${label(doc, issue)} became Effective on ${issue.effective_date}.`, before: { status: "approved" }, after: { status: "effective" } }, at);
+    });
+  }
+  return due.length;
+}
+
+/** DC-13: the outcome of a periodic review. */
+export function recordPeriodicReview(db: Db, approver: User, issueId: number, outcome: "no_change" | "revise", note: string, today = cairoDay()): IssueRow | null {
+  assertCan(approver, "approveQuality");
+  const why = requireReason(note);
+  const { issue, doc } = needIssue(db, issueId);
+  if (issue.status !== "effective") throw new AegisError("Only the Effective issue is reviewed.");
+  if (outcome === "revise") return openRevision(db, approver, doc.code, approver.id, why);
+  const next = addMonths(today, num(db, "P-03"));
+  tx(db, () => {
+    db.prepare("UPDATE issues SET last_reviewed_on = ?, next_review_date = ? WHERE id = ?").run(today, next, issueId);
+    audit(db, actorOf(approver), {
+      action: "Periodic review: no change", entity: "document", ref: doc.code,
+      summary: `${label(doc, issue)} reviewed on ${today} with no change; next review ${next}.`,
+      before: { nextReview: issue.next_review_date }, after: { reviewedOn: today, nextReview: next }, reason: why,
+    });
+  });
+  return null;
+}
+
+export function dueForReview(db: Db, today = cairoDay(), withinDays = 60) {
+  return db.prepare(
+    `SELECT d.code, d.title, d.type, i.id AS issue_id, i.issue_no, i.next_review_date FROM issues i JOIN documents d ON d.id = i.document_id
+     WHERE i.status = 'effective' AND i.next_review_date <= ? ORDER BY i.next_review_date`,
+  ).all(addDays(today, withinDays)) as { code: string; title: string; type: DocType; issue_id: number; issue_no: number; next_review_date: string }[];
+}
+
+/**
+ * DC-14: cancellation needs a QAS001-F01 request, a justification and Quality's approval. The open issue is
+ * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03).
+ */
+export function cancelDocument(db: Db, approver: User, code: string, requestRef: string, justification: string, today = cairoDay()) {
+  assertCan(approver, "approveQuality");
+  const why = requireReason(justification);
+  if (!requestRef.trim()) throw new AegisError("Please give the QAS001-F01 request reference.");
+  const doc = getDocument(db, code);
+  if (!doc) throw new AegisError("Unknown document.");
+  if (doc.cancelled) throw new AegisError("This document is already cancelled.");
+  const at = nowIso();
+  tx(db, () => {
+    for (const issue of issuesOf(db, doc.id)) {
+      if (issue.status === "draft" || issue.status === "in_review") {
+        db.prepare("UPDATE issues SET status = 'cancelled' WHERE id = ?").run(issue.id);
+      } else if (issue.status === "effective") {
+        db.prepare("UPDATE issues SET status = 'obsolete', obsolete_on = ? WHERE id = ?").run(today, issue.id);
+        supersedeOpenTraining(db, issue.id);
+      } else if (issue.status === "approved") {
+        throw new AegisError("An approved issue is waiting for its effective date. Cancel after it becomes Effective.");
+      }
+    }
+    db.prepare("UPDATE documents SET cancelled = 1 WHERE id = ?").run(doc.id);
+    audit(db, actorOf(approver), {
+      action: "Document cancelled", entity: "document", ref: doc.code,
+      summary: `${doc.code} ${doc.title} cancelled (request ${requestRef.trim()}). The code is retired.`,
+      after: { cancelled: true, request: requestRef.trim() }, reason: why,
+    }, at);
+  });
+}
+
+export type RegisterRow = DocumentRow & {
+  issue_id: number | null;
+  issue_no: number | null;
+  status: IssueStatus | null;
+  issue_date: string | null;
+  effective_date: string | null;
+  next_review_date: string | null;
+  open_status: IssueStatus | null;
+};
+
+/** DC-01 and DC-12: the register and master list. Each document shows its working issue and any issue in progress. */
+export function register(db: Db): RegisterRow[] {
+  return db.prepare(
+    `SELECT d.*, e.id AS issue_id, e.issue_no, COALESCE(e.status, CASE WHEN d.cancelled THEN 'cancelled' END) AS status,
+            e.issue_date, e.effective_date, e.next_review_date,
+            (SELECT o.status FROM issues o WHERE o.document_id = d.id AND o.status IN ('draft','in_review','approved')) AS open_status
+     FROM documents d
+     LEFT JOIN issues e ON e.document_id = d.id AND e.status = 'effective'
+     ORDER BY d.department, d.code`,
+  ).all() as RegisterRow[];
+}
+
+/** DC-09: who may see an issue. Everyone sees the Effective issue; other states only the roles that need them. */
+export function canSeeIssue(user: User, issue: Pick<IssueRow, "status" | "author_id" | "id">, isReviewer = false): boolean {
+  if (issue.status === "effective") return true;
+  if (can(user, "readAllIssues")) return true;
+  if (issue.author_id === user.id) return true;
+  return isReviewer && issue.status === "in_review";
+}
+
+export function isReviewerOf(db: Db, userId: number, issueId: number): boolean {
+  return !!db.prepare("SELECT 1 FROM reviews WHERE issue_id = ? AND reviewer_id = ?").get(issueId, userId);
+}
+
+/** DC-11: the words printed on every copy an employee prints or downloads. */
+export function printStamp(user: User, doc: DocumentRow, issue: IssueRow, at = nowIso()): string {
+  const state = issue.status === "effective" ? "For Information" : `${STATUS_LABELS[issue.status]} · not for use`;
+  return `${state} · ${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)} · printed by ${user.name} on ${showTime(at)}`;
+}
+
+export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: "file" | "scan", at = nowIso()) {
+  audit(db, actorOf(user), {
+    action: what === "scan" ? "Signed original viewed" : "Document printed or downloaded", entity: "document", ref: doc.code,
+    summary: `${user.name} opened ${label(doc, issue)} (${STATUS_LABELS[issue.status]}) for print or download.`,
+  }, at);
+}
+
+/** DC-16: the working distribution record of an Effective issue. */
+export function distribution(db: Db, issueId: number) {
+  return db.prepare(
+    `SELECT u.name, u.job_title, t.status, t.done_at, t.due_on FROM training t JOIN users u ON u.id = t.user_id
+     WHERE t.issue_id = ? AND t.kind <> 'correction' ORDER BY u.name`,
+  ).all(issueId) as { name: string; job_title: string; status: string; done_at: string | null; due_on: string }[];
+}
+
+export function overdueReviews(db: Db, today = cairoDay()) {
+  return db.prepare(
+    `SELECT r.id, r.due_on, u.name AS reviewer_name, d.code, i.issue_no FROM reviews r
+     JOIN users u ON u.id = r.reviewer_id JOIN issues i ON i.id = r.issue_id JOIN documents d ON d.id = i.document_id
+     WHERE r.responded_at IS NULL AND i.status = 'in_review' AND r.due_on < ? ORDER BY r.due_on`,
+  ).all(today) as { id: number; due_on: string; reviewer_name: string; code: string; issue_no: number }[];
+}
+
+export function myReviews(db: Db, userId: number) {
+  return db.prepare(
+    `SELECT r.id, r.due_on, d.code, d.title, d.type, i.id AS issue_id, i.issue_no FROM reviews r
+     JOIN issues i ON i.id = r.issue_id JOIN documents d ON d.id = i.document_id
+     WHERE r.reviewer_id = ? AND r.responded_at IS NULL AND i.status = 'in_review' ORDER BY r.due_on`,
+  ).all(userId) as { id: number; due_on: string; code: string; title: string; type: DocType; issue_id: number; issue_no: number }[];
+}
+
+/** The issue in progress (Draft, In Review or Approved), if any. */
+export function openIssue(db: Db, documentId: number): IssueRow | null {
+  return (db.prepare("SELECT * FROM issues WHERE document_id = ? AND status IN ('draft','in_review','approved')").get(documentId) as IssueRow | undefined) ?? null;
+}
+
+export function formsOf(db: Db, documentId: number): DocumentRow[] {
+  return db.prepare("SELECT * FROM documents WHERE parent_id = ? ORDER BY seq").all(documentId) as DocumentRow[];
+}
+
+export function actorFor(user: User): Actor {
+  return actorOf(user);
+}
+
+export type MyDocument = { code: string; title: string; type: DocType; issue_id: number; issue_no: number; effective_date: string; department: string };
+
+/** DC-10: the Effective documents a person's job title requires (the training matrix, TR-01). */
+export function myDocuments(db: Db, user: Pick<User, "job_title">): MyDocument[] {
+  return db.prepare(
+    `SELECT d.code, d.title, d.type, d.department, i.id AS issue_id, i.issue_no, i.effective_date FROM matrix m
+     JOIN documents d ON d.id = m.document_id JOIN issues i ON i.document_id = d.id AND i.status = 'effective'
+     WHERE m.job_title = ? AND d.cancelled = 0 ORDER BY d.code`,
+  ).all(user.job_title) as MyDocument[];
+}
+
+/** DC-10: a search across every Effective document, by code or title. */
+export function searchEffective(db: Db, text: string, limit = 100): MyDocument[] {
+  const q = `%${text.trim()}%`;
+  return db.prepare(
+    `SELECT d.code, d.title, d.type, d.department, i.id AS issue_id, i.issue_no, i.effective_date FROM documents d
+     JOIN issues i ON i.document_id = d.id AND i.status = 'effective'
+     WHERE d.cancelled = 0 AND (d.code LIKE ? OR d.title LIKE ?) ORDER BY d.code LIMIT ?`,
+  ).all(q, q, limit) as MyDocument[];
+}

@@ -1,0 +1,46 @@
+# AEGIS — rules for anyone changing this code
+
+AEGIS is the Sato Pharma Quality Management System. It holds GxP records: controlled documents, training records and
+their audit trail. A careless change here is a data-integrity finding at an inspection. These rules bind every change.
+
+## 1. AEGIS stands alone (GEN-01)
+
+- Its own code, store, file store, accounts and hosting. It never writes to Phoenix; it only reads the staff feed.
+- Nothing from the Phoenix repository is imported or copied in at run time.
+
+## 2. The code freeze after validation (NF-03)
+
+- Release 1 is built before validation. From the day AEGIS-VP-001 is signed, **every change needs an approved change
+  request from Quality before it is written**, retested in proportion to its risk (AEGIS-RA-001), and released as a new
+  line at the top of `RELEASES` in `src/lib/version.ts` with that change request as its `changeRef`.
+- No change goes live without its version, its change reference and green tests. No "small fix" skips this.
+- The builder of AEGIS holds no role in the live system except Inspector (`AEGIS_BUILDER_HR_ID`, AC-08).
+
+## 3. The record is never weakened
+
+- Never remove or loosen a schema trigger (`src/lib/store/schema.ts`): audit records cannot be changed or deleted,
+  nothing GxP is deleted, an approved issue's fingerprints are locked, one Effective issue per document.
+- Never change `hashOf` in `src/lib/audit.ts`: it would break every existing chain.
+- Never delete a stored file or a backup. Never add a purge.
+- Every change to a GxP record goes through a domain function in `src/lib/` that writes its audit record in the same
+  transaction, with a reason where AT-04 asks for one.
+
+## 4. Where things live
+
+- Business rules: `src/lib/<area>.ts`, each taking the store as its first argument. Screens never repeat a rule.
+- The server-side role check is the boundary (`src/server/context.ts` and `assertCan` in the domain); a hidden link
+  is only a courtesy.
+- Requirements: `validation/urs.json` (AEGIS-URS-001). Every test name starts with the requirement ids it proves, and
+  `validation/traceability.json` says how each requirement is met. A new requirement needs both, or the compliance
+  test fails.
+
+## 5. Tests are evidence
+
+- `npm test` (vitest). `npm run test:evidence` writes `validation/results.json`, which the compliance matrix reads.
+- A test protecting a record counts only after the protection was broken on purpose and the test was seen to fail.
+
+## 6. Writing
+
+- Plain English for people. Names, never internal ids, wherever a name exists. Times stored in UTC and shown in Cairo
+  time, with the zone named. Square edges and the AEGIS identity on every screen and paper.
+- No secret, password or real person's data in the repository. The demonstration store uses fictional people only.

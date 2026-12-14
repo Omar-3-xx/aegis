@@ -1,0 +1,217 @@
+// Fills an EMPTY demonstration store with fictional people and sample documents, to show AEGIS working.
+// It refuses any data folder whose name does not contain "demo", and any store that already has accounts, so it can
+// never touch a real store. The demonstration passwords and authenticator keys are written to
+// <data folder>/demo-accounts.txt (the data folder is never committed).
+//
+// Usage (PowerShell): $env:AEGIS_DATA_DIR = ".demo-data"; node scripts/seed-demo.ts
+import { randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import pdfLib from "pdf-lib";
+import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
+import {
+  attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordReview, reviewsOf, runEffectiveSwitch, sendForReview,
+  type DocType, type Retention,
+} from "../src/lib/documents.ts";
+import { filesDir, storeFile } from "../src/lib/files.ts";
+import { prepareStore } from "../src/lib/setup.ts";
+import { dataDir, getDb } from "../src/lib/store/db.ts";
+import { addDays, cairoDay } from "../src/lib/time.ts";
+import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
+import {
+  actorOf, bootstrapAdmin, createUser, finishEnrolment, getUser, grantRole, issueSetupCode, PRIVILEGED, setPasswordWithCode, type Role, type User,
+} from "../src/lib/users.ts";
+
+const { PDFDocument, StandardFonts, rgb } = pdfLib;
+
+const dir = dataDir();
+if (!process.env.AEGIS_DATA_DIR || !/demo/i.test(basename(resolve(dir)))) {
+  console.error('Refused: set AEGIS_DATA_DIR to a folder whose name contains "demo", for example .demo-data.');
+  process.exit(2);
+}
+const db = getDb();
+prepareStore(db);
+if ((db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n > 0) {
+  console.error("Refused: this store already has accounts. The demonstration is seeded into an empty store only.");
+  process.exit(2);
+}
+
+const today = cairoDay();
+const files = filesDir(dir);
+const lines: string[] = ["AEGIS demonstration accounts. Fictional people; test values only. Never use these anywhere else.", ""];
+
+// ── People ──
+type Spec = { hrId: string; name: string; title: string; dept: string; roles: Role[]; manager?: string };
+const SPECS: Spec[] = [
+  { hrId: "DEMO-001", name: "Mariam Adel", title: "IT Manager", dept: "Information Technology", roles: ["system_admin"] },
+  { hrId: "DEMO-002", name: "Karim Fathy", title: "IT Specialist", dept: "Information Technology", roles: ["system_admin"], manager: "DEMO-001" },
+  { hrId: "DEMO-003", name: "Nadia Samir", title: "QA Specialist", dept: "Quality Assurance", roles: ["document_controller"], manager: "DEMO-004" },
+  { hrId: "DEMO-004", name: "Hossam Ibrahim", title: "Quality Assurance Manager", dept: "Quality Assurance", roles: ["quality_approver"] },
+  { hrId: "DEMO-005", name: "Laila Mansour", title: "Pharmacovigilance Officer", dept: "Pharmacovigilance", roles: ["reviewer"] },
+  { hrId: "DEMO-006", name: "Youssef Hamdy", title: "Regulatory Affairs Specialist", dept: "Registration and Regulatory Affairs", roles: ["reviewer"] },
+  { hrId: "DEMO-007", name: "Salma Nabil", title: "Medical Representative", dept: "Sales", roles: [], manager: "DEMO-009" },
+  { hrId: "DEMO-008", name: "Tarek Zaki", title: "Medical Representative", dept: "Sales", roles: [], manager: "DEMO-009" },
+  { hrId: "DEMO-009", name: "Rania Fouad", title: "District Manager", dept: "Sales", roles: [] },
+  { hrId: "DEMO-010", name: "Ahmed Lotfy", title: "External Auditor", dept: "Quality Assurance", roles: ["inspector"] },
+  { hrId: "DEMO-011", name: "Dina Hegazy", title: "HR Specialist", dept: "Human Resources", roles: [] },
+];
+
+const first = SPECS[0];
+const admin = bootstrapAdmin(db, { hrId: first.hrId, name: first.name, jobTitle: first.title, department: first.dept, joinedOn: "2024-02-04", email: "mariam.adel@demo.invalid" });
+const people = new Map<string, User>([[first.hrId, admin]]);
+for (const s of SPECS.slice(1)) {
+  const u = createUser(db, actorOf(admin), {
+    hrId: s.hrId, name: s.name, jobTitle: s.title, department: s.dept, managerHrId: s.manager ?? null, joinedOn: "2024-03-10",
+    email: `${s.name.toLowerCase().replace(" ", ".")}@demo.invalid`,
+  }, "Demonstration account.");
+  people.set(s.hrId, u);
+}
+for (const s of SPECS) for (const r of s.roles) if (!(s.hrId === first.hrId && r === "system_admin")) grantRole(db, admin, people.get(s.hrId)!.id, r, "Demonstration role.");
+const who = (hrId: string) => getUser(db, people.get(hrId)!.id)!;
+
+const passwords = new Map<string, string>();
+for (const s of SPECS) {
+  const user = who(s.hrId);
+  const password = `Demo-${randomBytes(9).toString("base64url")}`;
+  await setPasswordWithCode(db, s.hrId, issueSetupCode(db, admin, user.id), password);
+  passwords.set(s.hrId, password);
+  let secret = "";
+  if (user.roles.some((r) => PRIVILEGED.includes(r))) {
+    secret = newSecret();
+    finishEnrolment(db, user, secret, codeAt(secret, Math.floor(Date.now() / 1000) - 60), Date.now() - 60_000);
+  }
+  lines.push(`${s.name} (${s.title}) · sign in with ${s.hrId} · password ${password}${secret ? ` · authenticator key ${secret}` : ""} · roles: ${user.roles.join(", ")}`);
+}
+
+// ── Sample PDFs (fictional text, for the demonstration only) ──
+async function pdf(code: string, issue: string, title: string, sections: [string, string][], signedBy?: string): Promise<string> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage([595, 842]);
+  const ink = rgb(0.08, 0.09, 0.11);
+  page.drawText("SATO PHARMA", { x: 50, y: 790, size: 10, font: bold, color: ink });
+  page.drawText(`${code} · Issue ${issue}`, { x: 400, y: 790, size: 10, font, color: ink });
+  page.drawLine({ start: { x: 50, y: 780 }, end: { x: 545, y: 780 }, thickness: 0.7, color: ink });
+  page.drawText(title, { x: 50, y: 748, size: 17, font: bold, color: ink });
+  let y = 714;
+  for (const [head, body] of sections) {
+    page.drawText(head, { x: 50, y, size: 11, font: bold, color: ink });
+    y -= 16;
+    const words = body.split(" ");
+    let line = "";
+    for (const w of words) {
+      if (font.widthOfTextAtSize(`${line} ${w}`, 10) > 490) {
+        page.drawText(line.trim(), { x: 50, y, size: 10, font, color: ink });
+        y -= 14;
+        line = "";
+      }
+      line += ` ${w}`;
+    }
+    page.drawText(line.trim(), { x: 50, y, size: 10, font, color: ink });
+    y -= 26;
+  }
+  page.drawText("Demonstration copy for the AEGIS walkthrough. Not a controlled document of Sato Pharma.", { x: 50, y: 60, size: 8, font, color: rgb(0.38, 0.4, 0.43) });
+  if (signedBy) {
+    page.drawText(`Approved: ${signedBy}, Quality Assurance Manager (wet-ink signature on the original)`, { x: 50, y: 110, size: 10, font: bold, color: rgb(0.1, 0.2, 0.55) });
+    page.drawLine({ start: { x: 50, y: 104 }, end: { x: 300, y: 104 }, thickness: 0.5, color: rgb(0.1, 0.2, 0.55) });
+  }
+  const bytes = await doc.save();
+  return storeFile(db, files, `${code} issue ${issue}${signedBy ? " signed" : ""}.pdf`, "application/pdf", bytes);
+}
+
+const body = (purpose: string, scope: string, steps: string): [string, string][] => [
+  ["1. Purpose", purpose],
+  ["2. Scope", scope],
+  ["3. Responsibilities", "The process owner keeps this procedure current. Quality Assurance approves it. Every person named in the training matrix reads and confirms it before it takes effect."],
+  ["4. Procedure", steps],
+  ["5. Records", "Records made under this procedure are kept for the retention period of the SOP of SOPs and are never destroyed without a destruction record."],
+];
+
+const nadia = who("DEMO-003");
+const hossam = who("DEMO-004");
+const laila = who("DEMO-005");
+const youssef = who("DEMO-006");
+
+async function effective(spec: { type: DocType; dept: string; parent?: string; title: string; owner: string; retention: Retention; author: User; text: [string, string][] }, reviewers: User[], signedOn: string, effectiveOn: string) {
+  const { document, issue } = createDocument(db, nadia, {
+    type: spec.type, department: spec.dept, parentCode: spec.parent, title: spec.title, processOwner: spec.owner, retention: spec.retention,
+    authorId: spec.author.id, requestRef: `QAS001-F01 request ${randomBytes(2).toString("hex").toUpperCase()}`, changeSummary: "New document.",
+  });
+  attachDraftFile(db, nadia, issue.id, await pdf(document.code, "01", spec.title, spec.text));
+  sendForReview(db, nadia, issue.id, reviewers.map((r) => r.id), addDays(signedOn, -10));
+  for (const r of reviewsOf(db, issue.id)) recordReview(db, who(SPECS.find((s) => people.get(s.hrId)!.id === r.reviewer_id)!.hrId), r.id, "no_comments", "");
+  recordApproval(db, nadia, issue.id, { approverId: hossam.id, approvedOn: signedOn, effectiveDate: effectiveOn, scanHash: await pdf(document.code, "01", spec.title, spec.text, hossam.name) }, signedOn);
+  return document.code;
+}
+
+const qas001 = await effective({
+  type: "SOP", dept: "QA", title: "Preparation, Approval and Control of SOPs", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
+  text: body("To set how SOPs and forms are written, reviewed, approved, issued, reviewed again and withdrawn.", "Every controlled document of Sato Pharma.", "Document Control gives the code, names the reviewers and records the approval. The effective date is set at approval, within 31 days of it. Each SOP is reviewed at least every three years."),
+}, [laila, youssef], "2026-11-12", "2026-11-19");
+const qas002 = await effective({
+  type: "SOP", dept: "QA", title: "Training of Personnel", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
+  text: body("To make sure every person is trained on the procedures their job needs, before they need them.", "All employees, from their first month.", "Quality keeps the training matrix by job title. A new issue is read and confirmed before its effective date. Every person repeats their matrix on 1 July each year."),
+}, [youssef], "2026-11-12", "2026-11-19");
+const form01 = await effective({
+  type: "Form", dept: "QA", parent: qas001, title: "Document Change Request", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
+  text: body("The request that opens a new document, a revision or a cancellation.", "Every controlled document.", "The requester describes the change and its reason. Document Control registers the request and gives its reference."),
+}, [youssef], "2026-11-14", "2026-11-21");
+const pvs001 = await effective({
+  type: "SOP", dept: "PV", title: "Handling of Adverse Event Reports", owner: "Qualified Person for Pharmacovigilance", retention: "pv_document", author: laila,
+  text: body("To make sure every adverse event reaching any employee is passed to Pharmacovigilance at once.", "Every employee, field force included.", "Any employee who hears of an adverse event reports it to Pharmacovigilance the same working day, with the four minimum criteria: a patient, a reporter, a product and an event."),
+}, [youssef, hossam], "2026-11-16", "2026-11-23");
+
+// The approved issues reach their effective dates.
+runEffectiveSwitch(db, today);
+
+// The SOP of SOPs is being revised: issue 02 is in review, one reviewer has answered.
+const issue2 = openRevision(db, nadia, qas001, nadia.id, "Adds the Warehouse, IT and Medical department codes and the five-working-day review period.");
+attachDraftFile(db, nadia, issue2.id, await pdf(qas001, "02", "Preparation, Approval and Control of SOPs", body("To set how SOPs and forms are written, reviewed, approved, issued, reviewed again and withdrawn.", "Every controlled document of Sato Pharma.", "Reviewers return their comments within five working days. The department list now includes Warehouse, IT and Medical.")));
+sendForReview(db, nadia, issue2.id, [laila.id, youssef.id], addDays(today, -3));
+const lailaReview = reviewsOf(db, issue2.id).find((r) => r.reviewer_id === laila.id)!;
+recordReview(db, laila, lailaReview.id, "comments", "Section 4: please say who keeps the request register when Document Control is on leave.");
+
+// A new HR SOP, still a draft.
+const dina = who("DEMO-011");
+const hr = createDocument(db, nadia, {
+  type: "SOP", department: "HR", title: "Joiners, Movers and Leavers", processOwner: "HR Manager", retention: "standard", authorId: dina.id, requestRef: "QAS001-F01 request HR-01",
+  changeSummary: "New SOP: notice to the QPPV of every joiner, mover and leaver.",
+});
+attachDraftFile(db, nadia, hr.issue.id, await pdf(hr.document.code, "01", "Joiners, Movers and Leavers", body("To make sure the QPPV and Quality know of every joiner, mover and leaver in time.", "All employees.", "HR tells the QPPV of a joiner before the first working day, and of a move or an exit on the day it is decided.")));
+
+// ── The training matrix. Rows added once an issue is Effective assign it at once; the dates make some items late ──
+runEffectiveSwitch(db, today);
+for (const [title, code] of [["Medical Representative", pvs001], ["Medical Representative", qas002], ["District Manager", pvs001], ["District Manager", qas002], ["QA Specialist", qas001], ["QA Specialist", qas002], ["QA Specialist", form01], ["Quality Assurance Manager", qas001], ["Quality Assurance Manager", qas002], ["Pharmacovigilance Officer", pvs001], ["Pharmacovigilance Officer", qas001], ["Regulatory Affairs Specialist", qas001], ["HR Specialist", qas002]] as const) {
+  addToMatrix(db, hossam, title, getDocument(db, code)!.id, "Demonstration matrix.", "2026-10-20");
+}
+
+// Some people have read and confirmed; Tarek has not (his items are overdue).
+async function confirmAll(hrId: string, codes: string[]) {
+  const user = who(hrId);
+  for (const t of trainingOf(db, user.id)) if (t.status === "open" && codes.some((c) => t.title.startsWith(c))) await confirmRead(db, user, t.id, passwords.get(hrId)!);
+}
+await confirmAll("DEMO-007", [pvs001]);
+await confirmAll("DEMO-009", [pvs001, qas002]);
+await confirmAll("DEMO-003", [qas001, qas002, form01]);
+await confirmAll("DEMO-005", [pvs001]);
+await confirmAll("DEMO-004", [qas001]);
+prepareOverdueNotices(db, today);
+
+// ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
+const feed = {
+  generatedAt: new Date().toISOString(),
+  employees: [
+    ...SPECS.map((s) => ({
+      hrId: s.hrId, fullName: s.name, workEmail: `${s.name.toLowerCase().replace(" ", ".")}@demo.invalid`, jobTitle: s.hrId === "DEMO-008" ? "Senior Medical Representative" : s.title,
+      department: s.dept, managerHrId: s.manager ?? null, status: "active", joiningDate: "2024-03-10", leavingDate: null,
+    })),
+    { hrId: "DEMO-012", fullName: "Hana Gamal", workEmail: "hana.gamal@demo.invalid", jobTitle: "Medical Representative", department: "Sales", managerHrId: "DEMO-009", status: "active", joiningDate: today, leavingDate: null },
+  ],
+};
+const feedPath = join(dir, "staff-feed.json");
+writeFileSync(feedPath, JSON.stringify(feed, null, 2));
+
+lines.push("", `Staff-list file for "Read the staff list now": ${feedPath} (set AEGIS_STAFF_FEED_FILE to it).`);
+writeFileSync(join(dir, "demo-accounts.txt"), `${lines.join("\n")}\n`);
+console.log(`Demonstration store ready in ${dir}: ${SPECS.length} people, 5 documents. Accounts: ${join(dir, "demo-accounts.txt")}`);

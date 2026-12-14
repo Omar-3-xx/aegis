@@ -1,0 +1,154 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { AegisError } from "../src/lib/audit.ts";
+import { codeAt } from "../src/lib/auth/totp.ts";
+import { createDocument, recordApproval } from "../src/lib/documents.ts";
+import { publicMessage } from "../src/lib/errors.ts";
+import { addToMatrix } from "../src/lib/training.ts";
+import {
+  accessReport, actorOf, checkSecondFactor, createSession, createUser, finishEnrolment, getUser, grantRole, issueSetupCode,
+  revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
+} from "../src/lib/users.ts";
+import { auditActions, documentInReview, givePassword, makeWorld, PASSWORD, storePdf, TODAY } from "./helpers.ts";
+
+afterEach(() => {
+  delete process.env.AEGIS_BUILDER_HR_ID;
+});
+
+describe("accounts and access", () => {
+  it("AC-01 one personal account per person: an HR id or e-mail is never used twice", async () => {
+    const w = await makeWorld();
+    expect(() => createUser(w.db, actorOf(w.admin), { hrId: "t-08", name: "Copy of Ahmed", jobTitle: "Medical Representative" }, "Trying a second account.")).toThrow(/already has an account/);
+    expect(() => createUser(w.db, actorOf(w.admin), { hrId: "T-99", name: "Generic", jobTitle: "Shared", email: "HANA@example.test" }, "Trying a shared address.")).toThrow(/another account/);
+  });
+
+  it("AC-02 an account made by an administrator needs a recorded reason", async () => {
+    const w = await makeWorld();
+    expect(() => createUser(w.db, actorOf(w.admin), { hrId: "T-50", name: "New Person", jobTitle: "Accountant" }, "")).toThrow(/reason/);
+    const u = createUser(w.db, actorOf(w.admin), { hrId: "T-50", name: "New Person", jobTitle: "Accountant" }, "Consultant on a fixed contract.");
+    expect(u.roles).toEqual(["employee"]);
+  });
+
+  it("AC-03 passwords are at least 12 characters, kept only as salted hashes and set with a one-time code", async () => {
+    const w = await makeWorld();
+    const code = issueSetupCode(w.db, w.admin, w.rep.id, Date.parse("2026-12-14T08:00:00Z"));
+    await expect(setPasswordWithCode(w.db, "T-08", code, "short pass", Date.parse("2026-12-14T09:00:00Z"))).rejects.toThrow(/12 characters/);
+    await expect(setPasswordWithCode(w.db, "T-08", code, PASSWORD, Date.parse("2026-12-17T09:00:00Z"))).rejects.toThrow(/expired/);
+    await setPasswordWithCode(w.db, "T-08", code, PASSWORD, Date.parse("2026-12-14T09:00:00Z"));
+    const row = w.db.prepare("SELECT password_hash FROM users WHERE id = ?").get(w.rep.id) as { password_hash: string };
+    expect(row.password_hash.startsWith("scrypt$")).toBe(true);
+    expect(row.password_hash).not.toContain(PASSWORD);
+    await expect(setPasswordWithCode(w.db, "T-08", code, PASSWORD)).rejects.toThrow(); // the code works once
+    const stored = w.db.prepare("SELECT code_hash FROM setup_codes").all();
+    expect(JSON.stringify(stored)).not.toContain(code.replace(/-/g, ""));
+  });
+
+  it("AC-04 privileged roles sign in with an authenticator code, and a code cannot be used twice", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.controller);
+    await givePassword(w, w.rep);
+    expect(await signIn(w.db, "T-08", PASSWORD)).toMatchObject({ ok: true, secondFactor: "none" });
+    expect(await signIn(w.db, "T-03", PASSWORD)).toMatchObject({ ok: true, secondFactor: "enrol" });
+    const now = Date.parse("2026-12-14T08:00:00Z");
+    const secret = startEnrolment();
+    expect(finishEnrolment(w.db, w.controller, secret, "000000", now)).toBe(false);
+    expect(finishEnrolment(w.db, w.controller, secret, codeAt(secret, now / 1000), now)).toBe(true);
+    expect(await signIn(w.db, "T-03", PASSWORD)).toMatchObject({ ok: true, secondFactor: "enter" });
+    const later = now + 60_000;
+    const code = codeAt(secret, later / 1000);
+    expect(checkSecondFactor(w.db, w.controller, code, later)).toBe(true);
+    expect(checkSecondFactor(w.db, w.controller, code, later)).toBe(false); // replayed
+    expect(checkSecondFactor(w.db, w.controller, "123456", later + 30_000)).toBe(false);
+    expect(auditActions(w.db)).toContain("Failed second factor");
+  });
+
+  it("AC-05 five wrong passwords lock the account until an administrator unlocks it, and both are recorded", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    for (let i = 0; i < 4; i += 1) expect((await signIn(w.db, "T-08", "wrong password here")).ok).toBe(false);
+    expect(await signIn(w.db, "T-08", "wrong password here")).toMatchObject({ ok: false, message: expect.stringMatching(/locked/) });
+    expect(await signIn(w.db, "T-08", PASSWORD)).toMatchObject({ ok: false, message: expect.stringMatching(/locked/) });
+    expect(() => unlockUser(w.db, w.controller, w.rep.id, "Asked by phone.")).toThrow(/role/);
+    unlockUser(w.db, w.admin, w.rep.id, "Identity confirmed in person.");
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(true);
+    expect(auditActions(w.db)).toEqual(expect.arrayContaining(["Account locked", "Account unlocked", "Failed sign-in"]));
+  });
+
+  it("AC-06 a session ends after 15 minutes without activity", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const token = createSession(w.db, w.rep.id, "full", t0);
+    expect(sessionUser(w.db, token, t0 + 14 * 60_000)?.name).toBe("Ahmed Samir");
+    expect(sessionUser(w.db, token, t0 + 28 * 60_000)?.name).toBe("Ahmed Samir"); // activity at 14 minutes kept it alive
+    expect(sessionUser(w.db, token, t0 + 44 * 60_000)).toBeNull();
+    expect(sessionUser(w.db, token, t0 + 45 * 60_000)).toBeNull(); // and it stays ended
+    const half = createSession(w.db, w.controller.id, "password", t0);
+    expect(sessionUser(w.db, half, t0 + 1000)).toBeNull(); // a password-only session is not a signed-in one
+  });
+
+  it("AC-07 CM-02 every action checks the role in the system itself; the Inspector can change nothing", async () => {
+    const w = await makeWorld();
+    const { issue } = documentInReview(w);
+    const tries: [string, () => unknown][] = [
+      ["create a document", () => createDocument(w.db, w.inspector, { type: "SOP", department: "QA", title: "Inspector SOP", processOwner: "QA", retention: "standard", authorId: w.inspector.id, requestRef: "x" })],
+      ["record an approval", () => recordApproval(w.db, w.inspector, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "scan"), effectiveDate: TODAY }, TODAY)],
+      ["grant a role", () => grantRole(w.db, w.inspector, w.rep.id, "reviewer", "Inspector trying.")],
+      ["change the matrix", () => addToMatrix(w.db, w.inspector, "Medical Representative", issue.document_id, "Inspector trying.")],
+      ["approve as a reviewer", () => recordApproval(w.db, w.reviewer, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "scan2"), effectiveDate: TODAY }, TODAY)],
+    ];
+    for (const [, attempt] of tries) expect(attempt).toThrow(/role does not allow/);
+  });
+
+  it("AC-08 the author never reviews or approves, an administrator never approves, and the builder holds only Inspector", async () => {
+    const w = await makeWorld();
+    expect(() => grantRole(w.db, w.admin, w.admin2.id, "quality_approver", "Trying.")).toThrow(/cannot also be/);
+    expect(() => w.db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'quality_approver', 'x')").run(w.admin.id)).toThrow(/cannot also be/);
+    expect(() => grantRole(w.db, w.admin, w.approver.id, "system_admin", "Trying.")).toThrow(/cannot also be/);
+
+    const { issue } = documentInReview(w, { author: w.approver });
+    expect(() => recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "s"), effectiveDate: TODAY }, TODAY)).toThrow(/author/);
+    expect(() => w.db.prepare("INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on) VALUES (?, 9, ?, 'x', 'y')").run(issue.id, w.approver.id)).toThrow(/author/);
+
+    process.env.AEGIS_BUILDER_HR_ID = "t-05";
+    expect(() => grantRole(w.db, w.admin, w.reviewer.id, "document_controller", "Trying.")).toThrow(/builder/);
+    grantRole(w.db, w.admin, w.reviewer.id, "inspector", "Read-only access for the builder, allowed by Quality.");
+    expect(getUser(w.db, w.reviewer.id)!.roles).toContain("inspector");
+  });
+
+  it("AC-09 only an administrator changes roles, with a reason, and two administrators always remain", async () => {
+    const w = await makeWorld();
+    expect(() => grantRole(w.db, w.controller, w.rep.id, "reviewer", "Not an administrator.")).toThrow(/role does not allow/);
+    expect(() => revokeRole(w.db, w.admin, w.admin2.id, "system_admin", "Leaving IT.")).toThrow(/two System Administrators/);
+    const third = createUser(w.db, actorOf(w.admin), { hrId: "T-60", name: "Nadia Farouk", jobTitle: "IT Officer" }, "Second IT officer joined.");
+    grantRole(w.db, w.admin, third.id, "system_admin", "Third administrator before a handover.");
+    revokeRole(w.db, w.admin, w.admin2.id, "system_admin", "Handed over to Nadia Farouk.");
+    expect(getUser(w.db, w.admin2.id)!.roles).not.toContain("system_admin");
+  });
+
+  it("AC-11 the access report lists every user, role, status and last sign-in", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    await signIn(w.db, "T-08", PASSWORD);
+    const report = accessReport(w.db);
+    expect(report).toHaveLength(10);
+    const ahmed = report.find((r) => r.name === "Ahmed Samir")!;
+    expect(ahmed).toMatchObject({ status: "active", roles: ["Employee"] });
+    expect(ahmed.lastSignIn).toBeTruthy();
+    expect(report.find((r) => r.name === "Mona Adel")!.roles).toContain("Document Controller");
+  });
+
+  it("NF-05 people see plain messages, never internal details, and a refused sign-in says nothing about the account", async () => {
+    const w = await makeWorld();
+    expect(publicMessage(new AegisError("Please give the date."))).toBe("Please give the date.");
+    const original = console.error;
+    console.error = () => {};
+    try {
+      expect(publicMessage(new Error("SQLITE_CONSTRAINT: UNIQUE constraint failed: users.hr_id"))).toMatch(/^Something went wrong/);
+    } finally {
+      console.error = original;
+    }
+    const unknown = await signIn(w.db, "NOBODY", PASSWORD);
+    const wrong = await signIn(w.db, "T-08", PASSWORD); // has no password yet
+    expect(unknown).toEqual(wrong);
+    expect(auditActions(w.db).filter((a) => a === "Failed sign-in")).toHaveLength(2);
+  });
+});

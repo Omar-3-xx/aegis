@@ -1,0 +1,813 @@
+{
+  "document": "AEGIS-URS-001",
+  "issue": "01 (Draft)",
+  "note": "Copy of AEGIS-URS-001 with the test depth set by AEGIS-RA-001. Regenerate from the Stage 1 sources when either changes.",
+  "requirements": [
+    {
+      "id": "GEN-01",
+      "group": "General and operating model",
+      "text": "AEGIS shall run independently of Phoenix, with its own code, database, file store, user accounts and hosting. A stop or change in Phoenix shall not stop AEGIS.",
+      "source": "Meeting pack, AEGIS principles",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "GEN-02",
+      "group": "General and operating model",
+      "text": "Until AEGIS is validated and has completed two clean months of parallel running, the wet-ink signed paper original shall remain the official record. During that period AEGIS shall record the receipt of each signed original and shall not replace it.",
+      "source": "Meeting pack, Model A",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "GEN-03",
+      "group": "General and operating model",
+      "text": "All dates and times shall be stored in Coordinated Universal Time and shown in Cairo local time. Every print and export shall state the time zone.",
+      "source": "QAS003 (contemporaneous)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-20"
+      ]
+    },
+    {
+      "id": "GEN-04",
+      "group": "General and operating model",
+      "text": "Names of people and departments shall be shown in full; internal identifiers shall not be shown where a name exists.",
+      "source": "QAS003 (legible)",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": []
+    },
+    {
+      "id": "GEN-05",
+      "group": "General and operating model",
+      "text": "Every screen shall be usable on a desktop computer and on a mobile phone without sideways scrolling.",
+      "source": "User need",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": [
+        "R-26"
+      ]
+    },
+    {
+      "id": "AC-01",
+      "group": "Access control and segregation of duties",
+      "text": "Each user shall have one personal account. Shared or generic accounts shall not be possible.",
+      "source": "QAS003; 21 CFR 11.300 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-11",
+        "R-16"
+      ]
+    },
+    {
+      "id": "AC-02",
+      "group": "Access control and segregation of duties",
+      "text": "Accounts shall be created only from the Phoenix staff link (SL-04) or by a System Administrator with a recorded reason. Each account shall belong to one employee.",
+      "source": "QAS003",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-16"
+      ]
+    },
+    {
+      "id": "AC-03",
+      "group": "Access control and segregation of duties",
+      "text": "Passwords shall be at least 12 characters, shall be stored only as salted one-way hashes, and shall never be shown, printed or sent in clear text.",
+      "source": "QAS003; Annex 11 cl. 12 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-15"
+      ]
+    },
+    {
+      "id": "AC-04",
+      "group": "Access control and segregation of duties",
+      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall sign in with a second factor (a code from an authenticator application).",
+      "source": "Annex 11 cl. 12 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-15"
+      ]
+    },
+    {
+      "id": "AC-05",
+      "group": "Access control and segregation of duties",
+      "text": "An account shall lock after 5 consecutive failed sign-in attempts and shall be unlocked only by a System Administrator. Each lock and unlock shall be recorded.",
+      "source": "QAS003",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-15"
+      ]
+    },
+    {
+      "id": "AC-06",
+      "group": "Access control and segregation of duties",
+      "text": "A signed-in session shall end automatically after 15 minutes without activity.",
+      "source": "QAS003 (automatic logouts)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-11"
+      ]
+    },
+    {
+      "id": "AC-07",
+      "group": "Access control and segregation of duties",
+      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only).",
+      "source": "QAS003",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "AC-08",
+      "group": "Access control and segregation of duties",
+      "text": "Segregation of duties shall be enforced by the system: (a) the author of a document issue shall not review or approve the same issue; (b) a System Administrator shall not hold the Quality Approver role; (c) the builder of AEGIS shall hold no role in the production system other than Inspector, and only where Quality allows it.",
+      "source": "QAS001 (independent review); GAMP 5",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-06"
+      ]
+    },
+    {
+      "id": "AC-09",
+      "group": "Access control and segregation of duties",
+      "text": "Roles shall be granted and removed only by a System Administrator, with a recorded reason. At least two System Administrators shall exist at all times.",
+      "source": "Meeting pack (four roles)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-21"
+      ]
+    },
+    {
+      "id": "AC-10",
+      "group": "Access control and segregation of duties",
+      "text": "A leaver's account shall be disabled automatically on the leaving date received through the staff link.",
+      "source": "EDA inspection finding (HR to PV)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08"
+      ]
+    },
+    {
+      "id": "AC-11",
+      "group": "Access control and segregation of duties",
+      "text": "Quality shall be able to print a user access report listing every user, role, status and last sign-in, for the periodic access review.",
+      "source": "Annex 11 cl. 12 (yardstick)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "AT-01",
+      "group": "Audit trail",
+      "text": "The system shall record automatically, without any user action, every creation, change, change of status, signature, print, export, sign-in, failed sign-in, role change and configuration change, with who, what, when, the old value, the new value and the reason.",
+      "source": "QAS003; 21 CFR 11.10(e) (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-02"
+      ]
+    },
+    {
+      "id": "AT-02",
+      "group": "Audit trail",
+      "text": "No user, System Administrators included, shall be able to change or delete an audit record, through the application or directly in the database.",
+      "source": "QAS003; ALCOA+",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-01",
+        "R-12"
+      ]
+    },
+    {
+      "id": "AT-03",
+      "group": "Audit trail",
+      "text": "Each audit record shall carry a cryptographic hash linked to the previous record, so that any change, deletion or insertion can be detected. A verification shall report the first broken link.",
+      "source": "ALCOA+ (enduring, original)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-01"
+      ]
+    },
+    {
+      "id": "AT-04",
+      "group": "Audit trail",
+      "text": "A change to a GxP record (document details, a training record, a role) shall require the user to enter a reason.",
+      "source": "QAS003 (corrections with reason)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-02"
+      ]
+    },
+    {
+      "id": "AT-05",
+      "group": "Audit trail",
+      "text": "Audit records shall be kept at least as long as the records they relate to (RT-01) and shall never be removed automatically.",
+      "source": "21 CFR 11.10(e) (yardstick); EDA GVP v3 retention",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-19"
+      ]
+    },
+    {
+      "id": "AT-06",
+      "group": "Audit trail",
+      "text": "Quality shall be able to search the audit trail by person, record, action and period, and export it to PDF and CSV for the periodic audit-trail review. Each review shall be recorded with the reviewer, the period covered and the outcome.",
+      "source": "QAS003 (periodic review)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "AT-07",
+      "group": "Audit trail",
+      "text": "The audit trail shall read in plain language that an inspector can follow.",
+      "source": "QAS003 (reconstruction of events)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-02"
+      ]
+    },
+    {
+      "id": "DC-01",
+      "group": "Document control",
+      "text": "The system shall hold a register of controlled documents (SOPs, forms, policies and manuals) with, for each: code, title, type, department, process owner, issue number, issue date, effective date, next review date, status and retention class.",
+      "source": "QAS001 SOP master list",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "DC-02",
+      "group": "Document control",
+      "text": "SOP codes shall follow QAS001: department code, then S, then a three-digit number (for example QAS001). Form codes shall follow [SOP code]-F[nn]/V[nn]. The system shall propose the next free number.",
+      "source": "QAS001 coding system",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-07"
+      ]
+    },
+    {
+      "id": "DC-03",
+      "group": "Document control",
+      "text": "A code, once given, shall never be given to another document, including after the first document is cancelled.",
+      "source": "QAS001 cancellation",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-07"
+      ]
+    },
+    {
+      "id": "DC-04",
+      "group": "Document control",
+      "text": "Department codes shall be held as a controlled list matching QAS001. Quality may add a department (for example Warehouse, IT or Medical) with a recorded reason.",
+      "source": "QAS001 department codes; meeting pack",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-05",
+      "group": "Document control",
+      "text": "A document issue shall move only through the states and transitions in Appendix I: Draft, In Review, Approved, Effective, Obsolete; and Cancelled.",
+      "source": "QAS001 lifecycle",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-06"
+      ]
+    },
+    {
+      "id": "DC-06",
+      "group": "Document control",
+      "text": "Document Control shall name one or more reviewers for each draft. Each reviewer shall record comments or \"no comments\". A review shall fall due after the number of working days set by the SOP of SOPs (P-01), and overdue reviews shall be flagged.",
+      "source": "QAS001; QA meeting (several reviewers)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-07",
+      "group": "Document control",
+      "text": "Approval during the paper period: Document Control shall attach the scan of the wet-ink signed original and record the name, role and date of each signature. The approved file and the scan shall be fixed by a stored SHA-256 fingerprint and shall never be replaceable. Any correction shall need a new issue.",
+      "source": "QAS001 approval; Model A",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-03"
+      ]
+    },
+    {
+      "id": "DC-08",
+      "group": "Document control",
+      "text": "The effective date shall be set at approval, within the window set by the SOP of SOPs (P-02). On that date the system shall make the new issue Effective and the previous issue Obsolete at the same moment, without manual action.",
+      "source": "QAS001 effective date",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-05"
+      ]
+    },
+    {
+      "id": "DC-09",
+      "group": "Document control",
+      "text": "Employees shall see only the Effective issue as the working version. Draft, In Review, Approved and Obsolete issues shall be visible only to the roles that need them and shall be marked with their status on every view.",
+      "source": "QAS001 (use of current version)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-10",
+      "group": "Document control",
+      "text": "Each employee shall see the documents their job title requires (TR-01) and may search all Effective documents they are permitted to read.",
+      "source": "Meeting pack (each person sees the SOPs for their job)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-11",
+      "group": "Document control",
+      "text": "Every print or download by an employee shall carry \"For Information\", the person's name, the date and time, and the issue number.",
+      "source": "QAS001 stamps (For Information)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-23"
+      ]
+    },
+    {
+      "id": "DC-12",
+      "group": "Document control",
+      "text": "The master list shall show code, title, issue number, issue date, effective date, next review date, process owner and status, and shall print in the company format for the semi-annual approved hard copy.",
+      "source": "QAS001 SOP master list (QAS001-F03)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "DC-13",
+      "group": "Document control",
+      "text": "The system shall list documents due for periodic review at the interval set by the SOP of SOPs (P-03) and record the outcome: \"Reviewed, no change\" with the review date and next review date, or \"Revise\", which opens a new draft issue.",
+      "source": "QAS001 periodic review",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-14",
+      "group": "Document control",
+      "text": "Cancellation shall need a request referring to QAS001-F01, a justification and Quality's approval. The document shall become Obsolete and its code shall be retired.",
+      "source": "QAS001 cancellation",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-07"
+      ]
+    },
+    {
+      "id": "DC-15",
+      "group": "Document control",
+      "text": "Each form shall be linked to its parent SOP. A form version shall change only through a recorded change, as QAS001 requires.",
+      "source": "QAS001; QA meeting (forms controlled with their SOP)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-16",
+      "group": "Document control",
+      "text": "For each Effective issue the system shall show who has access and who has confirmed reading it (TR-06), as the working distribution record.",
+      "source": "QAS001 distribution list (QAS001-F02)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "DC-17",
+      "group": "Document control",
+      "text": "Obsolete issues shall stay retrievable by Quality and inspectors for their retention period and shall be marked Obsolete on every view and print.",
+      "source": "QAS001 retention; EDA GVP v3",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "TR-01",
+      "group": "Training",
+      "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",
+      "source": "QAS002 training matrix (QAS002-F02)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-13"
+      ]
+    },
+    {
+      "id": "TR-02",
+      "group": "Training",
+      "text": "When an issue is approved, the system shall assign read-and-understood training to every active employee whose job title requires it, due before the effective date.",
+      "source": "QAS001 effective date; QAS002",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-13"
+      ]
+    },
+    {
+      "id": "TR-03",
+      "group": "Training",
+      "text": "When the staff link reports a joiner, the system shall assign induction, due within the period set by the training SOP (P-05), and every document the job title requires.",
+      "source": "QAS002 induction",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-09"
+      ]
+    },
+    {
+      "id": "TR-04",
+      "group": "Training",
+      "text": "When the staff link reports a change of job title, the system shall assign every document the new title requires that the person has not yet confirmed at its current issue.",
+      "source": "QAS002 (role change); EDA inspection finding",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-09"
+      ]
+    },
+    {
+      "id": "TR-05",
+      "group": "Training",
+      "text": "On the refresher date set by the training SOP (P-06) the system shall assign a refresher on every document in each person's matrix.",
+      "source": "QAS002 refresher; QA meeting (1 July)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "TR-06",
+      "group": "Training",
+      "text": "Read and understood (a level 1 electronic acknowledgement): the employee shall open the document and confirm \"I have read and understood [code] issue [n]\" by entering their password again. The record shall carry the name, date and time, document code, issue and the meaning of the confirmation.",
+      "source": "QAS002 read-and-understand; 21 CFR 11.50 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-11"
+      ]
+    },
+    {
+      "id": "TR-07",
+      "group": "Training",
+      "text": "Where Quality sets an assessment for a document, the system shall record the score and the result against the pass mark set by the training SOP (P-07).",
+      "source": "QAS002 assessment",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "TR-08",
+      "group": "Training",
+      "text": "Each employee's training record shall print with every document, issue, date of confirmation and status.",
+      "source": "QAS002 training record (QAS002-F03)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "TR-09",
+      "group": "Training",
+      "text": "Overdue training shall be listed for Quality and for each line manager, and a notice to the manager shall be prepared. Sending notices by e-mail shall be switched on only by Quality's decision.",
+      "source": "Meeting pack (overdue sign-offs to the manager)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-14"
+      ]
+    },
+    {
+      "id": "TR-10",
+      "group": "Training",
+      "text": "A training record shall never be deleted. A wrong entry shall be corrected by a new entry with a reason, leaving the original visible.",
+      "source": "QAS003 corrections; ALCOA+",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-12"
+      ]
+    },
+    {
+      "id": "TR-11",
+      "group": "Training",
+      "text": "Training held outside AEGIS (classroom, external, pharmacovigilance training sheets) may be attached to the person's record as a scan, with its date and type.",
+      "source": "QAS002 (one home for training records)",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": []
+    },
+    {
+      "id": "SL-01",
+      "group": "Staff link from Phoenix",
+      "text": "AEGIS shall receive the staff list from Phoenix through a one-way, read-only, authenticated feed. AEGIS shall never write to Phoenix.",
+      "source": "Meeting pack (one link, one way)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "SL-02",
+      "group": "Staff link from Phoenix",
+      "text": "The feed shall carry only: HR ID, full name, work e-mail, job title, department, line manager, status, joining date and leaving date.",
+      "source": "Data minimisation",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "SL-03",
+      "group": "Staff link from Phoenix",
+      "text": "The system shall read the feed every night and when a System Administrator asks. Each read shall be recorded with its time, counts and result.",
+      "source": "Meeting pack",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-10"
+      ]
+    },
+    {
+      "id": "SL-04",
+      "group": "Staff link from Phoenix",
+      "text": "Each read shall be compared with the previous one to find joiners, movers (a changed job title, department or manager) and leavers. Each difference shall be recorded in the audit trail and shall drive AC-02, AC-10, TR-03 and TR-04.",
+      "source": "EDA inspection finding (HR to PV)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-09"
+      ]
+    },
+    {
+      "id": "SL-05",
+      "group": "Staff link from Phoenix",
+      "text": "A failed or empty read shall change nothing and shall alert the System Administrators. A read that would disable more than the share of active users set in P-08 shall be held until a System Administrator confirms it.",
+      "source": "Risk control",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-10"
+      ]
+    },
+    {
+      "id": "SL-06",
+      "group": "Staff link from Phoenix",
+      "text": "The HR ID shall be the permanent key for a person. A change of name shall update the name shown without breaking earlier records.",
+      "source": "ALCOA+ (attributable)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "RT-01",
+      "group": "Records retention",
+      "text": "Each document and record shall carry a retention class, set to the longest that applies: (a) pharmacovigilance data on a product: the life of the licence plus at least 10 years; (b) pharmacovigilance documents, pharmacovigilance SOPs and the PSMF: the life of the licence plus at least 5 years; (c) patient-related documents: for life; (d) other controlled documents: the period set by the SOP of SOPs (P-04).",
+      "source": "EDA GVP v3 record retention; QAS001",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-19"
+      ]
+    },
+    {
+      "id": "RT-02",
+      "group": "Records retention",
+      "text": "Nothing shall be deleted from AEGIS in release 1. Destruction at the end of retention (QAS001-F04) is outside release 1.",
+      "source": "QAS001; EDA GVP v3",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-19"
+      ]
+    },
+    {
+      "id": "RT-03",
+      "group": "Records retention",
+      "text": "Kept records shall remain readable and retrievable for their whole retention period, including after an upgrade of AEGIS.",
+      "source": "QAS003 archival; Annex 11 cl. 17 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-19"
+      ]
+    },
+    {
+      "id": "BR-01",
+      "group": "Backup and restore",
+      "text": "The database and every stored file shall be backed up at least daily, and a copy shall be kept away from the hosting platform at least weekly.",
+      "source": "EDA GVP v3 (back-up at least weekly); QAS004",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-17"
+      ]
+    },
+    {
+      "id": "BR-02",
+      "group": "Backup and restore",
+      "text": "Each backup shall include a manifest with a checksum for every file and the number of records in each table.",
+      "source": "QAS003 backup and recovery",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-17"
+      ]
+    },
+    {
+      "id": "BR-03",
+      "group": "Backup and restore",
+      "text": "A restore test shall run at least weekly into a separate location and shall check the audit-trail chain, every file checksum and the record counts. The result shall be recorded in AEGIS as evidence.",
+      "source": "QAS003 (backups tested periodically)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-18"
+      ]
+    },
+    {
+      "id": "BR-04",
+      "group": "Backup and restore",
+      "text": "A full restore drill of the whole service shall be carried out and recorded before go-live and at least once a year.",
+      "source": "QAS004 (restore); Annex 11 cl. 16 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-18"
+      ]
+    },
+    {
+      "id": "BR-05",
+      "group": "Backup and restore",
+      "text": "Backups shall be reachable only by the System Administrators and shall be protected from change.",
+      "source": "QAS003 (stored securely)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "CM-01",
+      "group": "Compliance matrix and inspection",
+      "text": "The system shall show a compliance matrix: each requirement of this URS, the function that meets it, its tests, the latest result, the evidence and the date of the last review.",
+      "source": "Meeting pack (compliance matrix)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "CM-02",
+      "group": "Compliance matrix and inspection",
+      "text": "The Inspector role shall give read-only access to Effective and Obsolete documents, training records, the audit trail and the compliance matrix, for internal audits and EDA inspections.",
+      "source": "EDA GVP v3 (inspection)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-24"
+      ]
+    },
+    {
+      "id": "CM-03",
+      "group": "Compliance matrix and inspection",
+      "text": "The system shall show its version, and every release shall be listed with its date and its change control reference.",
+      "source": "GAMP 5 (configuration management)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-22"
+      ]
+    },
+    {
+      "id": "NF-01",
+      "group": "Security, configuration and performance",
+      "text": "AEGIS shall be hosted in Europe or Egypt, with encrypted connections (HTTPS) and encrypted storage.",
+      "source": "Data protection",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": []
+    },
+    {
+      "id": "NF-02",
+      "group": "Security, configuration and performance",
+      "text": "Parameters (Section 8), roles and department codes shall be changed only by authorised roles, and every change shall be recorded in the audit trail.",
+      "source": "Annex 11 cl. 10 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-21"
+      ]
+    },
+    {
+      "id": "NF-03",
+      "group": "Security, configuration and performance",
+      "text": "After validation, every change to AEGIS shall pass through change control approved by Quality, with retesting in proportion to risk, as the computerised-systems SOP sets out.",
+      "source": "GAMP 5; Annex 11 cl. 10 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-22"
+      ]
+    },
+    {
+      "id": "NF-04",
+      "group": "Security, configuration and performance",
+      "text": "The system shall serve at least 500 users and 2,000 documents, with pages answering within 2 seconds in normal use.",
+      "source": "User need",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": []
+    },
+    {
+      "id": "NF-05",
+      "group": "Security, configuration and performance",
+      "text": "Error messages shall not reveal internal details, and security events shall be recorded.",
+      "source": "QAS003 (security)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-25"
+      ]
+    }
+  ],
+  "parameters": [
+    {
+      "id": "P-01",
+      "name": "Review comments due",
+      "sop": "5 working days (QAS001)",
+      "proposal": "5 working days"
+    },
+    {
+      "id": "P-02",
+      "name": "Effective date after approval",
+      "sop": "Within 1 month of the issue date (QAS001)",
+      "proposal": "5 to 14 days, after training"
+    },
+    {
+      "id": "P-03",
+      "name": "Periodic review interval",
+      "sop": "Every 3 years, tolerance 1 month (QAS001)",
+      "proposal": "Every 3 years"
+    },
+    {
+      "id": "P-04",
+      "name": "Keeping obsolete documents",
+      "sop": "At least 4 years from obsolescence (QAS001)",
+      "proposal": "5 years; EDA periods for PV (RT-01)"
+    },
+    {
+      "id": "P-05",
+      "name": "Induction due",
+      "sop": "Within 1 month of joining (QAS002)",
+      "proposal": "Within the first month"
+    },
+    {
+      "id": "P-06",
+      "name": "Refresher date",
+      "sop": "Annually (QAS002)",
+      "proposal": "1 July, all SOPs"
+    },
+    {
+      "id": "P-07",
+      "name": "Assessment pass mark",
+      "sop": "80% or more (QAS002)",
+      "proposal": "100% proposed"
+    },
+    {
+      "id": "P-08",
+      "name": "Staff-link safety hold",
+      "sop": "Not in an SOP",
+      "proposal": "10% of active users"
+    }
+  ]
+}
