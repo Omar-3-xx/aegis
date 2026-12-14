@@ -8,7 +8,7 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { DOCX_MIME, markUncontrolled, tableDocx, zipRead, zipWrite } from "../src/lib/word.ts";
-import { auditActions, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
+import { auditActions, beforeSchema5, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
 
 const AT = "2026-12-14T10:00:00.000Z"; // 12:00 Cairo time
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -117,7 +117,7 @@ describe("export as PDF or Word (DC-18)", () => {
       const path = join(dir, "aegis.db");
       const sqlite = process.getBuiltinModule("node:sqlite");
       const old = new sqlite.DatabaseSync(path);
-      const v1 = SCHEMA.replace(/\s*word_sha256 TEXT REFERENCES files\(sha256\),/, "")
+      const v1 = beforeSchema5(SCHEMA).replace(/\s*word_sha256 TEXT REFERENCES files\(sha256\),/, "")
         .replace(/\n-- DC-18:[^\n]*/, "")
         .replace(/\s*OR \(OLD\.word_sha256 IS NOT NULL AND NEW\.word_sha256 IS NOT OLD\.word_sha256\)/, "")
         .replace(/CREATE TABLE sop_texts[\s\S]*?CREATE TRIGGER sop_texts_open_issue_only[\s\S]*?END;/, "");
@@ -128,7 +128,7 @@ describe("export as PDF or Word (DC-18)", () => {
       old.prepare("INSERT INTO settings (key, value) VALUES ('P-01', '5')").run();
       old.close();
 
-      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4]);
+      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4, 5]);
       const db = openDb(path);
       expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
       expect((db.prepare("PRAGMA table_info(issues)").all() as { name: string }[]).map((c) => c.name)).toContain("word_sha256");

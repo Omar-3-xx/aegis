@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const ROLES = [
   "system_admin",
@@ -61,6 +61,113 @@ CREATE TRIGGER documents_code_locked BEFORE UPDATE OF code, department, type, pa
 BEGIN SELECT RAISE(ABORT, 'A document code never changes.'); END;`;
 
 const DOCUMENT_COLUMNS = "id, code, title, type, department, parent_id, seq, process_owner, retention_class, cancelled, created_at";
+
+/**
+ * The training table, written once and used by the schema and by migration 5, which rebuilds it to add the kind
+ * "plan" (a session of the Annual Training Plan, TR-12) and the plan item it came from.
+ */
+function trainingTable(name: string): string {
+  return `CREATE TABLE ${name} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  document_id INTEGER REFERENCES documents(id),
+  issue_id INTEGER REFERENCES issues(id),
+  kind TEXT NOT NULL CHECK (kind IN ('issue', 'induction', 'joiner', 'mover', 'refresher', 'external', 'correction', 'plan')),
+  title TEXT NOT NULL,
+  assigned_at TEXT NOT NULL,
+  due_on TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('open', 'done', 'superseded')),
+  done_at TEXT,
+  statement TEXT,
+  score INTEGER,
+  passed INTEGER,
+  file_sha256 TEXT REFERENCES files(sha256),
+  corrects_id INTEGER REFERENCES training(id),
+  reason TEXT,
+  plan_item_id INTEGER REFERENCES plan_items(id)
+);`;
+}
+
+const TRAINING_COLUMNS = "id, user_id, document_id, issue_id, kind, title, assigned_at, due_on, status, done_at, statement, score, passed, file_sha256, corrects_id, reason";
+
+const TRAINING_INDEXES = `CREATE INDEX training_by_user ON training(user_id, status);
+CREATE INDEX training_by_plan_item ON training(plan_item_id) WHERE plan_item_id IS NOT NULL;`;
+
+/** RT-02 and TR-10: the two triggers on the training table, put back unchanged when migration 5 rebuilds it. */
+const TRAINING_NO_DELETE = `CREATE TRIGGER training_no_delete BEFORE DELETE ON training
+BEGIN SELECT RAISE(ABORT, 'A training record is never deleted.'); END;`;
+const TRAINING_DONE_LOCKED = `-- TR-10: a completed training record is never changed; a correction is a new entry.
+CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
+WHEN OLD.status = 'done'
+BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;`;
+
+/**
+ * TR-12: the Annual Training Plan (form QAS002-F08). One plan a year for the whole company or for one department
+ * (scope '' is company-wide), with its items: topic, target job title ('' is everyone in scope), trainer, method
+ * (1 reading, 2 OJT, 3 classroom, 4 e-learning, 5 external), planned month and the day it was held.
+ */
+export const TRAINING_PLANS = `CREATE TABLE training_plans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  year INTEGER NOT NULL CHECK (year BETWEEN 2020 AND 2100),
+  scope TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+  status TEXT NOT NULL CHECK (status IN ('draft', 'approved', 'closed')),
+  revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+  revised_on TEXT,
+  prepared_by INTEGER NOT NULL REFERENCES users(id),
+  prepared_at TEXT NOT NULL,
+  approved_by INTEGER REFERENCES users(id),
+  approved_at TEXT,
+  approval_statement TEXT,
+  closed_by INTEGER REFERENCES users(id),
+  closed_at TEXT,
+  closing_note TEXT,
+  UNIQUE (year, scope)
+);
+
+CREATE TABLE plan_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  plan_id INTEGER NOT NULL REFERENCES training_plans(id),
+  no INTEGER NOT NULL CHECK (no >= 1),
+  topic TEXT NOT NULL CHECK (length(trim(topic)) >= 3),
+  target TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+  trainer TEXT NOT NULL DEFAULT '',
+  method INTEGER CHECK (method BETWEEN 1 AND 5),
+  planned_month TEXT CHECK (planned_month IS NULL OR planned_month GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]'),
+  planned_on TEXT,
+  held_on TEXT,
+  held_note TEXT,
+  held_file_sha256 TEXT REFERENCES files(sha256),
+  recorded_by INTEGER REFERENCES users(id),
+  cancelled INTEGER NOT NULL DEFAULT 0 CHECK (cancelled IN (0, 1)),
+  cancel_reason TEXT,
+  UNIQUE (plan_id, no)
+);`;
+
+export const TRAINING_PLAN_RULES = `-- TR-12: a plan and its items are never deleted; an item that is not held is cancelled with a reason.
+CREATE TRIGGER training_plans_no_delete BEFORE DELETE ON training_plans
+BEGIN SELECT RAISE(ABORT, 'A training plan is never deleted.'); END;
+CREATE TRIGGER plan_items_no_delete BEFORE DELETE ON plan_items
+BEGIN SELECT RAISE(ABORT, 'A training plan item is never deleted. Cancel it with a reason.'); END;
+-- TR-12: a plan moves draft, approved, closed, and never back; it is approved by someone who did not prepare it.
+CREATE TRIGGER training_plans_status_path BEFORE UPDATE OF status ON training_plans
+WHEN NOT (NEW.status = OLD.status OR (OLD.status = 'draft' AND NEW.status = 'approved') OR (OLD.status = 'approved' AND NEW.status = 'closed'))
+BEGIN SELECT RAISE(ABORT, 'That change of plan status is not allowed.'); END;
+CREATE TRIGGER training_plans_approver BEFORE UPDATE OF status ON training_plans
+WHEN NEW.status = 'approved' AND OLD.status = 'draft' AND (NEW.approved_by IS NULL OR NEW.approved_by = NEW.prepared_by)
+BEGIN SELECT RAISE(ABORT, 'A plan is approved by someone who did not prepare it.'); END;
+-- TR-12: a closed plan, and its approval, are fixed for ever.
+CREATE TRIGGER training_plans_locked BEFORE UPDATE ON training_plans
+WHEN OLD.status = 'closed' OR (OLD.status = 'approved' AND (
+  NEW.approved_by IS NOT OLD.approved_by OR NEW.approved_at IS NOT OLD.approved_at OR NEW.approval_statement IS NOT OLD.approval_statement
+  OR NEW.prepared_by IS NOT OLD.prepared_by OR NEW.year IS NOT OLD.year OR NEW.scope IS NOT OLD.scope OR NEW.revision < OLD.revision))
+BEGIN SELECT RAISE(ABORT, 'An approved training plan is locked. Revise its items instead.'); END;
+-- TR-12: an item that was held or cancelled is never changed, and nothing changes in a closed plan.
+CREATE TRIGGER plan_items_locked BEFORE UPDATE ON plan_items
+WHEN OLD.held_on IS NOT NULL OR OLD.cancelled = 1 OR (SELECT status FROM training_plans WHERE id = OLD.plan_id) = 'closed'
+BEGIN SELECT RAISE(ABORT, 'This plan item is closed and cannot be changed.'); END;
+CREATE TRIGGER plan_items_closed_plan BEFORE INSERT ON plan_items
+WHEN (SELECT status FROM training_plans WHERE id = NEW.plan_id) = 'closed'
+BEGIN SELECT RAISE(ABORT, 'A closed plan takes no new items.'); END;`;
 
 /**
  * DC-19: the text of an SOP written in AEGIS. Each save is a new row, so every saved version stays; the paper and
@@ -200,25 +307,9 @@ CREATE TABLE matrix (
   PRIMARY KEY (job_title, document_id)
 );
 
-CREATE TABLE training (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id),
-  document_id INTEGER REFERENCES documents(id),
-  issue_id INTEGER REFERENCES issues(id),
-  kind TEXT NOT NULL CHECK (kind IN ('issue', 'induction', 'joiner', 'mover', 'refresher', 'external', 'correction')),
-  title TEXT NOT NULL,
-  assigned_at TEXT NOT NULL,
-  due_on TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('open', 'done', 'superseded')),
-  done_at TEXT,
-  statement TEXT,
-  score INTEGER,
-  passed INTEGER,
-  file_sha256 TEXT REFERENCES files(sha256),
-  corrects_id INTEGER REFERENCES training(id),
-  reason TEXT
-);
-CREATE INDEX training_by_user ON training(user_id, status);
+${TRAINING_PLANS}
+${trainingTable("training")}
+${TRAINING_INDEXES}
 
 CREATE TABLE staff_reads (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -309,8 +400,7 @@ CREATE TRIGGER issues_no_delete BEFORE DELETE ON issues
 BEGIN SELECT RAISE(ABORT, 'A document issue is never deleted.'); END;
 CREATE TRIGGER reviews_no_delete BEFORE DELETE ON reviews
 BEGIN SELECT RAISE(ABORT, 'A review record is never deleted.'); END;
-CREATE TRIGGER training_no_delete BEFORE DELETE ON training
-BEGIN SELECT RAISE(ABORT, 'A training record is never deleted.'); END;
+${TRAINING_NO_DELETE}
 CREATE TRIGGER files_no_delete BEFORE DELETE ON files
 BEGIN SELECT RAISE(ABORT, 'A stored file is never deleted.'); END;
 CREATE TRIGGER files_no_change BEFORE UPDATE ON files
@@ -352,10 +442,9 @@ WHEN (NEW.role = 'quality_approver' AND EXISTS (SELECT 1 FROM user_roles WHERE u
   OR (NEW.role = 'system_admin' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'quality_approver'))
 BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Approver.'); END;
 
--- TR-10: a completed training record is never changed; a correction is a new entry.
-CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
-WHEN OLD.status = 'done'
-BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;
+${TRAINING_DONE_LOCKED}
+
+${TRAINING_PLAN_RULES}
 
 ${SOP_TEXTS}
 `;
@@ -383,5 +472,19 @@ DROP TABLE documents;
 ALTER TABLE documents_new RENAME TO documents;
 ${DOCUMENTS_NO_DELETE}
 ${DOCUMENTS_CODE_LOCKED}
+`,
+  // 5: TR-12 and TR-13, the Annual Training Plan. Its two tables are new; the training table is rebuilt (the same
+  // 12-step procedure as 4) to widen its kinds with "plan" and add the plan item each session came from. Every row
+  // is copied with its id, and the index and both triggers come back exactly as they were.
+  5: `
+${TRAINING_PLANS}
+${trainingTable("training_new")}
+INSERT INTO training_new (${TRAINING_COLUMNS}) SELECT ${TRAINING_COLUMNS} FROM training;
+DROP TABLE training;
+ALTER TABLE training_new RENAME TO training;
+${TRAINING_INDEXES}
+${TRAINING_NO_DELETE}
+${TRAINING_DONE_LOCKED}
+${TRAINING_PLAN_RULES}
 `,
 };

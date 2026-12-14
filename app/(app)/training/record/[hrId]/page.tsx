@@ -13,7 +13,7 @@ import { assessmentAction, completeAction, correctAction, externalAction } from 
 export const metadata = { title: "Training record" };
 
 const KIND: Record<string, string> = {
-  issue: "Document", induction: "Induction", joiner: "Joiner", mover: "New job title", refresher: "Annual refresher", external: "Outside AEGIS", correction: "Correction",
+  issue: "Document", induction: "Induction", joiner: "Joiner", mover: "New job title", refresher: "Annual refresher", external: "Outside AEGIS", correction: "Correction", plan: "Annual plan",
 };
 
 export default async function Record({ params }: { params: Promise<{ hrId: string }> }) {

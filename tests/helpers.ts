@@ -5,9 +5,22 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
+import { TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
+
+/** An older store's schema: today's schema without what schema 5 added (the Annual Training Plan, TR-12). */
+export function beforeSchema5(sql: string): string {
+  const out = sql
+    .replace(TRAINING_PLANS, "")
+    .replace(TRAINING_PLAN_RULES, "")
+    .replace(", 'correction', 'plan')", ", 'correction')")
+    .replace(",\n  plan_item_id INTEGER REFERENCES plan_items(id)", "")
+    .replace(/\nCREATE INDEX training_by_plan_item[^\n]*/, "");
+  if (out.includes("plan_item") || out.includes("training_plans")) throw new Error("beforeSchema5 left part of schema 5 behind.");
+  return out;
+}
 
 /** A test value only: no real account uses it. */
 export const PASSWORD = "test-only passphrase 2026";

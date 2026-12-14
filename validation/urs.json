@@ -564,6 +564,31 @@
       "risks": []
     },
     {
+      "id": "TR-12",
+      "group": "Training",
+      "text": "Quality shall keep the Annual Training Plan (QAS002-F08) for each year, company-wide or for one department: each item's topic, target group, trainer, method and planned month. A Quality Approver who did not prepare the plan shall approve it with an electronic signature, after which each item is assigned to the people it covers. Quality shall record each session held and who attended; anyone absent stays open. A change after approval shall carry a reason and raise the plan's revision; a closed plan shall never change, and no plan or item shall be deleted.",
+      "source": "QAS002 and form QAS002-F08 (Annual Training Plan); meeting with Quality, December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-14",
+        "R-27",
+        "R-28"
+      ]
+    },
+    {
+      "id": "TR-13",
+      "group": "Training",
+      "text": "The system shall show training compliance for a year: of the training due by today, the share completed and the share completed by its due date, overall and by kind of training, department, job title, document and person. Training not yet due shall not count, and a group with nothing due shall show no percentage. A line manager shall see their own team.",
+      "source": "Meeting with Quality, December 2026 (training compliance)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-14",
+        "R-29"
+      ]
+    },
+    {
       "id": "SL-01",
       "group": "Staff link from Phoenix",
       "text": "AEGIS shall receive the staff list from Phoenix through a one-way, read-only, authenticated feed. AEGIS shall never write to Phoenix.",
