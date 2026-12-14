@@ -5,6 +5,7 @@ import { tx, type Db } from "./store/db.ts";
 import { cairoDay, isDay, nowIso } from "./time.ts";
 import { onJoiner, onMover } from "./training.ts";
 import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, type User } from "./users.ts";
+import { countOf } from "./words.ts";
 
 /**
  * The staff link (SL-01 to SL-06). AEGIS reads Phoenix's staff list one way, read-only, with its own token
@@ -141,11 +142,6 @@ export function recordFailedRead(db: Db, source: string, problem: string): ReadO
     alertAdmins(db, "AEGIS could not read the Phoenix staff list", `${problem} Nothing was changed. AEGIS keeps the last list and tries again tonight.`);
     return { result: "failed", readId: id, joiners: 0, movers: 0, leavers: 0, detail: problem };
   });
-}
-
-/** "1 joiner", "2 joiners", "1 person", "40 people": a count reads as plain English. */
-function countOf(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
 }
 
 /**

@@ -3,6 +3,7 @@ import { getParam, num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
 import { actorOf, assertCan, confirmIdentity, getUser, has, listUsers, type User } from "./users.ts";
+import { countOf } from "./words.ts";
 
 /**
  * Training (TR-01 to TR-11), following QAS002: the matrix of job title x document, assignments on approval, for
@@ -126,7 +127,7 @@ export function assignForIssue(db: Db, issueId: number, due: string) {
   ).all(row.document_id) as { id: number }[];
   const at = nowIso();
   for (const p of people) if (!hasOpenOrDone(db, p.id, issueId)) assign(db, p.id, "issue", docLabel(row.code, row.type, row.issue_no, row.title), due, row.document_id, issueId, at);
-  if (people.length) audit(db, SYSTEM, { action: "Training assigned", entity: "document", ref: row.code, summary: `${docLabel(row.code, row.type, row.issue_no, row.title)} assigned to ${people.length} people, due ${due}.` }, at);
+  if (people.length) audit(db, SYSTEM, { action: "Training assigned", entity: "document", ref: row.code, summary: `${docLabel(row.code, row.type, row.issue_no, row.title)} assigned to ${countOf(people.length, "person", "people")}, due ${due}.` }, at);
 }
 
 /** When an issue becomes Obsolete, unfinished training on it is superseded by the new issue's. */
@@ -145,7 +146,7 @@ export function onJoiner(db: Db, userId: number, today = cairoDay()) {
   const docs = effectiveDocsFor(db, user.job_title);
   const docDue = stillNew ? due : addDays(today, num(db, "P-05"));
   for (const d of docs) if (!hasOpenOrDone(db, user.id, d.issue_id)) assign(db, user.id, "joiner", docLabel(d.code, d.type, d.issue_no, d.title), docDue, d.document_id, d.issue_id, at);
-  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} joined: ${stillNew ? "induction and " : ""}${docs.length} documents assigned.` }, at);
+  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} joined: ${stillNew ? "induction and " : ""}${countOf(docs.length, "document")} assigned.` }, at);
 }
 
 /** TR-04: a mover gets every document the new title needs that they have not confirmed at its current issue. */
@@ -159,7 +160,7 @@ export function onMover(db: Db, userId: number, today = cairoDay()) {
     assign(db, user.id, "mover", docLabel(d.code, d.type, d.issue_no, d.title), due, d.document_id, d.issue_id, at);
     count += 1;
   }
-  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} moved to ${user.job_title}: ${count} documents assigned.` }, at);
+  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} moved to ${user.job_title}: ${countOf(count, "document")} assigned.` }, at);
 }
 
 /** TR-05: on the refresher date (P-06) everyone is assigned every document in their matrix, once a year. */
@@ -180,7 +181,7 @@ export function runRefresher(db: Db, today = cairoDay()): number {
       }
     }
     db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)").run(key, at);
-    audit(db, SYSTEM, { action: "Annual refresher assigned", entity: "training", ref: today.slice(0, 4), summary: `Annual refresher: ${count} items assigned, due ${due}.` }, at);
+    audit(db, SYSTEM, { action: "Annual refresher assigned", entity: "training", ref: today.slice(0, 4), summary: `Annual refresher: ${countOf(count, "item")} assigned, due ${due}.` }, at);
   });
   return count;
 }

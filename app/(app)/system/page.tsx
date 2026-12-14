@@ -4,6 +4,7 @@ import { dataDir } from "@/lib/store/db";
 import { showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { APP_VERSION, releases } from "@/lib/version";
+import { countOf } from "@/lib/words";
 import { db, requireAny } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Section, Table, Tag } from "@/ui/ui";
@@ -144,7 +145,7 @@ export default async function System() {
             columns={[
               { label: "Backup", width: "14rem", cell: (b) => <span className="small">{b.name}</span> },
               { label: "Written", width: "12rem", cell: (b) => <span className="small">{showTime(b.createdAt)}</span> },
-              { label: "Holds", cell: (b) => `${Object.values(b.counts).reduce((a, c) => a + c, 0)} records, ${b.files.length} files, audit chain to record ${b.chainHead?.seq ?? 0}` },
+              { label: "Holds", cell: (b) => `${countOf(Object.values(b.counts).reduce((a, c) => a + c, 0), "record")}, ${countOf(b.files.length, "file")}, audit chain to record ${b.chainHead?.seq ?? 0}` },
             ]}
           />
           <p className="small muted">Backups are written read-only. The off-platform weekly copy is set up at hosting (docs/operations.md).</p>

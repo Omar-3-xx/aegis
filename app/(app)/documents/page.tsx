@@ -3,6 +3,7 @@ import { codeWithVersion, myDocuments, register, searchEffective, STATUS_LABELS 
 import { departments } from "@/lib/settings";
 import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { PrintButton } from "@/ui/client";
 import { PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
@@ -90,7 +91,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       </div>
 
       {all ? (
-        <Section title="Master list" count={`${rows.length} documents`}>
+        <Section title="Master list" count={countOf(rows.length, "document")}>
           <form className="f wide noprint" method="get" style={{ marginBottom: 14 }}>
             <div className="row">
               <label className="fld">

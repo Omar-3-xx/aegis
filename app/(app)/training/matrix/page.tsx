@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { jobTitles, matrix, matrixGaps } from "@/lib/training";
 import { can } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { db, requireAny } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Section, Table } from "@/ui/ui";
@@ -91,7 +92,7 @@ export default async function Matrix() {
       ) : null}
 
       {[...byTitle].map(([title, items]) => (
-        <Section key={title} title={title} count={`${items.length} documents`}>
+        <Section key={title} title={title} count={countOf(items.length, "document")}>
           <Table
             rows={items}
             keyOf={(r) => r.document_id}

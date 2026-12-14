@@ -3,6 +3,7 @@
 import { AegisError, audit, recordAuditReview, verifyChain } from "@/lib/audit";
 import { isDay } from "@/lib/time";
 import { actorOf, assertCan } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { act, text, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
 
@@ -13,10 +14,10 @@ export async function verifyAction(_: ActState): Promise<ActState> {
     const result = verifyChain(store);
     audit(store, actorOf(user), {
       action: "Audit chain checked", entity: "audit", ref: "chain",
-      summary: result.ok ? `${user.name} checked the audit chain: ${result.count} records, unbroken.` : `${user.name} checked the audit chain: broken at record ${result.brokenAt}.`,
+      summary: result.ok ? `${user.name} checked the audit chain: ${countOf(result.count, "record")}, unbroken.` : `${user.name} checked the audit chain: broken at record ${result.brokenAt}.`,
     });
     if (!result.ok) throw new AegisError(`The chain is BROKEN at record ${result.brokenAt}: ${result.problem} Tell Quality and the System Administrators now. This check is itself recorded.`);
-    return `The chain is unbroken: ${result.count} records, each linked to the one before.`;
+    return `The chain is unbroken: ${countOf(result.count, "record")}, each linked to the one before.`;
   });
 }
 
