@@ -5,7 +5,7 @@ import { can, ROLE_LABELS, type User } from "@/lib/users";
 import { signOutAction } from "@/server/auth-actions";
 import { requireUser } from "@/server/context";
 import { NavLinks } from "@/ui/client";
-import { Monogram, Scale } from "@/ui/ui";
+import { ShieldMark, Scale } from "@/ui/ui";
 
 /** Each person sees the screens their role opens. Every screen checks the role again on the server (AC-07). */
 function linksFor(user: User) {
@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <header className="bar">
         <div className="bar-in">
           <Link href="/" className="brand">
-            <Monogram />
+            <ShieldMark />
             <span>
               <span className="brand-name">AEGIS</span>
               <span className="brand-sub">Sato Quality Management System</span>
