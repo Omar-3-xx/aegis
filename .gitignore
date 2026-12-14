@@ -10,3 +10,6 @@ coverage/
 
 # Company papers live beside the code but never in the repository
 /QMS/
+
+# One-time set-up codes for real people: never committed, never shared in chat
+/.private/
