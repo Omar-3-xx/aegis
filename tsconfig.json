@@ -43,6 +43,7 @@
     "node_modules",
     "QMS",
     ".demo-data",
-    ".data"
+    ".data",
+    ".railway"
   ]
 }
