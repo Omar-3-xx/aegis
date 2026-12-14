@@ -48,3 +48,11 @@ the System Administrators and the others still run. Each result is in the audit 
 
 Release 1 sends no e-mail. Notices wait in the outbox and show on each person's home screen. Sending is switched on
 only by Quality's decision, once AEGIS is hosted.
+
+## Fonts (owner's choice, 14 December 2026)
+
+- Windows shows the approved AEGIS identity faces, Sitka and Bahnschrift, which are Windows system fonts and are never
+  shipped.
+- Every other device, and every PDF AEGIS stamps on the server, uses the open pair shipped inside AEGIS under the SIL
+  Open Font License: **Source Serif 4** for headlines and **Barlow Semi Condensed** for labels and numerals (the
+  `@fontsource` packages; the stamp reads `src/fonts/*.woff`, which must ship with the service).

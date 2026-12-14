@@ -1,5 +1,8 @@
 import { cookies } from "next/headers";
-import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { degrees, PDFDocument, rgb } from "pdf-lib";
 import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, printStamp, recordPrint, STATUS_LABELS } from "@/lib/documents";
 import { fileInfo, filesDir, readFile } from "@/lib/files";
 import { dataDir } from "@/lib/store/db";
@@ -43,8 +46,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ issueId: s
   }
 
   const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  // Barlow Semi Condensed (SIL OFL, src/fonts): the AEGIS label face, the same on every server.
+  pdf.registerFontkit(fontkit);
+  const face = (weight: number) => readFileSync(join(process.cwd(), "src", "fonts", `barlow-semi-condensed-latin-${weight}-normal.woff`));
+  const font = await pdf.embedFont(face(400), { subset: true });
+  const bold = await pdf.embedFont(face(600), { subset: true });
   const stamp = winAnsi(printStamp(user, doc, issue));
   const red = rgb(0.76, 0.23, 0.12);
   const across = issue.status === "effective" ? null : `${STATUS_LABELS[issue.status].toUpperCase()} · NOT FOR USE`;

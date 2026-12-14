@@ -19,8 +19,9 @@
   --ground-muted: #80878e;
   --ground-sig: #e25a3c;
   --ok: #2f5d3a;
-  --serif: "Sitka Banner", "Sitka Display", "Sitka Heading", Georgia, "Times New Roman", serif;
-  --tech: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  /* Windows shows the approved Sitka and Bahnschrift; every other device gets the open pair shipped with AEGIS (SIL OFL). */
+  --serif: "Sitka Banner", "Sitka Display", "Sitka Heading", "Source Serif 4", Georgia, serif;
+  --tech: Bahnschrift, "Barlow Semi Condensed", "Arial Narrow", sans-serif;
   --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --measure: 1180px;
 }
