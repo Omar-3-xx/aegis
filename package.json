@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-server.mjs --port 3200",
+    "demo": "node scripts/dev-server.mjs --demo --port 3200",
     "build": "next build",
     "start": "next start --port 3200",
     "test": "vitest run",

@@ -6,6 +6,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
+// --demo: the fictional demonstration store in .demo-data, with its staff-list file. Never real data.
+const demo = args.includes("--demo");
+if (demo) {
+  args.splice(args.indexOf("--demo"), 1);
+  process.env.AEGIS_DATA_DIR = path.join(root, ".demo-data");
+  process.env.AEGIS_STAFF_FEED_FILE = path.join(root, ".demo-data", "staff-feed.json");
+}
 const portAt = args.indexOf("--port");
 const port = portAt >= 0 ? Number(args[portAt + 1]) : 3200;
 if (portAt < 0) args.push("--port", String(port));

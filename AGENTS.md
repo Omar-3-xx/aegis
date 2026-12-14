@@ -54,3 +54,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Where AEGIS lives (owner, 14 December 2026)
+
+Everything AEGIS is in `F:\AEGIS`: the code here, and every paper in `QMS/` (git-ignored, never committed).
+Sessions work in this folder, never in the Phoenix folder. New papers go into `QMS/`; an older one is set aside
+in a `superseded` folder, never deleted. Run it: `Start AEGIS.cmd` (fictional demonstration people).

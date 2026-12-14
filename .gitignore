@@ -7,3 +7,6 @@ next-env.d.ts
 !.env.example
 coverage/
 .demo-data/
+
+# Company papers live beside the code but never in the repository
+/QMS/
