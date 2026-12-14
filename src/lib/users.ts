@@ -22,7 +22,10 @@ export const ROLE_LABELS: Record<Role, string> = {
   inspector: "Inspector (read only)",
 };
 
-/** Roles that sign in with a second factor (AC-04). */
+/**
+ * Roles whose new password is confirmed with a second factor (AC-04). Since 14 December 2026 (owner's decision) the
+ * code is asked when a password is set with a set-up code (a first password, or a forgotten one), never at sign-in.
+ */
 export const PRIVILEGED: Role[] = ["system_admin", "document_controller", "quality_approver"];
 
 export const LOCK_AFTER = 5;
@@ -244,26 +247,96 @@ export function issueSetupCode(db: Db, admin: User, userId: number, now = Date.n
   return code.match(/.{1,4}/g)!.join("-");
 }
 
-export async function setPasswordWithCode(db: Db, hrId: string, code: string, password: string, now = Date.now()): Promise<User> {
-  checkPasswordRules(password);
-  const user = userByHrId(db, hrId);
+/** What a privileged person proves, beside the set-up code, before their new password is kept (AC-04). */
+export type SecondFactorNeed = "none" | "enter" | "enrol";
+
+export function secondFactorNeed(user: Pick<User, "roles" | "has_second_factor">): SecondFactorNeed {
+  if (!user.roles.some((r) => PRIVILEGED.includes(r))) return "none";
+  return user.has_second_factor ? "enter" : "enrol";
+}
+
+const SETUP_REFUSAL = "That HR id and set-up code do not match, or the code has expired.";
+
+function setupCodeHolder(db: Db, hrId: string, code: string, now: number): { user: User; codeHash: string } {
+  const user = userByHrId(db, hrId.trim());
   const row = user ? (db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined) : undefined;
-  const clean = code.replace(/[\s-]/g, "").toUpperCase();
-  if (!user || user.status !== "active" || !row || row.expires_at < now || row.code_hash !== hashToken(clean)) {
-    throw new AegisError("That HR id and set-up code do not match, or the code has expired.");
+  const codeHash = hashToken(code.replace(/[\s-]/g, "").toUpperCase());
+  if (!user || user.status !== "active" || !row || row.expires_at < now || row.code_hash !== codeHash) throw new AegisError(SETUP_REFUSAL);
+  return { user, codeHash };
+}
+
+/**
+ * The first half of setting a password: the HR id and set-up code are checked, the code is not spent, and the
+ * second factor the person must give with their new password is named (AC-03, AC-04).
+ */
+export function checkSetupCode(db: Db, hrId: string, code: string, now = Date.now()): { user: User; secondFactor: SecondFactorNeed } {
+  const { user } = setupCodeHolder(db, hrId, code, now);
+  return { user, secondFactor: secondFactorNeed(user) };
+}
+
+/**
+ * A wrong or reused authenticator code while setting a password counts with the wrong passwords. The fifth in a
+ * row locks the account and withdraws the set-up code, so only a System Administrator can open it again (AC-05).
+ */
+function refuseSecondFactor(db: Db, user: User, now: number): never {
+  const failures = user.failed_attempts + 1;
+  const lock = failures >= LOCK_AFTER;
+  tx(db, () => {
+    db.prepare("UPDATE users SET failed_attempts = ?, locked = ? WHERE id = ?").run(failures, lock ? 1 : user.locked, user.id);
+    audit(db, SYSTEM, { action: "Failed second factor", entity: "user", ref: user.name, summary: `Wrong or reused authenticator code for ${user.name} while setting a password (${failures} in a row).` }, nowIso(now));
+    if (lock) {
+      db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
+      audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked and its set-up code withdrawn after ${LOCK_AFTER} wrong authenticator codes.` }, nowIso(now));
+    }
+  });
+  throw new AegisError(lock
+    ? "This account is now locked and the set-up code no longer works. Ask a System Administrator to unlock it and give you a new code."
+    : "That authenticator code is not right, or it was already used. Wait for the next code.");
+}
+
+/**
+ * AC-03, AC-04: a person chooses a password with the one-time set-up code an administrator gave them. A
+ * Document Controller, Quality Approver or System Administrator also gives a code from their authenticator
+ * application, checked before anything is written: from the application already set up, or, the first time,
+ * from the new key (`secondFactor.secret`) the screen showed them, which is then kept.
+ */
+export async function setPasswordWithCode(
+  db: Db, hrId: string, code: string, password: string, now = Date.now(), secondFactor?: { code: string; secret?: string },
+): Promise<User> {
+  checkPasswordRules(password);
+  const { user, codeHash } = setupCodeHolder(db, hrId, code, now);
+  const need = secondFactorNeed(user);
+  let step: number | null = null;
+  if (need === "enter") {
+    const row = db.prepare("SELECT totp_secret, totp_last_step FROM users WHERE id = ?").get(user.id) as { totp_secret: string; totp_last_step: number | null };
+    step = secondFactor?.code ? matchStep(row.totp_secret, secondFactor.code, now) : null;
+    if (step === null || (row.totp_last_step !== null && step <= row.totp_last_step)) refuseSecondFactor(db, user, now);
+  } else if (need === "enrol") {
+    step = secondFactor?.code && secondFactor.secret ? matchStep(secondFactor.secret, secondFactor.code, now) : null;
+    if (step === null) refuseSecondFactor(db, user, now);
   }
   const hash = await hashPassword(password);
   tx(db, () => {
+    // Checked again inside the write: two requests carrying one set-up code or one authenticator code cannot both pass.
+    if (!db.prepare("SELECT 1 FROM setup_codes WHERE user_id = ? AND code_hash = ?").get(user.id, codeHash)) throw new AegisError(SETUP_REFUSAL);
+    if (need === "enrol") {
+      db.prepare("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?").run(secondFactor!.secret!, step, user.id);
+      audit(db, actorOf(user), { action: "Second factor set up", entity: "user", ref: user.name, summary: `${user.name} set up an authenticator application.` }, nowIso(now));
+    } else if (need === "enter") {
+      const claimed = db.prepare("UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)").run(step, user.id, step);
+      if (claimed.changes !== 1) throw new AegisError("That authenticator code was already used. Wait for the next code.");
+    }
     db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0, locked = 0 WHERE id = ?").run(hash, user.id);
     db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
-    audit(db, actorOf(user), { action: "Password set", entity: "user", ref: user.name, summary: `${user.name} chose a password with a set-up code.` }, nowIso(now));
+    const how = need === "none" ? "with a set-up code" : "with a set-up code and an authenticator code";
+    audit(db, actorOf(user), { action: "Password set", entity: "user", ref: user.name, summary: `${user.name} chose a password ${how}.` }, nowIso(now));
   });
   return getUser(db, user.id) as User;
 }
 
 export type SignInResult =
   | { ok: false; message: string }
-  | { ok: true; user: User; secondFactor: "none" | "enter" | "enrol" };
+  | { ok: true; user: User };
 
 const GENERIC_REFUSAL = "That HR id or password is not right.";
 
@@ -298,10 +371,9 @@ export async function signIn(db: Db, login: string, password: string, now = Date
     });
     return { ok: false, message: lock ? "This account is now locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
   }
-  const needsFactor = user.roles.some((r) => PRIVILEGED.includes(r));
-  const secondFactor = !needsFactor ? "none" : user.has_second_factor ? "enter" : "enrol";
-  if (secondFactor === "none") completeSignIn(db, user, now);
-  return { ok: true, user, secondFactor };
+  // AC-04: sign-in asks for the password only, every role alike; the authenticator code is asked when a password is set.
+  completeSignIn(db, user, now);
+  return { ok: true, user };
 }
 
 export function completeSignIn(db: Db, user: User, now = Date.now()) {
@@ -312,28 +384,8 @@ export function completeSignIn(db: Db, user: User, now = Date.now()) {
   });
 }
 
-/** AC-04: a code works once; the same code cannot be replayed within its 90-second window. */
-export function checkSecondFactor(db: Db, user: User, code: string, now = Date.now()): boolean {
-  const row = db.prepare("SELECT totp_secret, totp_last_step FROM users WHERE id = ?").get(user.id) as { totp_secret: string | null; totp_last_step: number | null };
-  const step = row.totp_secret ? matchStep(row.totp_secret, code, now) : null;
-  const ok = step !== null && (row.totp_last_step === null || step > row.totp_last_step);
-  if (ok) db.prepare("UPDATE users SET totp_last_step = ? WHERE id = ?").run(step, user.id);
-  else audit(db, SYSTEM, { action: "Failed second factor", entity: "user", ref: user.name, summary: `Wrong or reused authenticator code for ${user.name}.` }, nowIso(now));
-  return ok;
-}
-
 export function startEnrolment(): string {
   return newSecret();
-}
-
-export function finishEnrolment(db: Db, user: User, secret: string, code: string, now = Date.now()): boolean {
-  const step = matchStep(secret, code, now);
-  if (step === null) return false;
-  tx(db, () => {
-    db.prepare("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?").run(secret, step, user.id);
-    audit(db, actorOf(user), { action: "Second factor set up", entity: "user", ref: user.name, summary: `${user.name} set up an authenticator application.` }, nowIso(now));
-  });
-  return true;
 }
 
 export function unlockUser(db: Db, admin: User, userId: number, reason: string) {

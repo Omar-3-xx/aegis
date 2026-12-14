@@ -89,7 +89,7 @@
     {
       "id": "AC-04",
       "group": "Access control and segregation of duties",
-      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall sign in with a second factor (a code from an authenticator application).",
+      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. Signing in asks for the password only.",
       "source": "Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",

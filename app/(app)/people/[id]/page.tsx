@@ -47,7 +47,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
           ["Joined", showDate(person.joined_on)],
           ["Left", showDate(person.left_on)],
           ["Password", person.has_password ? "Set by the person" : "Not set yet: give a set-up code"],
-          ["Authenticator", person.has_second_factor ? "Set up" : person.roles.some((r) => PRIVILEGED.includes(r)) ? "Set up at the next sign-in" : "Not needed for this role"],
+          ["Authenticator", person.has_second_factor ? "Set up" : person.roles.some((r) => PRIVILEGED.includes(r)) ? "Set up when the password is next set" : "Not needed for this role"],
           ["Last sign-in", person.last_sign_in_at ? showTime(person.last_sign_in_at) : "Never"],
         ]}
       />

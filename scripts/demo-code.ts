@@ -1,4 +1,4 @@
-// Prints the current authenticator code of a demonstration account, so the demo can be signed into without a phone.
+// Prints the current authenticator code of a demonstration account, so a new password can be set in the demo without a phone.
 // Refuses anything but the fictional demonstration store.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ const list = readFileSync(join(import.meta.dirname, "..", ".demo-data", "demo-ac
 const line = list.split("\n").find((l) => l.includes(`with ${hrId} `));
 const key = line ? /authenticator key (\S+)/.exec(line)?.[1] : undefined;
 if (!key) {
-  console.error(`${hrId} signs in with a password only, or is not a demonstration account.`);
+  console.error(`${hrId} needs no authenticator code (its role does not use one), or is not a demonstration account.`);
   process.exit(1);
 }
 const now = Math.floor(Date.now() / 1000);

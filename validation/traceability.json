@@ -39,7 +39,7 @@
     },
     "AC-04": {
       "method": "test",
-      "meets": "Authenticator code required for Document Controller, Quality Approver and System Administrator (Sign in)."
+      "meets": "Authenticator code required from Document Controller, Quality Approver and System Administrator when a password is set with a set-up code, checked before the password is kept; five wrong codes lock the account and withdraw the set-up code (Set your password). Sign-in asks for the password only."
     },
     "AC-05": {
       "method": "test",

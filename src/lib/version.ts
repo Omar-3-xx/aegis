@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.3.0",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Signing in asks for the password only, every role alike. A Document Controller, Quality Approver or System Administrator gives their authenticator code when they set a new password with a set-up code (their first password, or a forgotten one), and sets up the authenticator on that screen the first time (AC-04).",
+  },
+  {
     version: "1.2.3",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
