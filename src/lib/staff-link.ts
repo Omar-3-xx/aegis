@@ -143,6 +143,11 @@ export function recordFailedRead(db: Db, source: string, problem: string): ReadO
   });
 }
 
+/** "1 joiner", "2 joiners", "1 person", "40 people": a count reads as plain English. */
+function countOf(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 /**
  * Applies one read (SL-03 to SL-05). An empty list changes nothing. A read that would disable more than the
  * P-08 share of active users is held until a System Administrator confirms it.
@@ -200,7 +205,7 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
     const put = db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)");
     for (const p of feed.employees) put.run(p.hrId.toLowerCase(), JSON.stringify(p));
     const result = changes.length ? "applied" : "no_change";
-    const detail = `${counts.total} people read: ${counts.joiners} joiners, ${counts.movers} movers, ${counts.leavers} leavers.`;
+    const detail = `${countOf(counts.total, "person", "people")} read: ${countOf(counts.joiners, "joiner")}, ${countOf(counts.movers, "mover")}, ${countOf(counts.leavers, "leaver")}.`;
     const id = recordRead(db, source, result, counts, detail, null);
     if (confirmedBy) db.prepare("UPDATE staff_reads SET decided_by = ? WHERE id = ?").run(confirmedBy.id, id);
     audit(db, confirmedBy ? actorOf(confirmedBy) : SYSTEM, { action: "Staff list read", entity: "staff-link", ref: `read ${id}`, summary: detail }, at);
