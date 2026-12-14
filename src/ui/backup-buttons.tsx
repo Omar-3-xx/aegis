@@ -60,6 +60,10 @@ const BUTTONS: { where: Where; label: string; hint: string; pick: string }[] = [
   },
 ];
 
+function sizeOf(bytes: number): string {
+  return bytes < 1_048_576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`;
+}
+
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -125,7 +129,7 @@ export function BackupButtons({ scopeLabel }: { scopeLabel: string }) {
       const out = await file.createWritable();
       await out.write(blob);
       await out.close();
-      setMessage({ ok: true, text: `Saved ${name} (${(blob.size / 1_048_576).toFixed(1)} MB) in the folder ${handle.name}.` });
+      setMessage({ ok: true, text: `Saved ${name} (${sizeOf(blob.size)}) in the folder ${handle.name}.` });
       router.refresh();
     } catch (error) {
       setMessage({ ok: false, text: error instanceof Error && error.message ? error.message : "The copy could not be saved. Check that the folder or disk is still there, and try again." });
@@ -139,7 +143,7 @@ export function BackupButtons({ scopeLabel }: { scopeLabel: string }) {
     try {
       const { blob, name } = await fetchCopy(to);
       download(blob, name);
-      setMessage({ ok: true, text: `Downloaded ${name} (${(blob.size / 1_048_576).toFixed(1)} MB). Move it to Google Drive, a folder or an external disk.` });
+      setMessage({ ok: true, text: `Downloaded ${name} (${sizeOf(blob.size)}). Move it to Google Drive, a folder or an external disk.` });
       router.refresh();
     } catch (error) {
       setMessage({ ok: false, text: error instanceof Error && error.message ? error.message : "The copy could not be made." });
