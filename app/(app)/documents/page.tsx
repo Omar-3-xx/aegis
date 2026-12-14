@@ -127,16 +127,35 @@ export default async function Documents({ searchParams }: { searchParams: Promis
             empty="No document matches."
             dim={(r) => !!r.cancelled}
             columns={[
-              { label: "Code", width: "9.5rem", cell: (r) => <Link className="id" href={`/documents/${r.code}`}>{r.issue_no ? codeWithVersion(r, r.issue_no) : r.code}</Link> },
+              {
+                label: "Code",
+                width: "9rem",
+                cell: (r) => (
+                  <>
+                    <Link className="id" href={`/documents/${r.code}`}>{r.issue_no ? codeWithVersion(r, r.issue_no) : r.code}</Link>
+                    {r.issue_no ? <div className="small muted">Issue {String(r.issue_no).padStart(2, "0")}</div> : null}
+                  </>
+                ),
+              },
               { label: "Title", cell: (r) => r.title },
-              { label: "Issue", width: "4rem", cell: (r) => (r.issue_no ? String(r.issue_no).padStart(2, "0") : "") },
-              { label: "Issued", width: "7rem", cell: (r) => showDate(r.issue_date) },
-              { label: "Effective", width: "7rem", cell: (r) => showDate(r.effective_date) },
-              { label: "Next review", width: "7rem", cell: (r) => showDate(r.next_review_date) },
-              { label: "Process owner", width: "10rem", cell: (r) => r.process_owner },
+              {
+                label: "Dates",
+                width: "10rem",
+                cell: (r) =>
+                  r.effective_date ? (
+                    <>
+                      <div>Effective {showDate(r.effective_date)}</div>
+                      <div className="small muted">Issued {showDate(r.issue_date)}</div>
+                      <div className="small muted">Review {showDate(r.next_review_date)}</div>
+                    </>
+                  ) : (
+                    <span className="muted">None yet</span>
+                  ),
+              },
+              { label: "Process owner", width: "9rem", cell: (r) => r.process_owner },
               {
                 label: "Status",
-                width: "9rem",
+                width: "8.5rem",
                 cell: (r) => (
                   <>
                     {r.status ? <Tag kind={r.status}>{STATUS_LABELS[r.status]}</Tag> : <span className="muted">Not yet effective</span>}

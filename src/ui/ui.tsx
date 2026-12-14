@@ -35,33 +35,36 @@ export type Column<T> = { label: string; width?: string; cell: (row: T) => React
 export function Table<T>({ columns, rows, keyOf, empty, dim }: { columns: Column<T>[]; rows: T[]; keyOf: (row: T) => string | number; empty: string; dim?: (row: T) => boolean }) {
   if (!rows.length) return <p className="empty">{empty}</p>;
   return (
-    <table className="t">
-      <colgroup>
-        {columns.map((c) => (
-          <col key={c.label} style={c.width ? { width: c.width } : undefined} />
-        ))}
-      </colgroup>
-      <thead>
-        <tr>
+    <div className="tw">
+      <table className="t">
+        <colgroup>
           {columns.map((c) => (
-            <th key={c.label} scope="col">
-              {c.label}
-            </th>
+            <col key={c.label} style={c.width ? { width: c.width } : undefined} />
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={keyOf(row)} className={dim?.(row) ? "dim" : undefined}>
+        </colgroup>
+        <thead>
+          <tr>
             {columns.map((c) => (
-              <td key={c.label} data-label={c.label}>
-                {c.cell(row)}
-              </td>
+              <th key={c.label} scope="col">
+                {c.label}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={keyOf(row)} className={dim?.(row) ? "dim" : undefined}>
+              {columns.map((c) => (
+                <td key={c.label} data-label={c.label}>
+                  {/* One block per cell: on a phone a cell of several lines stays beside its label. */}
+                  <div>{c.cell(row)}</div>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -348,7 +348,12 @@ a.id:hover {
   margin: 0;
 }
 
-@media (max-width: 720px) {
+/* A table turns into cards on its OWN width, not the window's: a table in a narrow space never scrolls sideways. */
+.tw {
+  container-type: inline-size;
+  width: 100%;
+}
+@container (max-width: 720px) {
   .t,
   .t tbody,
   .t tr,
@@ -386,6 +391,9 @@ a.id:hover {
   .t td[data-label=""]::before {
     content: none;
   }
+}
+
+@media (max-width: 720px) {
   .facts {
     grid-template-columns: 1fr;
   }
@@ -769,6 +777,10 @@ details.panel > :not(summary) {
   .main {
     padding: 0;
     max-width: none;
+  }
+  /* On paper a list stays a table: the A4 page is narrower than the card switch, so the switch is off in print. */
+  .tw {
+    container-type: normal;
   }
   .printhead {
     display: flex;
