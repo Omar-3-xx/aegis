@@ -440,6 +440,17 @@
       ]
     },
     {
+      "id": "DC-20",
+      "group": "Document control",
+      "text": "While an issue is Draft or In Review, Document Control or its author shall be able to correct its change summary (its line in the change history), giving a reason. The audit trail shall keep the old and the new wording. Once the issue is approved, its change summary shall be fixed with the rest of the issue.",
+      "source": "Human Resources request, 14/12/2026; QAS001, Change History",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

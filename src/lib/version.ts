@@ -15,6 +15,12 @@ export const RELEASES = [
     notes: "Signing in asks for the password only, every role alike. A Document Controller, Quality Approver or System Administrator gives their authenticator code when they set a new password with a set-up code (their first password, or a forgotten one), and sets up the authenticator on that screen the first time (AC-04).",
   },
   {
+    version: "1.2.3",
+    releasedOn: "2026-12-14",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Document Control or the author can correct an issue's change summary, its line in the change history, while the issue is Draft or In Review, giving a reason; the old wording stays in the audit trail (DC-20).",
+  },
+  {
     version: "1.2.2",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

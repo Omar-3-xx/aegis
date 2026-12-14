@@ -243,6 +243,30 @@ export function attachWordSource(db: Db, actor: User, issueId: number, fileHash:
   });
 }
 
+/**
+ * DC-20: the change summary is the issue's line in the change history ("First issue", "Adds the Warehouse codes").
+ * While the issue is Draft or In Review, Document Control or the author may correct it, with a reason; the audit
+ * trail keeps the old and the new wording. Once approved it is fixed with the rest of the issue (DC-07): the schema
+ * refuses any change.
+ */
+export function correctChangeSummary(db: Db, actor: User, issueId: number, summary: string, reason: string) {
+  const { issue, doc } = needIssue(db, issueId);
+  if (!(can(actor, "manageDocuments") || actor.id === issue.author_id)) throw new AegisError("Only Document Control or the author can correct the change summary.");
+  if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
+  const wording = (summary ?? "").replace(/\s+/g, " ").trim();
+  if (!wording) throw new AegisError("Write what this issue changes, for example First issue.");
+  if (wording.length > 500) throw new AegisError("The change summary is longer than 500 characters.");
+  if (wording === issue.change_summary) throw new AegisError("The change summary already says that.");
+  const why = requireReason(reason);
+  tx(db, () => {
+    db.prepare("UPDATE issues SET change_summary = ? WHERE id = ?").run(wording, issueId);
+    audit(db, actorOf(actor), {
+      action: "Change summary corrected", entity: "document", ref: doc.code,
+      summary: `Change summary of ${label(doc, issue)} corrected.`, before: { changeSummary: issue.change_summary }, after: { changeSummary: wording }, reason: why,
+    });
+  });
+}
+
 /** DC-06: Document Control names the reviewers. None may be the author (AC-08). */
 export function sendForReview(db: Db, controller: User, issueId: number, reviewerIds: number[], today = cairoDay()) {
   assertCan(controller, "manageDocuments");
