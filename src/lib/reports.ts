@@ -1,0 +1,146 @@
+import { AegisError, audit, csvCell } from "./audit.ts";
+import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
+import { allFeedback } from "./feedback.ts";
+import { accessText, folderAccess, folderPath } from "./navigator.ts";
+import { departments } from "./settings.ts";
+import type { Db } from "./store/db.ts";
+import { cairoDay, daysBetween, nowIso, showDate, showTime } from "./time.ts";
+import { isManagerOfAnyone, overdue, trainingOf } from "./training.ts";
+import { actorOf, can, type User } from "./users.ts";
+
+/**
+ * NV-08: the standard reports, each read from the records at the moment it is run, with the same rights as the screens
+ * they come from. Every export is recorded. A report states who ran it and when, in Cairo time.
+ */
+export type ReportRow = { cells: string[]; href?: string; late?: boolean };
+export type Report = { id: string; title: string; about: string; columns: string[]; rows: ReportRow[]; byDepartment: boolean };
+
+type Definition = {
+  id: string;
+  title: string;
+  about: string;
+  columns: string[];
+  byDepartment: boolean;
+  allowed: (db: Db, user: User) => boolean;
+  rows: (db: Db, user: User, department: string, today: string) => ReportRow[];
+};
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+const REPORTS: Definition[] = [
+  {
+    id: "register", title: "Controlled documents", about: "Every controlled document, its Effective issue and any issue in progress.",
+    columns: ["Code", "Title", "Kind", "Department", "Issue", "Status", "Effective", "Next review", "Process owner", "In progress"], byDepartment: true,
+    allowed: (_, u) => can(u, "readAllIssues"),
+    rows: (db, _, dept) => {
+      const names = new Map(departments(db).map((d) => [d.code, d.name]));
+      return register(db).filter((r) => !dept || r.department === dept).map((r) => ({
+        href: `/documents/${r.code}`,
+        cells: [r.issue_no ? codeWithVersion(r, r.issue_no) : r.code, r.title, r.type, names.get(r.department) ?? r.department, r.issue_no ? two(r.issue_no) : "", r.status ? STATUS_LABELS[r.status] : "Not yet effective",
+          showDate(r.effective_date), showDate(r.next_review_date), r.process_owner, r.open_status ? STATUS_LABELS[r.open_status] : ""],
+      }));
+    },
+  },
+  {
+    id: "in-progress", title: "Issues in progress", about: "Every Draft, In Review and Approved issue, and how long it has been open.",
+    columns: ["Code", "Title", "Issue", "Status", "Author", "Waiting for", "Days open"], byDepartment: true,
+    allowed: (_, u) => can(u, "readAllIssues"),
+    rows: (db, _, dept, today) => (db.prepare(
+      `SELECT i.id, i.issue_no, i.status, i.created_at, i.effective_date, d.code, d.title, d.type, d.department, u.name AS author,
+         (SELECT GROUP_CONCAT(v.name, ', ') FROM reviews r JOIN users v ON v.id = r.reviewer_id WHERE r.issue_id = i.id AND r.responded_at IS NULL) AS waiting
+       FROM issues i JOIN documents d ON d.id = i.document_id JOIN users u ON u.id = i.author_id WHERE i.status IN ('draft', 'in_review', 'approved') ORDER BY i.created_at, i.id`,
+    ).all() as { issue_no: number; status: "draft" | "in_review" | "approved"; created_at: string; effective_date: string | null; code: string; title: string; type: DocType; department: string; author: string; waiting: string | null }[])
+      .filter((r) => !dept || r.department === dept)
+      .map((r) => ({
+        href: `/documents/${r.code}`,
+        cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), STATUS_LABELS[r.status], r.author,
+          r.status === "approved" ? `Its effective date, ${showDate(r.effective_date)}` : r.status === "in_review" ? (r.waiting ?? "Document Control, to record the approval") : "The draft, or Document Control to send it",
+          String(Math.max(0, daysBetween(cairoDay(r.created_at), today)))],
+      })),
+  },
+  {
+    id: "review-due", title: "Periodic review due", about: "Effective documents whose review date is past or comes within 90 days.",
+    columns: ["Code", "Title", "Issue", "Review by", "Days left"], byDepartment: true,
+    allowed: (_, u) => can(u, "readAllIssues"),
+    rows: (db, _, dept, today) => {
+      const deptOf = new Map(register(db).map((r) => [r.code, r.department]));
+      return dueForReview(db, today, 90).filter((r) => !dept || deptOf.get(r.code) === dept).map((r) => ({
+        href: `/documents/${r.code}`, late: r.next_review_date < today,
+        cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), showDate(r.next_review_date), String(daysBetween(today, r.next_review_date))],
+      }));
+    },
+  },
+  {
+    id: "read", title: "Read and understood", about: "For each Effective document: how many people were given it to read, and how many have signed.",
+    columns: ["Code", "Title", "Given to", "Signed", "Open", "Overdue"], byDepartment: true,
+    allowed: (_, u) => can(u, "seeOverdue"),
+    rows: (db, _, dept, today) => (db.prepare(
+      `SELECT d.code, d.title, d.type, d.department, i.issue_no, COUNT(t.id) AS given, COALESCE(SUM(t.status = 'done'), 0) AS signed, COALESCE(SUM(t.status = 'open'), 0) AS open,
+         COALESCE(SUM(t.status = 'open' AND t.due_on < ?), 0) AS late
+       FROM issues i JOIN documents d ON d.id = i.document_id
+       LEFT JOIN training t ON t.issue_id = i.id AND t.kind NOT IN ('correction', 'external') AND t.status <> 'superseded' AND EXISTS (SELECT 1 FROM users u WHERE u.id = t.user_id AND u.status = 'active')
+       WHERE i.status = 'effective' AND d.cancelled = 0 GROUP BY i.id ORDER BY d.code`,
+    ).all(today) as { code: string; title: string; type: DocType; department: string; issue_no: number; given: number; signed: number; open: number; late: number }[])
+      .filter((r) => !dept || r.department === dept)
+      .map((r) => ({ href: `/documents/${r.code}`, late: r.late > 0, cells: [codeWithVersion(r, r.issue_no), r.title, String(r.given), String(r.signed), String(r.open), String(r.late)] })),
+  },
+  {
+    id: "overdue", title: "Overdue training", about: "Training past its due date. A manager sees their own team; Quality sees everyone.",
+    columns: ["Person", "Job title", "Training", "Was due", "Days late", "Manager"], byDepartment: false,
+    allowed: (db, u) => can(u, "seeOverdue") || isManagerOfAnyone(db, u),
+    rows: (db, u, _, today) => overdue(db, today, can(u, "seeOverdue") ? undefined : u.hr_id).map((r) => ({
+      late: true, cells: [r.name, r.job_title, r.title, showDate(r.due_on), String(daysBetween(r.due_on, today)), r.manager_name ?? ""],
+    })),
+  },
+  {
+    id: "feedback", title: "Feedback on documents", about: "Everything people told Document Control about a document, and the answers.",
+    columns: ["Code", "Title", "From", "Feedback", "Given", "Answer", "Answered"], byDepartment: false,
+    allowed: (_, u) => can(u, "readAllIssues"),
+    rows: (db, _, __, today) => allFeedback(db).map((f) => ({
+      href: `/navigator/feedback?id=${f.id}`, late: !f.answered_at && f.due_on < today,
+      cells: [f.code, f.title, f.from_name, f.message, showTime(f.given_at), f.answer ?? "", f.answered_at ? showTime(f.answered_at) : "Waiting"],
+    })),
+  },
+  {
+    id: "folders", title: "Folders and who sees them", about: "Document Control's own folders, the documents linked into each, and who each is limited to.",
+    columns: ["Folder", "Seen by", "Documents linked"], byDepartment: false,
+    allowed: (_, u) => can(u, "readAllIssues"),
+    rows: (db) => (db.prepare("SELECT id FROM nav_folders WHERE removed = 0").all() as { id: number }[]).map(({ id }) => ({
+      href: `/navigator?folder=own:${id}`,
+      cells: [folderPath(db, id), accessText(folderAccess(db, id)),
+        (db.prepare("SELECT d.code FROM nav_links l JOIN documents d ON d.id = l.document_id WHERE l.folder_id = ? AND d.cancelled = 0 ORDER BY d.code").all(id) as { code: string }[]).map((r) => r.code).join(", ")],
+    })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])),
+  },
+  {
+    id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",
+    columns: ["Training", "Due", "Status", "Signed or held"], byDepartment: false,
+    allowed: () => true,
+    rows: (db, u, _, today) => trainingOf(db, u.id).map((t) => ({
+      href: "/training", late: t.status === "open" && t.due_on < today,
+      cells: [t.title, showDate(t.due_on), t.status === "done" ? "Done" : t.status === "open" ? (t.due_on < today ? "Overdue" : "Open") : "Replaced by a newer issue", t.done_at ? showTime(t.done_at) : ""],
+    })),
+  },
+];
+
+export function reportsFor(db: Db, user: User): { id: string; title: string; about: string }[] {
+  return REPORTS.filter((r) => r.allowed(db, user)).map(({ id, title, about }) => ({ id, title, about }));
+}
+
+/** Null when there is no such report for this person: the screen then says not found, as for any address they cannot open. */
+export function runReport(db: Db, user: User, id: string, department = "", today = cairoDay()): Report | null {
+  const def = REPORTS.find((r) => r.id === id);
+  if (!def || !def.allowed(db, user)) return null;
+  return { id: def.id, title: def.title, about: def.about, columns: def.columns, byDepartment: def.byDepartment, rows: def.rows(db, user, def.byDepartment ? department : "", today) };
+}
+
+export function exportReport(db: Db, user: User, id: string, department = "", today = cairoDay()): { name: string; csv: string } {
+  const report = runReport(db, user, id, department, today);
+  if (!report) throw new AegisError("Your role does not allow this.");
+  const at = nowIso();
+  const part = report.byDepartment && department ? ` (${department})` : "";
+  audit(db, actorOf(user), { action: "Report exported", entity: "report", ref: report.title, summary: `${user.name} exported ${report.title}${part} as CSV, ${report.rows.length} rows.` }, at);
+  const lines = [
+    [`${report.title}${part}`], [`Run by ${user.name} on ${showTime(at)}`], [], report.columns, ...report.rows.map((r) => r.cells),
+  ].map((cells) => cells.map(csvCell).join(","));
+  return { name: `AEGIS ${report.title}${part} ${today}.csv`, csv: `﻿${lines.join("\r\n")}` };
+}

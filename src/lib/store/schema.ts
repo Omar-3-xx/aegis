@@ -3,7 +3,7 @@
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const ROLES = [
   "system_admin",
@@ -201,6 +201,116 @@ BEGIN SELECT RAISE(ABORT, 'A saved SOP text is never deleted.'); END;
 CREATE TRIGGER sop_texts_open_issue_only BEFORE INSERT ON sop_texts
 WHEN (SELECT status FROM issues WHERE id = NEW.issue_id) NOT IN ('draft', 'in_review')
 BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
+
+/**
+ * NV-01 to NV-10: the Navigator. Folders of Document Control's own, the documents linked into them, broadcasts and
+ * feedback are records: never deleted, and every change to them is in the audit trail. Favourites, quick links, recently
+ * viewed documents, saved searches, reminders and cleared notices are a person's own shortcuts, not records.
+ * file_texts holds the words of a stored PDF for the search: it is made from the file and can be made again at any time.
+ */
+export const NAVIGATOR = `CREATE TABLE nav_folders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  parent_id INTEGER REFERENCES nav_folders(id),
+  department TEXT REFERENCES departments(code),
+  name TEXT NOT NULL CHECK (length(trim(name)) >= 2),
+  removed INTEGER NOT NULL DEFAULT 0 CHECK (removed IN (0, 1)),
+  created_at TEXT NOT NULL,
+  CHECK (parent_id IS NULL OR department IS NULL)
+);
+CREATE TABLE nav_folder_access (
+  folder_id INTEGER NOT NULL REFERENCES nav_folders(id),
+  kind TEXT NOT NULL CHECK (kind IN ('role', 'job_title')),
+  value TEXT NOT NULL COLLATE NOCASE,
+  PRIMARY KEY (folder_id, kind, value)
+);
+CREATE TABLE nav_links (
+  folder_id INTEGER NOT NULL REFERENCES nav_folders(id),
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (folder_id, document_id)
+);
+CREATE TABLE nav_quick_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER REFERENCES users(id),
+  target TEXT NOT NULL,
+  added_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX nav_quick_links_once ON nav_quick_links(COALESCE(user_id, 0), target);
+CREATE TABLE nav_favourites (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, document_id)
+);
+CREATE TABLE nav_recent (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  viewed_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, document_id)
+);
+CREATE TABLE saved_searches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL COLLATE NOCASE,
+  query TEXT NOT NULL,
+  saved_at TEXT NOT NULL,
+  UNIQUE (user_id, name)
+);
+CREATE TABLE reminders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  due_on TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  removed_at TEXT
+);
+CREATE TABLE cleared_notices (
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  notice TEXT NOT NULL,
+  cleared_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, notice)
+);
+CREATE TABLE broadcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message TEXT NOT NULL CHECK (length(trim(message)) >= 3),
+  show_from TEXT NOT NULL,
+  show_to TEXT NOT NULL,
+  set_by INTEGER NOT NULL REFERENCES users(id),
+  set_at TEXT NOT NULL,
+  withdrawn_at TEXT
+);
+CREATE TABLE feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL REFERENCES documents(id),
+  issue_id INTEGER NOT NULL REFERENCES issues(id),
+  from_user_id INTEGER NOT NULL REFERENCES users(id),
+  message TEXT NOT NULL CHECK (length(trim(message)) >= 3),
+  given_at TEXT NOT NULL,
+  due_on TEXT NOT NULL,
+  answer TEXT,
+  answered_by INTEGER REFERENCES users(id),
+  answered_at TEXT
+);
+CREATE TABLE file_texts (
+  sha256 TEXT PRIMARY KEY REFERENCES files(sha256),
+  content TEXT NOT NULL,
+  made_at TEXT NOT NULL
+);
+CREATE TRIGGER nav_folders_no_delete BEFORE DELETE ON nav_folders
+BEGIN SELECT RAISE(ABORT, 'A folder is removed with a reason, never deleted.'); END;
+CREATE TRIGGER broadcasts_no_delete BEFORE DELETE ON broadcasts
+BEGIN SELECT RAISE(ABORT, 'A broadcast is withdrawn, never deleted.'); END;
+CREATE TRIGGER broadcasts_locked BEFORE UPDATE ON broadcasts
+WHEN NEW.message IS NOT OLD.message OR NEW.show_from IS NOT OLD.show_from OR NEW.show_to IS NOT OLD.show_to
+  OR NEW.set_by IS NOT OLD.set_by OR NEW.set_at IS NOT OLD.set_at OR OLD.withdrawn_at IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'A broadcast is never changed. Withdraw it and write a new one.'); END;
+CREATE TRIGGER feedback_no_delete BEFORE DELETE ON feedback
+BEGIN SELECT RAISE(ABORT, 'Feedback is never deleted.'); END;
+CREATE TRIGGER feedback_locked BEFORE UPDATE ON feedback
+WHEN OLD.answered_at IS NOT NULL OR NEW.message IS NOT OLD.message OR NEW.from_user_id IS NOT OLD.from_user_id
+  OR NEW.given_at IS NOT OLD.given_at OR NEW.document_id IS NOT OLD.document_id OR NEW.issue_id IS NOT OLD.issue_id
+BEGIN SELECT RAISE(ABORT, 'Feedback and its answer are never changed.'); END;`;
 
 export const SCHEMA = `
 CREATE TABLE settings (
@@ -461,6 +571,8 @@ ${TRAINING_DONE_LOCKED}
 ${TRAINING_PLAN_RULES}
 
 ${SOP_TEXTS}
+
+${NAVIGATOR}
 `;
 
 /**
@@ -510,4 +622,6 @@ DROP TRIGGER issues_locked_after_approval;
 ${LOCKED_AFTER_APPROVAL}
 ${EFFECTIVE_COPY_AFTER_APPROVAL}
 `,
+  // 7: NV-01 to NV-10, the Navigator. New tables only; nothing that was there before is touched.
+  7: NAVIGATOR,
 };
