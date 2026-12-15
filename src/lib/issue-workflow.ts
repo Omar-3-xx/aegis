@@ -268,11 +268,12 @@ export function withdrawAction(db: Db, user: User, actionId: number, reason: str
 // ── Closing it, and opening it again (IM-06) ──
 
 /** Who may close this issue. Null when this person may; otherwise the reason, in words. */
-export function whyNotClose(user: User, issue: Pick<QualityIssue, "state" | "handler_id" | "clears">): string | null {
+export function whyNotClose(user: User, issue: Pick<QualityIssue, "state" | "handler_id" | "handlers" | "clears">): string | null {
   if (issue.state !== "open") return "This issue is already closed.";
   if (issue.clears !== "approver") return canChange(user, issue) ? null : "Only the handler of this issue, or Quality, closes it.";
   if (!can(user, "approveQuality")) return "This issue is closed by a Quality Approver.";
-  return issue.handler_id === user.id ? "You handle this issue, so another Quality Approver closes it." : null;
+  if (issue.handler_id === user.id) return "You handle this issue, so another Quality Approver closes it.";
+  return issue.handlers?.split(",").includes(String(user.id)) ? "You handled this issue before it was passed on, so another Quality Approver closes it." : null;
 }
 
 function close(db: Db, by: Actor, issue: QualityIssue, state: "cleared" | "cancelled", conclusion: string, at: string) {

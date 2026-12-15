@@ -20,13 +20,16 @@ export type QualityIssue = {
   state: IssueState; status_id: number | null; status: string; raised_by: number; raiser: string; raised_at: string; handler_id: number; handler: string;
   target_on: string; follow_up_on: string; path_id: number | null; path: string | null; started_at: string | null; private: number; closed_at: string | null; closed_by: number | null; closer: string | null;
   conclusion: string | null; clears: IssueType["clears"]; lock_cleared: number;
+  /** The ids of everyone who has handled it, with commas between them. */
+  handlers: string | null;
 };
 
 const SELECT = `SELECT i.id, i.type_id, t.name AS type, i.subject, i.details, i.company_id, o.name AS company, i.contact_id, n.name AS contact,
   i.priority, i.severity_id, v.title AS severity, i.category_id, c.title AS category, i.product_id, p.title AS product,
   i.state, i.status_id, CASE i.state WHEN 'cleared' THEN 'Cleared' WHEN 'cancelled' THEN 'Cancelled' ELSE COALESCE(s.title, '${RAISED}') END AS status,
   i.raised_by, r.name AS raiser, i.raised_at, i.handler_id, h.name AS handler, i.target_on, i.follow_up_on, i.path_id, w.title AS path, i.started_at, i.private,
-  i.closed_at, i.closed_by, x.name AS closer, i.conclusion, t.clears, t.lock_cleared
+  i.closed_at, i.closed_by, x.name AS closer, i.conclusion, t.clears, t.lock_cleared,
+  (SELECT GROUP_CONCAT(DISTINCT j.handler_id) FROM im_journal j WHERE j.issue_id = i.id) AS handlers
   FROM im_issues i JOIN im_types t ON t.id = i.type_id JOIN users r ON r.id = i.raised_by JOIN users h ON h.id = i.handler_id LEFT JOIN users x ON x.id = i.closed_by
   LEFT JOIN im_companies o ON o.id = i.company_id LEFT JOIN im_contacts n ON n.id = i.contact_id LEFT JOIN im_paths w ON w.id = i.path_id
   LEFT JOIN im_lists v ON v.id = i.severity_id LEFT JOIN im_lists c ON c.id = i.category_id LEFT JOIN im_lists p ON p.id = i.product_id LEFT JOIN im_lists s ON s.id = i.status_id`;
@@ -135,12 +138,12 @@ export function journalOfIssue(db: Db, id: number): Entry[] {
   ).all(id) as Entry[];
 }
 
-/** Writes one entry, with the status the issue has at that moment. Called inside the change it tells about. */
+/** Writes one entry, with the status and the handler the issue has at that moment. Called inside the change it tells about. */
 export function note(db: Db, id: number, by: Actor, comment: string, more: { detail?: string; passedTo?: number | null } = {}, at = nowIso()): number {
   const issue = getQualityIssue(db, id) as QualityIssue;
   const next = (db.prepare("SELECT COALESCE(MAX(no), 0) + 1 AS n FROM im_journal WHERE issue_id = ?").get(id) as { n: number }).n;
-  return Number(db.prepare("INSERT INTO im_journal (issue_id, no, comment, detail, by_id, by_name, passed_to, at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-    id, next, comment, more.detail ?? "", by.id, by.name, more.passedTo ?? null, at, issue.status,
+  return Number(db.prepare("INSERT INTO im_journal (issue_id, no, comment, detail, by_id, by_name, passed_to, at, status, handler_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
+    id, next, comment, more.detail ?? "", by.id, by.name, more.passedTo ?? null, at, issue.status, issue.handler_id,
   ).lastInsertRowid);
 }
 

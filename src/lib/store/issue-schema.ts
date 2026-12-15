@@ -133,6 +133,7 @@ CREATE TABLE im_journal (
   passed_to INTEGER REFERENCES users(id),
   at TEXT NOT NULL,
   status TEXT NOT NULL,
+  handler_id INTEGER NOT NULL REFERENCES users(id),
   UNIQUE (issue_id, no)
 );
 CREATE TABLE im_actions (
@@ -215,10 +216,12 @@ WHEN OLD.state = 'open' AND NEW.state <> 'open' AND (
   OR EXISTS (SELECT 1 FROM im_actions a WHERE a.issue_id = NEW.id AND a.status IN ('waiting', 'issued'))
 )
 BEGIN SELECT RAISE(ABORT, 'An issue closes with its conclusion, and with no action left open.'); END;
--- IM-06: where the type is Quality's to clear, a Quality Approver closes it (cleared or cancelled), never the person who handled it.
+-- IM-06: where the type is Quality's to clear, a Quality Approver closes it (cleared or cancelled), never a person who handled it. The journal keeps
+-- who handled it at each entry, so passing it on just before closing it does not help.
 CREATE TRIGGER im_issues_closed_by_quality BEFORE UPDATE OF state ON im_issues
 WHEN NEW.state <> 'open' AND OLD.state = 'open' AND (SELECT clears FROM im_types WHERE id = NEW.type_id) = 'approver' AND (
   NEW.closed_by IS NULL OR NEW.closed_by = NEW.handler_id
+  OR EXISTS (SELECT 1 FROM im_journal j WHERE j.issue_id = NEW.id AND j.handler_id = NEW.closed_by)
   OR NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = NEW.closed_by AND r.role = 'quality_approver')
 )
 BEGIN SELECT RAISE(ABORT, 'This issue is closed by a Quality Approver who did not handle it.'); END;

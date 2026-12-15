@@ -1,7 +1,7 @@
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
 import { isDay, nowIso } from "./time.ts";
-import { actorOf, assertCan, getUser, has, listUsers, type User } from "./users.ts";
+import { actorOf, assertCan, can, getUser, has, listUsers, type User } from "./users.ts";
 
 /**
  * IM-02 and IM-10: what the Issue Manager works with, set by Quality and by no one else: the issue types with their own
@@ -261,6 +261,7 @@ export function saveIssueType(db: Db, quality: User, id: number | null, input: I
   unique(db, "SELECT 1 FROM im_types WHERE name = ? AND id IS NOT ?", [row.name, id ?? 0], `There is already an issue type named ${row.name}.`);
   const old = id ? issueType(db, id) : null;
   if (id && !old) throw new AegisError("Unknown issue type.");
+  if (old?.clears === "approver" && row.clears !== "approver" && !can(quality, "approveQuality")) throw new AegisError("Only a Quality Approver changes who closes this type.");
   const before = old
     ? {
         name: old.name, about: old.about, target_days: old.target_days, follow_days: old.follow_days, priority: old.priority, auto_start: old.auto_start, company: old.company, raised_by: old.raised_by, clears: old.clears, lock_cleared: old.lock_cleared,

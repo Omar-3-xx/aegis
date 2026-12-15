@@ -38,15 +38,15 @@ export function JournalList({ entries, addHref, auditHref, title = "Journal", ad
         Expand All
       </label>
       <div className="tw">
-        <table className="t">
+        <table className="t jt">
           <colgroup>
-            <col style={{ width: "3.4rem" }} />
+            <col style={{ width: "2.8rem" }} />
             <col />
             <col style={{ width: "16%" }} />
             <col style={{ width: "16%" }} />
             <col style={{ width: "18%" }} />
-            <col style={{ width: "6.5rem" }} />
-            <col style={{ width: "5.2rem" }} />
+            <col style={{ width: "6rem" }} />
+            <col style={{ width: "4.8rem" }} />
           </colgroup>
           <thead>
             <tr>
