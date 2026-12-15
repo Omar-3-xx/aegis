@@ -58,19 +58,19 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           </div>
         </form>
         <div className={report.columns.length > 7 ? "report many" : "report"}>
-        <Table
-          rows={report.rows.map((r, i) => ({ ...r, i }))}
-          keyOf={(r) => r.i}
-          empty="Nothing to show."
-          columns={report.columns.map((label, n) => ({
-            label,
-            cell: (r) => {
-              const text = r.cells[n] || "";
-              if (n === 0 && r.href) return <Link className={report.columns[0] === "Code" ? "id" : undefined} href={r.href}>{text}</Link>;
-              return r.late && /due|days|review by|overdue|answered/i.test(label) ? <b style={{ color: "var(--sig)" }}>{text}</b> : DAY.test(text) ? <span className="day">{text}</span> : text;
-            },
-          }))}
-        />
+          <Table
+            rows={report.rows.map((r, i) => ({ ...r, i }))}
+            keyOf={(r) => r.i}
+            empty="Nothing to show."
+            columns={report.columns.map((label, n) => ({
+              label,
+              cell: (r) => {
+                const text = r.cells[n] || "";
+                if (n === 0 && r.href) return <Link className={report.columns[0] === "Code" ? "id" : undefined} href={r.href}>{text}</Link>;
+                return r.late && /due|days|review by|overdue|answered/i.test(label) ? <b style={{ color: "var(--sig)" }}>{text}</b> : DAY.test(text) ? <span className="day">{text}</span> : text;
+              },
+            }))}
+          />
         </div>
       </Section>
     </>

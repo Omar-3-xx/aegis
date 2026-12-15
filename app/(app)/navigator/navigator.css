@@ -1345,6 +1345,13 @@ span.caret.none:not(.name *) {
   .finder {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* What was found comes before the ways to narrow it, and the three narrower fields open on request. */
+  .finder > :last-child {
+    order: -1;
+  }
+  .nv form:not(:has(.more-fields input:checked)) .fld.extra {
+    display: none;
+  }
   .only-phone {
     display: inline-flex;
   }
@@ -1377,6 +1384,20 @@ span.caret.none:not(.name *) {
   }
   .nv .sh .count {
     color: var(--grey);
+  }
+  /* Every column of a report is on the paper: nothing scrolls there, so the widest one is set smaller. */
+  .report {
+    overflow: visible;
+  }
+  .report.many .t {
+    font-size: 8pt;
+  }
+  .report.many .t th {
+    font-size: 6.5pt;
+  }
+  .report.many .t th,
+  .report.many .t td {
+    padding-inline: 4px;
   }
   .nv .t th {
     background: none;

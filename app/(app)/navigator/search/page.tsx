@@ -40,15 +40,15 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
               <span>Words anywhere</span>
               <input type="search" name="q" defaultValue={s.q} maxLength={200} />
             </label>
-            <label className="fld">
+            <label className={s.code ? "fld" : "fld extra"}>
               <span>In the code</span>
               <input name="code" defaultValue={s.code} maxLength={200} />
             </label>
-            <label className="fld">
+            <label className={s.title ? "fld" : "fld extra"}>
               <span>In the title</span>
               <input name="title" defaultValue={s.title} maxLength={200} />
             </label>
-            <label className="fld">
+            <label className={s.content ? "fld" : "fld extra"}>
               <span>In the text of the document</span>
               <input name="content" defaultValue={s.content} maxLength={200} />
             </label>
@@ -60,6 +60,10 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
             <button className="btn" type="submit">
               Search
             </button>
+            <label className="check only-phone more-fields">
+              <input type="checkbox" />
+              <span>Code, title or text only</span>
+            </label>
             <label className="check">
               <input type="checkbox" name="match" value="phrase" defaultChecked={s.phrase} />
               <span>The exact phrase</span>
@@ -169,7 +173,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
               <p className="muted">
                 {h.type} · {h.departmentName}
                 {h.effectiveDate ? ` · Effective ${showDate(h.effectiveDate)}` : ""}
-                {h.foundIn.length ? ` · Found in the ${h.foundIn.map((f) => PLACES[f]).join(", ")}` : ""} {h.status !== "effective" ? <Tag kind={h.status}>{h.statusLabel}</Tag> : null}
+                {h.foundIn.length ? ` · Found in the ${h.foundIn.map((f) => PLACES[f]).join(" and ")}` : ""} {h.status !== "effective" ? <Tag kind={h.status}>{h.statusLabel}</Tag> : null}
               </p>
               {h.snippet ? (
                 <p dir="auto">

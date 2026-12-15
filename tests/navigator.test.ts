@@ -134,6 +134,16 @@ describe("NV-02 Document Control's own folders", () => {
     removeFolder(w.db, w.controller, id, WHY);
   });
 
+  it("NV-02 a folder counts a document once, however many of its folders show it", async () => {
+    const w = await makeWorld();
+    effectiveDocument(w);
+    const pack = createFolder(w.db, w.controller, "dept:QA", "Inspection pack", EVERYONE, WHY);
+    linkDocument(w.db, w.controller, pack, "QAS001");
+    const tree = navigatorTree(w.db, w.rep);
+    expect(findFolder(tree, "dept:QA")?.folder.folders.map((f) => [f.name, f.count])).toEqual([["SOPs", 1], ["Inspection pack", 1]]);
+    expect(findFolder(tree, "dept:QA")?.folder.count).toBe(1);
+  });
+
   it("NV-02 a limited folder is seen by the roles and job titles named, and never opens a document by itself", async () => {
     const w = await makeWorld();
     effectiveDocument(w);
