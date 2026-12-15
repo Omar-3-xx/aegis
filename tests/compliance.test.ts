@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { complianceMatrix, REQUIREMENT_ID } from "../src/lib/compliance.ts";
@@ -27,6 +28,18 @@ describe("compliance matrix", () => {
     const tested = new Set(testNames.flatMap((n) => n.match(REQUIREMENT_ID) ?? []));
     const missing = complianceMatrix(root).rows.filter((r) => r.method === "test" && !tested.has(r.id)).map((r) => r.id);
     expect(missing).toEqual([]);
+  });
+
+  it("CM-01 a requirement of a new module, with a prefix release 1 did not use, is matched to the tests named for it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "aegis-cm-"));
+    mkdirSync(join(dir, "validation"));
+    const write = (name: string, value: unknown) => writeFileSync(join(dir, "validation", name), JSON.stringify(value));
+    write("urs.json", { document: "AEGIS-URS-001", issue: "02", requirements: [{ id: "CA-01", group: "CAPA", text: "A CAPA is opened from a deviation.", source: "QAS007", criticality: "High", depth: "Full", risks: [] }] });
+    write("traceability.json", { reviewedOn: "2026-12-15", reviewedBy: "Quality", items: { "CA-01": { method: "test", meets: "capa.ts" } } });
+    write("results.json", { testResults: [{ name: "/x/tests/capa.test.ts", assertionResults: [{ fullName: "capa CA-01 a CAPA is opened from a deviation", title: "CA-01 a CAPA is opened from a deviation", status: "passed" }] }] });
+    const [row] = complianceMatrix(dir).rows;
+    expect(row).toMatchObject({ id: "CA-01", result: "Passed" });
+    expect(row.tests).toHaveLength(1);
   });
 
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {

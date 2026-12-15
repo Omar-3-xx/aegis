@@ -11,7 +11,9 @@ export type Trace = { method: "test" | "inspection" | "procedure"; meets: string
 export type TestResult = { name: string; file: string; status: "passed" | "failed" | "skipped" };
 export type MatrixRow = Requirement & Trace & { tests: TestResult[]; result: "Passed" | "Failed" | "Not run" | "By inspection" | "By procedure" };
 
-export const REQUIREMENT_ID = /\b(?:GEN|AC|AT|DC|TR|SL|RT|BR|CM|NF)-\d{2}\b/g;
+/** A requirement id: its group's prefix of two to four capital letters, then two digits. A new module may bring a
+ * new prefix (CA-01 for CAPA); an id that is not in the URS matches nothing in the matrix. */
+export const REQUIREMENT_ID = /\b[A-Z]{2,4}-\d{2}\b/g;
 
 type Results = { startTime?: number; testResults?: { name: string; assertionResults: { fullName: string; title: string; status: string }[] }[] };
 

@@ -48,7 +48,7 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 | `AEGIS_STAFF_FEED_URL` | The Phoenix staff feed: `https://phoenix-hr.satopharma.com/api/integrations/aegis/staff`. |
 | `AEGIS_STAFF_FEED_TOKEN` | The same token set on Phoenix as `AEGIS_STAFF_FEED_TOKEN`. Never committed. |
 | `AEGIS_STAFF_FEED_FILE` | Instead of the two above: a file of the same shape (demonstration and tests). |
-| `AEGIS_BUILDER_HR_ID` | The builder's HR id: AEGIS refuses them any role but Inspector. **Unset since 14 December 2026, until validation** (see below). |
+| `AEGIS_BUILDER_HR_ID` | The builder's HR id: AEGIS refuses them any role but Inspector. **Unset since 14 December 2026, until 7 February 2027** (see below). |
 | `AEGIS_CHROME` | The browser AEGIS prints SOP papers with. The image sets `/usr/bin/chromium`; on Windows AEGIS finds Chrome or Edge itself. |
 
 ## First start
@@ -61,12 +61,13 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
    Controller and the Quality Approver.
 4. "Read the staff list now" under Staff link creates every other account from Phoenix.
 
-## Before validation: the builder steps down
+## By 7 February 2027: the builder steps down
 
 On 14 December 2026 the owner decided that Omar Gawish (the builder) holds System Administrator while AEGIS is built,
 so he can run accounts, roles and settings himself through AEGIS's own screens, each change audited with his
 name and a reason.
-`AEGIS_BUILDER_HR_ID` was removed from the `web` service that day. **Before AEGIS-VP-001 is signed**, in this order:
+`AEGIS_BUILDER_HR_ID` was removed from the `web` service that day. **By 7 February 2027, the day before the IQ and the code freeze** (the owner's decision of 15 December
+2026), in this order:
 
 1. IT's System Administrator account is made and given the role on the People screen, so AEGIS keeps two.
 2. On Omar's page, System Administrator is removed and Inspector is given, each with the reason "validation: the
