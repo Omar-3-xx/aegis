@@ -368,6 +368,50 @@
     "NV-10": {
       "method": "test",
       "meets": "A dated message above the Navigator, audited, withdrawn with a reason."
+    },
+    "IM-01": {
+      "method": "test",
+      "meets": "The type gives the number, handler, dates and workflow (src/lib/issue-workflow.ts); a refused issue leaves nothing behind; Document Control receives it when the usual handler has left."
+    },
+    "IM-02": {
+      "method": "test",
+      "meets": "Set-up screens for Quality only (src/lib/issue-setup.ts); each issue keeps its own copy of its actions; the database refuses to reword a question or a list entry."
+    },
+    "IM-03": {
+      "method": "test",
+      "meets": "The record and its lists (src/lib/issue-manager.ts); the old and new values are audited; the database locks who raised it, when and its type."
+    },
+    "IM-04": {
+      "method": "test",
+      "meets": "One journal for each issue, written by the system at every step; the database refuses any change or deletion."
+    },
+    "IM-05": {
+      "method": "test",
+      "meets": "Actions given step by step, redirected, added, withdrawn or sent back with a reason; the database locks a finished action."
+    },
+    "IM-06": {
+      "method": "test",
+      "meets": "The rule is checked on the server and again by the database, which reads every past handler from the journal; only a Quality Approver can change who closes a type."
+    },
+    "IM-07": {
+      "method": "test",
+      "meets": "One rule in src/lib/issue-manager.ts, read by the lists, the search, the reports, To Do and the files."
+    },
+    "IM-08": {
+      "method": "test",
+      "meets": "Documents of an issue, each with its journal entry; unsafe links, and controlled documents the person may not open, are refused; opening a file is audited."
+    },
+    "IM-09": {
+      "method": "test",
+      "meets": "Worked out from the issues each time To Do opens (src/lib/todo.ts); the person who raised an issue is told how it ended."
+    },
+    "IM-10": {
+      "method": "test",
+      "meets": "Companies and contacts, changed by Quality only; a contact belongs to its company."
+    },
+    "IM-11": {
+      "method": "test",
+      "meets": "Three reports read from the issues the reader may see (src/lib/issue-reports.ts); each export is audited."
     }
   }
 }
