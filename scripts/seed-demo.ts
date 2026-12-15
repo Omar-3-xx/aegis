@@ -13,10 +13,15 @@ import {
   attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordReview, reviewsOf, runEffectiveSwitch, sendForReview,
   type DocType, type Retention,
 } from "../src/lib/documents.ts";
+import { setBroadcast } from "../src/lib/broadcasts.ts";
+import { readFileTexts } from "../src/lib/doc-search.ts";
+import { answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
+import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
+import { addReminder } from "../src/lib/todo.ts";
 import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
 import {
   actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, PRIVILEGED, setPasswordWithCode, type Role, type User,
@@ -195,6 +200,20 @@ await confirmAll("DEMO-003", [qas001, qas002, form01]);
 await confirmAll("DEMO-005", [pvs001]);
 await confirmAll("DEMO-004", [qas001]);
 prepareOverdueNotices(db, today);
+
+// ── The Navigator: folders that link, a quick link and a message for everyone, and feedback on both sides ──
+const pack = createFolder(db, nadia, "dept:QA", "Inspection pack", { roles: [], jobTitles: [] }, "The papers an inspector asks for first.");
+for (const code of [qas001, qas002, pvs001]) linkDocument(db, nadia, pack, code);
+const pvDesk = createFolder(db, nadia, "dept:PV", "Safety desk", { roles: [], jobTitles: ["Pharmacovigilance Officer"] }, "Daily work of the safety desk only.");
+linkDocument(db, nadia, pvDesk, pvs001);
+setPreset(db, nadia, "dept:QA", true);
+setFavourite(db, nadia, qas001, true);
+setBroadcast(db, nadia, "AEGIS is on trial until 7 February 2027. The signed paper original is the official record.", today, addDays(today, 30));
+const asked = giveFeedback(db, who("DEMO-009"), pvs001, "Please add the weekend telephone number of the safety desk to Section 3.");
+answerFeedback(db, nadia, asked, "Agreed. It goes into issue 02, which opens in January.");
+giveFeedback(db, who("DEMO-007"), qas002, "Section 3: does the one month start on the joining date or on the first field day?");
+addReminder(db, nadia, "Ask HR for the new job titles", "For the training matrix.", addDays(today, 7));
+await readFileTexts(db, files);
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {

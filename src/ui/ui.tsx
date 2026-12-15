@@ -29,7 +29,7 @@ export function Section({ title, count, children, id }: { title: string; count?:
   );
 }
 
-export type Column<T> = { label: string; width?: string; cell: (row: T) => ReactNode };
+export type Column<T> = { label: string; head?: ReactNode; width?: string; cell: (row: T) => ReactNode };
 
 /** A table that reads as cards on a phone: each cell carries its column's name (GEN-05). */
 export function Table<T>({ columns, rows, keyOf, empty, dim }: { columns: Column<T>[]; rows: T[]; keyOf: (row: T) => string | number; empty: string; dim?: (row: T) => boolean }) {
@@ -46,7 +46,7 @@ export function Table<T>({ columns, rows, keyOf, empty, dim }: { columns: Column
           <tr>
             {columns.map((c) => (
               <th key={c.label} scope="col">
-                {c.label}
+                {c.head ?? c.label}
               </th>
             ))}
           </tr>

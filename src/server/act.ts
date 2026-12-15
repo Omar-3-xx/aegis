@@ -18,8 +18,11 @@ export async function act(paths: string | string[], work: (db: Db, user: User) =
     if (!user) redirect("/sign-in");
     const message = await work(db(), user);
     for (const path of Array.isArray(paths) ? paths : [paths]) path.includes("[") ? revalidatePath(path, "page") : revalidatePath(path);
+    // The frame of the Navigator counts what waits and lists the shortcuts: it is read again after any change.
+    revalidatePath("/", "layout");
     return { ok: true, message, at: Date.now() };
   } catch (error) {
+    revalidatePath("/", "layout"); // a change that moves on to another screen leaves through here
     unstable_rethrow(error);
     return { ok: false, message: publicMessage(error), at: Date.now() };
   }

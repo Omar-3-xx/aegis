@@ -147,15 +147,17 @@ export function cairoDayStartUtc(day: string): string {
   return new Date(guess - 2 * 3_600_000).toISOString();
 }
 
+/** One CSV cell: quoted, and never read as a formula by a spreadsheet. */
+export function csvCell(v: unknown): string {
+  const s = v === null || v === undefined ? "" : String(v);
+  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function auditCsv(rows: AuditRow[], show: (iso: string) => string): string {
-  const cell = (v: unknown) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
   const head = ["Record", "Time (Cairo time)", "Person", "Action", "Record type", "Record", "What happened", "Before", "After", "Reason", "Hash"];
-  const lines = rows.map((r) => [r.seq, show(r.at), r.actor_name, r.action, r.entity, r.entity_ref, r.summary, r.before_json, r.after_json, r.reason, r.hash].map(cell).join(","));
-  return [head.map(cell).join(","), ...lines].join("\r\n");
+  const lines = rows.map((r) => [r.seq, show(r.at), r.actor_name, r.action, r.entity, r.entity_ref, r.summary, r.before_json, r.after_json, r.reason, r.hash].map(csvCell).join(","));
+  return [head.map(csvCell).join(","), ...lines].join("\r\n");
 }
 
 export function recordAuditReview(db: Db, actor: Actor & { id: number }, from: string, to: string, outcome: string) {

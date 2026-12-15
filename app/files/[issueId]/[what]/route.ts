@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { degrees, PDFDocument, rgb } from "pdf-lib";
 import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, printStamp, recordPrint, STATUS_LABELS } from "@/lib/documents";
 import { fileInfo, filesDir, readFile } from "@/lib/files";
+import { noteViewed } from "@/lib/navigator";
 import { dataDir } from "@/lib/store/db";
 import { can, sessionUser } from "@/lib/users";
 import { db, SESSION_COOKIE } from "@/server/context";
@@ -19,7 +20,7 @@ import { db, SESSION_COOKIE } from "@/server/context";
  */
 const winAnsi = (s: string) => s.replace(/[^\x20-\x7E -ÿ]/g, "?");
 
-export async function GET(_: Request, { params }: { params: Promise<{ issueId: string; what: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ issueId: string; what: string }> }) {
   const { issueId, what } = await params;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const store = db();
@@ -36,6 +37,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ issueId: s
   const info = fileInfo(store, hash);
   const bytes = readFile(filesDir(dataDir()), hash);
   recordPrint(store, user, doc, issue, what === "scan" ? "scan" : "file");
+  noteViewed(store, user, doc.id); // NV-04: the person's own Recently Viewed list
+  const way = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
   const name = `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}${what === "scan" ? " signed original" : what === "approved" ? " approved draft" : ""}`.replace(/[^\w .-]/g, "_");
   const headers = {
     "Cache-Control": "no-store",
@@ -43,7 +46,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ issueId: s
   };
   if (what === "scan" || info?.mime !== "application/pdf") {
     return new Response(new Uint8Array(bytes), {
-      headers: { ...headers, "Content-Type": info?.mime ?? "application/octet-stream", "Content-Disposition": `inline; filename="${name}${info?.mime === "application/pdf" ? ".pdf" : ""}"` },
+      headers: { ...headers, "Content-Type": info?.mime ?? "application/octet-stream", "Content-Disposition": `${way}; filename="${name}${info?.mime === "application/pdf" ? ".pdf" : ""}"` },
     });
   }
 
@@ -78,5 +81,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ issueId: s
   }
   pdf.setTitle(`${codeWithVersion(doc, issue.issue_no)} ${doc.title}`);
   const out = await pdf.save();
-  return new Response(new Uint8Array(out), { headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${name}.pdf"` } });
+  return new Response(new Uint8Array(out), { headers: { ...headers, "Content-Type": "application/pdf", "Content-Disposition": `${way}; filename="${name}.pdf"` } });
 }

@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.6.0",
+    releasedOn: "2026-12-15",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A new tab, Navigator (NV-01 to NV-10). Every document a person may open in one tree of departments, kinds and Document Control's own folders, with the Effective issue read inside the page. Inside the tab: To Do, Search (the words inside the files too), Document Changes, Reports, Tools and Help, with each person's favourites, quick links and last opened documents, the journal of each document, feedback to Document Control, batch upload of drafts and a message to everyone. Every other tab keeps its name, its place and its look.",
+  },
+  {
     version: "1.5.5",
     releasedOn: "2026-12-15",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

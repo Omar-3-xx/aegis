@@ -1,27 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { screensFor } from "@/lib/screens";
 import { APP_VERSION } from "@/lib/version";
-import { can, ROLE_LABELS, type User } from "@/lib/users";
+import { ROLE_LABELS } from "@/lib/users";
 import { signOutAction } from "@/server/auth-actions";
 import { requireUser } from "@/server/context";
 import { NavLinks } from "@/ui/client";
 import { ShieldMark, Scale } from "@/ui/ui";
-
-/** Each person sees the screens their role opens. Every screen checks the role again on the server (AC-07). */
-function linksFor(user: User) {
-  const links = [
-    { href: "/", label: "Home" },
-    { href: "/documents", label: "Documents" },
-    { href: "/training", label: "Training" },
-  ];
-  if (can(user, "manageUsers") || can(user, "readAudit")) links.push({ href: "/people", label: "People" });
-  if (can(user, "readAudit")) links.push({ href: "/audit", label: "Audit trail" });
-  if (can(user, "runOperations")) links.push({ href: "/staff-link", label: "Staff link" });
-  if (can(user, "readCompliance")) links.push({ href: "/compliance", label: "Compliance" });
-  if (can(user, "readCompliance") || can(user, "manageSettings")) links.push({ href: "/system", label: "System" });
-  links.push({ href: "/backup", label: "Backup" }); // BR-06: everyone backs up; the server decides what the copy holds
-  return links;
-}
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
@@ -55,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <nav className="nav" aria-label="Main">
           <div className="nav-in">
-            <NavLinks links={linksFor(user)} />
+            <NavLinks links={screensFor(user)} />
           </div>
         </nav>
       </header>

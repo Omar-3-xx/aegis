@@ -1,5 +1,5 @@
 {
-  "reviewedOn": "2026-12-14",
+  "reviewedOn": "2026-12-15",
   "reviewedBy": "",
   "items": {
     "GEN-01": {
@@ -328,6 +328,46 @@
     "NF-05": {
       "method": "test",
       "meets": "People see plain messages; internal errors are logged, not shown; security events audited."
+    },
+    "NV-01": {
+      "method": "test",
+      "meets": "One tree built from the register for each person (src/lib/navigator.ts); the Navigator is one tab and the other tabs are unchanged."
+    },
+    "NV-02": {
+      "method": "test",
+      "meets": "Folders and links of Document Control, with a reason and an audit record; a limited folder hides itself, never grants; batch upload matches the code in the file name and refuses a doubtful one."
+    },
+    "NV-03": {
+      "method": "test",
+      "meets": "The issue the register calls Effective, through the same file address and marks as everywhere else; the journal reads the audit trail and keeps nothing of its own."
+    },
+    "NV-04": {
+      "method": "test",
+      "meets": "Each person's own favourites, quick links and recently viewed; a quick link for everyone is audited."
+    },
+    "NV-05": {
+      "method": "test",
+      "meets": "One list worked out from reviews, drafts, training, periodic reviews and feedback; only notices and reminders can be cleared."
+    },
+    "NV-06": {
+      "method": "test",
+      "meets": "Search over the issues the person may open, with the words read from each PDF; unread files are counted on the screen."
+    },
+    "NV-07": {
+      "method": "test",
+      "meets": "A list worked out from the register's own dates; coming issues only for Quality's roles."
+    },
+    "NV-08": {
+      "method": "test",
+      "meets": "Reports read from the records at the moment they are run; each export carries the person and the Cairo time and is audited."
+    },
+    "NV-09": {
+      "method": "test",
+      "meets": "Feedback waits in Document Control's To Do until it is answered; both are locked by the database."
+    },
+    "NV-10": {
+      "method": "test",
+      "meets": "A dated message above the Navigator, audited, withdrawn with a reason."
     }
   }
 }

@@ -5,15 +5,21 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
-import { TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
+import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
-/** An older store's schema: today's schema without what schema 5 added (the Annual Training Plan, TR-12). */
+/** The schema as it was before 7: no Navigator (NV-01 to NV-10). */
+export function beforeSchema7(sql: string): string {
+  const out = sql.replace(NAVIGATOR, "");
+  if (out.includes("nav_folders")) throw new Error("beforeSchema7 left part of schema 7 behind.");
+  return out;
+}
+
 /** The schema as it was before 6 (DC-19, the Effective copy): no column, no copy rule, the lock without it. */
 export function beforeSchema6(sql: string): string {
-  const out = sql
+  const out = beforeSchema7(sql)
     .replace(/\n  effective_sha256 TEXT REFERENCES files\(sha256\),/, "")
     .replace(/\n-- DC-19: its Effective copy[^\n]*/, "")
     .replace(/\n  OR \(OLD\.effective_sha256 IS NOT NULL AND NEW\.effective_sha256 IS NOT OLD\.effective_sha256\)/, "")
@@ -22,6 +28,7 @@ export function beforeSchema6(sql: string): string {
   return out;
 }
 
+/** An older store's schema: today's schema without what schema 5 added (the Annual Training Plan, TR-12). */
 export function beforeSchema5(sql: string): string {
   const out = beforeSchema6(sql)
     .replace(TRAINING_PLANS, "")

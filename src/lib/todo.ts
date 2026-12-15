@@ -1,0 +1,149 @@
+import { AegisError } from "./audit.ts";
+import { codeWithVersion, dueForReview, myReviews, type DocType } from "./documents.ts";
+import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
+import type { Db } from "./store/db.ts";
+import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
+import { trainingOf } from "./training.ts";
+import { can, type User } from "./users.ts";
+import { countOf } from "./words.ts";
+
+/**
+ * NV-05: one list of what waits for a person, from every part of AEGIS. Incoming waits for them, Outgoing is what they
+ * sent and others still hold, Notifications tell them something, Reminders are their own. The list is read from the
+ * records each time: an item leaves Incoming or Outgoing only when the work is done, never because someone hid it.
+ */
+export const TODO_GROUPS = ["incoming", "outgoing", "notifications", "reminders"] as const;
+export type TodoGroup = (typeof TODO_GROUPS)[number];
+export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", outgoing: "Outgoing", notifications: "Notifications", reminders: "Reminders" };
+
+export type TodoItem = {
+  key: string;
+  group: TodoGroup;
+  module: "Documents" | "Training" | "Staff link" | "Reminders";
+  title: string;
+  detail: string;
+  href: string;
+  /** A Cairo calendar day, or null when nothing is due. */
+  due: string | null;
+  /** When it was given to the person. */
+  since: string;
+  urgent: boolean;
+  /** A notification or a reminder can be cleared by the person; work cannot. */
+  clearable: boolean;
+};
+
+const DAYS_NEW = 14;
+
+type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; has_file: number; created_at: string; code: string; title: string; type: DocType };
+
+export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
+  const out: TodoItem[] = [];
+  const cleared = new Set((db.prepare("SELECT notice FROM cleared_notices WHERE user_id = ?").all(user.id) as { notice: string }[]).map((r) => r.notice));
+  const add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => {
+    if (item.clearable && cleared.has(item.key)) return;
+    out.push({ ...item, urgent: item.urgent ?? (item.due !== null && item.due < today), clearable: item.clearable ?? false });
+  };
+
+  for (const t of trainingOf(db, user.id)) {
+    if (t.status === "open") add({ key: `training:${t.id}`, group: "incoming", module: "Training", title: t.title, detail: t.issue_id ? "Read it and confirm" : "Training to complete", href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at });
+  }
+
+  for (const r of myReviews(db, user.id)) {
+    const assigned = db.prepare("SELECT assigned_at FROM reviews WHERE id = ?").get(r.id) as { assigned_at: string };
+    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at });
+  }
+
+  const controller = can(user, "manageDocuments");
+  const approver = can(user, "approveQuality");
+  const open = db.prepare(
+    `SELECT i.id, i.issue_no, i.status, i.author_id, u.name AS author, i.file_sha256 IS NOT NULL AS has_file, i.created_at, d.code, d.title, d.type
+     FROM issues i JOIN documents d ON d.id = i.document_id JOIN users u ON u.id = i.author_id WHERE i.status IN ('draft', 'in_review') ORDER BY i.id`,
+  ).all() as OpenIssue[];
+  for (const i of open) {
+    const base = { module: "Documents" as const, title: `${codeWithVersion(i, i.issue_no)} ${i.title}`, href: `/documents/${i.code}`, since: i.created_at };
+    const mine = i.author_id === user.id;
+    if (i.status === "draft") {
+      if (mine && !i.has_file) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to write and attach", due: null });
+      else if (controller && i.has_file) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null });
+      else if (controller) add({ ...base, key: `await-draft:${i.id}`, group: "outgoing", detail: `Draft being written by ${i.author}`, due: null });
+      else if (mine) add({ ...base, key: `await-send:${i.id}`, group: "outgoing", detail: "With Document Control, to send for review", due: null });
+      continue;
+    }
+    const waiting = db.prepare(
+      `SELECT u.name, r.due_on FROM reviews r JOIN users u ON u.id = r.reviewer_id
+       WHERE r.issue_id = ? AND r.responded_at IS NULL AND r.round = (SELECT MAX(round) FROM reviews WHERE issue_id = ?) ORDER BY u.name`,
+    ).all(i.id, i.id) as { name: string; due_on: string }[];
+    if (waiting.length) {
+      if (controller || mine) add({ ...base, key: `await-review:${i.id}`, group: "outgoing", detail: `In review with ${waiting.map((w) => w.name).join(", ")}`, due: waiting.map((w) => w.due_on).sort()[0] });
+    } else if (controller) add({ ...base, key: `approve:${i.id}`, group: "incoming", detail: "Reviewed. Record the signed approval or return it", due: null });
+    else if (approver && !mine) add({ ...base, key: `sign:${i.id}`, group: "incoming", detail: "Reviewed. The paper original is ready for your signature", due: null });
+    else if (mine) add({ ...base, key: `await-approval:${i.id}`, group: "outgoing", detail: "Reviewed, waiting for approval", due: null });
+  }
+
+  if (approver) {
+    for (const r of dueForReview(db, today)) {
+      add({ key: `periodic:${r.issue_id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Periodic review due", href: `/documents/${r.code}`, due: r.next_review_date, since: `${addDays(r.next_review_date, -60)}T00:00:00.000Z` });
+    }
+  }
+  if (controller) {
+    for (const f of waitingFeedback(db)) add({ key: `feedback:${f.id}`, group: "incoming", module: "Documents", title: `${f.code} ${f.title}`, detail: `Feedback from ${f.from_name} to answer`, href: `/navigator/feedback?id=${f.id}`, due: f.due_on, since: f.given_at });
+  }
+  if (can(user, "runOperations")) {
+    for (const r of db.prepare("SELECT id, at, detail FROM staff_reads WHERE result = 'held' ORDER BY id").all() as { id: number; at: string; detail: string }[]) {
+      add({ key: `held:${r.id}`, group: "incoming", module: "Staff link", title: "A staff-list read is held", detail: r.detail || "Release it or discard it", href: "/staff-link", due: null, since: r.at, urgent: true });
+    }
+  }
+
+  if (canGiveFeedback(user)) {
+    for (const f of myFeedback(db, user.id)) {
+      const href = `/navigator/feedback?id=${f.id}`;
+      if (!f.answered_at) add({ key: `my-feedback:${f.id}`, group: "outgoing", module: "Documents", title: `${f.code} ${f.title}`, detail: "Your feedback, with Document Control", href, due: f.due_on, since: f.given_at });
+      else add({ key: `answer:${f.id}`, group: "notifications", module: "Documents", title: `${f.code} ${f.title}`, detail: `${f.answered_by_name} answered your feedback`, href, due: null, since: f.answered_at, clearable: true });
+    }
+  }
+
+  // Told once about every issue that took effect for their job in the last two weeks; reading it is a training item of its own.
+  for (const e of db.prepare(
+    `SELECT i.id, i.issue_no, i.effective_date, d.code, d.title, d.type FROM issues i JOIN documents d ON d.id = i.document_id JOIN matrix m ON m.document_id = d.id
+     WHERE i.status = 'effective' AND d.cancelled = 0 AND m.job_title = ? AND i.effective_date >= ? ORDER BY i.effective_date DESC`,
+  ).all(user.job_title, addDays(today, -DAYS_NEW)) as { id: number; issue_no: number; effective_date: string; code: string; title: string; type: DocType }[]) {
+    add({ key: `effective:${e.id}`, group: "notifications", module: "Documents", title: `${codeWithVersion(e, e.issue_no)} ${e.title}`, detail: e.issue_no === 1 ? "New document for your job, now Effective" : `Issue ${String(e.issue_no).padStart(2, "0")} is now Effective`, href: `/navigator?doc=${e.code}`, due: null, since: `${e.effective_date}T00:00:00.000Z`, clearable: true });
+  }
+  for (const n of db.prepare("SELECT id, subject, body, created_at FROM outbox WHERE to_user_id = ? ORDER BY id DESC LIMIT 100").all(user.id) as { id: number; subject: string; body: string; created_at: string }[]) {
+    add({ key: `notice:${n.id}`, group: "notifications", module: /staff/i.test(n.subject) ? "Staff link" : /train/i.test(n.subject) ? "Training" : "Documents", title: n.subject, detail: n.body, href: "/", due: null, since: n.created_at, clearable: true });
+  }
+
+  for (const r of db.prepare("SELECT id, title, note, due_on, created_at FROM reminders WHERE user_id = ? AND removed_at IS NULL ORDER BY due_on, id").all(user.id) as { id: number; title: string; note: string; due_on: string; created_at: string }[]) {
+    add({ key: `reminder:${r.id}`, group: "reminders", module: "Reminders", title: r.title, detail: r.note, href: "", due: r.due_on, since: r.created_at, clearable: true });
+  }
+  return out;
+}
+
+/** The number beside To Do: what waits for the person now. Outgoing waits for others; a reminder counts from its day. */
+export function waitingCount(items: TodoItem[], today = cairoDay()): number {
+  return items.filter((i) => i.group === "incoming" || i.group === "notifications" || (i.group === "reminders" && i.due !== null && i.due <= today)).length;
+}
+
+export function addReminder(db: Db, user: User, title: string, note: string, dueOn: string, today = cairoDay()): number {
+  const text = title.replace(/\s+/g, " ").trim();
+  if (text.length < 2) throw new AegisError("Please say what to remind you of.");
+  if (text.length > 150 || note.trim().length > 1000) throw new AegisError(`A reminder is at most ${countOf(150, "character")}, and its note 1,000.`);
+  if (!isDay(dueOn)) throw new AegisError("Please give the day of the reminder.");
+  if (dueOn < today) throw new AegisError("That day has already passed.");
+  return Number(db.prepare("INSERT INTO reminders (user_id, title, note, due_on, created_at) VALUES (?, ?, ?, ?, ?)").run(user.id, text, note.trim(), dueOn, nowIso()).lastInsertRowid);
+}
+
+/** Clears notifications and reminders from this person's list. Work still to be done is refused, whatever the screen sends. */
+export function clearItems(db: Db, user: User, keys: string[], today = cairoDay()): number {
+  const items = new Map(todoFor(db, user, today).map((i) => [i.key, i]));
+  let n = 0;
+  for (const key of new Set(keys)) {
+    const item = items.get(key);
+    if (!item) continue;
+    if (!item.clearable) throw new AegisError("Work that waits for you leaves the list when it is done. Only notifications and reminders can be removed.");
+    if (item.group === "reminders") db.prepare("UPDATE reminders SET removed_at = ? WHERE id = ? AND user_id = ?").run(nowIso(), Number(key.split(":")[1]), user.id);
+    else db.prepare("INSERT OR IGNORE INTO cleared_notices (user_id, notice, cleared_at) VALUES (?, ?, ?)").run(user.id, key, nowIso());
+    n += 1;
+  }
+  return n;
+}

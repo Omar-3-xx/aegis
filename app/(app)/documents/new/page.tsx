@@ -1,5 +1,6 @@
 import { RETENTION_LABELS } from "@/lib/documents";
 import { departments } from "@/lib/settings";
+import { DOC_TYPES } from "@/lib/store/schema";
 import { listUsers } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
@@ -8,13 +9,16 @@ import { createDocumentAction } from "../actions";
 
 export const metadata = { title: "New document" };
 
-export default async function NewDocument() {
+export default async function NewDocument({ searchParams }: { searchParams: Promise<{ dept?: string; type?: string; parent?: string }> }) {
   await requireCan("manageDocuments");
   const store = db();
+  const given = await searchParams; // the Navigator opens this form at the folder or document it was asked from
   const people = listUsers(store).filter((u) => u.status === "active");
   const parents = store
     .prepare("SELECT code, title FROM documents WHERE type IN ('SOP', 'Policy', 'Manual') AND cancelled = 0 ORDER BY code")
     .all() as { code: string; title: string }[];
+  const parent = parents.some((p) => p.code === given.parent) ? given.parent : "";
+  const dept = parent ? parent.slice(0, 2) : departments(store).find((d) => d.code === given.dept)?.code;
   return (
     <>
       <PageHead
@@ -30,7 +34,7 @@ export default async function NewDocument() {
         <div className="row">
           <label className="fld">
             <span>Kind</span>
-            <select name="type" defaultValue="SOP" required>
+            <select name="type" defaultValue={DOC_TYPES.find((t) => t === given.type) ?? "SOP"} required>
               <option value="SOP">SOP</option>
               <option value="Form">Form</option>
               <option value="Policy">Policy</option>
@@ -41,7 +45,7 @@ export default async function NewDocument() {
           </label>
           <label className="fld">
             <span>Department</span>
-            <select name="department" required>
+            <select name="department" defaultValue={dept} required>
               {departments(store).map((d) => (
                 <option key={d.code} value={d.code}>
                   {d.name}
@@ -53,7 +57,7 @@ export default async function NewDocument() {
         </div>
         <label className="fld">
           <span>Belongs to (forms and appendices only)</span>
-          <select name="parent" defaultValue="">
+          <select name="parent" defaultValue={parent}>
             <option value="">Stands on its own</option>
             {parents.map((p) => (
               <option key={p.code} value={p.code}>

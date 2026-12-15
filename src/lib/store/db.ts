@@ -88,5 +88,6 @@ export function tx<T>(db: Db, work: () => T): T {
 export const RECORD_TABLES = [
   "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
   "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases", "sop_texts", "training_plans",
-  "plan_items",
+  "plan_items", "nav_folders", "nav_folder_access", "nav_links", "nav_quick_links", "nav_favourites", "saved_searches", "reminders",
+  "broadcasts", "feedback",
 ] as const;

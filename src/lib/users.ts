@@ -90,6 +90,8 @@ export const CAN = {
   readAllIssues: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   manageTraining: ["document_controller", "quality_approver"] as Role[],
   seeOverdue: ["document_controller", "quality_approver", "inspector"] as Role[],
+  /** NV-10: the message shown to everyone above the Navigator. */
+  broadcast: ["document_controller", "quality_approver", "system_admin"] as Role[],
   manageUsers: ["system_admin"] as Role[],
   readAudit: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
   reviewAudit: ["quality_approver"] as Role[],
