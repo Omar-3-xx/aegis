@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The other tabs of AEGIS your role opens, such as Training."],
+            ["My Additional Modules", "The Issue Manager, and the other tabs of AEGIS your role opens, such as Training."],
           ]}
         />
       </Section>
@@ -30,6 +30,16 @@ export default async function Help() {
             ["Document Changes", "The documents that took effect, were reviewed or were withdrawn. It is not the audit trail, which has its own tab."],
             ["Reports", "Lists read from the records at that moment, to print or export."],
             ["Tools", "Reminders and backup, and Document Control's folders, batch upload and broadcasts."],
+          ]}
+        />
+      </Section>
+      <Section title="The Issue Manager">
+        <Facts
+          items={[
+            ["New Issue", "Report something that went wrong: choose the type, say what happened, and it goes to the person who handles it."],
+            ["Issues", "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue."],
+            ["Journals List", "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted."],
+            ["Workflow", "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date."],
           ]}
         />
       </Section>

@@ -1,10 +1,12 @@
 import { AegisError } from "./audit.ts";
 import { codeWithVersion, dueForReview, myReviews, type DocType } from "./documents.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
+import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
+import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
 import { trainingOf } from "./training.ts";
-import { can, type User } from "./users.ts";
+import { can, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -19,7 +21,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -39,7 +41,7 @@ type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" |
 export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   const out: TodoItem[] = [];
   const cleared = new Set((db.prepare("SELECT notice FROM cleared_notices WHERE user_id = ?").all(user.id) as { notice: string }[]).map((r) => r.notice));
-  const add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => {
+  const add: Add = (item) => {
     if (item.clearable && cleared.has(item.key)) return;
     out.push({ ...item, urgent: item.urgent ?? (item.due !== null && item.due < today), clearable: item.clearable ?? false });
   };
@@ -94,6 +96,8 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     }
   }
 
+  issuesToDo(db, user, today, add);
+
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
       const href = `/navigator/feedback?id=${f.id}`;
@@ -117,6 +121,47 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     add({ key: `reminder:${r.id}`, group: "reminders", module: "Reminders", title: r.title, detail: r.note, href: "", due: r.due_on, since: r.created_at, clearable: true });
   }
   return out;
+}
+
+type Add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => void;
+
+/** IM-09: the actions given to this person, the issues they handle or may close, and what became of the ones they raised. */
+function issuesToDo(db: Db, user: User, today: string, add: Add) {
+  const quality = can(user, "manageIssues");
+  const readsOnly = has(user, "inspector");
+  for (const i of listIssues(db, user, { view: "all" }, today)) {
+    const base = { module: "Issues" as const, title: `${issueName(i)} ${i.subject}`, href: `/navigator/issues/${i.id}` };
+    const mine = i.handler_id === user.id;
+    const raised = i.raised_by === user.id;
+    if (i.state !== "open") {
+      const closed = i.closed_at as string;
+      if ((mine || raised) && i.closed_by !== user.id && cairoDay(closed) >= addDays(today, -DAYS_NEW)) {
+        add({ ...base, key: `issue-closed:${i.id}:${closed}`, group: "notifications", detail: `${i.status} by ${i.closer ?? "AEGIS"}. ${i.conclusion ?? ""}`, due: null, since: closed, clearable: true });
+      }
+      continue;
+    }
+    if (readsOnly) continue;
+    const actions = actionsOf(db, i.id);
+    const issued = actions.filter((a) => a.status === "issued");
+    const since = actions.map((a) => a.ended_at ?? "").sort().at(-1) || i.raised_at;
+    for (const a of issued) {
+      const work = `${base.href}?tab=workflow#a${a.id}`;
+      if (a.owner_id === user.id) add({ ...base, href: work, key: `issue-action:${a.id}`, group: "incoming", detail: a.title, due: a.due_on, since: a.issued_at as string });
+      else if (mine) add({ ...base, href: work, key: `await-action:${a.id}`, group: "outgoing", detail: `${a.title}, with ${a.owner}`, due: a.due_on, since: a.issued_at as string });
+      if (quality && !a.owner_active) add({ ...base, href: work, key: `issue-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give ${a.title} to another person`, due: a.due_on, since: a.issued_at as string, urgent: true });
+    }
+    const handler = db.prepare("SELECT status FROM users WHERE id = ?").get(i.handler_id) as { status: string };
+    if (quality && handler.status !== "active") add({ ...base, key: `issue-handler:${i.id}`, group: "incoming", detail: `${i.handler}, its handler, has left. Pass it to another person`, due: i.target_on, since: i.raised_at, urgent: true });
+    const ended = !issued.length && !actions.some((a) => a.status === "waiting") && actions.some((a) => a.status === "done");
+    const missing = ended ? missingToClear(db, i) : [];
+    const ready = ended && !missing.length;
+    if (ready && !whyNotClose(user, i) && (mine || i.clears === "approver")) add({ ...base, key: `issue-clear:${i.id}`, group: "incoming", detail: "Its actions are done. Read it and clear it", due: i.target_on, since });
+    else if (mine && !issued.length) {
+      add({ ...base, key: `issue-move:${i.id}`, group: ready ? "outgoing" : "incoming", detail: ready ? "With Quality, to be cleared" : missing.length ? `Its actions are done. Still to answer: ${missing.join(", ")}` : "Raised, for you to handle", due: i.target_on, since });
+    }
+    if (mine && issued.length && i.follow_up_on <= today) add({ ...base, key: `issue-follow:${i.id}:${i.follow_up_on}`, group: "notifications", detail: "Its follow-up day has come", due: i.follow_up_on, since: i.raised_at, urgent: false, clearable: true });
+    if (raised && !mine) add({ ...base, key: `issue-raised:${i.id}`, group: "outgoing", detail: `You raised it. ${i.handler} handles it`, due: i.target_on, since: i.raised_at });
+  }
 }
 
 /** The number beside To Do: what waits for the person now. Outgoing waits for others; a reminder counts from its day. */

@@ -1,9 +1,11 @@
+import { ISSUE_MANAGER } from "./issue-schema.ts";
+
 /**
  * The AEGIS schema. Times are ISO strings in UTC (GEN-03); calendar dates (effective, due, review) are
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const ROLES = [
   "system_admin",
@@ -573,6 +575,8 @@ ${TRAINING_PLAN_RULES}
 ${SOP_TEXTS}
 
 ${NAVIGATOR}
+
+${ISSUE_MANAGER}
 `;
 
 /**
@@ -624,4 +628,6 @@ ${EFFECTIVE_COPY_AFTER_APPROVAL}
 `,
   // 7: NV-01 to NV-10, the Navigator. New tables only; nothing that was there before is touched.
   7: NAVIGATOR,
+  // 8: IM-01 to IM-11, the Issue Manager. New tables only; nothing that was there before is touched.
+  8: ISSUE_MANAGER,
 };

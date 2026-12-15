@@ -68,7 +68,7 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
     <div className={`shell${side ? "" : " noside"}${drawer ? " drawer" : ""}`}>
       <nav className="strip" aria-label="Navigator">
         <div className="strip-pick">
-          <select aria-label="Go to" value="/navigator" onChange={(e) => router.push(e.target.value)}>
+          <select aria-label="Go to" value={screens.find((m) => path.startsWith(m.href))?.href ?? "/navigator"} onChange={(e) => router.push(e.target.value)}>
             <option value="/navigator">AEGIS Navigator</option>
             {screens.map((m) => (
               <option key={m.href} value={m.href}>
@@ -111,9 +111,12 @@ function matches(link: ModuleLink, path: string, query: URLSearchParams): number
 
 /** The second column of the original: the module's name, its menu, and the record that is open with a cross to close it. */
 function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: string; query: URLSearchParams }) {
-  const best = m.menu.map((l) => ({ l, n: matches(l, path, query) })).filter((x) => x.n >= 0).sort((a, b) => b.n - a.n)[0]?.l;
-  const record = !best && m.record && path.startsWith(m.record.prefix) ? m.record : null;
-  const name = record ? decodeURIComponent(path.slice(record.prefix.length).split("/")[0]) : "";
+  // The link of this very screen, or of the list it belongs to (one report of the Issue Manager's Reports).
+  const best = m.menu.map((l) => ({ l, n: matches(l, path, query) })).filter((x) => x.n >= 0).sort((a, b) => b.n - a.n)[0]?.l
+    ?? m.menu.find((l) => l.href !== m.record?.under && !l.href.includes("?") && path.startsWith(`${l.href}/`));
+  const at = m.record && path.startsWith(m.record.prefix) ? decodeURIComponent(path.slice(m.record.prefix.length).split("/")[0]) : "";
+  const record = !best && m.record && at && (!m.record.label || /^\d+$/.test(at)) ? m.record : null;
+  const name = record?.label ? `${record.label} ${at}` : at;
   return (
     <nav className="modmenu" aria-label={m.name}>
       <h2>{m.name}</h2>
@@ -125,7 +128,7 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
             </Link>
             {record && l.href === record.under ? (
               <div className="open-record">
-                <Link href="/navigator" aria-label={`Close ${name}`} title={`Close ${name}`}>
+                <Link href={record.close} aria-label={`Close ${name}`} title={`Close ${name}`}>
                   <Icon name="cross" size={18} />
                 </Link>
                 <span aria-current="page">{name}</span>
@@ -151,7 +154,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
   const path = usePathname();
   const query = useSearchParams();
   const router = useRouter();
-  const [part, setPart] = useState<Part | null>("tree");
+  const [part, setPart] = useState<Part | null>(screens.some((m) => path.startsWith(m.href)) ? "modules" : "tree");
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [said, setSaid] = useState<ActState>(null);
   const [, start] = useTransition();
@@ -372,7 +375,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
         <ul className="mods">
           {screens.map((m) => (
             <li key={m.href}>
-              <Link href={m.href}>
+              <Link href={m.href} aria-current={path === m.href || path.startsWith(`${m.href}/`) ? "page" : undefined}>
                 {m.label}
               </Link>
             </li>

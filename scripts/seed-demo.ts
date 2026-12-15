@@ -17,6 +17,9 @@ import { setBroadcast } from "../src/lib/broadcasts.ts";
 import { readFileTexts } from "../src/lib/doc-search.ts";
 import { answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
+import { clearIssue, completeAction, actionsOf, raiseIssue, returnAction } from "../src/lib/issue-workflow.ts";
+import { editIssue, getQualityIssue, setAreas, writeEntry, type QualityIssue } from "../src/lib/issue-manager.ts";
+import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
@@ -214,6 +217,52 @@ answerFeedback(db, nadia, asked, "Agreed. It goes into issue 02, which opens in 
 giveFeedback(db, who("DEMO-007"), qas002, "Section 3: does the one month start on the joining date or on the first field day?");
 addReminder(db, nadia, "Ask HR for the new job titles", "For the training matrix.", addDays(today, 7));
 await readFileTexts(db, files);
+
+// ── The Issue Manager: the proposed start, two fictional companies and three issues at different points ──
+loadStart(db, hossam, nadia.id);
+for (const product of ["Demonstration product A", "Warehouse refrigerator 2"]) addListItem(db, hossam, "product", product, "Demonstration list.");
+const pharmacy = saveCompany(db, nadia, null, { name: "Demo Pharmacy, Nasr City", address: "Nasr City, Cairo", phone: "", email: "orders@demo.invalid" }, "Demonstration company.");
+saveCompany(db, nadia, null, { name: "Demo Distribution", address: "6th of October City, Giza", phone: "", email: "quality@demo.invalid" }, "Demonstration company.");
+const owner = saveContact(db, nadia, null, { companyId: pharmacy, name: "Mona Sherif", phone: "", email: "mona@demo.invalid" }, "Demonstration contact.");
+const typeNamed = (name: string) => issueTypes(db).find((t) => t.name === name)!;
+const inList = (kind: "severity" | "category" | "product", title: string) => listItems(db, kind).find((l) => l.title === title)!.id;
+/** The answers to the questions of a type, by the words of the question. */
+const answers = (type: string, given: Record<string, string>) => Object.fromEntries(fieldsOf(db, typeNamed(type).id).map((f) => [f.id, given[f.label] ?? ""]));
+const blank = { companyId: null, contactId: null, severityId: null, categoryId: null, productId: null };
+const doNext = (id: number, hrId: string, result: string) => completeAction(db, who(hrId), actionsOf(db, id).find((a) => a.status === "issued")!.id, result);
+const asRaised = (i: QualityIssue) => ({
+  subject: i.subject, details: i.details, companyId: i.company_id, contactId: i.contact_id, priority: i.priority, severityId: i.severity_id, categoryId: i.category_id, productId: i.product_id,
+  statusId: i.status_id, handlerId: i.handler_id, targetOn: i.target_on, followUpOn: i.follow_up_on,
+});
+
+const day = addDays(today, -24);
+const cold = raiseIssue(db, who("DEMO-009"), {
+  ...blank, typeId: typeNamed("Deviation").id, subject: "Sample fridge left open overnight", details: "The sample refrigerator of the district office was found open at 08:30. The temperature log has no reading after 18:00 the day before.",
+  severityId: inList("severity", "Major"), categoryId: inList("category", "Storage and transport"), productId: inList("product", "Warehouse refrigerator 2"), values: answers("Deviation", { "Day it happened": day }),
+}, day);
+doNext(cold, "DEMO-003", "The samples were moved to the main store and held. A label says they are not to be used.");
+doNext(cold, "DEMO-003", "The door seal is worn and does not close by itself.");
+doNext(cold, "DEMO-003", "The seal is replaced this week. The last person to leave checks the door and signs the log.");
+returnAction(db, hossam, actionsOf(db, cold).find((a) => a.status === "issued")!.id, 2, "The worn seal explains the open door. It does not explain why nobody read the log.");
+writeEntry(db, who("DEMO-009"), cold, { comment: "The temperature log of the month", detail: "The log is read on weekdays only. Nobody is named for the weekend.", document: { title: "", code: qas001 } });
+setAreas(db, nadia, cold, ["QA"], "Quality Assurance follows it together.");
+
+const late = raiseIssue(db, who("DEMO-007"), {
+  ...blank, typeId: typeNamed("Complaint").id, subject: "Cartons arrived with a torn seal", details: "The pharmacy received six cartons. The outer seal of two of them was torn. The boxes inside were closed.", companyId: pharmacy, contactId: owner,
+  severityId: inList("severity", "Minor"), productId: inList("product", "Demonstration product A"), values: answers("Complaint", { "Product and batch number": "Demonstration product A, batch DEMO-24" }),
+}, addDays(today, -2));
+writeEntry(db, nadia, late, { comment: "Called the pharmacy", detail: "The two cartons are kept apart until the distributor answers.", statusId: listItems(db, "status").find((s) => s.title === "Waiting for an Answer")!.id });
+
+const done = raiseIssue(db, nadia, {
+  ...blank, typeId: typeNamed("Deviation").id, subject: "Training record signed one day late", details: "One reading confirmation was signed the day after its due date.", severityId: inList("severity", "Minor"), categoryId: inList("category", "Training"),
+  values: answers("Deviation", { "Day it happened": addDays(today, -40) }),
+}, addDays(today, -39));
+doNext(done, "DEMO-003", "The person read and confirmed the document the next morning.");
+doNext(done, "DEMO-003", "The person was on leave on the due date and nobody covers that case.");
+doNext(done, "DEMO-003", "The due date of a person on leave is now moved to the day they return.");
+editIssue(db, nadia, done, { ...asRaised(getQualityIssue(db, done)!), values: answers("Deviation", { "Day it happened": addDays(today, -40), "Root cause": "Leave is not taken into account when a due date is set.", "Is a product affected?": "No" }) }, "The answers found in the investigation.");
+doNext(done, "DEMO-004", "The cause and the action are clear. No product is affected.");
+clearIssue(db, hossam, done, "One late confirmation, with its cause found and corrected. Nothing else was late.");
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {

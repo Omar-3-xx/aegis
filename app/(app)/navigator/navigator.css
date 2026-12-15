@@ -850,6 +850,9 @@ span.caret.none:not(.name *) {
   padding: 0;
   border: 0;
 }
+.nv .t td > div > details.panel:first-child {
+  margin-top: 0;
+}
 /* The screen runs the width of the window here, and so does the line under it. */
 .main:has(.nv) ~ .foot {
   max-width: none;
@@ -858,7 +861,7 @@ span.caret.none:not(.name *) {
 /* The road of an issue. */
 .road {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
   list-style: none;
   margin: 6px 0 22px;
   padding: 0;

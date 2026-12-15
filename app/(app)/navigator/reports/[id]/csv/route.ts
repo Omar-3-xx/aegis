@@ -1,5 +1,6 @@
 import { exportReport, runReport } from "@/lib/reports";
 import { departments } from "@/lib/settings";
+import { cairoDay, isDay } from "@/lib/time";
 import { currentUser, db } from "@/server/context";
 
 /** NV-08: a report as CSV. The export is recorded. */
@@ -10,8 +11,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const asked = new URL(request.url).searchParams.get("dept") ?? "";
   const dept = departments(store).some((d) => d.code === asked) ? asked : "";
-  if (!runReport(store, user, id, dept)) return new Response("Not found.", { status: 404 });
-  const out = exportReport(store, user, id, dept);
+  const day = (name: string) => [new URL(request.url).searchParams.get(name) ?? ""].filter(isDay)[0] ?? "";
+  const period = { from: day("from"), to: day("to") };
+  if (!runReport(store, user, id, dept, cairoDay(), period)) return new Response("Not found.", { status: 404 });
+  const out = exportReport(store, user, id, dept, cairoDay(), period);
   return new Response(out.csv, {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${out.name}"`, "Cache-Control": "no-store" },
   });
