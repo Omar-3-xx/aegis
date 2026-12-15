@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { codesIn, findFolder, navigatorTree } from "@/lib/navigator";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
-import { Section } from "@/ui/ui";
+import { Section } from "@/ui/bar";
 import { linkAction } from "../actions";
 
 export const metadata = { title: "Link a document" };

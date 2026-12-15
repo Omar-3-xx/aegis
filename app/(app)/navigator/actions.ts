@@ -38,7 +38,7 @@ export async function clearRecentAction(): Promise<ActState> {
 
 // NV-02: Document Control's folders.
 export async function presetAction(key: string, on: boolean): Promise<ActState> {
-  return act([HERE, "/tools/presets"], (store, user) => {
+  return act([HERE, "/navigator/tools/presets"], (store, user) => {
     setPreset(store, user, String(key), on === true);
     return on ? "It is now a quick link for everyone who can see the folder." : "It is no longer a quick link for everyone.";
   });

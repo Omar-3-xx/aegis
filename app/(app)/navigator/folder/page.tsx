@@ -5,7 +5,8 @@ import { ROLES } from "@/lib/store/schema";
 import { listUsers, ROLE_LABELS } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
-import { Section, Table } from "@/ui/ui";
+import { Section } from "@/ui/bar";
+import { Table } from "@/ui/ui";
 import { removeFolderAction, saveFolderAction, unlinkAction } from "../actions";
 
 export const metadata = { title: "Folder" };

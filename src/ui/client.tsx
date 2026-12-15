@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useActionState, type ReactNode } from "react";
 import type { ActState } from "@/server/act";
-import { Icon } from "./icons";
 
 type Action = (state: ActState, form: FormData) => Promise<ActState>;
 
@@ -46,12 +46,18 @@ export function PrintButton({ record, label = "Print" }: { record: () => Promise
   );
 }
 
-/** The round arrow of a section head: reads the screen again. */
-export function RefreshButton() {
-  const router = useRouter();
+export function NavLinks({ links }: { links: { href: string; label: string }[] }) {
+  const path = usePathname();
   return (
-    <button type="button" onClick={() => router.refresh()} aria-label="Read this again" title="Refresh">
-      <Icon name="refresh" size={18} />
-    </button>
+    <>
+      {links.map((l) => {
+        const here = l.href === "/" ? path === "/" : path === l.href || path.startsWith(`${l.href}/`);
+        return (
+          <Link key={l.href} href={l.href} aria-current={here ? "page" : undefined}>
+            {l.label}
+          </Link>
+        );
+      })}
+    </>
   );
 }

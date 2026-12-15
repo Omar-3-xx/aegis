@@ -17,7 +17,7 @@ describe("compliance matrix", () => {
   it("CM-01 every requirement of the URS is traced to the function that meets it", () => {
     const m = complianceMatrix(root);
     expect(m.document).toBe("AEGIS-URS-001");
-    expect(m.rows).toHaveLength(79);
+    expect(m.rows).toHaveLength(89);
     for (const row of m.rows) {
       expect(row.meets, row.id).not.toBe("Not traced");
       expect(["test", "inspection", "procedure"], row.id).toContain(row.method);
@@ -45,7 +45,7 @@ describe("compliance matrix", () => {
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {
     const m = complianceMatrix(root);
     const count = (d: string) => m.rows.filter((r) => r.depth === d).length;
-    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([54, 21, 4]);
+    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([58, 25, 6]);
   });
 
   it("CM-03 the version shown is the released version, and each release is listed with its change control reference", async () => {

@@ -6,9 +6,10 @@ import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
-import { RefreshButton } from "@/ui/client";
+import { RefreshButton } from "@/ui/refresh";
 import { Icon } from "@/ui/icons";
-import { Section, Table, Tag } from "@/ui/ui";
+import { Section } from "@/ui/bar";
+import { Table, Tag } from "@/ui/ui";
 import { DocumentViewer } from "@/ui/viewer";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ doc?: string }> }) {
@@ -100,7 +101,7 @@ function Nothing({ title, text }: { title: string; text: string }) {
     <Section title={title}>
       <p>{text}</p>
       <p>
-        <Link href="/search">Search the documents</Link>
+        <Link href="/navigator/search">Search the documents</Link>
       </p>
     </Section>
   );
@@ -132,7 +133,7 @@ function FolderView({ folder, path, docs, controller }: { folder: TreeFolder; pa
               <Icon name="plus" size={18} />
             </Link>
           ) : null}
-          <Link href={`/search?folder=${folder.key}`} title="Search this folder" aria-label="Search this folder">
+          <Link href={`/navigator/search?folder=${folder.key}`} title="Search this folder" aria-label="Search this folder">
             <Icon name="search" size={18} />
           </Link>
           <RefreshButton />

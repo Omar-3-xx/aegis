@@ -40,7 +40,7 @@ export function DocumentViewer({ code, title, issueId, hasFile, favourite, feedb
           >
             <Icon name="star" size={18} solid={favourite} />
           </button>
-          <Link href={`/documents/${code}`} title="Details" aria-label="Details">
+          <Link href={`/navigator/document/${code}`} title="Details" aria-label="Details">
             <Icon name="details" size={18} />
           </Link>
           {hasFile ? (
@@ -67,7 +67,7 @@ export function DocumentViewer({ code, title, issueId, hasFile, favourite, feedb
         </p>
       ) : null}
       {!hasFile ? <p className="empty">No file is attached yet.</p> : null}
-      {hasFile && inside ? <iframe src={`${file}#view=FitH`} title={title} onLoad={() => router.refresh()} /> : null}
+      {hasFile && inside ? <iframe src={`${file}#navpanes=0&view=FitH`} title={title} onLoad={() => router.refresh()} /> : null}
       {hasFile && inside === false ? (
         <a className="btn" href={file} target="_blank" rel="noopener">
           Open the document

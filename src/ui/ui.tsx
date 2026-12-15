@@ -17,14 +17,13 @@ export function PageHead({ eyebrow, title, code, lead, children }: { eyebrow: st
   );
 }
 
-export function Section({ title, count, tools, children, id }: { title: ReactNode; count?: ReactNode; tools?: ReactNode; children: ReactNode; id?: string }) {
+export function Section({ title, count, children, id }: { title: string; count?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section className="sec" id={id}>
-      <div className="sh">
-        <h2 className="ttl">{title}</h2>
+      <h2 className="sh">
+        {title}
         {count !== undefined ? <span className="count">{count}</span> : null}
-        {tools ? <span className="tools">{tools}</span> : null}
-      </div>
+      </h2>
       {children}
     </section>
   );

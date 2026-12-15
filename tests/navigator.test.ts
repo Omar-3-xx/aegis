@@ -10,11 +10,13 @@ import { parseQuery, queryString, readFileTexts, removeSearch, savedSearches, sa
 import { attachDraftFile, cancelDocument, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { allFeedback, answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
+import { journalOf } from "../src/lib/journal.ts";
 import {
   addQuickLink, clearRecent, codesIn, createFolder, draftForFile, editFolder, favourites, findFolder, KEEP_RECENT, linkDocument, navigatorTree, noteViewed, quickLinks, recentlyViewed,
   removeFolder, removeQuickLink, setFavourite, setPreset, unlinkDocument, visibleDocuments, type TreeDocument, type TreeFolder,
 } from "../src/lib/navigator.ts";
 import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
+import { screensFor } from "../src/lib/screens.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addReminder, clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
@@ -476,5 +478,37 @@ describe("NV-01 an older store", () => {
     const shape = (d: typeof db) => d.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
     expect(shape(db)).toEqual(shape(openDb(":memory:")));
     db.close();
+  });
+});
+
+describe("NV-01 its place in AEGIS", () => {
+  it("NV-01 adds one tab, and every other tab keeps its name, its address and its order", async () => {
+    const w = await makeWorld();
+    const tabs = (u: World["rep"]) => screensFor(u).map((s) => `${s.label} ${s.href}`);
+    expect(tabs(w.rep)).toEqual(["Home /", "Navigator /navigator", "Documents /documents", "Training /training", "Backup /backup"]);
+    // What Quality saw in release 1.5.5, with the one new tab taken out.
+    expect(tabs(w.approver).filter((t) => t !== "Navigator /navigator")).toEqual([
+      "Home /", "Documents /documents", "Training /training", "People /people", "Audit trail /audit", "Compliance /compliance", "System /system", "Backup /backup",
+    ]);
+  });
+});
+
+describe("NV-03 the journal", () => {
+  it("NV-03 the journal is the document's own audit records, numbered, newest first, with whom each step went to", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w);
+    const other = effectiveDocument(w, { title: "Another SOP" });
+    const journal = journalOf(w.db, document.code);
+    const kept = (w.db.prepare("SELECT action FROM audit_events WHERE entity = 'document' AND entity_ref = ? ORDER BY seq DESC").all(document.code) as { action: string }[]).map((r) => r.action);
+    expect(journal.map((e) => e.comment)).toEqual(kept);
+    expect(journal.map((e) => e.no)).toEqual(kept.map((_, i) => kept.length - i));
+    expect(journal.at(-1)).toMatchObject({ no: 1, comment: "Document created", status: "Draft", by: w.controller.name });
+    expect(journal.find((e) => e.comment === "Sent for review")).toMatchObject({ passedTo: expect.stringContaining(w.reviewer.name), status: "In Review" });
+    expect(journal[0].status).toBe("Effective");
+    expect(JSON.stringify(journal)).not.toContain(other.document.code);
+    const before = journal.length;
+    giveFeedback(w.db, w.rep, document.code, "Step 4 is unclear.", TODAY);
+    expect(journalOf(w.db, document.code)).toHaveLength(before + 1);
+    expect(journalOf(w.db, document.code)[0]).toMatchObject({ comment: "Feedback given", passedTo: "Document Control" });
   });
 });

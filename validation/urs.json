@@ -451,6 +451,114 @@
       ]
     },
     {
+      "id": "NV-01",
+      "group": "Document Navigator",
+      "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and places.",
+      "source": "Human Resources request, 15/12/2026; QAS001 (use of current version)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-30",
+        "R-31"
+      ]
+    },
+    {
+      "id": "NV-02",
+      "group": "Document Navigator",
+      "text": "Document Control shall add, rename and remove folders and link a document into them, each with a reason and an audit record. A link shall be to the document, never a copy of it. A folder may be limited to roles or job titles; limiting it shall never open a document to anyone. Several draft files shall be uploaded at once, each to the open Draft whose code is in its name.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-31"
+      ]
+    },
+    {
+      "id": "NV-03",
+      "group": "Document Navigator",
+      "text": "Choosing a document shall open its Effective issue inside the page with its code, title, issue, status and effective date, and shall show its details, forms, issues in progress, who has read it, who may open it and its journal from the audit trail, each only to the roles that need it. Every copy opened shall carry the marks of DC-11.",
+      "source": "QAS001 (use of current version); DC-09 and DC-11",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-30"
+      ]
+    },
+    {
+      "id": "NV-04",
+      "group": "Document Navigator",
+      "text": "Each person shall keep their own favourite documents and quick links to folders, and see the last documents they opened. Document Control may set a quick link for everyone. A shortcut shall never open what its owner may not see.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": []
+    },
+    {
+      "id": "NV-05",
+      "group": "Document Navigator",
+      "text": "The system shall show each person one To Do list: what waits for them, what they wait for from others, notices and their own reminders, with the due date and what is late. Work shall leave the list only when it is done.",
+      "source": "QAS001 (review within the set days); QAS002 (training by its due date)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-32"
+      ]
+    },
+    {
+      "id": "NV-06",
+      "group": "Document Navigator",
+      "text": "The system shall find documents by their code, their title and the words inside their file, in English and Arabic, and narrow the result by kind, department and folder. It shall never show, count or quote a document or an issue the person may not open, and shall say when a file could not be read.",
+      "source": "Human Resources request, 15/12/2026; DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-30",
+        "R-31"
+      ]
+    },
+    {
+      "id": "NV-07",
+      "group": "Document Navigator",
+      "text": "The system shall show the documents that took effect, were reviewed or were withdrawn over a chosen period, and what is coming only to the roles that may see an approved issue.",
+      "source": "QAS001 (distribution of a new issue)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-30"
+      ]
+    },
+    {
+      "id": "NV-08",
+      "group": "Document Navigator",
+      "text": "The system shall give ready reports on documents, issues in progress, reviews due, reading, training, feedback and folders, each only to the roles that may read it, printable and exportable as CSV. Every export shall be recorded in the audit trail.",
+      "source": "Human Resources request, 15/12/2026; QAS001 (master list)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-33"
+      ]
+    },
+    {
+      "id": "NV-09",
+      "group": "Document Navigator",
+      "text": "Every person who can open a document shall be able to send feedback on it to Document Control, who answers it. The feedback and its answer shall be kept unchanged, with both names and both times.",
+      "source": "QAS001 (comments on a document in force)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-32"
+      ]
+    },
+    {
+      "id": "NV-10",
+      "group": "Document Navigator",
+      "text": "Document Control or a System Administrator shall be able to show a short message to everyone between two dates. It shall be withdrawn with a reason, never changed.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Low",
+      "depth": "Verified",
+      "risks": []
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

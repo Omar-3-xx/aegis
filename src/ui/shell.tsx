@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent as KeyEvent, type MouseEvent, type ReactNode } from "react";
 import type { QuickLink, Shortcut, TreeDocument, TreeFolder } from "@/lib/navigator";
+import type { ModuleLink } from "@/lib/screens";
 import type { ActState } from "@/server/act";
-import type { ModuleDef, ModuleLink } from "@/server/modules";
+import type { ModuleDef } from "@/server/modules";
 import { clearRecentAction, favouriteAction, presetAction, quickLinkAction, unlinkAction } from "../../app/(app)/navigator/actions";
 import { Icon } from "./icons";
 
 /**
- * The Navigator around every screen (NV-01, NV-04): the strip, the sidebar with its five parts and the module menu.
+ * The Navigator tab (NV-01, NV-04): the strip, the sidebar with its five parts and the menu of the part that is open.
  * It only shows what the server gave it and asks the server for every change.
  */
 export type ShellRights = { controller: boolean; feedback: boolean };
@@ -24,19 +25,18 @@ function moduleOf(modules: ModuleDef[], path: string): ModuleDef | undefined {
     .sort((a, b) => b.p.length - a.p.length)[0]?.m;
 }
 
-const STRIP: { href: string; label: string }[] = [
-  { href: "/to-do", label: "To Do" },
+const STRIP: ModuleLink[] = [
+  { href: "/navigator/to-do", label: "To Do" },
   { href: "/navigator", label: "Navigator" },
-  { href: "/", label: "Dashboard" },
-  { href: "/search", label: "Search" },
-  { href: "/changes", label: "Changes" },
-  { href: "/reports", label: "Reports" },
-  { href: "/tools", label: "Tools" },
-  { href: "/help", label: "Help" },
+  { href: "/navigator/search", label: "Search" },
+  { href: "/navigator/changes", label: "Document Changes" },
+  { href: "/navigator/reports", label: "Reports" },
+  { href: "/navigator/tools", label: "Tools" },
+  { href: "/navigator/help", label: "Help" },
 ];
 
-export function Shell({ modules, waiting, sideOpen, sidebar, signOut, children }: {
-  modules: ModuleDef[]; waiting: number; sideOpen: boolean; sidebar: ReactNode; signOut: () => Promise<void>; children: ReactNode;
+export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }: {
+  modules: ModuleDef[]; screens: ModuleLink[]; waiting: number; sideOpen: boolean; sidebar: ReactNode; children: ReactNode;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -44,7 +44,8 @@ export function Shell({ modules, waiting, sideOpen, sidebar, signOut, children }
   const [side, setSide] = useState(sideOpen);
   const [drawer, setDrawer] = useState(false);
   const here = moduleOf(modules, path);
-  const listed = modules.filter((m) => m.listed || m.id === "navigator");
+  // The strip's own link, or Navigator for everything that has none (a document, a folder, its feedback).
+  const onStrip = STRIP.find((l) => l.href !== "/navigator" && (path === l.href || path.startsWith(`${l.href}/`)))?.href ?? "/navigator";
 
   // On a phone the sidebar is a drawer: choosing anything in it closes it.
   useEffect(() => setDrawer(false), [path, query]);
@@ -65,12 +66,13 @@ export function Shell({ modules, waiting, sideOpen, sidebar, signOut, children }
 
   return (
     <div className={`shell${side ? "" : " noside"}${drawer ? " drawer" : ""}`}>
-      <nav className="strip" aria-label="Main">
+      <nav className="strip" aria-label="Navigator">
         <div className="strip-pick">
-          <select aria-label="Module" value={here && listed.includes(here) ? here.href : "/navigator"} onChange={(e) => router.push(e.target.value)}>
-            {listed.map((m) => (
-              <option key={m.id} value={m.href}>
-                {m.name}
+          <select aria-label="Go to" value="/navigator" onChange={(e) => router.push(e.target.value)}>
+            <option value="/navigator">AEGIS Navigator</option>
+            {screens.map((m) => (
+              <option key={m.href} value={m.href}>
+                {m.label}
               </option>
             ))}
           </select>
@@ -80,23 +82,20 @@ export function Shell({ modules, waiting, sideOpen, sidebar, signOut, children }
         </div>
         <div className="strip-links">
           {STRIP.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={(l.href === "/" ? path === "/" : path === l.href || path.startsWith(`${l.href}/`)) ? "page" : undefined}>
+            <Link key={l.href} href={l.href} aria-current={l.href === onStrip ? "page" : undefined}>
               {l.label}
-              {l.href === "/to-do" && waiting ? ` [${waiting}]` : ""}
+              {l.href === "/navigator/to-do" && waiting ? ` [${waiting}]` : ""}
             </Link>
           ))}
-          <form action={signOut}>
-            <button type="submit">Log Out</button>
-          </form>
         </div>
       </nav>
       <div className="deck">
         <button type="button" className="scrim" aria-label="Close the sidebar" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <aside className="side" aria-label="Navigator">
+        <aside className="side" aria-label="Folders and documents">
           {sidebar}
         </aside>
         {here && here.menu.length ? <ModuleMenu module={here} path={path} query={query} /> : null}
-        <main className="main">{children}</main>
+        <div className="screen">{children}</div>
       </div>
     </div>
   );
@@ -113,7 +112,7 @@ function matches(link: ModuleLink, path: string, query: URLSearchParams): number
 function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: string; query: URLSearchParams }) {
   const best = m.menu.map((l) => ({ l, n: matches(l, path, query) })).filter((x) => x.n >= 0).sort((a, b) => b.n - a.n)[0]?.l;
   const record = !best && m.record && path.startsWith(m.record.prefix) ? m.record : null;
-  const name = record ? record.label || decodeURIComponent(path.slice(record.prefix.length).split("/")[0]) : "";
+  const name = record ? decodeURIComponent(path.slice(record.prefix.length).split("/")[0]) : "";
   return (
     <nav className="modmenu" aria-label={m.name}>
       <h2>{m.name}</h2>
@@ -125,7 +124,7 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
             </Link>
             {record && l.href === record.under ? (
               <div className="open-record">
-                <Link href={record.under} aria-label={`Close ${name}`} title={`Close ${name}`}>
+                <Link href="/navigator" aria-label={`Close ${name}`} title={`Close ${name}`}>
                   <Icon name="cross" size={18} />
                 </Link>
                 <span aria-current="page">{name}</span>
@@ -145,17 +144,17 @@ type Part = "tree" | "quick" | "favourites" | "recent" | "modules";
 type MenuAt = { x: number; y: number; title: string; items: MenuItem[]; from: HTMLElement | null };
 type MenuItem = { label: string; href?: string; newTab?: boolean; run?: () => void; off?: boolean; rule?: boolean };
 
-export function Sidebar({ tree, quick, favourites, recent, modules, rights, broadcasts }: {
-  tree: TreeFolder[]; quick: QuickLink[]; favourites: Shortcut[]; recent: Shortcut[]; modules: ModuleLink[]; rights: ShellRights; broadcasts: { id: number; message: string }[];
+export function Sidebar({ tree, quick, favourites, recent, screens, rights, broadcasts }: {
+  tree: TreeFolder[]; quick: QuickLink[]; favourites: Shortcut[]; recent: Shortcut[]; screens: ModuleLink[]; rights: ShellRights; broadcasts: { id: number; message: string }[];
 }) {
   const path = usePathname();
   const query = useSearchParams();
   const router = useRouter();
-  const [part, setPart] = useState<Part | null>(() => (modules.some((m) => path === m.href || path.startsWith(`${m.href}/`)) ? "modules" : "tree"));
+  const [part, setPart] = useState<Part | null>("tree");
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [said, setSaid] = useState<ActState>(null);
   const [, start] = useTransition();
-  const doc = path === "/navigator" ? (query.get("doc") ?? "").toUpperCase() : "";
+  const doc = path === "/navigator" ? (query.get("doc") ?? "").toUpperCase() : path.startsWith("/navigator/document/") ? decodeURIComponent(path.split("/")[3]) : "";
   const folder = path === "/navigator" ? (query.get("folder") ?? "") : "";
   const [open, setOpen] = useState<Set<string>>(() => new Set(trail(tree, doc, folder)));
 
@@ -200,13 +199,13 @@ export function Sidebar({ tree, quick, favourites, recent, modules, rights, broa
     const dept = /^(?:dept|kind):([A-Z]{2})/.exec(f.key)?.[1];
     return [
       { label: "Open Folder", href: `/navigator?folder=${f.key}` },
-      { label: "Search This Folder", href: `/search?folder=${f.key}` },
+      { label: "Search This Folder", href: `/navigator/search?folder=${f.key}` },
       q && !q.preset ? { label: "Remove from Quick Links", run: () => run(() => quickLinkAction(f.key, false)) } : { label: "Add to Quick Links", off: !!q, run: () => run(() => quickLinkAction(f.key, true)) },
       { label: "New Folder", rule: true, off: !rights.controller || !under, href: `/navigator/folder?under=${under}` },
       { label: "Edit Folder", off: !rights.controller || !f.ownId, href: `/navigator/folder?id=${f.ownId}` },
       { label: "Link an Existing Document", off: !rights.controller || !f.ownId, href: `/navigator/link?folder=${f.ownId}` },
       { label: "New Document", off: !rights.controller || !dept, href: `/documents/new?dept=${dept}${f.key.startsWith("kind:") ? `&type=${f.key.split(":")[2]}` : ""}` },
-      { label: "Batch Upload", off: !rights.controller, href: "/tools/batch" },
+      { label: "Batch Upload", off: !rights.controller, href: "/navigator/tools/batch" },
       q?.preset ? { label: "Stop Quick Link for Everyone", off: !rights.controller, run: () => run(() => presetAction(f.key, false)) } : { label: "Quick Link for Everyone", off: !rights.controller, run: () => run(() => presetAction(f.key, true)) },
     ];
   };
@@ -215,12 +214,12 @@ export function Sidebar({ tree, quick, favourites, recent, modules, rights, broa
     const parent = d.type === "SOP" || d.type === "Policy" || d.type === "Manual";
     return [
       { label: "View", href: `/navigator?doc=${d.code}` },
-      { label: "Details", href: `/documents/${d.code}` },
+      { label: "Details", href: `/navigator/document/${d.code}` },
       { label: "Save a Copy", off: !d.hasFile, href: `/files/${d.issueId}/file?download=1`, newTab: true },
       { label: "Print", off: !d.hasFile, href: `/files/${d.issueId}/file`, newTab: true },
       favoured.has(d.code) ? { label: "Remove from Favourites", run: () => run(() => favouriteAction(d.code, false)) } : { label: "Add to Favourites", run: () => run(() => favouriteAction(d.code, true)) },
       { label: "Give Feedback", off: !rights.feedback, href: `/navigator/feedback?doc=${d.code}` },
-      { label: "New Issue", rule: true, off: !rights.controller, href: `/documents/${d.code}?tab=workflow` },
+      { label: "New Issue", rule: true, off: !rights.controller, href: `/documents/${d.code}` },
       { label: "New Form", off: !rights.controller || !parent, href: `/documents/new?type=Form&parent=${d.code}` },
       { label: "New Appendix", off: !rights.controller || !parent, href: `/documents/new?type=Appendix&parent=${d.code}` },
       { label: "Remove This Link", off: !rights.controller || !d.linkedIn, run: () => run(() => unlinkAction(d.linkedIn!, d.code)) },
@@ -366,12 +365,12 @@ export function Sidebar({ tree, quick, favourites, recent, modules, rights, broa
       body: recent.length ? <ul className="tree">{recent.map((r) => shortcut(r))}</ul> : <p className="none-here">The documents you open are listed here.</p>,
     },
     {
-      id: "modules", label: "My Additional Modules", count: modules.length,
+      id: "modules", label: "My Additional Modules", count: screens.length,
       body: (
         <ul className="mods">
-          {modules.map((m) => (
+          {screens.map((m) => (
             <li key={m.href}>
-              <Link href={m.href} aria-current={path === m.href || path.startsWith(`${m.href}/`) ? "page" : undefined}>
+              <Link href={m.href}>
                 {m.label}
               </Link>
             </li>

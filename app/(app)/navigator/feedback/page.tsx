@@ -6,7 +6,8 @@ import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
-import { Facts, Section, Table, Tag } from "@/ui/ui";
+import { Section } from "@/ui/bar";
+import { Facts, Table, Tag } from "@/ui/ui";
 import { answerAction, feedbackAction } from "../actions";
 
 export const metadata = { title: "Feedback" };
