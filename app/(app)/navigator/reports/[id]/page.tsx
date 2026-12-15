@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { runReport } from "@/lib/reports";
+import { runReport, type ReportRow } from "@/lib/reports";
 import { departments } from "@/lib/settings";
 import { nowIso, showTime } from "@/lib/time";
 import { countOf } from "@/lib/words";
@@ -64,7 +64,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             empty="Nothing to show."
             columns={report.columns.map((label, n) => ({
               label,
-              cell: (r) => {
+              cell: (r: ReportRow) => {
                 const text = r.cells[n] || "";
                 if (n === 0 && r.href) return <Link className={report.columns[0] === "Code" ? "id" : undefined} href={r.href}>{text}</Link>;
                 return r.late && /due|days|review by|overdue|answered/i.test(label) ? <b style={{ color: "var(--sig)" }}>{text}</b> : DAY.test(text) ? <span className="day">{text}</span> : text;
