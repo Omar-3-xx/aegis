@@ -8,17 +8,36 @@ their audit trail. A careless change here is a data-integrity finding at an insp
 - Its own code, store, file store, accounts and hosting. It never writes to Phoenix; it only reads the staff feed.
 - Nothing from the Phoenix repository is imported or copied in at run time.
 
-## 2. The code freeze after validation (NF-03)
+## 2. The trial, then the code freeze on 7 February 2027 (NF-03)
 
-- Release 1 is built before validation. From the day AEGIS-VP-001 is signed, **every change needs an approved change
-  request from Quality before it is written**, retested in proportion to its risk (AEGIS-RA-001), and released as a new
-  line at the top of `RELEASES` in `src/lib/version.ts` with that change request as its `changeRef`.
+- **AEGIS is in trial until 7 February 2027** (owner's decision, 15 December 2026). Until then new modules and changes
+  are built freely, with no change request. Each change still ships the normal way: its own branch and pull request,
+  green tests, a new line at the top of `RELEASES` in `src/lib/version.ts` with the same version in `package.json`,
+  and a merge only on the owner's word.
+- **Production go is 7 February 2027, the day before the IQ.** What is in AEGIS that day is what the outsourced CSV
+  provider validates (AEGIS-VP-001). A new module is validated with release 1 only if its requirements are in
+  AEGIS-URS-001 by 15 January 2027, when the provider starts writing the protocols. A module that misses that date is
+  taken out of the release before 7 February and comes back later through change control.
+- **From 7 February 2027 the code is frozen:** every change needs an approved change request from Quality before it is
+  written, retested in proportion to its risk (AEGIS-RA-001), and released as a new line at the top of `RELEASES`
+  with that change request as its `changeRef`.
 - No change goes live without its version, its change reference and green tests. No "small fix" skips this.
 - The builder of AEGIS holds no role in the live system except Inspector (`AEGIS_BUILDER_HR_ID`, AC-08).
-- **Lifted until validation** (owner's decision, 14 December 2026): Omar Gawish holds System Administrator while
-  AEGIS is built, and `AEGIS_BUILDER_HR_ID` is unset on Railway. **Before AEGIS-VP-001 is signed** he steps back to
-  Inspector, IT takes the System Administrator role, and `AEGIS_BUILDER_HR_ID=B-10` is set again: see
-  `docs/operations.md`, "Before validation: the builder steps down".
+- **Lifted until 7 February 2027** (owner's decision, 14 December 2026): Omar Gawish holds System Administrator while
+  AEGIS is built, and `AEGIS_BUILDER_HR_ID` is unset on Railway. **By 7 February 2027** he steps back to Inspector,
+  IT takes the System Administrator role, and `AEGIS_BUILDER_HR_ID=B-10` is set again: see `docs/operations.md`,
+  "By 7 February 2027: the builder steps down".
+
+### Adding a requirement during the trial
+
+1. `validation/urs.json`: the requirement, its id carrying its group's prefix (a new module may bring a new prefix,
+   such as `CA-01` for CAPA: any two to four capital letters are recognised), with its criticality, depth and risks.
+2. `validation/traceability.json`: how it is met (test, inspection or procedure).
+3. A test whose name starts with its id.
+4. `tests/compliance.test.ts`: the requirement count and the Full, Scripted and Verified counts follow
+   AEGIS-URS-001; update them with it.
+5. Rebuild the URS, risk assessment and validation plan papers (`QMS/Stage 1 - Requirements/_build`, which read the
+   same files) and give Quality the new draft.
 
 ## 3. The record is never weakened
 

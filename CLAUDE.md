@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Read [AGENTS.md](AGENTS.md) first: it binds every change, above all the code freeze after validation (§2) and the
+Read [AGENTS.md](AGENTS.md) first: it binds every change, above all the trial until 7 February 2027 and the code freeze that follows (§2) and the
 record rules (§3).
 
 | Task | Command |

@@ -5,9 +5,15 @@ import { nowIso } from "./time.ts";
 /**
  * CM-03: AEGIS shows its version, and every release is listed with its date and its change control reference.
  * A new release is one more line at the top of RELEASES and the same version in package.json (a test holds the
- * two together). After validation, the change control reference is the approved change request (NF-03).
+ * two together). From the code freeze on 7 February 2027, the change control reference is the approved change request (NF-03).
  */
 export const RELEASES = [
+  {
+    version: "1.5.5",
+    releasedOn: "2026-12-15",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The compliance matrix (CM-01) recognises the requirements of a new module, whatever its prefix (CA-01 for CAPA, for example), and matches them to the tests named for them. Before, only the ten prefixes of release 1 were recognised. Nothing else changes.",
+  },
   {
     version: "1.5.4",
     releasedOn: "2026-12-15",
