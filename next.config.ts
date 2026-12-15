@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
  * Scripts keep 'unsafe-inline' because the framework writes its page data as small inline scripts; the development
  * server also needs 'unsafe-eval' for live reload, so that is added only outside production.
  */
-function securityHeaders(production: boolean) {
+function securityHeaders(production: boolean, framedHere = false) {
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
@@ -16,11 +16,12 @@ function securityHeaders(production: boolean) {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // NV-03: only a document's own file may be shown inside a page, and only inside a page of AEGIS.
+    `frame-ancestors ${framedHere ? "'self'" : "'none'"}`,
   ].join("; ");
   return [
     { key: "Content-Security-Policy", value: policy },
-    { key: "X-Frame-Options", value: "DENY" },
+    { key: "X-Frame-Options", value: framedHere ? "SAMEORIGIN" : "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "same-origin" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
@@ -32,10 +33,17 @@ function securityHeaders(production: boolean) {
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Reads the words of the PDFs for the search (NV-06); it loads its own parts as it runs.
+  serverExternalPackages: ["unpdf"],
   // A stored file may be up to 25 MB (src/lib/files.ts); the form around it adds a little.
   experimental: { serverActions: { bodySizeLimit: "26mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
+    const production = process.env.NODE_ENV === "production";
+    // The last rule that matches an address wins for each header.
+    return [
+      { source: "/:path*", headers: securityHeaders(production) },
+      { source: "/files/:path*", headers: securityHeaders(production, true) },
+    ];
   },
 };
 

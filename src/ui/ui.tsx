@@ -17,19 +17,20 @@ export function PageHead({ eyebrow, title, code, lead, children }: { eyebrow: st
   );
 }
 
-export function Section({ title, count, children, id }: { title: string; count?: ReactNode; children: ReactNode; id?: string }) {
+export function Section({ title, count, tools, children, id }: { title: ReactNode; count?: ReactNode; tools?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section className="sec" id={id}>
-      <h2 className="sh">
-        {title}
+      <div className="sh">
+        <h2 className="ttl">{title}</h2>
         {count !== undefined ? <span className="count">{count}</span> : null}
-      </h2>
+        {tools ? <span className="tools">{tools}</span> : null}
+      </div>
       {children}
     </section>
   );
 }
 
-export type Column<T> = { label: string; width?: string; cell: (row: T) => ReactNode };
+export type Column<T> = { label: string; head?: ReactNode; width?: string; cell: (row: T) => ReactNode };
 
 /** A table that reads as cards on a phone: each cell carries its column's name (GEN-05). */
 export function Table<T>({ columns, rows, keyOf, empty, dim }: { columns: Column<T>[]; rows: T[]; keyOf: (row: T) => string | number; empty: string; dim?: (row: T) => boolean }) {
@@ -46,7 +47,7 @@ export function Table<T>({ columns, rows, keyOf, empty, dim }: { columns: Column
           <tr>
             {columns.map((c) => (
               <th key={c.label} scope="col">
-                {c.label}
+                {c.head ?? c.label}
               </th>
             ))}
           </tr>

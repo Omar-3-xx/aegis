@@ -16,8 +16,13 @@ export const PAGE_SIZES = [10, 25, 50] as const;
 export const SORTS = { best: "Best match", code: "Code", title: "Title", newest: "Newest first" } as const;
 
 export type SearchQuery = {
+  /** Words that may be anywhere: in the code, the title or the text. */
   q: string;
-  in: { code: boolean; title: boolean; content: boolean };
+  /** Words that must be in that place. Everything filled in must match. */
+  code: string;
+  title: string;
+  content: string;
+  /** The words of q and of content are one exact phrase. */
   phrase: boolean;
   kinds: DocType[];
   department: string;
@@ -31,12 +36,11 @@ export type SearchQuery = {
 
 /** Reads a search from an address (or a saved search), keeping only values AEGIS knows. */
 export function parseQuery(p: URLSearchParams): SearchQuery {
-  const fields = p.getAll("in");
+  const words = (name: string) => (p.get(name) ?? "").replace(/\s+/g, " ").slice(0, 200).trim();
   const size = Number(p.get("size"));
   const sort = p.get("sort") ?? "best";
   return {
-    q: (p.get("q") ?? "").slice(0, 200).trim(),
-    in: fields.length ? { code: fields.includes("code"), title: fields.includes("title"), content: fields.includes("content") } : { code: true, title: true, content: true },
+    q: words("q"), code: words("code"), title: words("title"), content: words("content"),
     phrase: p.get("match") === "phrase",
     kinds: p.getAll("kind").filter((k): k is DocType => (DOC_TYPES as readonly string[]).includes(k)),
     department: /^[A-Z]{2}$/.test(p.get("dept") ?? "") ? p.get("dept")! : "",
@@ -52,8 +56,7 @@ export function parseQuery(p: URLSearchParams): SearchQuery {
 export function queryString(s: SearchQuery, over: Partial<SearchQuery> = {}): string {
   const q = { ...s, ...over };
   const p = new URLSearchParams();
-  if (q.q) p.set("q", q.q);
-  if (!(q.in.code && q.in.title && q.in.content)) for (const f of ["code", "title", "content"] as const) if (q.in[f]) p.append("in", f);
+  for (const f of ["q", "code", "title", "content"] as const) if (q[f]) p.set(f, q[f]);
   if (q.phrase) p.set("match", "phrase");
   for (const k of q.kinds) p.append("kind", k);
   if (q.department) p.set("dept", q.department);
@@ -109,8 +112,14 @@ export function searchDocuments(db: Db, user: User, s: SearchQuery): SearchResul
   const unread = withFile.filter((d) => !texts.has(d.fileHash!)).length;
   const noText = withFile.filter((d) => texts.get(d.fileHash!) === "").length;
 
-  const phrase = fold(s.q.normalize("NFKC").replace(/\s+/g, " ").trim());
-  const words = s.phrase ? (phrase ? [phrase] : []) : phrase.split(" ").filter(Boolean);
+  const split = (text: string, phrase = false) => {
+    const plain = fold(text.normalize("NFKC").replace(/\s+/g, " ").trim());
+    return plain ? (phrase ? [plain] : plain.split(" ")) : [];
+  };
+  const any = split(s.q, s.phrase);
+  const inCode = split(s.code);
+  const inTitle = split(s.title);
+  const inText = split(s.content, s.phrase);
   const mine = s.mine ? new Set(myDocuments(db, user).map((d) => d.code)) : null;
   const fav = s.favourites ? new Set(favourites(db, user, docs).map((d) => d.code)) : null;
   const folder = s.folder ? findFolder(navigatorTree(db, user, docs), s.folder) : null;
@@ -119,22 +128,25 @@ export function searchDocuments(db: Db, user: User, s: SearchQuery): SearchResul
   const found: Hit[] = [];
   for (const d of docs) {
     if ((mine && !mine.has(d.code)) || (fav && !fav.has(d.code)) || (inside && !inside.has(d.code))) continue;
-    const code = s.in.code ? fold(`${d.code} ${d.shownCode}`) : "";
-    const title = s.in.title ? fold(d.title) : "";
-    const original = s.in.content && d.fileHash ? (texts.get(d.fileHash) ?? "") : "";
+    const code = fold(`${d.code} ${d.shownCode}`);
+    const title = fold(d.title);
+    const original = d.fileHash ? (texts.get(d.fileHash) ?? "") : "";
     const content = fold(original);
-    // Every word must be somewhere in what was searched: one in the title and one in the text is a match.
-    if (!words.every((w) => code.includes(w) || title.includes(w) || content.includes(w))) continue;
+    // Every word must be found: one in the title and one in the text is a match.
+    if (!any.every((w) => code.includes(w) || title.includes(w) || content.includes(w))) continue;
+    if (!inCode.every((w) => code.includes(w)) || !inTitle.every((w) => title.includes(w)) || !inText.every((w) => content.includes(w))) continue;
     const foundIn: Hit["foundIn"] = [];
     let score = 0;
-    for (const w of words) {
-      if (code.includes(w)) { score += fold(d.code) === w ? 200 : 60; if (!foundIn.includes("code")) foundIn.push("code"); }
-      if (title.includes(w)) { score += 25; if (!foundIn.includes("title")) foundIn.push("title"); }
-      const n = content ? countIn(content, w) : 0;
-      if (n) { score += n; if (!foundIn.includes("content")) foundIn.push("content"); }
-    }
+    const where = (place: "code" | "title" | "content", points: number) => {
+      if (!points) return;
+      score += points;
+      if (!foundIn.includes(place)) foundIn.push(place);
+    };
+    for (const w of [...any, ...inCode]) where("code", fold(d.code) === w ? 200 : code.includes(w) ? 60 : 0);
+    for (const w of [...any, ...inTitle]) where("title", title.includes(w) ? 25 : 0);
+    for (const w of [...any, ...inText]) where("content", countIn(content, w));
     let snippet: Hit["snippet"] = null;
-    const first = words.map((w) => ({ w, at: content.indexOf(w) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0];
+    const first = [...inText, ...any].map((w) => ({ w, at: content.indexOf(w) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0];
     if (first) {
       const from = Math.max(0, first.at - 70);
       const to = first.at + first.w.length;

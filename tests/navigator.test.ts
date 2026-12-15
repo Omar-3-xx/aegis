@@ -294,7 +294,10 @@ describe("NV-06 the search", () => {
     const codes = (over: Partial<SearchQuery>) => searchDocuments(w.db, w.rep, query(over)).hits.map((h) => h.code);
     expect(codes({ q: "qas002" })).toEqual(["QAS002"]);
     expect(codes({ q: "recall" })).toEqual(["QAS001", "QAS002"]);
-    expect(codes({ q: "recall", in: { code: false, title: true, content: false } })).toEqual(["QAS001"]);
+    expect(codes({ title: "recall" })).toEqual(["QAS001"]);
+    expect(codes({ content: "recall" })).toEqual(["QAS001", "QAS002"]);
+    expect(codes({ content: "recall", title: "complaints" })).toEqual(["QAS002"]);
+    expect(codes({ code: "QAS001", content: "complaint" })).toEqual([]);
     expect(codes({ q: "hours traced" })).toEqual(["QAS001"]);
     expect(codes({ q: "hours traced", phrase: true })).toEqual([]);
     expect(codes({ q: "traced within two", phrase: true })).toEqual(["QAS001"]);
@@ -349,8 +352,8 @@ describe("NV-06 the search", () => {
 
   it("NV-06 saves a search for its owner, and an address with unknown values is made safe", async () => {
     const w = await makeWorld();
-    const s = parseQuery(new URLSearchParams("q=recall&in=title&kind=SOP&kind=Nonsense&dept=qa1&sort=x&size=7&page=-3&match=phrase"));
-    expect(s).toMatchObject({ q: "recall", in: { code: false, title: true, content: false }, kinds: ["SOP"], department: "", sort: "best", size: 10, page: 1, phrase: true });
+    const s = parseQuery(new URLSearchParams("q=recall&title=product%20%20list&kind=SOP&kind=Nonsense&dept=qa1&sort=x&size=7&page=-3&match=phrase"));
+    expect(s).toMatchObject({ q: "recall", code: "", title: "product list", content: "", kinds: ["SOP"], department: "", sort: "best", size: 10, page: 1, phrase: true });
     expect(parseQuery(new URLSearchParams(queryString(s)))).toEqual(s);
     expect(() => saveSearch(w.db, w.rep, "Empty", "")).toThrow(/nothing to save/);
     saveSearch(w.db, w.rep, "Recalls", queryString(s, { page: 4 }));
