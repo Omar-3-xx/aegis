@@ -1,6 +1,7 @@
 import { AegisError, audit, csvCell } from "./audit.ts";
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
+import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -13,7 +14,7 @@ import { actorOf, can, type User } from "./users.ts";
  * they come from. Every export is recorded. A report states who ran it and when, in Cairo time.
  */
 export type ReportRow = { cells: string[]; href?: string; late?: boolean };
-export type Report = { id: string; title: string; about: string; columns: string[]; rows: ReportRow[]; byDepartment: boolean };
+export type Report = { id: string; title: string; about: string; columns: string[]; rows: ReportRow[]; byDepartment: boolean; byPeriod: boolean };
 
 type Definition = {
   id: string;
@@ -21,8 +22,12 @@ type Definition = {
   about: string;
   columns: string[];
   byDepartment: boolean;
+  /** Asked for the days it covers (IM-11). */
+  byPeriod?: boolean;
+  /** Listed under this part's own Reports as well. */
+  module?: "Issue Manager";
   allowed: (db: Db, user: User) => boolean;
-  rows: (db: Db, user: User, department: string, today: string) => ReportRow[];
+  rows: (db: Db, user: User, department: string, today: string, period: Period) => ReportRow[];
 };
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -112,6 +117,18 @@ const REPORTS: Definition[] = [
     })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])),
   },
   {
+    id: "issues", title: "Issues", about: "Every issue you may see, with its handler, its dates and where it stands.",
+    columns: ISSUE_COLUMNS, byDepartment: false, byPeriod: true, module: "Issue Manager", allowed: hasIssues, rows: (db, u, _, today, p) => issueRows(db, u, p, today),
+  },
+  {
+    id: "issue-actions", title: "Issue actions", about: "Every action given in those issues: to whom, when it was due and when it ended.",
+    columns: ACTION_COLUMNS, byDepartment: false, byPeriod: true, module: "Issue Manager", allowed: hasIssues, rows: (db, u, _, today, p) => actionRows(db, u, p, today),
+  },
+  {
+    id: "issue-analysis", title: "Analysis of issues", about: "How many issues by type, severity, category, product, area and month, and how long they take to clear.",
+    columns: ANALYSIS_COLUMNS, byDepartment: false, byPeriod: true, module: "Issue Manager", allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => analysisRows(db, u, p, today),
+  },
+  {
     id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",
     columns: ["Training", "Due", "Status", "Signed or held"], byDepartment: false,
     allowed: () => true,
@@ -122,22 +139,28 @@ const REPORTS: Definition[] = [
   },
 ];
 
-export function reportsFor(db: Db, user: User): { id: string; title: string; about: string }[] {
-  return REPORTS.filter((r) => r.allowed(db, user)).map(({ id, title, about }) => ({ id, title, about }));
+export function reportsFor(db: Db, user: User, module?: Definition["module"]): { id: string; title: string; about: string }[] {
+  return REPORTS.filter((r) => (!module || r.module === module) && r.allowed(db, user)).map(({ id, title, about }) => ({ id, title, about }));
 }
 
 /** Null when there is no such report for this person: the screen then says not found, as for any address they cannot open. */
-export function runReport(db: Db, user: User, id: string, department = "", today = cairoDay()): Report | null {
+export function runReport(db: Db, user: User, id: string, department = "", today = cairoDay(), period: Period = { from: "", to: "" }): Report | null {
   const def = REPORTS.find((r) => r.id === id);
   if (!def || !def.allowed(db, user)) return null;
-  return { id: def.id, title: def.title, about: def.about, columns: def.columns, byDepartment: def.byDepartment, rows: def.rows(db, user, def.byDepartment ? department : "", today) };
+  return { id: def.id, title: def.title, about: def.about, columns: def.columns, byDepartment: def.byDepartment, byPeriod: !!def.byPeriod, rows: def.rows(db, user, def.byDepartment ? department : "", today, period) };
 }
 
-export function exportReport(db: Db, user: User, id: string, department = "", today = cairoDay()): { name: string; csv: string } {
-  const report = runReport(db, user, id, department, today);
+/** The days a report covers, in words; empty when it covers everything. */
+export function periodText(p: Period): string {
+  return p.from && p.to ? `${showDate(p.from)} to ${showDate(p.to)}` : p.from ? `from ${showDate(p.from)}` : p.to ? `to ${showDate(p.to)}` : "";
+}
+
+export function exportReport(db: Db, user: User, id: string, department = "", today = cairoDay(), period: Period = { from: "", to: "" }): { name: string; csv: string } {
+  const report = runReport(db, user, id, department, today, period);
   if (!report) throw new AegisError("Your role does not allow this.");
   const at = nowIso();
-  const part = report.byDepartment && department ? ` (${department})` : "";
+  const days = report.byPeriod ? periodText(period) : "";
+  const part = report.byDepartment && department ? ` (${department})` : days ? ` (${days})` : "";
   audit(db, actorOf(user), { action: "Report exported", entity: "report", ref: report.title, summary: `${user.name} exported ${report.title}${part} as CSV, ${report.rows.length} rows.` }, at);
   const lines = [
     [`${report.title}${part}`], [`Run by ${user.name} on ${showTime(at)}`], [], report.columns, ...report.rows.map((r) => r.cells),

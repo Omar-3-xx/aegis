@@ -1,3 +1,4 @@
+import { canRaise } from "@/lib/issue-workflow";
 import { reportsFor } from "@/lib/reports";
 import type { ModuleLink } from "@/lib/screens";
 import type { Db } from "@/lib/store/db";
@@ -10,12 +11,16 @@ export type ModuleDef = {
   /** The addresses this part owns. */
   paths: string[];
   menu: ModuleLink[];
-  /** The open document is shown in the menu, under this link, with a cross that closes it. */
-  record?: { prefix: string; under: string };
+  /** The open record is shown in the menu, under this link, with a cross that closes it: a document by its code, an issue as "Issue 19". */
+  record?: { prefix: string; under: string; label?: string; close: string };
 };
+
+/** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
+export const ISSUES = "/navigator/issues";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
+  const setUp = can(user, "readEveryIssue");
   const tools: ModuleLink[] = [
     ...(controller ? [{ href: "/navigator/folder", label: "New Folder" }, { href: "/navigator/tools/presets", label: "Quick Links for All" }, { href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
     ...(can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", label: "Broadcasts" }] : []),
@@ -30,13 +35,23 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Documents", paths: ["/navigator/document", "/navigator/feedback"], record: { prefix: "/navigator/document/", under: "/documents" },
+      name: "Documents", paths: ["/navigator/document", "/navigator/feedback"], record: { prefix: "/navigator/document/", under: "/documents", close: "/navigator" },
       menu: [
         ...(controller ? [{ href: "/documents/new", label: "New Document" }] : []),
         { href: "/documents", label: "Documents" },
         ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/in-progress", label: "In Progress" }, { href: "/navigator/reports/review-due", label: "Review Due" }] : []),
         { href: "/navigator/changes", label: "Document Changes" },
         ...(controller ? [{ href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
+      ],
+    },
+    {
+      name: "Issue Manager", paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES },
+      menu: [
+        ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New Issue" }] : []),
+        { href: ISSUES, label: "Issues" },
+        ...(setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }] : []),
+        { href: `${ISSUES}/reports`, label: "Reports" },
+        ...(setUp ? [{ href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

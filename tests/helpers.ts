@@ -4,15 +4,23 @@ import { join } from "node:path";
 import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, sendForReview, attachDraftFile, type DocType, type Retention } from "../src/lib/documents.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
+import { ISSUE_MANAGER } from "../src/lib/store/issue-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 8: no Issue Manager (IM-01 to IM-11). */
+export function beforeSchema8(sql: string): string {
+  const out = sql.replace(ISSUE_MANAGER, "");
+  if (out.includes("im_issues")) throw new Error("beforeSchema8 left part of schema 8 behind.");
+  return out;
+}
+
 /** The schema as it was before 7: no Navigator (NV-01 to NV-10). */
 export function beforeSchema7(sql: string): string {
-  const out = sql.replace(NAVIGATOR, "");
+  const out = beforeSchema8(sql).replace(NAVIGATOR, "");
   if (out.includes("nav_folders")) throw new Error("beforeSchema7 left part of schema 7 behind.");
   return out;
 }

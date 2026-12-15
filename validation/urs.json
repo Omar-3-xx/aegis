@@ -559,6 +559,126 @@
       "risks": []
     },
     {
+      "id": "IM-01",
+      "group": "Issue Manager",
+      "text": "Every person except an Inspector shall be able to raise an issue of a type Quality has set up. Each issue shall receive its number, its handler, its target and follow-up dates and its workflow from its type, and shall not be saved until what the type requires is answered.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-37"
+      ]
+    },
+    {
+      "id": "IM-02",
+      "group": "Issue Manager",
+      "text": "Only Quality shall set up issue types, their questions, action types, workflows and lists, each change with a reason and an audit record. A change shall not alter the issues already raised, and an entry that is in use shall be retired, never deleted or reworded.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-38"
+      ]
+    },
+    {
+      "id": "IM-03",
+      "group": "Issue Manager",
+      "text": "Each issue shall keep its type, subject, details, answers, priority, status, handler and dates. Only its handler and Quality shall change it, with a reason and the old values in the audit trail. Who raised it, when and as which type shall never change. Issues shall be listed and searched by number and words.",
+      "source": "Human Resources request, 15/12/2026; QAS003 (attributable, original)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-38"
+      ]
+    },
+    {
+      "id": "IM-04",
+      "group": "Issue Manager",
+      "text": "Every step of an issue shall write a numbered entry in its journal with the time, the person, whom it passed to, the status and the number of documents. An entry shall never be changed or deleted.",
+      "source": "Human Resources request, 15/12/2026; QAS003 (contemporaneous, enduring)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-36"
+      ]
+    },
+    {
+      "id": "IM-05",
+      "group": "Issue Manager",
+      "text": "A workflow shall give each person one action in its turn with a due date in working days. Only the person it was given to shall complete it. A reviewer shall be able to send the work back with a reason, and the first answers shall be kept. A finished action shall never change.",
+      "source": "Human Resources request, 15/12/2026; QAS003 (attributable)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-36",
+        "R-37"
+      ]
+    },
+    {
+      "id": "IM-06",
+      "group": "Issue Manager",
+      "text": "An issue shall be closed only with a conclusion, when no action is open and its required questions are answered. Where its type says so, only a Quality Approver who never handled it shall close it. A closed issue shall be locked until Quality opens it again with a reason.",
+      "source": "Human Resources request, 15/12/2026; QAS003 (segregation of duties)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-35"
+      ]
+    },
+    {
+      "id": "IM-07",
+      "group": "Issue Manager",
+      "text": "A person shall see an issue only when they raised it, handle it, were given an action on it, are named on it, belong to one of its departments while it is not private, or hold a role that reads every issue. For anyone else it shall not appear in any list, search, report, count or file.",
+      "source": "Human Resources request, 15/12/2026; DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-34"
+      ]
+    },
+    {
+      "id": "IM-08",
+      "group": "Issue Manager",
+      "text": "A file, a web link or a controlled document shall be attached to an issue by a person who may write in it. It shall be named in the journal and never changed or deleted. Opening an attached file shall be recorded.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-39"
+      ]
+    },
+    {
+      "id": "IM-09",
+      "group": "Issue Manager",
+      "text": "Actions, issues ready to be closed and issues with an answer missing shall appear in To Do for the person who must act, with the due date and what is late. When an owner or a handler has left, Quality shall be told to pass the work on.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-37"
+      ]
+    },
+    {
+      "id": "IM-10",
+      "group": "Issue Manager",
+      "text": "Quality shall keep the companies and contacts an issue can name, each change with a reason and an audit record. A retired one shall stay on the issues that name it.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "IM-11",
+      "group": "Issue Manager",
+      "text": "Reports of issues, of their actions and of their analysis shall hold only the issues their reader may see, for a chosen period, printable and exportable as CSV. Every export shall be recorded in the audit trail.",
+      "source": "Human Resources request, 15/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-33"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

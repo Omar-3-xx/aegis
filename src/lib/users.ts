@@ -92,6 +92,9 @@ export const CAN = {
   seeOverdue: ["document_controller", "quality_approver", "inspector"] as Role[],
   /** NV-10: the message shown to everyone above the Navigator. */
   broadcast: ["document_controller", "quality_approver", "system_admin"] as Role[],
+  /** IM-01 to IM-11: Quality runs the Issue Manager; the same roles that read the audit trail read every issue. */
+  manageIssues: ["document_controller", "quality_approver"] as Role[],
+  readEveryIssue: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   manageUsers: ["system_admin"] as Role[],
   readAudit: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
   reviewAudit: ["quality_approver"] as Role[],

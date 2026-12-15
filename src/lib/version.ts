@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.7.0",
+    releasedOn: "2026-12-15",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The Issue Manager (IM-01 to IM-11), inside the Navigator under My Additional Modules. Anyone raises an issue, for example a deviation or a complaint; its type says what is asked, who handles it and by when. Each issue has its details, its journal, its documents, its workflow, its Organisational Areas and its privacy. A workflow gives one action at a time to its owner, who finds it in To Do, and a reviewer can send it back. Quality sets up the types, the workflows, the lists and the companies, and a Quality Approver who did not handle the issue clears it. Until Quality sets it up the module is empty. No tab of AEGIS changes.",
+  },
+  {
     version: "1.6.0",
     releasedOn: "2026-12-15",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

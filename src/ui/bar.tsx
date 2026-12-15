@@ -39,9 +39,9 @@ export type Step = { label: string; line: ReactNode; state: "done" | "now" | "ne
 /** The road of an issue: a node for every state it passes through, the one it is in marked in red. */
 export function Road({ steps }: { steps: Step[] }) {
   return (
-    <ol className="road">
-      {steps.map((s) => (
-        <li key={s.label} className={s.state} aria-current={s.state === "now" ? "step" : undefined}>
+    <ol className="road" style={{ "--n": steps.length } as CSSProperties}>
+      {steps.map((s, n) => (
+        <li key={n} className={s.state} aria-current={s.state === "now" ? "step" : undefined}>
           <b>{s.label}</b>
           <span>{s.line}</span>
         </li>

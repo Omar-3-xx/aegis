@@ -225,6 +225,36 @@
     padding: 3px 0;
   }
 }
+/* IM-04, NV-03: a journal is read across, so it stays a table until there is no room for one. */
+@container (min-width: 620px) and (max-width: 720px) {
+  .nv .jt {
+    display: table;
+  }
+  .nv .jt colgroup {
+    display: table-column-group;
+  }
+  .nv .jt thead {
+    display: table-header-group;
+  }
+  .nv .jt tbody {
+    display: table-row-group;
+  }
+  .nv .jt tr {
+    display: table-row;
+  }
+  .nv .jt td {
+    display: table-cell;
+    width: auto;
+    padding: 9px 8px;
+  }
+  .nv .jt th {
+    padding: 9px 8px 8px;
+    letter-spacing: 0.08em;
+  }
+  .nv .jt td::before {
+    content: none;
+  }
+}
 .nv .msg {
   white-space: pre-line;
 }
@@ -850,6 +880,9 @@ span.caret.none:not(.name *) {
   padding: 0;
   border: 0;
 }
+.nv .t td > div > details.panel:first-child {
+  margin-top: 0;
+}
 /* The screen runs the width of the window here, and so does the line under it. */
 .main:has(.nv) ~ .foot {
   max-width: none;
@@ -858,7 +891,7 @@ span.caret.none:not(.name *) {
 /* The road of an issue. */
 .road {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
   list-style: none;
   margin: 6px 0 22px;
   padding: 0;
