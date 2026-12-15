@@ -40,6 +40,6 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
-    { name: "Tools", paths: ["/navigator/tools"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
+    { name: "Tools", paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
   ];
 }

@@ -13,6 +13,9 @@ import { recordListPrint } from "../../../documents/actions";
 
 export const metadata = { title: "Report" };
 
+/** A day, as AEGIS writes it: it stays on one line. */
+const DAY = /^\d{1,2} [A-Z][a-z]{2} \d{4}$/;
+
 /** NV-08: a report, read from the records now. Its print and its CSV are recorded. */
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dept?: string }> }) {
   const user = await requireUser();
@@ -54,20 +57,21 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             </a>
           </div>
         </form>
+        <div className={report.columns.length > 7 ? "report many" : "report"}>
         <Table
           rows={report.rows.map((r, i) => ({ ...r, i }))}
           keyOf={(r) => r.i}
           empty="Nothing to show."
           columns={report.columns.map((label, n) => ({
             label,
-            width: n && label !== "Title" && report.columns.length > 7 ? undefined : n === 0 && report.columns.includes("Title") ? "8rem" : undefined,
             cell: (r) => {
               const text = r.cells[n] || "";
               if (n === 0 && r.href) return <Link className={report.columns[0] === "Code" ? "id" : undefined} href={r.href}>{text}</Link>;
-              return r.late && /due|days|review by|overdue|answered/i.test(label) ? <b style={{ color: "var(--sig)" }}>{text}</b> : text;
+              return r.late && /due|days|review by|overdue|answered/i.test(label) ? <b style={{ color: "var(--sig)" }}>{text}</b> : DAY.test(text) ? <span className="day">{text}</span> : text;
             },
           }))}
         />
+        </div>
       </Section>
     </>
   );

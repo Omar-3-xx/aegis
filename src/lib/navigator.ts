@@ -34,7 +34,7 @@ export type SeenDocument = {
 };
 
 export type TreeDocument = { key: string; code: string; shownCode: string; title: string; type: DocType; status: IssueStatus; statusLabel: string; issueId: number; hasFile: boolean; linkedIn: number | null; docs: TreeDocument[] };
-export type TreeFolder = { key: string; name: string; ownId: number | null; limited: boolean; folders: TreeFolder[]; docs: TreeDocument[] };
+export type TreeFolder = { key: string; name: string; ownId: number | null; limited: boolean; folders: TreeFolder[]; docs: TreeDocument[]; /** Documents under it, each once, forms and appendices included. */ count: number };
 
 type Joined = DocumentRow & { issue_id: number; issue_no: number; status: IssueStatus; author_id: number; effective_date: string | null; file_sha256: string | null; effective_sha256: string | null };
 
@@ -96,6 +96,7 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 
 /** NV-01: the tree this person sees. Staff see only folders that hold something; the roles that read every issue see them all. */
 export function navigatorTree(db: Db, user: User, docs = visibleDocuments(db, user)): TreeFolder[] {
+  const counted = (f: Omit<TreeFolder, "count">): TreeFolder => ({ ...f, count: codesIn(f).size });
   const everything = can(user, "readAllIssues");
   const seenIds = new Set(docs.map((d) => d.id));
   const children = new Map<number, SeenDocument[]>();
@@ -116,7 +117,7 @@ export function navigatorTree(db: Db, user: User, docs = visibleDocuments(db, us
     const linked = links.filter((l) => l.folder_id === f.id).map((l) => byId.get(l.document_id)).filter((d): d is SeenDocument => !!d)
       .sort((a, b) => a.code.localeCompare(b.code)).map((d) => node(d, f.id));
     if (!everything && !folders.length && !linked.length) return null;
-    return { key: `own:${f.id}`, name: f.name, ownId: f.id, limited: access.roles.length + access.jobTitles.length > 0, folders, docs: linked };
+    return counted({ key: `own:${f.id}`, name: f.name, ownId: f.id, limited: access.roles.length + access.jobTitles.length > 0, folders, docs: linked });
   };
   const ownIn = (department: string | null) => own.filter((f) => f.department === department && f.parent_id === null).sort(byName).map(ownFolder).filter((c): c is TreeFolder => !!c);
 
@@ -127,13 +128,13 @@ export function navigatorTree(db: Db, user: User, docs = visibleDocuments(db, us
     const kinds = KIND_FOLDERS.map((k): TreeFolder => {
       // A form or an appendix whose own document this person cannot open yet still has a place: the folder of that kind.
       const alone = here.filter((d) => d.parentId !== null && !seenIds.has(d.parentId) && typeOf.get(d.parentId) === k.type);
-      return {
+      return counted({
         key: `kind:${dept.code}:${k.type}`, name: k.name, ownId: null, limited: false, folders: [],
         docs: [...here.filter((d) => d.type === k.type), ...alone].sort((a, b) => a.code.localeCompare(b.code)).map((d) => node(d)),
-      };
+      });
     }).filter((k) => k.docs.length);
     const extra = ownIn(dept.code);
-    if (kinds.length || extra.length || everything) top.push({ key: `dept:${dept.code}`, name: dept.name, ownId: null, limited: false, folders: [...kinds, ...extra], docs: [] });
+    if (kinds.length || extra.length || everything) top.push(counted({ key: `dept:${dept.code}`, name: dept.name, ownId: null, limited: false, folders: [...kinds, ...extra], docs: [] }));
   }
   return [...top, ...ownIn(null)];
 }
@@ -149,7 +150,7 @@ export function findFolder(tree: TreeFolder[], key: string): { folder: TreeFolde
 }
 
 /** Every document under a folder, by code, forms and appendices included: the "search in this folder" of NV-06. */
-export function codesIn(folder: TreeFolder): Set<string> {
+export function codesIn(folder: Pick<TreeFolder, "docs" | "folders">): Set<string> {
   const out = new Set<string>();
   const walk = (list: TreeDocument[]) => {
     for (const d of list) {
@@ -157,7 +158,7 @@ export function codesIn(folder: TreeFolder): Set<string> {
       walk(d.docs);
     }
   };
-  const go = (f: TreeFolder) => {
+  const go = (f: Pick<TreeFolder, "docs" | "folders">) => {
     walk(f.docs);
     f.folders.forEach(go);
   };

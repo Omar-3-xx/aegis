@@ -33,6 +33,7 @@ function securityHeaders(production: boolean, framedHere = false) {
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   // Reads the words of the PDFs for the search (NV-06); it loads its own parts as it runs.
   serverExternalPackages: ["unpdf"],
   // A stored file may be up to 25 MB (src/lib/files.ts); the form around it adds a little.

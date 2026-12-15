@@ -13,7 +13,8 @@ export default async function Help() {
         <Facts
           items={[
             ["The sidebar", "The documents by department, then by kind. Press a folder to open it and a document to read it here. The button beside the module list hides or shows the sidebar."],
-            ["The small arrow", "Beside every folder and document: its menu. The right mouse button opens the same menu."],
+            ["The small arrow", "Point at a folder or a document in the sidebar and press the arrow beside it for its menu. The right mouse button opens the same menu."],
+            ["The box at the top", "Finds a document from any screen of the Navigator, by its code or by words inside it."],
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],

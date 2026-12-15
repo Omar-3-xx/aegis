@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent as KeyEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent as KeyEvent, type MouseEvent, type ReactNode } from "react";
 import type { QuickLink, Shortcut, TreeDocument, TreeFolder } from "@/lib/navigator";
 import type { ModuleLink } from "@/lib/screens";
 import type { ActState } from "@/server/act";
@@ -44,8 +44,8 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
   const [side, setSide] = useState(sideOpen);
   const [drawer, setDrawer] = useState(false);
   const here = moduleOf(modules, path);
-  // The strip's own link, or Navigator for everything that has none (a document, a folder, its feedback).
-  const onStrip = STRIP.find((l) => l.href !== "/navigator" && (path === l.href || path.startsWith(`${l.href}/`)))?.href ?? "/navigator";
+  // The strip's own link, or Navigator for everything that has none (a document, its feedback). A folder is a tool.
+  const onStrip = STRIP.find((l) => l.href !== "/navigator" && (path === l.href || path.startsWith(`${l.href}/`) || l.label === here?.name))?.href ?? "/navigator";
 
   // On a phone the sidebar is a drawer: choosing anything in it closes it.
   useEffect(() => setDrawer(false), [path, query]);
@@ -84,7 +84,7 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
           {STRIP.map((l) => (
             <Link key={l.href} href={l.href} aria-current={l.href === onStrip ? "page" : undefined}>
               {l.label}
-              {l.href === "/navigator/to-do" && waiting ? ` [${waiting}]` : ""}
+              {l.href === "/navigator/to-do" && waiting ? <span className="n">{waiting}</span> : null}
             </Link>
           ))}
         </div>
@@ -92,7 +92,7 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
       <div className="deck">
         <button type="button" className="scrim" aria-label="Close the sidebar" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
         <aside className="side" aria-label="Folders and documents">
-          {sidebar}
+          <div className="side-in">{sidebar}</div>
         </aside>
         {here && here.menu.length ? <ModuleMenu module={here} path={path} query={query} /> : null}
         <div className="screen">{children}</div>
@@ -104,6 +104,7 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
 function matches(link: ModuleLink, path: string, query: URLSearchParams): number {
   const [p, q] = link.href.split("?");
   if (p !== path) return -1;
+  if (p === "/navigator/folder" && query.has("id")) return -1; // Editing a folder is not New Folder.
   const wanted = [...new URLSearchParams(q ?? "")];
   return wanted.every(([k, v]) => query.get(k) === v) ? wanted.length : -1;
 }
@@ -265,7 +266,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
             <Icon name="more" size={14} />
           </button>
         </div>
-        {d.docs.length && isOpen ? <ul>{d.docs.map((c) => renderDoc(c, level + 1, key))}</ul> : null}
+        {d.docs.length && isOpen ? <ul style={spine(level)}>{d.docs.map((c) => renderDoc(c, level + 1, key))}</ul> : null}
       </li>
     );
   };
@@ -274,20 +275,21 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
     const isOpen = open.has(f.key);
     return (
       <li key={f.key}>
-        <div className={`node folder${folder === f.key ? " here" : ""}`} style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, f.name, folderMenu(f))}>
+        <div className={`node folder${folder === f.key ? " here" : ""}${f.count ? "" : " bare"}`} style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, f.name, folderMenu(f))}>
           <button type="button" className="name" onClick={() => toggle(f.key)} aria-expanded={isOpen}>
             <span className={`caret${isOpen ? " open" : ""}${f.folders.length + f.docs.length ? "" : " none"}`} />
             <Icon name="folder" />
             <span>{f.name}</span>
             {f.limited ? <Icon name="lock" size={12} /> : null}
           </button>
+          {f.count ? <span className="n">{f.count}</span> : null}
           <button type="button" className="more" onClick={(e) => show(e, f.name, folderMenu(f))} aria-haspopup="menu" aria-label={`Menu for ${f.name}`}>
             <Icon name="more" size={14} />
           </button>
         </div>
         {isOpen ? (
           f.folders.length + f.docs.length ? (
-            <ul>
+            <ul style={spine(level)}>
               {f.folders.map((c) => renderFolder(c, level + 1))}
               {f.docs.map((d) => renderDoc(d, level + 1, f.key))}
             </ul>
@@ -395,7 +397,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
           <h2>
             <button type="button" onClick={() => setPart(part === p.id ? null : p.id)} aria-expanded={part === p.id}>
               {p.label}
-              {p.count !== undefined ? ` [${p.count}]` : ""}
+              {p.count !== undefined ? <span className="n">[{p.count}]</span> : null}
             </button>
             {p.tool}
           </h2>
@@ -411,6 +413,9 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
     </>
   );
 }
+
+/** Where the hairline of a level stands: under the caret of the row it belongs to. */
+const spine = (level: number) => ({ "--at": `${16 + level * 16}px` }) as CSSProperties;
 
 /** The keys that must be open for a document or a folder to be seen in the tree. */
 function trail(tree: TreeFolder[], doc: string, folder: string): string[] {

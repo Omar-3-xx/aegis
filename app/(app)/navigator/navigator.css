@@ -7,29 +7,81 @@
   padding: 0;
 }
 .nv {
-  --band: #eff0ef;
+  --band: #f2f2ee;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2361676d' stroke-width='1.4'/%3E%3C/svg%3E");
   --side: 300px;
+}
+/* The title row stands on the same two edges as the bar above it; the working area below runs the full width. */
+.nv-top {
+  background: var(--white);
+}
+.nv-top-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 32px;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 15px 20px 14px;
 }
 .nv-title {
   margin: 0;
-  padding: 14px 24px 13px 42px;
-  background: var(--white);
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 31px;
-  line-height: 1.1;
-  color: var(--grey);
+  font-size: 34px;
+  line-height: 1.08;
+  letter-spacing: -0.005em;
 }
 .nv-title a {
   text-decoration: none;
+}
+.nv-title em {
+  color: var(--sig);
+}
+.quick {
+  flex: 0 1 360px;
+  display: flex;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+}
+.quick:focus-within {
+  border-color: var(--ink);
+  background: var(--white);
+}
+.quick input[type="search"] {
+  flex: 1 1 0;
+  border: 0;
+  background: none;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+.quick button {
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--hair);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.quick button:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+.nv select {
+  appearance: none;
+  padding-right: 32px;
+  background: var(--white) var(--chev) right 9px center / 16px no-repeat;
 }
 
 /* A section head: a centred title in an ink bar, its count on the left, its tools on the right. */
 .nv .sec {
   margin-top: 22px;
 }
-.nv .sec:first-child,
-.two-up > .sec {
+.nv .sec:first-child {
   margin-top: 0;
 }
 .nv .sh {
@@ -44,8 +96,9 @@
   font-weight: 400;
   font-size: 19px;
   line-height: 1.2;
-  margin: 0 0 12px;
-  padding: 7px 12px 8px;
+  min-height: 40px;
+  margin: 0 0 14px;
+  padding: 5px 8px 6px 14px;
 }
 .nv .sh .ttl {
   margin: 0;
@@ -94,12 +147,63 @@
   content: none;
 }
 
+/* One ink bar a screen. Every section after it is headed by a rule and a red node, as on the other tabs. */
+.nv .sec ~ .sec .sh,
+.nv .quiet .sh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin: 0 0 8px;
+  padding: 0 0 4px;
+  background: none;
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+.nv .sec ~ .sec .sh::before,
+.nv .quiet .sh::before {
+  content: "";
+  transform: none;
+}
+.nv .sec ~ .sec .sh .count,
+.nv .quiet .sh .count {
+  order: 2;
+  margin-left: auto;
+  color: var(--grey);
+}
+.nv .sec ~ .sec .sh .tools,
+.nv .quiet .sh .tools {
+  order: 3;
+}
+.nv .sec ~ .sec .sh .tools:only-of-type {
+  margin-left: auto;
+}
+.nv .sec ~ .sec .sh .count + .tools {
+  margin-left: 0;
+}
+.nv .sec ~ .sec {
+  margin-top: 30px;
+}
+
+.nv .sh + .facts {
+  border-top: 0;
+}
+.nv .facts dt {
+  padding-top: 11px;
+}
+.nv .facts dd {
+  padding: 8px 0;
+}
+
 /* Tables: an ink head, rows on alternate grounds. */
 .nv .t {
   border-top: 0;
 }
 .nv .t tbody tr:nth-child(odd) {
   background: var(--band);
+}
+.nv .t tbody tr:hover {
+  background: var(--hair-soft);
 }
 .nv .t th {
   padding: 9px 10px 8px;
@@ -128,7 +232,7 @@
 .strip {
   display: flex;
   align-items: stretch;
-  min-height: 34px;
+  min-height: 40px;
   background: var(--ground);
   color: var(--ground-text);
   border-bottom: 2px solid var(--ground-sig);
@@ -137,15 +241,16 @@
   flex: 0 0 var(--side);
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 4px 12px;
+  gap: 10px;
+  padding: 5px 10px 5px 14px;
 }
-.strip-pick select {
-  width: 190px;
-  padding: 2px 6px;
+.nv .strip-pick select {
+  flex: 1 1 0;
+  padding: 4px 30px 4px 10px;
   font-size: 13px;
-  border-color: var(--white);
+  color: var(--ground-text);
+  background-color: var(--ink2);
+  border-color: var(--ground-line);
 }
 .strip-side {
   display: grid;
@@ -162,20 +267,19 @@
   flex: 1 1 0;
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  max-width: 760px;
+  gap: 0 6px;
   padding: 0 12px;
 }
 .strip-links a {
   display: flex;
   align-items: center;
-  padding: 5px 10px 4px;
+  padding: 6px 13px 4px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: none;
   font: inherit;
-  font-size: 13.5px;
-  color: var(--ground-text);
+  font-size: 14px;
+  color: var(--ground-soft);
   text-decoration: none;
   cursor: pointer;
 }
@@ -183,8 +287,19 @@
 .strip-side:hover {
   background: var(--ink2);
 }
+.strip-links a:hover {
+  color: var(--ground-text);
+}
+.strip-links .n {
+  margin-left: 7px;
+  font-family: var(--tech);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ground-sig);
+}
 .strip-links a[aria-current="page"] {
   border-bottom-color: var(--ground-sig);
+  color: var(--ground-text);
   font-weight: 600;
 }
 .strip :focus-visible,
@@ -215,16 +330,28 @@
 .noside .side {
   display: none;
 }
+.side-in {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
 .acc h2 {
   display: flex;
-  margin: 0 0 1px;
+  margin: 0;
+  border-bottom: 1px solid var(--ground-line);
   background: var(--ink2);
   color: var(--white);
 }
 .acc h2 button {
   flex: 1 1 0;
   min-width: 0;
-  padding: 6px 12px 6px 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px 8px 14px;
   border: 0;
   background: none;
   color: inherit;
@@ -241,6 +368,12 @@
   background: var(--ink);
   box-shadow: inset 4px 0 0 var(--ground-sig);
 }
+.acc h2 .n {
+  letter-spacing: 0.06em;
+  font-family: var(--tech);
+  font-weight: 400;
+  color: var(--ground-soft);
+}
 .acc h2 .acc-tool {
   flex: 0 0 34px;
   padding: 0;
@@ -248,7 +381,7 @@
   place-items: center;
 }
 .acc-body {
-  padding: 6px 0 10px;
+  padding: 8px 0 14px;
 }
 .tree,
 .tree ul,
@@ -256,6 +389,20 @@
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* The spine of the tree: a hairline ties what is inside a folder to the folder. */
+.tree ul {
+  position: relative;
+}
+.tree ul::before {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  top: 0;
+  bottom: 9px;
+  width: 1px;
+  background: var(--hair);
+  pointer-events: none;
 }
 .node {
   position: relative;
@@ -294,7 +441,23 @@
 .node a b {
   font-family: var(--tech);
   font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.node.here a b {
   color: var(--sig);
+}
+.node.bare .name {
+  color: var(--grey);
+  font-weight: 400;
+}
+.node .n {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  font-family: var(--tech);
+  font-size: 12px;
+  color: var(--grey);
+  pointer-events: none;
 }
 .node i {
   color: var(--grey);
@@ -354,6 +517,27 @@ span.caret.none:not(.name *) {
 }
 .more:hover {
   background: var(--ink);
+}
+/* With a mouse, a row's menu shows when the row is pointed at or reached by keyboard; by touch it always shows. */
+@media (hover: hover) {
+  .node .more {
+    opacity: 0;
+  }
+  .node:hover .more,
+  .node:focus-within .more,
+  .node.here .more {
+    opacity: 1;
+  }
+  .node:hover .n,
+  .node:focus-within .n,
+  .node.here .n {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .node .n {
+    display: none;
+  }
 }
 .more:hover .ico {
   color: var(--white);
@@ -449,8 +633,8 @@ span.caret.none:not(.name *) {
 }
 
 .modmenu {
-  flex: 0 0 168px;
-  padding: 20px 0 20px 8px;
+  flex: 0 0 186px;
+  padding: 20px 0 20px 14px;
 }
 .modmenu h2 {
   margin: 0;
@@ -470,9 +654,8 @@ span.caret.none:not(.name *) {
 }
 .modmenu li > a {
   display: block;
-  padding: 4px 6px;
+  padding: 5px 8px;
   font-size: 13.5px;
-  font-weight: 600;
   text-decoration: none;
 }
 .modmenu li > a:hover {
@@ -514,39 +697,299 @@ span.caret.none:not(.name *) {
 .tabbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 7px 10px;
-  margin: 0 0 14px;
-  background: #d9dcde;
+  margin: 0 0 18px;
+  background: var(--white);
+  border: 1px solid var(--hair);
 }
 .tabbar a {
-  padding: 5px 12px;
+  position: relative;
+  padding: 9px 18px 8px;
+  border-right: 1px solid var(--hair-soft);
   font-size: 14px;
   text-decoration: none;
 }
 .tabbar a:hover {
-  background: var(--hair);
+  background: var(--band);
 }
 .tabbar a[aria-current="page"] {
-  background: var(--grey);
+  background: var(--ink2);
   color: var(--white);
+  font-weight: 600;
+}
+.tabbar a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--sig);
 }
 .rec-line {
-  font-variant-numeric: lining-nums;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 14px;
-  margin: 0 0 14px;
+  gap: 2px 16px;
+  margin: 0 0 18px;
   font-family: var(--serif);
-  font-size: 22px;
-  line-height: 1.2;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums;
 }
 .rec-line .id {
-  font-size: 17px;
+  font-weight: 300;
+  font-stretch: 80%;
+  font-size: 27px;
 }
 .rec-line .tag {
+  margin-left: auto;
+}
+
+/* The title block of a document, as on a drawing: cells divided by hairlines under an ink rule. */
+.block {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  margin: 0;
+  background: var(--white);
+  border: 1px solid var(--hair);
+}
+.block > * {
+  min-width: 0;
+  padding: 8px 12px 9px;
+  border-left: 1px solid var(--hair-soft);
+  margin-left: -1px;
+}
+.block dt,
+.block .lbl {
+  display: block;
   font-family: var(--tech);
+  font-weight: 600;
+  font-stretch: 85%;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.block dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* A report has as many columns as its record: each is as wide as its words, and no word is cut. */
+.report .t {
+  table-layout: auto;
+}
+.report .t th,
+.report .t td {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+.report {
+  overflow-x: auto;
+}
+.report.many .t {
+  font-size: 13px;
+}
+.report.many .t th,
+.report.many .t td {
+  padding-inline: 7px 4px;
+}
+.report.many .t th {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.report .t .day {
+  white-space: nowrap;
+}
+.report .t .id {
+  white-space: nowrap;
+  word-break: normal;
+}
+@container (min-width: 721px) {
+  .report .t td[data-label="Title"],
+  .report .t td[data-label="Document"],
+  .report .t td[data-label="Feedback"] {
+    min-width: 13rem;
+  }
+  .report.many .t td[data-label="Title"] {
+    min-width: 8.5rem;
+  }
+  .report .t td[data-label="Given"],
+  .report .t td[data-label="Answer"],
+  .report .t td[data-label="Answered"] {
+    min-width: 7.5rem;
+  }
+}
+
+/* The file picker wears the ghost button. */
+.nv input[type="file"] {
+  padding: 8px;
+  width: 100%;
+  background: var(--white);
+  border: 1px solid var(--hair);
+}
+.nv input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 6px 14px;
+  font: 600 14px var(--body);
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+.nv input[type="file"]::file-selector-button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.nv .t details.panel {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+}
+/* The screen runs the width of the window here, and so does the line under it. */
+.main:has(.nv) ~ .foot {
+  max-width: none;
+}
+
+/* The road of an issue. */
+.road {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 6px 0 22px;
+  padding: 0;
+}
+.road li {
+  position: relative;
+  padding: 22px 16px 0 0;
+  color: var(--grey);
+}
+.road li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 1px;
+  background: var(--hair);
+}
+.road li.done::before {
+  background: var(--ink);
+}
+.road li:last-child::before {
+  right: auto;
+  width: 12px;
+}
+.road li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 13px;
+  height: 13px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+}
+.road li.done::after {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.road li.now::after {
+  background: var(--sig);
+  border-color: var(--sig);
+}
+.road b {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.road .done b,
+.road .now b {
+  color: var(--ink);
+}
+.road .now b {
+  color: var(--sig);
+  font-style: italic;
+}
+.road span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* A gauge: the scale of the page head, with the red line as far as the count has come. */
+.gauge {
+  position: relative;
+  height: 20px;
+  margin: 10px 0 16px;
+  padding-top: 5px;
+  color: var(--grey);
+}
+.gauge .scale {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 11px;
+}
+.gauge::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: var(--p);
+  height: 2px;
+  background: var(--sig);
+}
+.gauge::after {
+  content: "";
+  position: absolute;
+  left: clamp(0px, calc(var(--p) - 4px), calc(100% - 8px));
+  top: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--sig);
+}
+
+/* The numbers of the first screen. Each opens the list it counts. */
+.block.nums {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  border-top: 2px solid var(--ink);
+  margin-bottom: 28px;
+}
+.block.nums a {
+  padding: 13px 16px 12px;
+  text-decoration: none;
+}
+.block.nums a:hover {
+  background: var(--band);
+}
+.block.nums b {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--tech);
+  font-weight: 300;
+  font-stretch: 78%;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--ink);
+}
+.block.nums .due b {
+  color: var(--sig);
+}
+.no {
+  font-family: var(--tech);
+  font-weight: 300;
+  font-stretch: 78%;
+  font-size: 21px;
+  line-height: 1;
+  color: var(--sig);
 }
 .expand-all {
   display: flex;
@@ -587,9 +1030,15 @@ span.caret.none:not(.name *) {
 .viewer {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
+}
+.viewer .msg,
+.viewer .btn,
+.viewer .empty {
+  margin-top: 14px;
 }
 .viewer iframe {
+  margin-top: 14px;
   width: 100%;
   height: max(560px, calc(100vh - 250px));
   border: 1px solid var(--hair);
@@ -604,7 +1053,10 @@ span.caret.none:not(.name *) {
 .two-up {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 0 24px;
+  gap: 28px 36px;
+}
+.two-up > div {
+  min-width: 0;
 }
 .plain-list {
   list-style: none;
@@ -614,11 +1066,43 @@ span.caret.none:not(.name *) {
 .plain-list li {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 12px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--hair-soft);
 }
-.plain-list li:nth-child(odd) {
+.plain-list small {
+  display: block;
+  color: var(--grey);
+}
+.nv .t a.plain,
+.nv .sh .ttl a {
+  text-decoration: none;
+}
+.nv .t a.plain:hover,
+.nv .sh .ttl a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--sig);
+}
+.path {
+  margin: 0 0 10px;
+}
+.plain-list li > .ico {
+  align-self: center;
+}
+.plain-list li > a {
+  text-decoration: none;
+}
+.plain-list li:hover {
   background: var(--band);
+}
+.plain-list .id {
+  flex: 0 0 auto;
+}
+.plain-list time,
+.plain-list .at {
+  font-family: var(--tech);
+  font-size: 12.5px;
+  color: var(--grey);
 }
 .plain-list li > a {
   flex: 1 1 0;
@@ -660,6 +1144,13 @@ span.caret.none:not(.name *) {
   padding: 4px 6px;
   font-size: 13.5px;
   text-decoration: none;
+}
+.facet a span {
+  font-family: var(--tech);
+  color: var(--grey);
+}
+.facet a[aria-current="true"] span {
+  color: inherit;
 }
 .facet a:hover {
   background: var(--band);
@@ -712,9 +1203,54 @@ span.caret.none:not(.name *) {
   }
 }
 @media (max-width: 900px) {
+  .nv-top-in {
+    padding: 11px 14px;
+  }
   .nv-title {
-    padding: 10px 14px;
+    font-size: 25px;
+  }
+  .quick {
+    flex: 1 1 100%;
+  }
+  .quick input[type="search"] {
+    font-size: 16px;
+  }
+  .side-in {
+    position: static;
+    max-height: none;
+  }
+  .node .n {
+    top: 10px;
+  }
+  .tabbar a {
+    padding: 10px 13px 9px;
+  }
+  .rec-line {
     font-size: 23px;
+  }
+  .rec-line .tag {
+    margin-left: 0;
+  }
+  .road {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .road li {
+    padding: 0 0 0 26px;
+  }
+  .road li::before {
+    left: 6px;
+    right: auto;
+    top: 8px;
+    bottom: -14px;
+    width: 1px;
+    height: auto;
+  }
+  .road li:last-child::before {
+    content: none;
+  }
+  .road li::after {
+    top: 4px;
   }
   .strip {
     flex-direction: column;
@@ -724,8 +1260,7 @@ span.caret.none:not(.name *) {
     justify-content: space-between;
     padding: 6px 8px 2px 14px;
   }
-  .strip-pick select {
-    flex: 1 1 0;
+  .nv .strip-pick select {
     min-height: 36px;
     font-size: 16px;
   }
@@ -819,7 +1354,7 @@ span.caret.none:not(.name *) {
 }
 
 @media print {
-  .nv-title,
+  .nv-top,
   .strip,
   .side,
   .scrim,

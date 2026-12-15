@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { can } from "@/lib/users";
 import { requireUser } from "@/server/context";
-import { Section } from "@/ui/bar";
+import { No, Section } from "@/ui/bar";
 import { Table } from "@/ui/ui";
 
 export const metadata = { title: "Tools" };
@@ -23,10 +23,11 @@ export default async function Tools() {
   return (
     <Section title="Tools">
       <Table
-        rows={rows}
+        rows={rows.map((r, i) => ({ ...r, no: i + 1 }))}
         keyOf={(r) => r.href}
         empty=""
         columns={[
+          { label: "No.", width: "4rem", cell: (r) => <No n={r.no} /> },
           { label: "Tool", width: "32%", cell: (r) => <Link href={r.href}><b>{r.name}</b></Link> },
           { label: "What it does", cell: (r) => r.about },
         ]}

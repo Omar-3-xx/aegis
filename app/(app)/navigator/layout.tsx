@@ -9,6 +9,7 @@ import { todoFor, waitingCount } from "@/lib/todo";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { modulesFor } from "@/server/modules";
+import { Icon } from "@/ui/icons";
 import { Shell, Sidebar } from "@/ui/shell";
 import "./navigator.css";
 
@@ -25,9 +26,21 @@ export default async function NavigatorLayout({ children }: { children: ReactNod
   const screens = screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/");
   return (
     <div className="nv">
-      <p className="nv-title">
-        <Link href="/navigator">Document Navigator</Link>
-      </p>
+      <div className="nv-top">
+        <div className="nv-top-in">
+          <p className="nv-title">
+            <Link href="/navigator">
+              Document <em>Navigator</em>
+            </Link>
+          </p>
+          <form className="quick" role="search" action="/navigator/search">
+            <input type="search" name="q" maxLength={200} placeholder="A code, or words inside a document" aria-label="Find a document" />
+            <button type="submit" aria-label="Find" title="Find">
+              <Icon name="search" size={16} />
+            </button>
+          </form>
+        </div>
+      </div>
       <Shell
         modules={modulesFor(store, user, todo)}
         screens={screens}

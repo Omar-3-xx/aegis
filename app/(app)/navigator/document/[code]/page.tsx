@@ -12,7 +12,7 @@ import { departments } from "@/lib/settings";
 import { cairoDay, datesIn, showDate, showTime } from "@/lib/time";
 import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { Section } from "@/ui/bar";
+import { Gauge, Road, Section, type Step } from "@/ui/bar";
 import { Icon } from "@/ui/icons";
 import { JournalList } from "@/ui/journal";
 import { RefreshButton } from "@/ui/refresh";
@@ -180,14 +180,23 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   function Workflow() {
     const today = cairoDay();
     const steps = open && seeOpen ? reviewsOf(store, open.id) : [];
+    const round = Math.max(0, ...steps.map((r) => r.round));
+    const asked = steps.filter((r) => r.round === round);
+    const issue = open && seeOpen ? open : eff;
+    const at = issue ? ["draft", "in_review", "approved", "effective"].indexOf(issue.status) : -1;
+    const road: Step[] = !issue ? [] : [
+      { label: "Draft", line: `${nameOf(issue.author_id)} writes it` },
+      { label: "In Review", line: asked.length ? `${asked.filter((r) => r.responded_at).length} of ${asked.length} answered, round ${round}` : at > 1 ? "Reviewed" : "Not sent yet" },
+      { label: "Approved", line: issue.approver_id ? `${nameOf(issue.approver_id)}, ${showDate(issue.approved_on)}` : "Signed on paper, then recorded" },
+      { label: "Effective", line: issue.effective_date ? `From ${showDate(issue.effective_date)}` : "On its effective date" },
+    ].map((s, n) => ({ ...s, state: n === at && at < 3 ? "now" : n <= at ? "done" : "next" }) as Step);
     return (
       <>
         <Section title={open && seeOpen ? `Issue ${pad(open.issue_no, 2)} in Progress` : "Workflow"} tools={<RefreshButton />}>
+          {road.length ? <Road steps={road} /> : null}
           {open && seeOpen ? (
             <Facts
               items={[
-                ["Status", <Tag key="s" kind={open.status}>{STATUS_LABELS[open.status]}</Tag>],
-                ["Author", nameOf(open.author_id)],
                 ["What changes", open.change_summary],
                 ["Draft file", open.file_sha256 ? <a key="f" href={`/files/${open.id}/file`} target="_blank" rel="noopener">Open the draft</a> : ""],
                 ...(open.status === "approved"
@@ -196,7 +205,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
               ]}
             />
           ) : (
-            <p className="empty">No issue is in progress.</p>
+            <p className="muted">Issue {pad(issue?.issue_no ?? 1, 2)} is in force. No new issue is in progress.</p>
           )}
           <p className="acts" style={{ marginTop: 14 }}>
             <Link className="btn" href={`/documents/${doc!.code}`}>
@@ -244,6 +253,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
     const today = cairoDay();
     const titles = (store.prepare("SELECT job_title FROM matrix WHERE document_id = ? ORDER BY job_title").all(doc!.id) as { job_title: string }[]).map((r) => r.job_title);
     const readers = eff ? distribution(store, eff.id) : [];
+    const read = readers.filter((d) => d.status === "done").length;
     return (
       <>
         <Section title="Departments" tools={<RefreshButton />}>
@@ -255,7 +265,8 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
             ]}
           />
         </Section>
-        <Section title="Who Has Read It" count={`${readers.filter((d) => d.status === "done").length} of ${readers.length}`}>
+        <Section title="Who Has Read It" count={`${read} of ${readers.length}`}>
+          {readers.length ? <Gauge done={read} of={readers.length} label={`${read} of ${readers.length} have read it`} /> : null}
           <Table
             rows={readers}
             keyOf={(d) => `${d.name}${d.due_on}`}
