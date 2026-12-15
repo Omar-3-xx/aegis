@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.5.4",
+    releasedOn: "2026-12-15",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The compliance matrix (CM-01) shows the test evidence of 15 December 2026. DC-18, DC-19, DC-20, TR-12, TR-13 and BR-06 had passing tests but showed Not run, because the evidence file was last written before they were added. Nothing else changes.",
+  },
+  {
     version: "1.5.3",
     releasedOn: "2026-12-14",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
