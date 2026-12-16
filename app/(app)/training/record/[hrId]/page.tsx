@@ -3,11 +3,14 @@ import { notFound } from "next/navigation";
 import { num } from "@/lib/settings";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { canSeeRecordOf, trainingOf } from "@/lib/training";
+import { attemptsOf, certificateOf, retrainingAfter } from "@/lib/training-attempts";
+import { getTest, mayReadAnswers, needFor } from "@/lib/training-tests";
 import { can, userByHrId } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { ActionForm, PrintButton } from "@/ui/client";
 import { Facts, PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
 import { recordListPrint } from "../../../documents/actions";
+import { RetrainingForm } from "../../parts";
 import { assessmentAction, completeAction, correctAction, externalAction } from "../../actions";
 
 export const metadata = { title: "Training record" };
@@ -25,6 +28,45 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
   const quality = can(viewer, "manageTraining");
   const today = cairoDay();
   const done = rows.filter((r) => r.status === "done").length;
+  /** TR-16 to TR-18: each attempt at a test, the retraining after it, and the certificate. */
+  const testOf = (r: (typeof rows)[number]) => {
+    const attempts = attemptsOf(store, r.id).filter((a) => a.marked_at);
+    const number = certificateOf(store, r.id);
+    return { attempts, number };
+  };
+  const testLines = (r: (typeof rows)[number]) => {
+    const { attempts, number } = testOf(r);
+    return (
+      <>
+        {attempts.map((a) => {
+          const after = retrainingAfter(store, a.id);
+          const open = mayReadAnswers(store, viewer, getTest(store, a.test_id)!);
+          return (
+            <div key={a.id} className="small">
+              Test, attempt {a.no}, {showDate(cairoDay(a.marked_at!))}: {a.right_count} of {a.asked} right, {a.score}%, {a.passed ? "passed" : "not passed"}
+              {open ? (
+                <span className="noprint">
+                  {" "}
+                  · <Link href={`/training/attempt/${a.id}`}>the paper</Link>
+                </span>
+              ) : null}
+              {after ? (
+                <div className="muted">
+                  Retrained by {after.trainer} on {showDate(after.given_on)}: {after.covered}
+                  {after.raised_on ? ` Raised to HR and the department manager on ${showDate(after.raised_on)}.` : ""}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {number ? (
+          <div className="small">
+            Certificate <Link className="id" href={`/training/certificate/${number}`}>{number}</Link>
+          </div>
+        ) : null}
+      </>
+    );
+  };
   const print = recordListPrint.bind(null, `training record of ${person.name}`);
 
   return (
@@ -71,7 +113,8 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                   {r.title}
                   {r.statement ? <div className="small muted">{r.statement}</div> : null}
                   {r.reason ? <div className="small muted">Reason: {r.reason}</div> : null}
-                  {r.score !== null ? <div className="small">Assessment {r.score}%: {r.passed ? "passed" : "not passed"}</div> : null}
+                  {testLines(r)}
+                  {r.score !== null && !testOf(r).attempts.length ? <div className="small">Assessment {r.score}%: {r.passed ? "passed" : "not passed"}</div> : null}
                   {r.file_sha256 ? <div className="small muted">Scan kept in AEGIS</div> : null}
                 </>
               ),
@@ -91,7 +134,13 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                     width: "15rem",
                     cell: (r: (typeof rows)[number]) => (
                       <>
-                        {r.status === "open" && r.issue_id ? (
+                        {r.status === "open" && r.passed === 0 && person.id !== viewer.id
+                          ? attemptsOf(store, r.id)
+                              .slice(-1)
+                              .filter((a) => a.passed === 0 && !retrainingAfter(store, a.id))
+                              .map((a) => <RetrainingForm key={a.id} attemptId={a.id} second={a.no >= 2} from={cairoDay(a.marked_at!)} today={today} />)
+                          : null}
+                        {r.status === "open" && r.issue_id && needFor(store, r).state === "none" ? (
                           <details className="panel noprint">
                             <summary className="small">Assessment score</summary>
                             <ActionForm action={assessmentAction.bind(null, r.id)} className="f">

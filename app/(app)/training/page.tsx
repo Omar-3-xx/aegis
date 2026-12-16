@@ -3,9 +3,10 @@ import { outbox, overdue, trainingOf, isManagerOfAnyone } from "@/lib/training";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { ActionForm } from "@/ui/client";
 import { PageHead, Section, Table, Tag } from "@/ui/ui";
-import { confirmReadAction } from "./actions";
+import { certificateOf, placesToRead, turnOf } from "@/lib/training-attempts";
+import { needFor } from "@/lib/training-tests";
+import { SignForm } from "./parts";
 
 export const metadata = { title: "Training" };
 
@@ -29,16 +30,22 @@ export default async function Training() {
             Read, understood, <em>signed.</em>
           </>
         }
-        lead="Open each document, read it, then confirm with your own password. Your confirmation is your electronic acknowledgement: it records your name, the time, the document and its issue."
+        lead="Open each document, read it, pass its test where it has one, then confirm with your own password. Your confirmation is your electronic acknowledgement: it records your name, the time, the document and its issue."
       >
         <p className="acts" style={{ marginTop: 14 }}>
           <Link className="btn ghost" href={`/training/record/${encodeURIComponent(user.hr_id)}`}>
             My training record
           </Link>
+          <Link className="btn ghost" href="/training/certificates">
+            Certificates
+          </Link>
           {can(user, "manageTraining") || can(user, "seeOverdue") ? (
             <>
               <Link className="btn ghost" href="/training/matrix">
                 Training matrix
+              </Link>
+              <Link className="btn ghost" href="/training/tests">
+                Training tests
               </Link>
               <Link className="btn ghost" href="/training/plan">
                 Annual training plan
@@ -55,41 +62,69 @@ export default async function Training() {
 
       <Section title="To complete" count={open.length}>
         {open.length ? (
-          open.map((t) => (
+          open.map((t) => {
+            const need = needFor(store, t);
+            const { turn, last } = turnOf(store, t);
+            return (
             <div key={t.id} id={`t${t.id}`} className="sec" style={{ marginTop: 0, borderTop: "1px solid var(--ink)", padding: "12px 0 16px" }}>
               <p style={{ margin: 0 }}>
                 <b>{t.title}</b>
               </p>
               <p className="small muted" style={{ margin: "2px 0 10px" }}>
                 Due {showDate(t.due_on)} {t.due_on < today ? <Tag kind="overdue">Overdue</Tag> : null}
-                {t.score !== null ? ` · Assessment ${t.score}%: ${t.passed ? "passed" : "not passed"}` : ""}
+                {t.score !== null ? ` · ${last ? "Test" : "Assessment"} ${t.score}%: ${t.passed ? "passed" : "not passed"}` : ""}
               </p>
               {t.issue_id ? (
-                <ActionForm action={confirmReadAction.bind(null, t.id)} className="f">
+                <div className="f">
                   <p className="acts">
                     <a className="btn ghost small" href={`/files/${t.issue_id}/file`} target="_blank" rel="noopener">
                       1 · Open the document
                     </a>
+                    {need.state === "test" && t.passed !== 1 && turn !== "retraining" ? (
+                      <Link className="btn small" href={`/training/test/${t.id}`}>
+                        2 · {turn === "resume" ? "Go on with the test" : "Take the test"}
+                      </Link>
+                    ) : null}
+                    {last && t.passed === 1 ? (
+                      <Link className="btn ghost small" href={`/training/test/${t.id}`}>
+                        2 · Test passed: see it
+                      </Link>
+                    ) : null}
                   </p>
-                  <label className="check">
-                    <input type="checkbox" required />
-                    <span>2 · I have read and understood this document.</span>
-                  </label>
-                  <div className="row">
-                    <label className="fld">
-                      <span>3 · Your password, to sign</span>
-                      <input type="password" name="password" autoComplete="current-password" required />
-                    </label>
-                  </div>
-                  <button className="btn" type="submit">
-                    Sign: read and understood
-                  </button>
-                </ActionForm>
+                  {need.state === "missing" ? (
+                    <p className="note">Quality is still writing the test of this issue. You can read it now, and sign it once the test is ready and passed.</p>
+                  ) : turn === "retraining" && need.state === "test" ? (
+                    <div className="note">
+                      <b>Not passed this time.</b> Quality arranges your retraining, then the test opens again. Read again: {placesToRead(store, last!).join("; ")}.
+                    </div>
+                  ) : need.state === "test" && t.passed !== 1 ? (
+                    <p className="small muted">
+                      {need.test.ask} questions. Once you pass, you sign here and your certificate is ready.
+                    </p>
+                  ) : (
+                    <>
+                      {need.state === "knows" ? <p className="small muted">You {need.part} the test of this document, so you sign without taking it. What you sign says so.</p> : null}
+                      <SignForm trainingId={t.id} step={last ? 3 : 2} />
+                    </>
+                  )}
+                </div>
+              ) : need.state === "test" && turn === "retraining" ? (
+                <p className="note">
+                  <b>Not passed this time.</b> Quality arranges your retraining, then the test opens again.
+                </p>
+              ) : need.state === "test" && t.passed !== 1 ? (
+                <p className="acts">
+                  <Link className="btn small" href={`/training/test/${t.id}`}>
+                    {turn === "resume" ? "Go on with the test" : "Take the test"}
+                  </Link>
+                  <span className="small muted">Take it after your induction. Quality then records the day it was held.</span>
+                </p>
               ) : (
                 <p className="small muted">Quality records this one when it has been held.</p>
               )}
             </div>
-          ))
+            );
+          })
         ) : (
           <p className="empty">Nothing to complete.</p>
         )}
@@ -105,6 +140,14 @@ export default async function Training() {
             { label: "Training", cell: (t) => (<>{t.title}{t.statement ? <div className="small muted">{t.statement}</div> : null}</>) },
             { label: "Status", width: "9rem", cell: (t) => <Tag kind={t.status}>{t.status === "superseded" ? "Superseded" : "Done"}</Tag> },
             { label: "When", width: "14rem", cell: (t) => <span className="small">{showTime(t.done_at)}</span> },
+            {
+              label: "Certificate",
+              width: "9rem",
+              cell: (t) => {
+                const number = certificateOf(store, t.id);
+                return number ? <Link className="id" href={`/training/certificate/${number}`}>{number}</Link> : null;
+              },
+            },
           ]}
         />
       </Section>

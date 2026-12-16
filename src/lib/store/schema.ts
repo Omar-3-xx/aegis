@@ -1,12 +1,13 @@
 import { ISSUE_MANAGER } from "./issue-schema.ts";
 import { QUALITY_RECORDS } from "./quality-schema.ts";
+import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
  * The AEGIS schema. Times are ISO strings in UTC (GEN-03); calendar dates (effective, due, review) are
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export const ROLES = [
   "system_admin",
@@ -580,6 +581,8 @@ ${NAVIGATOR}
 ${ISSUE_MANAGER}
 
 ${QUALITY_RECORDS}
+
+${TRAINING_TESTS}
 `;
 
 /**
@@ -635,4 +638,6 @@ ${EFFECTIVE_COPY_AFTER_APPROVAL}
   8: ISSUE_MANAGER,
   // 9: CA-01 to CA-08 and CC-01 to CC-09, CAPA and change control. New tables only; nothing that was there before is touched.
   9: QUALITY_RECORDS,
+  // 10: TR-14 to TR-19, training tests and certificates. New tables only; nothing that was there before is touched.
+  10: TRAINING_TESTS,
 };

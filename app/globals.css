@@ -1033,3 +1033,369 @@ ul.sq li::before {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Training tests (TR-14 to TR-17): a numbered paper, its answers below each question ── */
+.paper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.q {
+  border-top: 1px solid var(--hair);
+  padding: 14px 0 16px;
+  break-inside: avoid;
+}
+.paper > .q:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.q-text {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  align-items: baseline;
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.q-text .num {
+  font-size: 24px;
+  line-height: 1;
+}
+.q-body {
+  margin-left: 2.6rem;
+}
+.q-body p {
+  margin: 3px 0;
+}
+.q-mark {
+  font-family: var(--tech);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-stretch: 85%;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.q-mark.wrong {
+  color: var(--sig);
+}
+.choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair-soft);
+  cursor: pointer;
+}
+.choice:hover {
+  border-bottom-color: var(--ink);
+}
+.choice input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 3px 0 0;
+  accent-color: var(--ink);
+}
+.key {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.key li {
+  position: relative;
+  padding: 3px 0 3px 18px;
+  color: var(--ink2);
+}
+.key li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--grey);
+}
+.key li.right {
+  color: var(--ink);
+  font-weight: 600;
+}
+.key li.right::before {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.answers {
+  display: grid;
+  gap: 8px;
+}
+.answer {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+}
+.answer input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+/* ── A training certificate (TR-18): one A4 page across, in the AEGIS identity; stacked on a phone ── */
+.cert-page {
+  max-width: 1060px;
+  margin: 0 auto;
+}
+.cert {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 297 / 210;
+  background: var(--white);
+  border: 1px solid var(--ink);
+  padding: 3.4% 4.4% 2.6%;
+  overflow: clip; /* "hidden" would hold the A4 shape and cut the foot off; "clip" lets a full certificate grow */
+  container-type: inline-size;
+}
+.cert p,
+.cert dl,
+.cert dd {
+  margin: 0;
+}
+.cert-water {
+  position: absolute;
+  right: 0;
+  top: 7%;
+  width: 46%;
+  height: 86%;
+  object-fit: contain;
+  object-position: right center;
+  opacity: 0.045;
+  pointer-events: none;
+}
+.cert-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.cert-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cert-shield {
+  flex: none;
+  height: 58px;
+  width: auto;
+  aspect-ratio: 78 / 100;
+  color: var(--ink);
+  --shield-engraving: var(--hair);
+  --shield-ground: var(--white);
+  --shield-node: var(--sig);
+}
+.cert-name {
+  display: block;
+  font-family: var(--serif);
+  font-size: 30px;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+}
+.cert-no {
+  text-align: right;
+}
+.cert-no .micro {
+  display: block;
+  color: var(--sig);
+}
+.cert-no b {
+  font-family: var(--tech);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+.cert-scale {
+  margin: 14px 0 0;
+  border-bottom: 1px solid var(--ink);
+}
+.cert-scale .scale {
+  color: var(--grey);
+}
+/* The spine: every part of the page ties into one line, and the name carries the red node. */
+.cert-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px 0 18px 5.5%;
+}
+.cert-body::before {
+  content: "";
+  position: absolute;
+  left: 1.4%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--hair);
+}
+.cert-person {
+  position: relative;
+  font-family: var(--serif);
+  font-size: clamp(34px, 6.2cqw, 64px);
+  line-height: 1.08;
+  margin: 6px 0 4px !important;
+}
+.cert-person::before {
+  content: "";
+  position: absolute;
+  left: calc(-4.1cqw - 4.5px);
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--sig);
+}
+.cert-job {
+  font-size: 16px;
+  color: var(--ink2);
+}
+.cert-did {
+  margin-top: 26px !important;
+}
+.cert-title {
+  font-family: var(--serif);
+  font-size: clamp(21px, 2.9cqw, 30px);
+  line-height: 1.2;
+  margin-top: 6px !important;
+  max-width: 30em;
+}
+.cert-code {
+  display: block;
+  font-family: var(--tech);
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: var(--sig);
+  margin-bottom: 2px;
+}
+.cert-alert {
+  border-left: 2px solid var(--sig);
+  padding: 4px 0 4px 12px;
+  margin-bottom: 18px !important;
+  font-size: 14px;
+  max-width: 70ch;
+}
+.cert-alert b {
+  color: var(--sig);
+}
+.cert-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.8fr;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+}
+.cert-facts > div {
+  padding: 10px 16px 12px;
+  border-left: 1px solid var(--hair);
+}
+.cert-facts > div:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+.cert-facts dt {
+  font-family: var(--tech);
+  font-size: 11px;
+  font-weight: 600;
+  font-stretch: 85%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.cert-facts dd {
+  font-size: 13px;
+  color: var(--grey);
+}
+.cert-facts dd.num {
+  font-size: 34px;
+  line-height: 1.15;
+  color: var(--sig);
+}
+.cert-facts dd.big {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.cert-foot {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-top: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--grey);
+}
+.cert-foot img {
+  height: 38px;
+  width: auto;
+}
+.cert-print {
+  display: none;
+  margin-left: auto !important;
+  text-align: right;
+}
+
+@media screen and (max-width: 760px) {
+  .cert {
+    aspect-ratio: auto;
+    padding: 20px 18px;
+  }
+  .cert-head {
+    flex-wrap: wrap;
+  }
+  .cert-no {
+    text-align: left;
+  }
+  .cert-water {
+    width: 70%;
+  }
+  .cert-body {
+    padding: 26px 0 26px 24px;
+  }
+  .cert-body::before {
+    left: 5px;
+  }
+  .cert-person::before {
+    left: -23px;
+  }
+  .cert-facts {
+    grid-template-columns: 1fr;
+  }
+  .cert-facts > div {
+    border-left: 0;
+    border-top: 1px solid var(--hair-soft);
+    padding-left: 0;
+  }
+  .cert-facts > div:first-child {
+    border-top: 0;
+  }
+  .cert-foot {
+    flex-wrap: wrap;
+  }
+}
+
+@media print {
+  @page certificate {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+  .cert-page {
+    page: certificate;
+    max-width: none;
+  }
+  .cert {
+    aspect-ratio: auto;
+    height: 191mm;
+    padding: 9mm 12mm 7mm;
+    break-inside: avoid;
+  }
+  .cert-print {
+    display: block;
+  }
+}

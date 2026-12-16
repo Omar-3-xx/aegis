@@ -3,7 +3,8 @@ import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, 
 import { readFile } from "./files.ts";
 import type { Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate, showTime } from "./time.ts";
-import { canSeeRecordOf, trainingOf } from "./training.ts";
+import { canSeeRecordOf, trainingOf, type TrainingRow } from "./training.ts";
+import { attemptsOf, certificateOf, retrainingAfter } from "./training-attempts.ts";
 import { accessReport, actorOf, assertCan, userByHrId, type User } from "./users.ts";
 import { markUncontrolled, tableDocx, type WordTable } from "./word.ts";
 
@@ -44,6 +45,21 @@ export function issueWordCopy(db: Db, filesDir: string, user: User, issueId: num
 export type WordList = { kind: "master-list" } | { kind: "access-report" } | { kind: "training-record"; hrId: string } | { kind: "audit-trail"; query: AuditQuery };
 
 const TRAINING_STATUS: Record<string, string> = { open: "Open", done: "Done", superseded: "Superseded" };
+
+/** The result of one training item: each attempt at its test with the retraining after it, or the score Quality recorded; then its certificate. */
+function testLines(db: Db, r: TrainingRow): string[] {
+  const attempts = attemptsOf(db, r.id).filter((a) => a.marked_at);
+  const number = certificateOf(db, r.id);
+  const lines = attempts.flatMap((a) => {
+    const after = retrainingAfter(db, a.id);
+    return [
+      `Test, attempt ${a.no}, ${showDate(cairoDay(a.marked_at!))}: ${a.score}%, ${a.passed ? "passed" : "not passed"}`,
+      ...(after ? [`Retrained by ${after.trainer} on ${showDate(after.given_on)}`, ...(after.raised_on ? [`Raised to HR and the department manager on ${showDate(after.raised_on)}`] : [])] : []),
+    ];
+  });
+  if (!attempts.length && r.score !== null) lines.push(`Score ${r.score}${r.passed === null ? "" : r.passed ? ", passed" : ", not passed"}`);
+  return number ? [...lines, `Certificate ${number}`] : lines;
+}
 
 /** The Word copy of a list or record: the master list, the access report, a training record or the audit trail. */
 export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()): WordFile {
@@ -88,7 +104,7 @@ export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()):
       columns: [{ label: "Document or training", width: 34 }, { label: "Due", width: 12 }, { label: "Status", width: 11 }, { label: "Confirmed", width: 18 }, { label: "Result", width: 25 }],
       rows: rows.map((r) => [
         r.title, showDate(r.due_on), TRAINING_STATUS[r.status] ?? r.status, r.done_at ? showTime(r.done_at) : "",
-        [r.score !== null ? `Score ${r.score}${r.passed === null ? "" : r.passed ? ", passed" : ", not passed"}` : "", r.statement ?? "", r.reason ?? ""].filter(Boolean).join("\n"),
+        [...testLines(db, r), r.statement ?? "", r.reason ?? ""].filter(Boolean).join("\n"),
       ]),
     };
   } else {

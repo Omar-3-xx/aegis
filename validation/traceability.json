@@ -230,6 +230,30 @@
       "method": "test",
       "meets": "Training compliance for a year: done over due, on time, by kind, department, job title, document and person; nothing due shows no percentage; a manager sees their team."
     },
+    "TR-14": {
+      "method": "test",
+      "meets": "Five questions or more, each with its place; locked once sent, signed by a Quality Approver who wrote none of it, and changed only as a new version (src/lib/training-tests.ts). The database holds the same rules."
+    },
+    "TR-15": {
+      "method": "test",
+      "meets": "One rule says what each training waits for, and the signature, the induction, To Do and the screens all read it. The writer and the approver sign with a statement that says so."
+    },
+    "TR-16": {
+      "method": "test",
+      "meets": "Each person gets their own order; the paper sent to the screen carries no right answer (src/lib/training-attempts.ts). AEGIS marks it against P-07, and the database refuses a score that does not follow from the answers."
+    },
+    "TR-17": {
+      "method": "test",
+      "meets": "The next attempt opens after the retraining is recorded, and from the second fail after the day it was raised to HR and the manager. The database refuses an attempt made too early."
+    },
+    "TR-18": {
+      "method": "test",
+      "meets": "Issued when the training is completed, numbered by the year, and locked by the database; withdrawn by a Quality Approver with a reason. Seen by the same people as the training record."
+    },
+    "TR-19": {
+      "method": "test",
+      "meets": "Worked out from the attempts each time the test is opened: first-time passes, who has not passed, and each question, the most missed first."
+    },
     "SL-01": {
       "method": "test",
       "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",

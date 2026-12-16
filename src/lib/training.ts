@@ -2,6 +2,8 @@ import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts
 import { getParam, num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
+import { giveCertificate } from "./training-attempts.ts";
+import { needFor, requirePassed } from "./training-tests.ts";
 import { actorOf, assertCan, confirmIdentity, getUser, has, listUsers, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
@@ -203,6 +205,7 @@ export async function confirmRead(db: Db, user: User, trainingId: number, passwo
   if (!row || row.user_id !== user.id) throw new AegisError("This training is not yours.");
   if (row.status !== "open") throw new AegisError("This training is already closed.");
   if (!row.issue_id) throw new AegisError("This item is completed by Quality, not by a read confirmation.");
+  const knows = requirePassed(db, row);
   if (row.passed === 0) throw new AegisError("The assessment was not passed. Please speak to Quality.");
   if (!(await confirmIdentity(db, user, password))) {
     audit(db, { id: user.id, name: user.name }, { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when confirming a read.` }, nowIso(now));
@@ -211,7 +214,7 @@ export async function confirmRead(db: Db, user: User, trainingId: number, passwo
   const issue = db.prepare("SELECT i.issue_no, i.status, d.code, d.type FROM issues i JOIN documents d ON d.id = i.document_id WHERE i.id = ?").get(row.issue_id) as { issue_no: number; status: string; code: string; type: string };
   if (issue.status !== "effective" && issue.status !== "approved") throw new AegisError("This issue is no longer current.");
   const code = issue.type === "Form" ? `${issue.code}/V${pad2(issue.issue_no)}` : issue.code;
-  const statement = `I have read and understood ${code} issue ${pad2(issue.issue_no)}.`;
+  const statement = `I have read and understood ${code} issue ${pad2(issue.issue_no)}.${knows}`;
   const at = nowIso(now);
   tx(db, () => {
     db.prepare("UPDATE training SET status = 'done', done_at = ?, statement = ? WHERE id = ? AND status = 'open'").run(at, statement, trainingId);
@@ -220,6 +223,7 @@ export async function confirmRead(db: Db, user: User, trainingId: number, passwo
       summary: `${user.name} signed: "${statement}" Meaning: confirmation of reading and understanding (level 1 electronic acknowledgement).`,
       after: { statement, signedBy: user.name, at },
     }, at);
+    giveCertificate(db, trainingId, cairoDay(at), at);
   });
   return getTraining(db, trainingId)!;
 }
@@ -229,6 +233,7 @@ export function recordAssessment(db: Db, quality: User, trainingId: number, scor
   assertCan(quality, "manageTraining");
   const row = getTraining(db, trainingId);
   if (!row || row.status !== "open") throw new AegisError("Assessments are recorded on open training only.");
+  if (needFor(db, row).state !== "none") throw new AegisError("This training has a test in AEGIS, which marks it. No score is entered by hand.");
   if (!Number.isInteger(score) || score < 0 || score > 100) throw new AegisError("A score is a whole number from 0 to 100.");
   const passMark = num(db, "P-07");
   const passed = score >= passMark ? 1 : 0;
@@ -245,12 +250,14 @@ export function completeByQuality(db: Db, quality: User, trainingId: number, hel
   const row = getTraining(db, trainingId);
   if (!row || row.status !== "open") throw new AegisError("Only open training can be completed.");
   if (row.issue_id) throw new AegisError("Document training is completed by the person's own read confirmation.");
+  requirePassed(db, row);
   if (!isDay(heldOn)) throw new AegisError("Please give the date it was held.");
   const person = getUser(db, row.user_id)!;
   const at = nowIso();
   tx(db, () => {
     db.prepare("UPDATE training SET status = 'done', done_at = ?, statement = ?, file_sha256 = ? WHERE id = ?").run(`${heldOn}T00:00:00.000Z`, note.trim() || `Held on ${heldOn}.`, fileHash, trainingId);
     audit(db, actorOf(quality), { action: "Training completed", entity: "training", ref: person.name, summary: `${row.title} recorded as completed by ${person.name} on ${heldOn}.`, after: { heldOn, file: fileHash, note: note.trim() || null } }, at);
+    giveCertificate(db, trainingId, heldOn, at);
   });
 }
 

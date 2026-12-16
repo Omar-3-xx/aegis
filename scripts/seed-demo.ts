@@ -29,6 +29,8 @@ import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { addReminder } from "../src/lib/todo.ts";
 import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
+import { markAttempt, recordRetraining, startAttempt } from "../src/lib/training-attempts.ts";
+import { approveTest, questionsOf, saveQuestion, sendTest, writeTest } from "../src/lib/training-tests.ts";
 import {
   actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, PRIVILEGED, setPasswordWithCode, type Role, type User,
 } from "../src/lib/users.ts";
@@ -191,9 +193,58 @@ attachDraftFile(db, nadia, hr.issue.id, await pdf(hr.document.code, "01", "Joine
 
 // ── The training matrix. Rows added once an issue is Effective assign it at once; the dates make some items late ──
 runEffectiveSwitch(db, today);
-for (const [title, code] of [["Medical Representative", pvs001], ["Medical Representative", qas002], ["District Manager", pvs001], ["District Manager", qas002], ["QA Specialist", qas001], ["QA Specialist", qas002], ["QA Specialist", form01], ["Quality Assurance Manager", qas001], ["Quality Assurance Manager", qas002], ["Pharmacovigilance Officer", pvs001], ["Pharmacovigilance Officer", qas001], ["Regulatory Affairs Specialist", qas001], ["HR Specialist", qas002]] as const) {
+for (const [title, code] of [["Medical Representative", pvs001], ["Medical Representative", qas002], ["District Manager", pvs001], ["District Manager", qas002], ["QA Specialist", qas001], ["QA Specialist", qas002], ["QA Specialist", form01], ["Quality Assurance Manager", qas001], ["Quality Assurance Manager", qas002], ["Pharmacovigilance Officer", pvs001], ["Pharmacovigilance Officer", qas001], ["Regulatory Affairs Specialist", qas001], ["HR Specialist", qas002], ["HR Specialist", pvs001]] as const) {
   addToMatrix(db, hossam, title, getDocument(db, code)!.id, "Demonstration matrix.", "2026-10-20");
 }
+
+// ── Training tests: the safety SOP has one in use, the training SOP's waits for its approval ──
+type Ask = [text: string, place: string, right: string[], wrong: string[]];
+function writeDemoTest(code: string, questions: Ask[]): number {
+  const issue = db.prepare("SELECT i.id FROM issues i JOIN documents d ON d.id = i.document_id WHERE d.code = ? AND i.status = 'effective'").get(code) as { id: number };
+  const test = writeTest(db, nadia, issue.id);
+  for (const [text, place, right, wrong] of questions) {
+    const answers = [...right.map((t) => ({ text: t, right: true })), ...wrong.map((t) => ({ text: t, right: false }))];
+    saveQuestion(db, nadia, test, null, { text, place, many: right.length > 1, answers });
+  }
+  sendTest(db, nadia, test, questions.length, "First version, from the approved text.");
+  return test;
+}
+const safetyTest = writeDemoTest(pvs001, [
+  ["A pharmacist tells you that a patient had a rash after taking a Sato product. When do you report it?", "Section 4", ["The same working day"], ["At the end of the week", "Only if the patient went to hospital", "Once you have the batch number"]],
+  ["Which four facts make a report complete enough to send?", "Section 4", ["A patient", "A reporter", "A product", "An event"], ["A prescription", "A signature"]],
+  ["Who in the company must report an adverse event they hear of?", "Section 2", ["Every employee"], ["Pharmacovigilance only", "Medical representatives only"]],
+  ["Who receives the report?", "Section 4", ["Pharmacovigilance"], ["The district manager", "The pharmacy"]],
+  ["You are not sure that the product caused the event. What do you do?", "Section 4", ["Report it anyway"], ["Wait until you are sure", "Ask the patient to call back"]],
+  ["Who keeps this procedure current?", "Section 3", ["Its process owner"], ["Document Control", "The person who read it last"]],
+]);
+await approveTest(db, hossam, safetyTest, passwords.get("DEMO-004")!);
+writeDemoTest(qas002, [
+  ["Where does AEGIS find which documents your job needs?", "Section 4", ["The training matrix, by job title"], ["Your line manager's list", "The last refresher"]],
+  ["When is a new issue read and confirmed?", "Section 4", ["Before its effective date"], ["Within a month after it takes effect", "On 1 July"]],
+  ["When does everyone repeat the documents of their matrix?", "Section 4", ["On 1 July each year"], ["On their joining day", "Every three years"]],
+  ["From when is a new employee trained?", "Section 2", ["From their first month"], ["After their probation"]],
+  ["Who approves this procedure?", "Section 3", ["Quality Assurance"], ["The process owner", "Human Resources"]],
+]);
+
+/** Takes the test of a document once, with this many answers wrong. */
+function sitTest(hrId: string, code: string, wrong: number) {
+  const user = who(hrId);
+  const item = trainingOf(db, user.id).find((t) => t.status === "open" && t.title.startsWith(code))!;
+  const attempt = startAttempt(db, user, item.id);
+  const all = new Map(questionsOf(db, attempt.test_id).map((q) => [q.id, q]));
+  const ticks = new Map(attempt.paper.map((p, i) => {
+    const want = i >= wrong;
+    const places = p.order.flatMap((a, n) => (all.get(p.q)!.answers[a].right === want ? [n] : []));
+    return [p.q, want ? places : places.slice(0, 1)] as const;
+  }));
+  return markAttempt(db, user, attempt.id, ticks);
+}
+sitTest("DEMO-007", pvs001, 0);
+sitTest("DEMO-009", pvs001, 1);
+const firstTry = sitTest("DEMO-005", pvs001, 3);
+recordRetraining(db, hossam, firstTry.id, { givenOn: today, trainer: "Nadia Samir", covered: "Section 4 read together, with two reports of last month as examples.", raisedOn: "" });
+sitTest("DEMO-005", pvs001, 0);
+sitTest("DEMO-008", pvs001, 4);
 
 // Some people have read and confirmed; Tarek has not (his items are overdue).
 async function confirmAll(hrId: string, codes: string[]) {

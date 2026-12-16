@@ -8,7 +8,9 @@ import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-cont
 import { APPROVER, isOpenAction, isQuality, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, addWorkingDays, cairoDay, isDay, nowIso, showDate } from "./time.ts";
-import { trainingOf } from "./training.ts";
+import { trainingOf, type TrainingRow } from "./training.ts";
+import { turnOf, waitingRetraining } from "./training-attempts.ts";
+import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
 import { can, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
@@ -50,7 +52,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   };
 
   for (const t of trainingOf(db, user.id)) {
-    if (t.status === "open") add({ key: `training:${t.id}`, group: "incoming", module: "Training", title: t.title, detail: t.issue_id ? "Read it and confirm" : "Training to complete", href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at });
+    if (t.status === "open") add({ key: `training:${t.id}`, module: "Training", title: t.title, href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at, ...trainingStep(db, t) });
   }
 
   for (const r of myReviews(db, user.id)) {
@@ -99,6 +101,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     }
   }
 
+  testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
 
@@ -128,6 +131,39 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
 }
 
 type Add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => void;
+
+/** What an open training item waits for: the person, or Quality. */
+function trainingStep(db: Db, t: TrainingRow): Pick<TodoItem, "group" | "detail"> {
+  const need = needFor(db, t);
+  if (need.state === "missing") return { group: "outgoing", detail: "With Quality, who write the test of this issue" };
+  if (need.state === "test" && t.passed !== 1) {
+    const { turn } = turnOf(db, t);
+    if (turn === "retraining") return { group: "outgoing", detail: "Not passed. With Quality, who arrange your retraining" };
+    return { group: "incoming", detail: turn === "resume" ? "Go on with its test" : t.issue_id ? "Read it, then take its test" : "Take its test" };
+  }
+  if (!t.issue_id) return need.state === "test" ? { group: "outgoing", detail: "Test passed. With Quality, who record the day it was held" } : { group: "incoming", detail: "Training to complete" };
+  return { group: "incoming", detail: t.passed === 1 ? "Test passed. Sign that you have read and understood it" : "Read it and confirm" };
+}
+
+/** TR-14 to TR-17: the tests to write, to approve and to follow up. */
+function testsToDo(db: Db, user: User, add: Add) {
+  if (!can(user, "manageTraining")) return;
+  for (const x of listTests(db)) {
+    if (x.status !== "draft" && x.status !== "ready") continue;
+    const base = { module: "Training" as const, title: `Test of ${subjectName(x)}`, href: `/training/tests/${x.id}`, due: null, since: x.written_at };
+    if (x.status === "draft") {
+      if (x.written_by === user.id) add({ ...base, key: `test-write:${x.id}`, group: "incoming", detail: x.returned_note ? `Returned to change: ${x.returned_note}` : "Your draft to finish and send for approval" });
+    } else if (!whyNotApprove(db, user, x)) add({ ...base, key: `test-approve:${x.id}`, group: "incoming", detail: `Written by ${x.writer}. Read it and sign, or return it` });
+    else if (x.written_by === user.id) add({ ...base, key: `test-wait:${x.id}`, group: "outgoing", detail: "With a Quality Approver" });
+  }
+  for (const m of issuesMissingTest(db)) {
+    add({ key: `test-missing:${m.id}`, group: "incoming", module: "Training", title: `${subjectName(m)} ${m.title}`, detail: `This issue needs its own test. ${countOf(m.waiting, "person waits", "people wait")} to sign`, href: "/training/tests", due: null, since: `${m.approved_on ?? cairoDay()}T00:00:00.000Z`, urgent: m.waiting > 0 });
+  }
+  for (const f of waitingRetraining(db)) {
+    if (f.user_id === user.id) continue;
+    add({ key: `test-failed:${f.attempt_id}`, group: "incoming", module: "Training", title: `${f.name}: ${f.title}`, detail: `Test not passed, attempt ${f.no}. Arrange the retraining${f.no >= 2 ? ", and raise it to HR and the manager" : ""}`, href: `/training/tests#a${f.attempt_id}`, due: f.due_on, since: f.marked_at });
+  }
+}
 
 /** IM-09: the actions given to this person, the issues they handle or may close, and what became of the ones they raised. */
 function issuesToDo(db: Db, user: User, today: string, add: Add) {
