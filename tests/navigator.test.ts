@@ -408,7 +408,7 @@ describe("NV-08 reports", () => {
     const ids = (u: World["rep"]) => reportsFor(w.db, u).map((r) => r.id);
     expect(ids(w.rep)).toEqual(["my-training"]);
     expect(ids(w.dm)).toEqual(["overdue", "my-training"]);
-    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "my-training"]);
+    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "my-training"]);
     expect(ids(w.admin)).not.toContain("read");
     expect(runReport(w.db, w.rep, "register")).toBeNull();
     expect(() => exportReport(w.db, w.rep, "register")).toThrow(/role does not allow/);

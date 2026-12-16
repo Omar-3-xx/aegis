@@ -113,7 +113,7 @@ describe("IM-02 what Quality sets up", () => {
     expect(issueTypes(w.db)).toEqual([]);
     for (const u of [w.rep, w.admin, w.inspector, w.reviewer]) expect(() => loadStart(w.db, u, w.controller.id), u.name).toThrow(/role does not allow/);
     loadStart(w.db, w.controller, w.controller.id);
-    expect(issueTypes(w.db).map((t) => t.name).sort()).toEqual(["CAPA", "Complaint", "Deviation"]);
+    expect(issueTypes(w.db).map((t) => t.name).sort()).toEqual(["Complaint", "Deviation"]);
     expect(canLoadStart(w.db)).toBe(false);
     expect(() => loadStart(w.db, w.controller, w.controller.id)).toThrow(/already has its own types/);
   });

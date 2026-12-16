@@ -102,7 +102,8 @@ export function listIssues(db: Db, user: User, f: IssueFilter, today: string): I
 
 // ── Who changes it ──
 
-const mayWrite = (user: User) => user.status === "active" && !has(user, "inspector");
+/** Everyone with an active account writes, except an Inspector, who only reads. */
+export const mayWrite = (user: User) => user.status === "active" && !has(user, "inspector");
 
 /** The handler, and Quality, change an open issue. */
 export function canChange(user: User, i: Pick<QualityIssue, "state" | "handler_id">): boolean {

@@ -1,0 +1,50 @@
+import { redirect } from "next/navigation";
+import type { Source } from "@/lib/capa";
+import { issueName, seenIssue } from "@/lib/issue-manager";
+import { isQuality, nextNumber } from "@/lib/quality-record";
+import { cairoDay } from "@/lib/time";
+import { db, requireUser } from "@/server/context";
+import { CAPA } from "@/server/modules";
+import { Section } from "@/ui/bar";
+import { CapaFields } from "@/ui/capa-fields";
+import { ActionForm } from "@/ui/client";
+import { Send, Short, Tick } from "@/ui/quality-forms";
+import { openCapaAction } from "../../quality-actions";
+
+export const metadata = { title: "New CAPA" };
+
+/** The type of an issue says where its CAPA comes from, when Quality named that type after the source. */
+const sourceOf = (type: string): Source | "" => (/deviation/i.test(type) ? "deviation" : /complaint/i.test(type) ? "complaint" : /change/i.test(type) ? "change" : "");
+
+/** CA-01, CA-02: Quality opens a CAPA, from an issue or from the paper of its source. */
+export default async function NewCapa({ searchParams }: { searchParams: Promise<{ issue?: string }> }) {
+  const user = await requireUser();
+  if (!isQuality(user)) redirect(CAPA);
+  const store = db();
+  const no = Number((await searchParams).issue);
+  const issue = Number.isInteger(no) && no > 0 ? seenIssue(store, user, no) : null;
+  const today = cairoDay();
+  return (
+    <Section title="New CAPA" count={`Next: ${nextNumber(store, "capa", today)}`}>
+      <p>
+        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."}
+      </p>
+      <ActionForm action={openCapaAction}>
+        {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
+        <CapaFields store={store} start={issue ? { title: issue.subject, details: issue.details, source: sourceOf(issue.type), sourceRef: issueName(issue), foundOn: cairoDay(issue.raised_at) } : undefined} />
+        <div className="fld">
+          <span>Only when it is so</span>
+          <div className="checks">
+            <Tick name="different">AEGIS says it looks like another CAPA, and it is a different problem</Tick>
+            <Tick name="psmf">A critical or major finding of a pharmacovigilance audit: its note is in the PSMF</Tick>
+          </div>
+        </div>
+        <details className="panel">
+          <summary>It already has a number in the paper log</summary>
+          <Short name="number" label="Its number" hint="Such as CAPA-2026-001 or DEV-2026-001. It is kept as it is. Left empty, AEGIS gives the next one." max={20} />
+        </details>
+        <Send>Open the CAPA</Send>
+      </ActionForm>
+    </Section>
+  );
+}

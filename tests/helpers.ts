@@ -5,15 +5,23 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER } from "../src/lib/store/issue-schema.ts";
+import { QUALITY_RECORDS } from "../src/lib/store/quality-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 9: no CAPA and no change control (CA-01 to CA-08, CC-01 to CC-09). */
+export function beforeSchema9(sql: string): string {
+  const out = sql.replace(QUALITY_RECORDS, "");
+  if (out.includes("qa_records")) throw new Error("beforeSchema9 left part of schema 9 behind.");
+  return out;
+}
+
 /** The schema as it was before 8: no Issue Manager (IM-01 to IM-11). */
 export function beforeSchema8(sql: string): string {
-  const out = sql.replace(ISSUE_MANAGER, "");
+  const out = beforeSchema9(sql).replace(ISSUE_MANAGER, "");
   if (out.includes("im_issues")) throw new Error("beforeSchema8 left part of schema 8 behind.");
   return out;
 }

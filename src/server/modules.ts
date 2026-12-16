@@ -1,4 +1,5 @@
 import { canRaise } from "@/lib/issue-workflow";
+import { isQuality } from "@/lib/quality-record";
 import { reportsFor } from "@/lib/reports";
 import type { ModuleLink } from "@/lib/screens";
 import type { Db } from "@/lib/store/db";
@@ -17,6 +18,9 @@ export type ModuleDef = {
 
 /** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
 export const ISSUES = "/navigator/issues";
+/** CA-08, CC-09: the two logs stand beside it. */
+export const CAPA = "/navigator/capa";
+export const CHANGES = "/navigator/change-control";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
@@ -52,6 +56,22 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }] : []),
         { href: `${ISSUES}/reports`, label: "Reports" },
         ...(setUp ? [{ href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : []),
+      ],
+    },
+    {
+      name: "CAPA", paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
+      menu: [
+        ...(isQuality(user) ? [{ href: `${CAPA}/new`, label: "New CAPA" }] : []),
+        { href: CAPA, label: "CAPA Log" },
+        ...(setUp ? [{ href: "/navigator/reports/capa-actions", label: "Actions" }, { href: "/navigator/reports/capa-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Change Control", paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
+      menu: [
+        ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a Change" }] : []),
+        { href: CHANGES, label: "Change Log" },
+        ...(setUp ? [{ href: "/navigator/reports/change-figures", label: "Figures" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

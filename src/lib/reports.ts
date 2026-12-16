@@ -2,6 +2,7 @@ import { AegisError, audit, csvCell } from "./audit.ts";
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
+import { CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, FIGURE_COLUMNS } from "./quality-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -127,6 +128,26 @@ const REPORTS: Definition[] = [
   {
     id: "issue-analysis", title: "Analysis of issues", about: "How many issues by type, severity, category, product, area and month, and how long they take to clear.",
     columns: ANALYSIS_COLUMNS, byDepartment: false, byPeriod: true, module: "Issue Manager", allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => analysisRows(db, u, p, today),
+  },
+  {
+    id: "capa-log", title: "CAPA Log", about: "Every CAPA of the company: where it came from, its owner, where it stands and what comes next.",
+    columns: CAPA_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => capaRows(db, u, p, today),
+  },
+  {
+    id: "capa-actions", title: "CAPA actions", about: "Every approved action of those CAPAs, with its owner, its due date and any extension.",
+    columns: CAPA_ACTION_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => capaActionRows(db, u, p, today),
+  },
+  {
+    id: "capa-figures", title: "CAPA figures", about: "What QAS007 gives the Quality Manager every quarter, for the company, each department and each kind of cause.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => capaFigures(db, u, p, today),
+  },
+  {
+    id: "change-log", title: "Change Log", about: "Every change proposed: its type and class, its owner, where it stands and when it took effect.",
+    columns: CHANGE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => changeRows(db, u, p, today),
+  },
+  {
+    id: "change-figures", title: "Change figures", about: "How many changes were proposed, classified, made and reviewed, and how many kept to the days QAS008 gives.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => changeFigures(db, u, p, today),
   },
   {
     id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",

@@ -854,6 +854,15 @@ span.caret.none:not(.name *) {
   }
 }
 
+/* CA-08, CC-09: where a CAPA or a change stands is said in a few words, so in a table they may take two lines. */
+.nv .t .tag.wrap {
+  white-space: normal;
+  align-items: baseline;
+}
+.nv .t .tag.wrap::before {
+  flex: none;
+}
+
 /* The file picker wears the ghost button. */
 .nv input[type="file"] {
   padding: 8px;

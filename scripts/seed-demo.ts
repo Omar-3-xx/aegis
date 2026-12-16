@@ -14,12 +14,15 @@ import {
   type DocType, type Retention,
 } from "../src/lib/documents.ts";
 import { setBroadcast } from "../src/lib/broadcasts.ts";
+import { approvePlan, closeCapa, openCapa, recordCheck, savePlan, submitPlan, type CapaInput, type PlanInput } from "../src/lib/capa.ts";
+import { assess, assessmentsOf, classifyChange, decideChange, proposeChange, screenChange, submitChange, type ChangeInput } from "../src/lib/change-control.ts";
 import { readFileTexts } from "../src/lib/doc-search.ts";
 import { answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { clearIssue, completeAction, actionsOf, raiseIssue, returnAction } from "../src/lib/issue-workflow.ts";
 import { editIssue, getQualityIssue, setAreas, writeEntry, type QualityIssue } from "../src/lib/issue-manager.ts";
 import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
+import { actionsOfRecord, askExtension, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
@@ -263,6 +266,77 @@ doNext(done, "DEMO-003", "The due date of a person on leave is now moved to the 
 editIssue(db, nadia, done, { ...asRaised(getQualityIssue(db, done)!), values: answers("Deviation", { "Day it happened": addDays(today, -40), "Root cause": "Leave is not taken into account when a due date is set.", "Is a product affected?": "No" }) }, "The answers found in the investigation.");
 doNext(done, "DEMO-004", "The cause and the action are clear. No product is affected.");
 clearIssue(db, hossam, done, "One late confirmation, with its cause found and corrected. Nothing else was late.");
+
+// ── CAPA and change control: three of each, at different points ──
+const district = who("DEMO-009");
+const proof = { title: "", code: qas001 };
+const act = (kind: Kind, record: number, by: User, a: { kind: string; area?: string; text: string; proof: string; owner: User; due: string }) =>
+  saveAction(db, by, kind, record, null, { kind: a.kind, area: a.area, text: a.text, proof: a.proof, changeRef: "", ownerId: a.owner.id, dueOn: a.due });
+const finish = (record: number, no: number, on: string, report: string) => {
+  const a = actionsOfRecord(db, record).find((x) => x.no === no)!;
+  reportAction(db, getUser(db, a.owner_id)!, a.id, { report, document: proof }, on);
+  verifyAction(db, a.owner_id === nadia.id ? hossam : nadia, a.id, true, "", on);
+};
+const capaStart = { site: "", ownRef: "", issueId: null, number: "", psmfNote: false, different: false };
+const planBlank = { method: "", evidence: "", whyPossible: "", elsewhere: "no" as const, elsewhereWhere: "", pv: false, registration: false, maker: false };
+
+const trained = openCapa(db, nadia, {
+  ...capaStart, title: "Reading confirmations signed after their due date", details: "Four reading confirmations of the spring were signed one to nine days late.", touches: "Training records", department: "QA", ownerId: nadia.id,
+  source: "trend", sourceRef: "Training trend, second quarter", foundOn: addDays(today, -170), priority: "minor", priorityReason: "No product and no patient is affected.",
+} satisfies CapaInput, addDays(today, -168));
+act("capa", trained, nadia, { kind: "corrective", text: "Move the due date of a person on leave to the day they return", proof: "The setting, and one case", owner: nadia, due: addDays(today, -140) });
+savePlan(db, nadia, trained, { ...planBlank, cause: "The due date counted the days a person was on leave.", category: "procedure", measure: "Confirmations signed late in the next quarter", effectiveWhen: "None because of leave", checkerId: laila.id } satisfies PlanInput);
+submitPlan(db, nadia, trained, addDays(today, -160));
+approvePlan(db, hossam, trained, { priority: "minor", priorityReason: "No product and no patient is affected.", consulted: "", longReason: "" }, addDays(today, -158));
+finish(trained, 1, addDays(today, -142), "The due date now moves to the day the person returns.");
+recordCheck(db, laila, trained, { effective: true, result: "Of 31 confirmations, none was late because of leave.", document: null }, addDays(today, -60));
+closeCapa(db, hossam, trained, "The due date follows the leave, and the next quarter shows that it works.", addDays(today, -58));
+
+const fridge = openCapa(db, nadia, {
+  ...capaStart, title: "Nobody reads the sample temperature log at the weekend", details: "The sample refrigerator of the district office stood open overnight, and the log shows no reading for two days.", touches: "Sample refrigerators of the district offices", department: "QA",
+  ownerId: district.id, issueId: cold, source: "deviation", sourceRef: "Issue 1", foundOn: addDays(today, -24), priority: "major", priorityReason: "Samples may have been outside 2 to 8 degrees.",
+} satisfies CapaInput, addDays(today, -22));
+act("capa", fridge, district, { kind: "correction", text: "Replace the worn door seal", proof: "The service report", owner: district, due: addDays(today, -6) });
+act("capa", fridge, district, { kind: "corrective", text: "Name the person who reads the log on each day of the week, the weekend included", proof: "The signed duty list", owner: nadia, due: addDays(today, 3) });
+act("capa", fridge, district, { kind: "preventive", text: "Do the same in the two other district offices", proof: "The two signed duty lists", owner: district, due: addDays(today, -1) });
+savePlan(db, district, fridge, {
+  ...planBlank, method: "Five whys, with the two people on duty.", evidence: "The log of the month and the duty list, which names nobody for Friday and Saturday.", cause: "The duty list names nobody for the weekend, so a reading can be missed and no one is asked.", category: "procedure",
+  elsewhere: "yes", elsewhereWhere: "The sample refrigerators of the two other district offices.", measure: "Readings missing from the three logs", effectiveWhen: "No reading is missing in 3 months", checkerId: laila.id,
+} satisfies PlanInput);
+submitPlan(db, district, fridge, addDays(today, -18));
+approvePlan(db, hossam, fridge, { priority: "major", priorityReason: "Samples may have been outside 2 to 8 degrees.", consulted: "", longReason: "" }, addDays(today, -16));
+finish(fridge, 1, addDays(today, -9), "The seal is replaced and the door closes by itself.");
+askExtension(db, nadia, actionsOfRecord(db, fridge).find((a) => a.no === 2)!.id, addDays(today, 14), "The third office is choosing its person this week.", today);
+
+openCapa(db, nadia, {
+  ...capaStart, title: "Safety inbox not read on a public holiday", details: "A message to the safety desk was opened two days after it arrived, over a public holiday.", touches: "The safety inbox", department: "PV", ownerId: laila.id, psmfNote: true,
+  source: "pv", sourceRef: "PV audit, finding 2", foundOn: addDays(today, -12), priority: "major", priorityReason: "A report may reach the Authority late.",
+} satisfies CapaInput, addDays(today, -10));
+
+const changeStart = { site: "", ownRef: "", issueId: null, number: "", external: false, wantedOn: "" };
+const leaflet = proposeChange(db, youssef, {
+  ...changeStart, title: "New store for the product samples", details: "Keep every sample in one controlled room of the main store, and send it to a district on request.", touches: "Product samples, the main store, the three district offices", department: "QA", ownerId: district.id,
+  type: "premises", todayIs: "Each district office keeps its own samples in a refrigerator.", reason: "One room is easier to control than three refrigerators.", wantedOn: addDays(today, 90),
+} satisfies ChangeInput, addDays(today, -9));
+screenChange(db, nadia, leaflet, "", "It is permanent, and it touches the storage of samples.", addDays(today, -8));
+classifyChange(db, hossam, leaflet, { class: "major", reason: "It changes where and how samples are stored.", asked: { quality: nadia.id, store: district.id, documents: laila.id } }, addDays(today, -7));
+assess(db, nadia, assessmentsOf(db, leaflet).find((a) => a.area === "quality")!.id, { effect: "yes", answer: "Samples travel more often, so each journey needs a temperature record." }, addDays(today, -5));
+
+const form = proposeChange(db, district, {
+  ...changeStart, title: "Delivery note signed on a tablet", details: "The pharmacy signs the delivery note on a tablet. The signed copy is kept for the same time as the paper.", touches: "Delivery notes of samples", department: "QA", ownerId: nadia.id,
+  type: "process", todayIs: "The pharmacy signs a paper note, and it comes back by post.", reason: "Paper notes come back late, and some are lost.",
+} satisfies ChangeInput, addDays(today, -30));
+screenChange(db, nadia, form, "", "", addDays(today, -29));
+classifyChange(db, hossam, form, { class: "minor", reason: "It changes the form of a record, not what it says or how long it is kept.", asked: { quality: youssef.id, documents: nadia.id, training: nadia.id } }, addDays(today, -28));
+for (const a of assessmentsOf(db, form)) assess(db, getUser(db, a.assessor_id)!, a.id, a.area === "training" ? { effect: "yes", answer: "The drivers have to be shown how to use it." } : { effect: "no", answer: "The same facts are signed, by the same person." }, addDays(today, -26));
+act("change", form, nadia, { kind: "before", area: "training", text: "Show the drivers how the tablet is used", proof: "The signed attendance list", owner: district, due: addDays(today, 5) });
+submitChange(db, nadia, form, addDays(today, -24));
+decideChange(db, hossam, form, { decision: "approve", reason: "The record stays complete and comes back the same day.", conditions: "", takesEffect: "The first delivery after the drivers are trained", authority: "none" }, addDays(today, -23));
+
+proposeChange(db, who("DEMO-007"), {
+  ...changeStart, title: "Order samples once a month instead of every week", details: "One order a month for each district, with a list by product.", touches: "Sample orders", department: "QA", ownerId: district.id,
+  type: "process", todayIs: "Each representative orders samples every week.", reason: "Most weekly orders are for one or two boxes.",
+} satisfies ChangeInput, addDays(today, -1));
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {

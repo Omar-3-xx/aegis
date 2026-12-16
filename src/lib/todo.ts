@@ -3,8 +3,11 @@ import { codeWithVersion, dueForReview, myReviews, type DocType } from "./docume
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
+import { capaLine } from "./capa.ts";
+import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
+import { APPROVER, isOpenAction, isQuality, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
+import { addDays, addWorkingDays, cairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { trainingOf } from "./training.ts";
 import { can, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
@@ -21,7 +24,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -97,6 +100,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   }
 
   issuesToDo(db, user, today, add);
+  for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -161,6 +165,54 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
     }
     if (mine && issued.length && i.follow_up_on <= today) add({ ...base, key: `issue-follow:${i.id}:${i.follow_up_on}`, group: "notifications", detail: "Its follow-up day has come", due: i.follow_up_on, since: i.raised_at, urgent: false, clearable: true });
     if (raised && !mine) add({ ...base, key: `issue-raised:${i.id}`, group: "outgoing", detail: `You raised it. ${i.handler} handles it`, due: i.target_on, since: i.raised_at });
+  }
+}
+
+/** CA-08, CC-09: the step each CAPA and change waits for, in the list of the person it waits for; and what became of the ones they opened. */
+function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
+  const readsOnly = has(user, "inspector");
+  const approver = can(user, "approveQuality");
+  const quality = isQuality(user);
+  for (const r of listRecords(db, user, kind, { view: "all" })) {
+    const base = { module: kind === "capa" ? ("CAPA" as const) : ("Changes" as const), title: `${r.number} ${r.title}`, href: recordHref(r) };
+    if (r.closed_at) {
+      if ((r.owner_id === user.id || r.opened_by === user.id) && r.closed_by !== user.id && (r.closed_on as string) >= addDays(today, -DAYS_NEW)) {
+        add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${STATES[r.state]} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at, clearable: true });
+      }
+      continue;
+    }
+    if (readsOnly) continue;
+    const change: ChangeLine | null = kind === "change" ? changeLine(db, r, today) : null;
+    const line: QaRecord & { next: Next | null; actions: QaAction[] } = change ?? capaLine(db, r, today);
+    const heavy = weightOf(db, r) !== "minor";
+    const since = (db.prepare("SELECT MAX(at) AS at FROM qa_journal WHERE record_id = ?").get(r.id) as { at: string }).at;
+    const work = { ...base, href: recordHref(r, "actions") };
+    for (const a of line.actions.filter(isOpenAction)) {
+      if (a.status === "reported") {
+        if (quality && a.owner_id !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since });
+        continue;
+      }
+      if (a.owner_id === user.id) add({ ...work, key: `qa-action:${a.id}`, group: "incoming", detail: `C${a.no}: ${a.text}`, due: a.due_on, since });
+      else if (r.owner_id === user.id) add({ ...work, key: `qa-await:${a.id}`, group: "outgoing", detail: `C${a.no}, with ${a.owner}: ${a.text}`, due: a.due_on, since });
+      if (a.asked_id && approver && a.asked_by !== user.id) add({ ...work, key: `qa-time:${a.asked_id}`, group: "incoming", detail: `More time asked for C${a.no}, to ${showDate(a.asked_to)}`, due: a.due_on, since });
+      if (quality && !a.owner_active) add({ ...work, key: `qa-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give C${a.no} to another person`, due: a.due_on, since, urgent: true });
+      if (quality && heavy && a.due_on < today) add({ ...work, key: `qa-late:${a.id}`, group: "incoming", detail: `C${a.no}, with ${a.owner}, is overdue. Tell the Chief Executive Officer in the monthly review`, due: a.due_on, since, urgent: true });
+    }
+    if (quality && !r.owner_active) add({ ...base, key: `qa-owner:${r.id}`, group: "incoming", detail: `${r.owner}, its owner, has left. Pass it to another person`, due: null, since, urgent: true });
+    const next = line.next;
+    // An action is told above, one by one.
+    if (!next || line.actions.some((a) => isOpenAction(a) && (next.what.startsWith(`C${a.no}: `) || next.what === `Verify the evidence of C${a.no}`))) continue;
+    const asked = change ? myAssessments(user, change) : [];
+    if (asked.length) add({ ...base, href: recordHref(r, "impact"), key: `qa-assess:${r.id}`, group: "incoming", detail: `Assess it: ${asked.map((a) => AREAS[a.area]).join("; ")}`, due: next.due, since });
+    if (change && r.state === "assess" && change.areas.some((a) => !a.answered_on)) {
+      if (r.owner_id === user.id && !asked.length) add({ ...base, key: `qa-wait:${r.id}`, group: "outgoing", detail: `Being assessed by ${next.who}`, due: next.due, since });
+      continue;
+    }
+    // A check or a review three months away is not work yet: it comes into the list on its day. A minor CAPA may be checked before it.
+    if (((r.state === "check" && heavy) || r.state === "effect") && next.due !== null && next.due > today) continue;
+    const mine = next.whoId === user.id || (next.who === APPROVER && approver && r.owner_id !== user.id) || (next.who === QUALITY && quality && !(r.state === "effect" && r.owner_id === user.id));
+    if (mine) add({ ...base, href: recordHref(r, next.tab), key: `qa-next:${r.id}:${r.state}`, group: "incoming", detail: next.what, due: next.due, since });
+    else if (r.owner_id === user.id) add({ ...base, key: `qa-wait:${r.id}`, group: "outgoing", detail: `With ${next.who}: ${next.what.charAt(0).toLowerCase()}${next.what.slice(1)}`, due: next.due, since });
   }
 }
 

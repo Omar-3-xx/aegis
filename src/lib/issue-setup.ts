@@ -384,14 +384,14 @@ export function canLoadStart(db: Db): boolean {
 
 /**
  * A proposal for the first day, loaded by Quality and by no one else: severities, statuses, five action types, two
- * workflows and three issue types. QAS006, QAS007 and QAS009 are still to be written; until they are Effective every
+ * workflows and two issue types. A CAPA is not one of them: it has a log of its own (CA-01). QAS006 and QAS009 are still to be written; until they are Effective every
  * number here is a proposal, which Quality changes on the screen.
  */
 export function loadStart(db: Db, quality: User, handlerId: number) {
   assertCan(quality, "manageIssues");
   if (!canLoadStart(db)) throw new AegisError("The Issue Manager already has its own types. Nothing was loaded over them.");
   const handler = worker(db, handlerId, "who handles the first issues");
-  const why = "Proposed start, until QAS006, QAS007 and QAS009 are Effective.";
+  const why = "Proposed start, until QAS006 and QAS009 are Effective.";
   tx(db, () => {
     const start: [ListKind, string[]][] = [
       ["severity", ["Minor", "Major", "Critical"]],
@@ -425,8 +425,5 @@ export function loadStart(db: Db, quality: User, handlerId: number) {
     const complained = type("Complaint", "A customer, a pharmacy or a distributor is not satisfied with a product or a service.", 30, complaint, "required", "high");
     field(complained, "Product and batch number", "text", "no");
     field(complained, "Is the complaint justified?", "yes_no", "clear");
-    const capa = type("CAPA", "A corrective or preventive action that stands on its own, for example after an audit.", 60, investigate, "no");
-    field(capa, "Where it comes from", "choice", "raise", "Deviation\nComplaint\nInternal audit\nInspection\nManagement review\nOther");
-    field(capa, "How its effect will be checked, and when", "long", "clear");
   });
 }
