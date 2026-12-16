@@ -19,7 +19,7 @@ export default async function IssueAdmin() {
       {edits && canLoadStart(store) ? (
         <Section title="Proposed Start">
           <p>
-            Three issue types (Deviation, Complaint, CAPA), their questions, two workflows and the lists below, ready to change. They are a proposal until QAS006, QAS007 and QAS009 are Effective.
+            Two issue types (Deviation and Complaint), their questions, two workflows and the lists below, ready to change. They are a proposal until QAS006 and QAS009 are Effective. A CAPA has a log of its own, under CAPA.
           </p>
           <ActionForm action={startSetAction} confirm="Load the proposed start?">
             <Pick name="handler" label="Who handles the first issues" value={null} options={workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }))} required hint="Each type can have its own handler afterwards." />

@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The Issue Manager, and the other tabs of AEGIS your role opens, such as Training."],
+            ["My Additional Modules", "The Issue Manager, CAPA, Change Control, and the other tabs of AEGIS your role opens, such as Training."],
           ]}
         />
       </Section>
@@ -40,6 +40,26 @@ export default async function Help() {
             ["Issues", "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue."],
             ["Journals List", "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted."],
             ["Workflow", "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date."],
+          ]}
+        />
+      </Section>
+      <Section title="CAPA">
+        <Facts
+          items={[
+            ["What it is", "A problem serious enough to find its root cause, correct it, and prove that it stays corrected. Quality opens it, from a deviation, a complaint, an audit or a trend."],
+            ["Root Cause and Plan", "Its owner writes why it happened, what will be done and how we will know that it worked. A Quality Approver who does not own it approves the plan."],
+            ["Actions", "Each has one person and one date. Yours is in your To Do list. Attach the evidence and report it done; Quality verifies it. Ask for more time before the date passes, not after."],
+            ["Did It Work?", "Three months after the last action, somebody who did none of them checks. If the problem is still there, the same CAPA goes back to its root cause."],
+          ]}
+        />
+      </Section>
+      <Section title="Change Control">
+        <Facts
+          items={[
+            ["Propose a Change", "Anyone proposes one: what is done today, what would be done, and why. Nothing is changed before it is approved."],
+            ["Impact", "The people the change touches each say what it would do to their part of the work. Every effect they find needs an action."],
+            ["Decision and Effect", "Approved by a Quality Approver, made when everything before it is done, then reviewed to see that it did what it was meant to."],
+            ["An emergency", "When a patient, a product or a record has to be protected at once, a Quality Approver may let it be made first. Its papers follow within 5 working days."],
           ]}
         />
       </Section>

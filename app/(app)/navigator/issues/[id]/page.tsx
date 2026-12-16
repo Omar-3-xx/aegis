@@ -5,8 +5,9 @@ import {
   areasOf, canAdd, canChange, canShare, documentsOf, isFavouriteIssue, issueName, journalOfIssue, missingToClear, peopleOf, seenIssue, valuesOf, type Attached,
 } from "@/lib/issue-manager";
 import { isLate } from "@/lib/issue-reports";
+import { isQuality, KIND, recordHref, recordsOfIssue } from "@/lib/quality-record";
 import { actionTypes, CLEARS, companies, contacts, fieldsOf, issueType, listItems, paths, PRIORITIES, stepsOf, workers, type IssueType } from "@/lib/issue-setup";
-import { ACTION_LABELS, actionsOf, canRedirect, currentRound, stepsBack, whyNotClose, type Action } from "@/lib/issue-workflow";
+import { ACTION_LABELS, actionsOf, canRaise, canRedirect, currentRound, stepsBack, whyNotClose, type Action } from "@/lib/issue-workflow";
 import { visibleDocuments } from "@/lib/navigator";
 import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime } from "@/lib/time";
@@ -17,6 +18,7 @@ import { Road, Section, type Step } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, IssueFields, keep, Pick, Reason } from "@/ui/issue-forms";
 import { JournalList } from "@/ui/journal";
+import { StateTag } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table, Tag } from "@/ui/ui";
 import {
@@ -131,8 +133,44 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             </Link>
           </div>
         </Section>
+        <Followed />
         {i.state === "open" ? <Closing /> : <Reopening />}
       </>
+    );
+  }
+
+  /** CA-01, CC-01: the CAPAs and changes that came from this issue, and the way to start one. */
+  function Followed() {
+    const records = recordsOfIssue(store, user, i.id);
+    const may = canRaise(user);
+    if (!records.length && !may) return null;
+    return (
+      <Section title="CAPA and Changes" count={records.length || undefined}>
+        {records.length ? (
+          <Table
+            rows={records}
+            keyOf={(r) => r.id}
+            empty=""
+            columns={[
+              { label: "No.", width: "9rem", cell: (r) => <Link className="id" href={recordHref(r)}>{r.number}</Link> },
+              { label: "Title", cell: (r) => <><b>{r.title}</b><div className="small muted">{KIND[r.kind].one}, owned by {r.owner}</div></> },
+              { label: "Status", width: "26%", cell: (r) => <StateTag r={r} /> },
+            ]}
+          />
+        ) : null}
+        {may ? (
+          <div className="acts noprint" style={{ marginTop: records.length ? 14 : 0 }}>
+            {isQuality(user) ? (
+              <Link className="btn ghost" href={`${KIND.capa.path}/new?issue=${i.id}`}>
+                Open a CAPA from it
+              </Link>
+            ) : null}
+            <Link className="btn ghost" href={`${KIND.change.path}/new?issue=${i.id}`}>
+              Propose a change from it
+            </Link>
+          </div>
+        ) : null}
+      </Section>
     );
   }
 

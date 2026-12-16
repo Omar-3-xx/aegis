@@ -2,30 +2,19 @@
 
 import { redirect } from "next/navigation";
 import { AegisError, audit } from "@/lib/audit";
-import { attachDocument, editIssue, issueName, seenIssue, setAreas, setFavouriteIssue, setPrivacy, writeEntry, type DocumentInput } from "@/lib/issue-manager";
+import { attachDocument, editIssue, issueName, seenIssue, setAreas, setFavouriteIssue, setPrivacy, writeEntry } from "@/lib/issue-manager";
 import {
   addField, addListItem, addPath, addStep, fieldsOf, issueType, loadStart, removeStep, saveActionType, saveCompany, saveContact, saveIssueType, setRetired, type ListKind, type Retirable,
 } from "@/lib/issue-setup";
 import { addAction, cancelIssue, clearIssue, completeAction, raiseIssue, redirectAction, reopenIssue, returnAction, startWorkflow, withdrawAction } from "@/lib/issue-workflow";
 import type { Db } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
-import { act, id, text, upload, type ActState } from "@/server/act";
+import { act, id, text, type ActState } from "@/server/act";
+import { documentOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
-import { keepUpload } from "@/server/files";
 
 const HERE = "/navigator/issues";
 const ids = (form: FormData, name: string) => form.getAll(name).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-
-/** A file, a link or a controlled document, whichever was given; null when none was. Two at once is a mistake worth saying. */
-async function documentOf(store: Db, form: FormData): Promise<DocumentInput | null> {
-  const file = upload(form, "file");
-  const url = text(form, "url").trim();
-  const code = text(form, "code").trim();
-  const given = [file, url, code].filter(Boolean).length;
-  if (!given) return null;
-  if (given > 1) throw new AegisError("Attach one thing at a time: a file, a link or a controlled document.");
-  return { title: text(form, "title"), ...(file ? { sha256: await keepUpload(store, file, "any") } : url ? { url } : { code }) };
-}
 
 function issueInput(store: Db, form: FormData, typeId: number) {
   return {

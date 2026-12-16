@@ -679,6 +679,199 @@
       ]
     },
     {
+      "id": "CA-01",
+      "group": "CAPA",
+      "text": "Quality shall open a CAPA from a deviation, a complaint, an audit finding, a trend or another source, with the day the problem was found, its priority and its owner. AEGIS shall give it the next number of the year, keep the number of one that began on paper, and never use a number twice. Its plan shall be due 30 days after the day the problem was found.",
+      "source": "Owner's request, 16/12/2026; QAS007 (CAPA log)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-42"
+      ]
+    },
+    {
+      "id": "CA-02",
+      "group": "CAPA",
+      "text": "Before a CAPA is opened, AEGIS shall name the open ones, and those closed in the last year, that look like it, and shall open it only when the person says that it is a different problem.",
+      "source": "Owner's request, 16/12/2026; QAS007 (one problem, one CAPA)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-42"
+      ]
+    },
+    {
+      "id": "CA-03",
+      "group": "CAPA",
+      "text": "A plan shall go for approval only when it holds the root cause and its kind, the method and the evidence, whether the same cause can act elsewhere, at least one corrective or preventive action, the measure and the result that show it worked, and a checker who does none of its actions.",
+      "source": "Owner's request, 16/12/2026; QAS007 (root cause and plan)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-41"
+      ]
+    },
+    {
+      "id": "CA-04",
+      "group": "CAPA",
+      "text": "Only a Quality Approver who does not own the CAPA shall approve its plan. The priority shall set how long an action may take: 30 days when critical, 90 when major, 180 when minor, and longer only with a written reason. An approved plan shall never be rewritten.",
+      "source": "Owner's request, 16/12/2026; QAS007; QAS003 (segregation of duties)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-40",
+        "R-47"
+      ]
+    },
+    {
+      "id": "CA-05",
+      "group": "CAPA",
+      "text": "Each action shall have one owner and one due date. Its owner shall report it done with evidence, and somebody in Quality who does not own it shall verify it. More time shall be asked for before the due date and granted only by a Quality Approver.",
+      "source": "Owner's request, 16/12/2026; QAS007; QAS003 (attributable)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-40",
+        "R-43"
+      ]
+    },
+    {
+      "id": "CA-06",
+      "group": "CAPA",
+      "text": "A critical or major CAPA shall be checked three months after its last action, and a minor one by the end of the quarter, by somebody who did none of its actions. One that did not work shall go back to its root cause as a new revision under the same number.",
+      "source": "Owner's request, 16/12/2026; QAS007 (effectiveness)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-41"
+      ]
+    },
+    {
+      "id": "CA-07",
+      "group": "CAPA",
+      "text": "Only a Quality Approver who does not own the CAPA shall close it, after its check showed that it worked and its note has left the PSMF. A closed or cancelled CAPA shall stay in the log and shall not change.",
+      "source": "Owner's request, 16/12/2026; QAS007; EDA GVP v3 (PSMF)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-40",
+        "R-41"
+      ]
+    },
+    {
+      "id": "CA-08",
+      "group": "CAPA",
+      "text": "A CAPA shall be seen by the people it involves and by the roles that read every issue. The log shall show what each one waits for, from whom and by when; each step shall wait in that person's To Do; what is overdue shall reach Quality; and the figures shall print and export.",
+      "source": "Owner's request, 16/12/2026; QAS007 (monthly review); DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-34",
+        "R-43"
+      ]
+    },
+    {
+      "id": "CC-01",
+      "group": "Change control",
+      "text": "Any employee shall be able to propose a change, saying what is done today, what is proposed and why. AEGIS shall give it the next number of the year and send it to Quality.",
+      "source": "Owner's request, 16/12/2026; QAS008 (change request)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "CC-02",
+      "group": "Change control",
+      "text": "Quality shall screen each request. One that is a deviation, a like-for-like replacement or a change to a document only shall end with the place it was sent to, and shall keep its number. A request corrected after it was assessed shall be assessed again.",
+      "source": "Owner's request, 16/12/2026; QAS008 (screening)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-45"
+      ]
+    },
+    {
+      "id": "CC-03",
+      "group": "Change control",
+      "text": "A Quality Approver who does not own the change shall class it major or minor, with a reason, and name who assesses each part of the work its kind always touches. An effect on quality, the registration, safety, a manufacturer, the store or a validated system shall make it major.",
+      "source": "Owner's request, 16/12/2026; QAS008 (classification)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-45"
+      ]
+    },
+    {
+      "id": "CC-04",
+      "group": "Change control",
+      "text": "Each person asked shall answer for their own part. An answer shall never be rewritten. The change shall go for approval only when every answer is in, every effect found has an action, and a major one has a risk assessment.",
+      "source": "Owner's request, 16/12/2026; QAS008 (impact assessment); ICH Q9(R1)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-45",
+        "R-47"
+      ]
+    },
+    {
+      "id": "CC-05",
+      "group": "Change control",
+      "text": "Only a Quality Approver who neither owns the change nor proposed it shall approve it, send it back or refuse it, with a reason. The decision shall say whether the Authority must approve it or be told.",
+      "source": "Owner's request, 16/12/2026; QAS008; QAS003 (segregation of duties)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-44"
+      ]
+    },
+    {
+      "id": "CC-06",
+      "group": "Change control",
+      "text": "A change shall be made only after Quality confirms that every action due before it is verified, that the Authority's reference is recorded where one is needed, and that the Chief Executive Officer was told of a major one.",
+      "source": "Owner's request, 16/12/2026; QAS008 (implementation)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-44"
+      ]
+    },
+    {
+      "id": "CC-07",
+      "group": "Change control",
+      "text": "Where a patient, a product or a record must be protected at once, a Quality Approver shall be able to let a change be made first, with the reason and never in place of the Authority's approval. Its request, assessment and approval shall be due within 5 working days.",
+      "source": "Owner's request, 16/12/2026; QAS008 (emergency change)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-44"
+      ]
+    },
+    {
+      "id": "CC-08",
+      "group": "Change control",
+      "text": "Once the change is made, somebody in Quality who does not own it shall review its effect, a major one after three months. One that did not work shall name the deviation or the CAPA it opened. No change shall close before its review.",
+      "source": "Owner's request, 16/12/2026; QAS008 (review and closure)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-46"
+      ]
+    },
+    {
+      "id": "CC-09",
+      "group": "Change control",
+      "text": "A change shall be seen by the people it involves and by the roles that read every issue. The log shall show what each one waits for, from whom and by when; each step shall wait in that person's To Do; and the figures shall print and export.",
+      "source": "Owner's request, 16/12/2026; QAS008 (change log); DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-34",
+        "R-43"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",
