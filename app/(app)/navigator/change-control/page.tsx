@@ -20,7 +20,7 @@ export default async function Changes({ searchParams }: { searchParams: Promise<
       weights={CLASSES}
       weightName="Class"
       weightOf={(r) => `${r.change.class ? CLASSES[r.change.class] : "Not classified yet"}${r.change.emergency_on ? ", emergency" : ""}`}
-      about={(r) => `${CHANGE_TYPES[r.change.type].split(":")[0]}, owned by ${r.owner}`}
+      about={(r) => `${CHANGE_TYPES[r.change.type].split(":")[0]}. Owned by ${r.owner}`}
       add={mayWrite(user) ? "Propose a change" : null}
     />
   );

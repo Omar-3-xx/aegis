@@ -25,6 +25,8 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
   kind: Kind; title: string; rows: L[]; asked: { q: string; view: RecordView; weight?: string }; weights: Record<string, string>; weightName: string; weightOf: (r: L) => string; about: (r: L) => string; add: string | null; children?: ReactNode;
 }) {
   const { path, one } = KIND[kind];
+  // Open records wait for somebody. Ended ones say how and when they ended, so those two columns say which it is.
+  const heads = asked.view === "closed" ? ["How it ended", "Ended on"] : asked.view === "all" ? ["Waits for, or how it ended", "Due or ended"] : ["Waits for", "Due"];
   const to = (view: string) => `${path}?${new URLSearchParams({ view, ...(asked.weight ? { weight: asked.weight } : {}), ...(asked.q ? { q: asked.q } : {}) })}`;
   return (
     <>
@@ -72,7 +74,7 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
           <Table
             rows={rows}
             keyOf={(r) => r.id}
-            empty={asked.q || asked.weight ? `No ${one} matches.` : asked.view === "all" ? "Nothing is in the log yet." : `There is nothing under ${RECORD_VIEWS[asked.view]}.`}
+            empty={asked.q || asked.weight ? `No ${one} matches.` : asked.view === "all" ? `There is no ${one} here for you to see.` : `There is nothing under ${RECORD_VIEWS[asked.view]}.`}
             dim={(r) => r.state === "cancelled" || r.state === "rejected" || r.state === "withdrawn"}
             columns={[
               { label: "No.", width: "8.6rem", cell: (r) => <Link className="id" href={recordHref(r)}>{r.number}</Link> },
@@ -88,8 +90,8 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
                 ),
               },
               {
-                label: "Waits for",
-                width: "27%",
+                label: heads[0],
+                width: "24%",
                 cell: (r) => (r.next ? (
                   <>
                     <b>{r.next.who}</b>
@@ -98,8 +100,8 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
                   </>
                 ) : r.conclusion),
               },
-              { label: "Due", width: "7.4rem", cell: (r) => (r.next ? r.next.due ? <Day on={r.next.due} late={r.next.late} /> : <span className="muted">No date</span> : <Day on={r.closed_on} late={false} />) },
-              { label: "Status", width: "18%", cell: (r) => <><StateTag r={r} /><div className="small">{weightOf(r)}</div></> },
+              { label: heads[1], width: "6.8rem", cell: (r) => (r.next ? r.next.due ? <Day on={r.next.due} late={r.next.late} /> : <span className="muted">No date</span> : <Day on={r.closed_on} late={false} />) },
+              { label: "Status", width: "16%", cell: (r) => <><StateTag r={r} /><div className="small">{weightOf(r)}</div></> },
             ]}
           />
         </div>

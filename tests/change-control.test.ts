@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { verifyChain } from "../src/lib/audit.ts";
+import { AegisError, verifyChain } from "../src/lib/audit.ts";
 import {
   approveEmergency, AREAS, askAssessment, ASKED_FOR, assess, assessmentsOf, changeMissing, changeOf, classifyChange, closeChange, confirmReady, decideChange, editChange, listChanges, proposeChange, readyMissing, reclassify,
   recordAuthority, recordCeoTold, reviewChange, saveRisk, screenChange, submitChange, takeEffect, withdrawChange, type Area, type Asked, type ChangeInput, type DecisionInput,
 } from "../src/lib/change-control.ts";
 import { openCapa } from "../src/lib/capa.ts";
-import { actionsOfRecord, getRecord, journalOfRecord, reportAction, saveAction, seenRecord, verifyAction, withdrawAction, type ActionInput } from "../src/lib/quality-record.ts";
+import { actionsOfRecord, changeOwner, getRecord, journalOfRecord, reportAction, saveAction, seenRecord, verifyAction, withdrawAction, type ActionInput } from "../src/lib/quality-record.ts";
 import { reportsFor, runReport } from "../src/lib/reports.ts";
 import { addDays, addMonths } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { grantRole, type User } from "../src/lib/users.ts";
+import { actorOf, disableUser, grantRole, type User } from "../src/lib/users.ts";
 import { makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
 
 const WHY = "Asked for by Quality.";
@@ -69,6 +69,7 @@ describe("CC-01 proposing a change", () => {
     expect(getRecord(w.db, propose(w))!.number).toBe("CC-2026-002");
     expect(() => propose(w, {}, w.inspector)).toThrow(/reads only/);
     expect(() => propose(w, { todayIs: "" })).toThrow(/what is done today/);
+    expect(() => propose(w, { wantedOn: "soon" })).toThrow(/the day it is wanted/);
     expect(() => propose(w, { external: true })).toThrow(/carries their own reference/);
     expect(getRecord(w.db, propose(w, { external: true, ownRef: "MCR 44" }))!.own_ref).toBe("MCR 44");
     expect(() => propose(w, { number: "CC-2026-050" })).toThrow(/Only Quality/);
@@ -133,8 +134,10 @@ describe("CC-03 the class", () => {
     saveAction(w.db, w.dm, "change", id, null, before(w, { area: "quality" }));
     expect(changeMissing(w.db, id)).toEqual(["The class Major, because of an effect found: Product quality and the patient"]);
     expect(() => reclassify(w.db, w.controller, id, "major", WHY)).toThrow(/role does not allow/);
+    expect(() => reclassify(w.db, w.approver, id, "minor", WHY)).toThrow(/Nothing was changed/);
     reclassify(w.db, w.approver, id, "major", "The assessment found an effect.");
     expect(changeMissing(w.db, id)).toEqual(["The risk assessment of a major change"]);
+    expect(() => saveRisk(w.db, w.rep, id, "There is no risk at all.")).toThrow(/writes the risk assessment/);
     saveRisk(w.db, w.dm, id, "A wrong tick: the line is read twice.");
     expect(changeMissing(w.db, id)).toEqual([]);
   });
@@ -152,6 +155,7 @@ describe("CC-04 the impact assessment", () => {
     expect(() => assess(w.db, w.author, first.id, { effect: "yes", answer: "Something is changed." }, TODAY)).toThrow(/already written/);
     expect(() => w.db.prepare("UPDATE cc_areas SET effect = 1 WHERE id = ?").run(first.id)).toThrow(/never rewritten/);
     askAssessment(w.db, w.controller, id, "quality", w.reviewer.id, "She knows the store.", TODAY);
+    expect(() => askAssessment(w.db, w.controller, id, "quality", w.reviewer.id, WHY, TODAY)).toThrow(/Salma Hegazy was already asked/);
     expect(assessmentsOf(w.db, id)[0]).toMatchObject({ assessor: "Salma Hegazy", answered_on: null });
     expect(assessmentsOf(w.db, id, true).filter((a) => a.area === "quality").map((a) => [a.assessor, a.replaced, a.answer])).toEqual([["Dina Lotfy", 1, "Nothing is changed."], ["Salma Hegazy", 0, ""]]);
     askAssessment(w.db, w.controller, id, "stock", w.rep2.id, "Old notes are in the store.", TODAY);
@@ -193,6 +197,17 @@ describe("CC-05 the approval", () => {
     expect(() => w.db.prepare("UPDATE cc_changes SET conditions = '' WHERE record_id = ?").run(id)).toThrow(/never rewritten/);
   });
 
+  it("CC-05 one that has lost something since it was sent is not approved", async () => {
+    const w = await makeWorld();
+    const id = classified(w);
+    answer(w, id, ["documents"]);
+    saveAction(w.db, w.dm, "change", id, null, before(w));
+    submitChange(w.db, w.dm, id, TODAY);
+    disableUser(w.db, actorOf(w.admin), w.rep2.id, null, "The person left the company.");
+    expect(() => decideChange(w.db, w.approver, id, yes(), TODAY)).toThrow(/still needs: Another owner for C1: Rania Fathy has left/);
+    expect(state(w, id)).toBe("approval");
+  });
+
   it("CC-05 one that touches a registered detail goes to the Authority, and one that is sent back or refused says why", async () => {
     const w = await makeWorld();
     const id = classified(w, "major", {}, ["registration"]);
@@ -219,9 +234,12 @@ describe("CC-06 making the change", () => {
     expect(readyMissing(w.db, id)).toEqual(["C1, Rania Fathy: Issue WHS003 with the tablet step", "The Chief Executive Officer, told of a major change before it is made"]);
     expect(() => confirmReady(w.db, w.controller, id, "All is checked.", TODAY)).toThrow(/not ready: C1/);
     expect(() => takeEffect(w.db, w.dm, id, go, TODAY)).toThrow(/before it is approved and ready/);
+    expect(() => takeEffect(w.db, w.dm, id, go, TODAY)).toThrow(AegisError);
     expect(() => w.db.prepare("UPDATE cc_changes SET ready_on = ?, ready_by = ? WHERE record_id = ?").run(TODAY, w.controller.id, id)).toThrow(/not ready yet/);
     expect(() => w.db.prepare("UPDATE cc_changes SET in_effect_on = ? WHERE record_id = ?").run(TODAY, id)).toThrow(/before it is approved and ready/);
     done(w, a, w.rep2);
+    expect(() => recordCeoTold(w.db, w.controller, id, addDays(TODAY, 1), TODAY)).toThrow(/the day the Chief Executive Officer was told/);
+    expect(() => takeEffect(w.db, w.rep, id, go, TODAY)).toThrow(/records when it took effect/);
     recordCeoTold(w.db, w.controller, id, TODAY, TODAY);
     expect(() => confirmReady(w.db, w.dm, id, "All is checked.", TODAY)).toThrow(/role does not allow/);
     confirmReady(w.db, w.controller, id, "WHS003 is Effective and read.", TODAY);
@@ -241,6 +259,8 @@ describe("CC-06 making the change", () => {
     expect(readyMissing(w.db, id)).toEqual(["The Authority's approval"]);
     expect(() => confirmReady(w.db, w.controller, id, "All is checked.", TODAY)).toThrow(/The Authority's approval/);
     expect(() => recordAuthority(w.db, w.dm, id, "EDA 5512", addDays(TODAY, 1), TODAY)).toThrow(/the day of the Authority's answer/);
+    expect(() => recordAuthority(w.db, w.rep, id, "EDA 5512", TODAY, TODAY)).toThrow(/records the Authority's answer/);
+    expect(() => recordCeoTold(w.db, w.controller, id, TODAY, TODAY)).toThrow(/told of major changes/);
     recordAuthority(w.db, w.dm, id, "EDA 5512", TODAY, TODAY);
     confirmReady(w.db, w.controller, id, "The approval is held.", TODAY);
     expect(state(w, id)).toBe("ready");
@@ -284,6 +304,37 @@ describe("CC-07 an emergency", () => {
     expect(changeOf(w.db, id).review_on).toBe("2027-03-14");
   });
 
+  it("CC-07 nobody approves an emergency that they proposed, and it is approved once", async () => {
+    const w = await makeWorld();
+    const why = "Patients in Alexandria have no stock.";
+    const own = propose(w, {}, w.approver);
+    expect(() => approveEmergency(w.db, w.approver, own, why, true, TODAY)).toThrow(/You proposed CC-2026-001/);
+    const id = propose(w);
+    approveEmergency(w.db, w.approver, id, why, true, TODAY);
+    expect(() => approveEmergency(w.db, w.approver, id, why, true, TODAY)).toThrow(/already approved as an emergency/);
+    takeEffect(w.db, w.dm, id, { on: TODAY, firstBatch: "Batch 2611" }, TODAY);
+    expect(() => takeEffect(w.db, w.dm, id, { on: TODAY, firstBatch: "Batch 2612" }, TODAY)).toThrow(/already in effect/);
+  });
+
+  it("CC-07 an emergency made before the Chief Executive Officer was told is not closed until that is recorded", async () => {
+    const w = await makeWorld();
+    const id = propose(w);
+    approveEmergency(w.db, w.approver, id, "Patients in Alexandria have no stock.", true, TODAY);
+    takeEffect(w.db, w.dm, id, { on: TODAY, firstBatch: "Batch 2611" }, TODAY);
+    screenChange(w.db, w.controller, id, "", "", TODAY);
+    classifyChange(w.db, w.approver, id, { class: "major", reason: "Stock for patients is touched.", asked: askedOf(w, ASKED_FOR.process) }, TODAY);
+    answer(w, id);
+    saveRisk(w.db, w.dm, id, "The cold chain is watched by hand.");
+    submitChange(w.db, w.dm, id, TODAY);
+    decideChange(w.db, w.approver, id, yes(), TODAY);
+    const later = addMonths(TODAY, 3);
+    reviewChange(w.db, w.controller, id, { worked: "yes", review: "Every patient had the product.", followUp: "" }, later);
+    expect(() => closeChange(w.db, w.approver, id, "It works as planned.", later)).toThrow(/Still missing: The Chief Executive Officer/);
+    recordCeoTold(w.db, w.controller, id, TODAY, later);
+    closeChange(w.db, w.approver, id, "It works as planned.", later);
+    expect(state(w, id)).toBe("closed");
+  });
+
   it("CC-07 one Quality screens out after it was made cannot be ended as if nothing was changed", async () => {
     const w = await makeWorld();
     const id = propose(w);
@@ -310,6 +361,16 @@ describe("CC-08 the review and the closing", () => {
     for (const sql of ["UPDATE qa_records SET state = 'effect' WHERE id = ?", "UPDATE cc_changes SET review = 'x' WHERE record_id = ?", "UPDATE cc_areas SET replaced = 1 WHERE record_id = ?"]) {
       expect(() => w.db.prepare(sql).run(id), sql).toThrow(/closed record is never changed/);
     }
+  });
+
+  it("CC-08 the owner of a change never reviews it, and a change in effect takes only actions to do after it", async () => {
+    const w = await makeWorld();
+    const { id, b } = inEffect(w);
+    changeOwner(w.db, w.controller, "change", id, w.controller.id, "Laila moved to another area.");
+    expect(() => saveAction(w.db, w.approver, "change", id, null, before(w), WHY)).toThrow(/already in effect, so a new action is one to do after it/);
+    done(w, b, w.rep2);
+    expect(() => reviewChange(w.db, w.controller, id, { worked: "yes", review: "No note was lost.", followUp: "" }, TODAY)).toThrow(/You own this change/);
+    expect(() => reviewChange(w.db, w.approver, id, { worked: "", review: "No note was lost.", followUp: "" }, TODAY)).toThrow(/did what it was meant to do/);
   });
 
   it("CC-08 one that did not work names the deviation or the CAPA it opened, and none closes before its review", async () => {
@@ -353,6 +414,52 @@ describe("CC-08 the review and the closing", () => {
   });
 });
 
+describe("CC-02 to CC-08 each step at its own stage, by its own role", () => {
+  it("CC-05 no step of a change is done before its stage or after it", async () => {
+    const w = await makeWorld();
+    const cls = { class: "minor", reason: "No patient is touched.", asked: askedOf(w, ASKED_FOR.process) };
+    const steps = (id: number): Record<string, () => unknown> => ({
+      edit: () => editChange(w.db, w.dm, id, request(w), WHY, TODAY), screen: () => screenChange(w.db, w.controller, id, "", "", TODAY), classify: () => classifyChange(w.db, w.approver, id, cls, TODAY), reclassify: () => reclassify(w.db, w.approver, id, "major", WHY),
+      ask: () => askAssessment(w.db, w.controller, id, "stock", w.rep2.id, WHY, TODAY), assess: () => assess(w.db, w.author, assessmentsOf(w.db, id)[0].id, { effect: "no", answer: "Nothing here is changed." }, TODAY), risk: () => saveRisk(w.db, w.dm, id, "The line is read twice."),
+      action: () => saveAction(w.db, w.approver, "change", id, null, before(w), WHY), send: () => submitChange(w.db, w.dm, id, TODAY), decide: () => decideChange(w.db, w.approver, id, yes(), TODAY), emergency: () => approveEmergency(w.db, w.approver, id, "Patients have no stock.", true, TODAY),
+      ready: () => confirmReady(w.db, w.controller, id, "All is checked.", TODAY), review: () => reviewChange(w.db, w.controller, id, { worked: "yes", review: "No note was lost.", followUp: "" }, TODAY), close: () => closeChange(w.db, w.approver, id, "It works as planned.", TODAY),
+    });
+    const refused = (id: number, names: string[]) => { for (const n of names) expect(steps(id)[n], `${n} at ${state(w, id)}`).toThrow(/cannot be done now/); };
+    const id = propose(w);
+    refused(id, ["classify", "reclassify", "ask", "risk", "action", "send", "decide", "ready", "review", "close"]);
+    screenChange(w.db, w.controller, id, "", "", TODAY);
+    refused(id, ["screen", "reclassify", "ask", "risk", "action", "send", "decide", "ready", "review", "close"]);
+    classifyChange(w.db, w.approver, id, cls, TODAY);
+    refused(id, ["screen", "classify", "decide", "ready", "review", "close"]);
+    answer(w, id);
+    submitChange(w.db, w.dm, id, TODAY);
+    refused(id, ["edit", "screen", "classify", "ask", "assess", "risk", "action", "send", "ready", "review", "close"]);
+    decideChange(w.db, w.approver, id, yes(), TODAY);
+    const early = ["edit", "screen", "classify", "reclassify", "ask", "assess", "risk", "send", "decide", "emergency"];
+    refused(id, [...early, "review", "close"]);
+    confirmReady(w.db, w.controller, id, "Nothing was due before it.", TODAY);
+    refused(id, [...early, "action", "ready", "review", "close"]);
+    takeEffect(w.db, w.dm, id, { on: TODAY, firstBatch: "Delivery note 1180" }, TODAY);
+    refused(id, [...early, "ready", "close"]);
+    steps(id).review();
+    refused(id, [...early, "action", "ready", "review"]);
+  });
+
+  it("CC-05 the steps of Quality are refused to the owner of the change, and an approver never decides their own", async () => {
+    const w = await makeWorld();
+    const id = classified(w, "major");
+    expect(() => askAssessment(w.db, w.dm, id, "stock", w.rep2.id, WHY, TODAY)).toThrow(/role does not allow/);
+    expect(() => recordCeoTold(w.db, w.dm, id, TODAY, TODAY)).toThrow(/role does not allow/);
+    changeOwner(w.db, w.controller, "change", id, w.approver.id, "Laila moved to another area.");
+    expect(() => reclassify(w.db, w.approver, id, "minor", WHY)).toThrow(/You own CC-2026-001/);
+    expect(() => approveEmergency(w.db, w.approver, id, "Patients have no stock.", true, TODAY)).toThrow(/You own CC-2026-001/);
+    answer(w, id);
+    saveRisk(w.db, w.approver, id, "The line is read twice.");
+    submitChange(w.db, w.approver, id, TODAY);
+    expect(() => decideChange(w.db, w.approver, id, yes(), TODAY)).toThrow(/You own CC-2026-001/);
+  });
+});
+
 describe("CC-09 the Change Log", () => {
   it("CC-09 a change is seen by the people it involves and by the roles that read every issue", async () => {
     const w = await makeWorld();
@@ -367,7 +474,7 @@ describe("CC-09 the Change Log", () => {
     const w = await makeWorld();
     const mine = (u: User, today = TODAY) => todoFor(w.db, w.fresh(u), today).filter((t) => t.module === "Changes" && t.group === "incoming").map((t) => [t.detail, t.due]);
     const id = propose(w);
-    expect([mine(w.controller), mine(w.rep)]).toEqual([[["Screen it: is it a change?", "2026-12-16"]], []]);
+    expect([mine(w.controller), mine(w.rep)]).toEqual([[["Say whether it is a change", "2026-12-16"]], []]);
     screenChange(w.db, w.controller, id, "", "", TODAY);
     expect(mine(w.approver)).toEqual([["Classify it, and choose who assesses it", "2026-12-21"]]);
     classifyChange(w.db, w.approver, id, { class: "minor", reason: "No patient is touched.", asked: askedOf(w, ASKED_FOR.process) }, TODAY);

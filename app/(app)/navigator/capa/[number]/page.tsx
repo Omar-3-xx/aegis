@@ -212,26 +212,26 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
           <ActionForm action={savePlanAction.bind(null, c.id)}>
             {/* Drawn again with what was saved, so that every choice shows what the record holds. */}
             <Fragment key={JSON.stringify(p)}>
-            <Long name="cause" label="The root cause" hint={"Why it happened, not what happened. \"Human error\" alone is not a root cause."} value={p.cause} />
-            <div className="row">
-              <Pick name="category" label="Kind of cause" value={p.category} empty="Choose" options={options(CATEGORIES)} />
-              <Pick name="checker" label="Who checks that it worked" hint="Somebody who does none of its actions." value={p.checker_id} empty="Choose" options={people(store)} />
-            </div>
-            <Long name="whyPossible" label="When the cause is people: why the error was possible" value={p.why_possible} rows={2} />
-            <Long name="method" label="How the cause was found" hint={c.priority === "minor" ? "Not needed for a minor CAPA." : "Such as five whys, or a cause-and-effect diagram."} value={p.method} rows={3} />
-            <Long name="evidence" label="The evidence behind it" hint="Records, photographs, interviews. Attach them under Documents." value={p.evidence} rows={3} />
-            <Choose name="elsewhere" label="Could the same cause act somewhere else?" value={p.elsewhere === null ? "" : p.elsewhere ? "yes" : "no"} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
-            <Long name="elsewhereWhere" label="Where else" hint="Other products, batches, processes, places or periods. Each one needs a preventive action." value={p.elsewhere_where} rows={2} />
-            <Long name="measure" label="What will be measured to show that it worked" value={p.measure} rows={2} />
-            <Short name="effectiveWhen" label="It worked when" hint="Such as: no repeat of the same cause in 3 months; 20 records read with no error." value={p.effective_when} max={1000} />
-            <div className="fld" role="group" aria-label="What the plan touches">
-              <span>What the plan touches</span>
-              <div className="checks">
-                <Tick name="pv" checked={!!p.touches_pv}>Pharmacovigilance: the QPPV is consulted</Tick>
-                <Tick name="registration" checked={!!p.touches_registration}>A registered detail: Regulatory Affairs is consulted</Tick>
-                <Tick name="maker" checked={!!p.touches_maker}>A manufacturer: the Toll Manufacturing Manager is consulted</Tick>
+              <Long name="cause" label="The root cause" hint={"Why it happened, not what happened. \"Human error\" alone is not a root cause."} value={p.cause} />
+              <div className="row">
+                <Pick name="category" label="Kind of cause" value={p.category} empty="Choose" options={options(CATEGORIES)} />
+                <Pick name="checker" label="Who checks that it worked" hint="Somebody who does none of its actions." value={p.checker_id} empty="Choose" options={people(store)} />
               </div>
-            </div>
+              <Long name="whyPossible" label="When the cause is people: why the error was possible" value={p.why_possible} rows={2} />
+              <Long name="method" label="How the cause was found" hint={c.priority === "minor" ? "Not needed for a minor CAPA." : "Such as five whys, or a cause-and-effect diagram."} value={p.method} rows={3} />
+              <Long name="evidence" label="The evidence behind it" hint="Records, photographs, interviews. Attach them under Documents." value={p.evidence} rows={3} />
+              <Choose name="elsewhere" label="Could the same cause act somewhere else?" value={p.elsewhere === null ? "" : p.elsewhere ? "yes" : "no"} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
+              <Long name="elsewhereWhere" label="Where else" hint="Other products, batches, processes, places or periods. Each one needs a preventive action." value={p.elsewhere_where} rows={2} />
+              <Long name="measure" label="What will be measured to show that it worked" value={p.measure} rows={2} />
+              <Short name="effectiveWhen" label="It worked when" hint="Such as: no repeat of the same cause in 3 months; 20 records read with no error." value={p.effective_when} max={1000} />
+              <div className="fld" role="group" aria-label="What the plan touches">
+                <span>What the plan touches</span>
+                <div className="checks">
+                  <Tick name="pv" checked={!!p.touches_pv}>Pharmacovigilance: the QPPV is consulted</Tick>
+                  <Tick name="registration" checked={!!p.touches_registration}>A registered detail: Regulatory Affairs is consulted</Tick>
+                  <Tick name="maker" checked={!!p.touches_maker}>A manufacturer: the Toll Manufacturing Manager is consulted</Tick>
+                </div>
+              </div>
             </Fragment>
             <Send>Save the plan</Send>
           </ActionForm>

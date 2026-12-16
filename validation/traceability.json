@@ -1,5 +1,5 @@
 {
-  "reviewedOn": "2026-12-15",
+  "reviewedOn": "2026-12-16",
   "reviewedBy": "",
   "items": {
     "GEN-01": {
@@ -412,6 +412,74 @@
     "IM-11": {
       "method": "test",
       "meets": "Three reports read from the issues the reader may see (src/lib/issue-reports.ts); each export is audited."
+    },
+    "CA-01": {
+      "method": "test",
+      "meets": "Opened by Quality only, numbered by the year (src/lib/quality-record.ts, src/lib/capa.ts); it and the issue it comes from name each other."
+    },
+    "CA-02": {
+      "method": "test",
+      "meets": "The words of the title and of what it touches are compared with the log, and an unanswered likeness is refused."
+    },
+    "CA-03": {
+      "method": "test",
+      "meets": "One list of what is missing decides it, and the same list is on the screen."
+    },
+    "CA-04": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database; an action added or withdrawn later carries a reason."
+    },
+    "CA-05": {
+      "method": "test",
+      "meets": "The database refuses an action verified without evidence or by its own owner."
+    },
+    "CA-06": {
+      "method": "test",
+      "meets": "The day of the check is worked out from the last verified action; an early check is refused and every revision stays."
+    },
+    "CA-07": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database, which locks a closed CAPA."
+    },
+    "CA-08": {
+      "method": "test",
+      "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports."
+    },
+    "CC-01": {
+      "method": "test",
+      "meets": "Opened by anyone signed in; numbered by the year (src/lib/change-control.ts)."
+    },
+    "CC-02": {
+      "method": "test",
+      "meets": "Five answers, four of which end the request with a note; a correction asks every assessor again."
+    },
+    "CC-03": {
+      "method": "test",
+      "meets": "The parts each kind needs are required in the form and in the rule; such an effect raises the class by itself."
+    },
+    "CC-04": {
+      "method": "test",
+      "meets": "The database refuses a changed answer; asking again keeps the first one."
+    },
+    "CC-05": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database."
+    },
+    "CC-06": {
+      "method": "test",
+      "meets": "One list of what is missing holds the change back, and the same list is on the screen."
+    },
+    "CC-07": {
+      "method": "test",
+      "meets": "Approved before it is made; its papers then wait in To Do with that date."
+    },
+    "CC-08": {
+      "method": "test",
+      "meets": "The day of the review is worked out from the day it took effect; an early or an own review is refused."
+    },
+    "CC-09": {
+      "method": "test",
+      "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports."
     }
   }
 }

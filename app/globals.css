@@ -388,6 +388,9 @@ a.id:hover {
   .t td[data-label=""]::before {
     content: none;
   }
+  .t td:has(> div:empty) {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -476,6 +479,7 @@ a.id:hover {
   gap: 12px 16px;
 }
 .fld {
+  align-content: start;
   display: grid;
   gap: 4px;
   min-width: 0;

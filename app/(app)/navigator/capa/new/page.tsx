@@ -25,9 +25,9 @@ export default async function NewCapa({ searchParams }: { searchParams: Promise<
   const issue = Number.isInteger(no) && no > 0 ? seenIssue(store, user, no) : null;
   const today = cairoDay();
   return (
-    <Section title="New CAPA" count={`Next: ${nextNumber(store, "capa", today)}`}>
+    <Section title="New CAPA">
       <p>
-        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."}
+        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."} Its number will be {nextNumber(store, "capa", today)}.
       </p>
       <ActionForm action={openCapaAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}

@@ -24,7 +24,7 @@ export default async function Capas({ searchParams }: { searchParams: Promise<As
       weights={CAPA_PRIORITIES}
       weightName="Priority"
       weightOf={(r) => CAPA_PRIORITIES[r.priority]}
-      about={(r) => `${SOURCES[r.source]} ${r.source_ref}, owned by ${r.owner}`}
+      about={(r) => `${SOURCES[r.source]}: ${r.source_ref}. Owned by ${r.owner}`}
       add={isQuality(user) ? "New CAPA" : null}
     >
       {old ? (

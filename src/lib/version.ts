@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.8.0",
+    releasedOn: "2026-12-16",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Two modules in the Navigator, under My Additional Modules. CAPA (CA-01 to CA-08), as QAS007 describes it: Quality opens one from a deviation, a complaint, an audit or a trend; its owner writes the root cause and the plan; a Quality Approver who does not own it approves; each action is reported with evidence and verified by someone else; and three months later somebody who did none of the work checks that the problem has stopped. Change control (CC-01 to CC-09), as QAS008 describes it: anyone proposes a change, the people it touches assess it, a Quality Approver decides, it is made only when everything before it is done, and its effect is reviewed. An issue can start either one. Each step waits in To Do, and five reports read them. The plan's calendar dates are gone. No tab of AEGIS changes.",
+  },
+  {
     version: "1.7.0",
     releasedOn: "2026-12-15",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

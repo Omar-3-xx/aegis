@@ -78,6 +78,8 @@ describe("CA-01 opening a CAPA", () => {
     expect(getRecord(w.db, paper)!.number).toBe("CAPA-2026-007");
     expect(getRecord(w.db, capa(w, { title: "Visitor book without names", touches: "" }))!.number).toBe("CAPA-2026-008");
     expect(() => capa(w, { title: "Another thing entirely", touches: "", number: "CAPA-2026-007" })).toThrow(/never used twice/);
+    for (const number of ["CAPA 7", "CC-2026-007"]) expect(() => capa(w, { title: "Another thing entirely", touches: "", number }), number).toThrow(/A number is written like/);
+    expect(() => capa(w, { title: "Another thing entirely", touches: "", department: "XX" })).toThrow(/choose the department/);
     cancelCapa(w.db, w.approver, paper, "Opened twice by mistake.", TODAY);
     expect(() => capa(w, { title: "Another thing entirely", touches: "", number: "capa-2026-007" })).toThrow(/never used twice/);
     expect(() => w.db.prepare("UPDATE qa_records SET number = 'CAPA-2026-099' WHERE id = ?").run(dev)).toThrow(/never change/);
@@ -155,6 +157,18 @@ describe("CA-03 the plan", () => {
     submitPlan(w.db, w.dm, id, TODAY);
     expect(state(w, id)).toBe("approval");
     expect(() => savePlan(w.db, w.dm, id, plan(w))).toThrow(/cannot be done now/);
+  });
+
+  it("CA-03 the person who will check it reads the plan, and neither writes it nor sends it", async () => {
+    const w = await makeWorld();
+    const id = capa(w);
+    savePlan(w.db, w.dm, id, plan(w, { checkerId: w.author.id }));
+    saveAction(w.db, w.dm, "capa", id, null, action(w));
+    expect(seenRecord(w.db, w.author, "capa", id)).not.toBeNull();
+    expect(() => savePlan(w.db, w.author, id, plan(w, { cause: "Somebody else was careless." }))).toThrow(/writes the plan/);
+    expect(() => submitPlan(w.db, w.author, id, TODAY)).toThrow(/sends the plan/);
+    expect(plansOf(w.db, id)[0].cause).toBe("Nobody is named to read the alarm at night.");
+    expect(state(w, id)).toBe("plan");
   });
 
   it("CA-03 a minor one needs no structured method, and nobody checks their own action", async () => {
@@ -298,6 +312,75 @@ describe("CA-05 the actions", () => {
     expect(actionsOfRecord(w.db, id)[0].due_on).toBe(addDays(due, 20));
   });
 
+  it("CA-05 the database refuses an extension answered by the one who asked or by anyone but a Quality Approver, and never changes an answer", async () => {
+    const w = await makeWorld();
+    const { id } = approved(w);
+    const own = saveAction(w.db, w.approver, "capa", id, null, action(w, { ownerId: w.approver.id }), WHY);
+    const due = addDays(TODAY, 20);
+    askExtension(w.db, w.approver, own, addDays(due, 10), "The printer is broken.", TODAY);
+    const [asked] = extensionsOf(w.db, id);
+    const force = w.db.prepare("UPDATE qa_extensions SET granted = 1, decided_by = ?, decided_on = ?, answer = 'Agreed.' WHERE id = ?");
+    expect(() => force.run(w.approver.id, TODAY, asked.id)).toThrow(/who did not ask for it/);
+    expect(() => force.run(w.controller.id, TODAY, asked.id)).toThrow(/answered by a Quality Approver/);
+    grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", WHY);
+    answerExtension(w.db, w.fresh(w.reviewer), own, false, "Print it elsewhere.", false, TODAY);
+    expect(() => force.run(w.reviewer.id, TODAY, asked.id)).toThrow(/answered extension is never changed/);
+  });
+
+  it("CA-05 an action is written only with a kind, a day and a change that exist, by whoever may write it", async () => {
+    const w = await makeWorld();
+    const id = capa(w);
+    const write = (over: Partial<ActionInput>, by: User = w.dm) => () => saveAction(w.db, by, "capa", id, null, action(w, over));
+    savePlan(w.db, w.dm, id, plan(w, { checkerId: w.author.id }));
+    expect(write({}, w.author)).toThrow(/writes its actions/);
+    expect(write({ kind: "before" })).toThrow(/choose the kind of action/);
+    expect(write({ dueOn: "soon" })).toThrow(/the day it is due/);
+    expect(write({ dueOn: addDays(TODAY, -1) })).toThrow(/cannot be due before 14 Dec 2026/);
+    expect(write({ changeRef: "CC-2026-044" })).toThrow(/not in the Change Log/);
+    const draft = write({ changeRef: "QAS001-F01" })();
+    expect(() => withdrawAction(w.db, w.author, draft, WHY, TODAY)).toThrow(/withdraws an action/);
+    expect(() => passAction(w.db, w.dm, draft, w.rep.id, WHY)).toThrow(/Nothing was changed/);
+    expect(() => passAction(w.db, w.author, draft, w.rep2.id, WHY)).toThrow(/gives an action to another person/);
+    expect(() => passAction(w.db, w.dm, 999, w.rep2.id, WHY)).toThrow(/That action is not in your list/);
+    expect(() => changeOwner(w.db, w.controller, "capa", id, w.dm.id, WHY)).toThrow(/Nothing was changed/);
+  });
+
+  it("CA-05 what was reported, verified or withdrawn is not done twice", async () => {
+    const w = await makeWorld();
+    const { id, a } = approved(w);
+    const report = { report: "The rota is signed.", document: proof(w) };
+    expect(() => withdrawAction(w.db, w.approver, a, WHY, TODAY)).toThrow(/keeps at least one corrective/);
+    const b = saveAction(w.db, w.approver, "capa", id, null, action(w, { text: "Train the night team" }), WHY);
+    expect(() => saveAction(w.db, w.approver, "capa", id, b, action(w), WHY)).toThrow(/approved action is never rewritten/);
+    withdrawAction(w.db, w.approver, b, "The rota is enough.", TODAY);
+    expect(() => withdrawAction(w.db, w.approver, b, WHY, TODAY)).toThrow(/withdrawn, so it stays as it is/);
+    expect(() => reportAction(w.db, w.rep, b, report, TODAY)).toThrow(/That action is withdrawn/);
+    reportAction(w.db, w.rep, a, report, TODAY);
+    expect(() => reportAction(w.db, w.rep, a, report, TODAY)).toThrow(/That action is reported done/);
+    expect(() => passAction(w.db, w.dm, a, w.rep2.id, WHY)).toThrow(/That action is reported done/);
+    expect(() => askExtension(w.db, w.rep, a, addDays(TODAY, 30), WHY, TODAY)).toThrow(/That action is reported done/);
+    expect(() => writeNote(w.db, w.inspector, "capa", id, { comment: "One more thing", detail: "" })).toThrow(/reads only/);
+  });
+
+  it("CA-05 more time is asked for by the owner, to a later day, and answered by somebody else", async () => {
+    const w = await makeWorld();
+    const { id, a } = approved(w);
+    const due = addDays(TODAY, 20);
+    expect(() => askExtension(w.db, w.reviewer, a, addDays(due, 5), WHY, TODAY)).toThrow(/Only the owner of an action asks/);
+    for (const day of ["later", due]) expect(() => askExtension(w.db, w.rep, a, day, WHY, TODAY), day).toThrow(/a day after 03 Jan 2027/);
+    expect(() => answerExtension(w.db, w.approver, a, true, WHY, false, TODAY)).toThrow(/Nobody asked for more time/);
+    const own = saveAction(w.db, w.approver, "capa", id, null, action(w, { ownerId: w.approver.id }), WHY);
+    askExtension(w.db, w.approver, own, addDays(due, 10), "The printer is broken.", TODAY);
+    expect(() => answerExtension(w.db, w.approver, own, true, WHY, false, TODAY)).toThrow(/their own request/);
+  });
+
+  it("CA-05 an entry in the journal is never changed and never deleted", async () => {
+    const w = await makeWorld();
+    const id = capa(w);
+    expect(() => w.db.prepare("UPDATE qa_journal SET comment = 'Something else' WHERE record_id = ?").run(id)).toThrow(/journal entry is never changed/);
+    expect(() => w.db.prepare("DELETE FROM qa_journal WHERE record_id = ?").run(id)).toThrow(/never deleted/);
+  });
+
   it("CA-05 an action can be given to another person, and a CAPA to another owner, with a reason", async () => {
     const w = await makeWorld();
     const { id, a } = approved(w);
@@ -346,6 +429,8 @@ describe("CA-06 the check that it worked", () => {
     expect(getRecord(w.db, id)).toMatchObject({ number: "CAPA-2026-001", state: "plan" });
     expect(plansOf(w.db, id).map((p) => [p.rev, p.due_on, p.effective])).toEqual([[2, addDays(checked, 30), null], [1, addDays(TODAY, 30), 0]]);
     expect(planMissing(w.db, id)).toContain("The root cause");
+    const opened = { title: "Another problem", details: "Something else was found.", touches: "", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null, source: "trend", sourceRef: "Quarter 4", foundOn: TODAY, priority: "minor", priorityReason: "Nothing was touched.", number: "", psmfNote: false, different: false };
+    expect(() => editCapa(w.db, w.controller, id, opened, WHY, checked)).toThrow(/stays the same in its next revision/);
     expect(() => cancelCapa(w.db, w.approver, id, WHY, checked)).toThrow(/never cancelled/);
     expect(() => closeCapa(w.db, w.approver, id, "Good enough for now.", checked)).toThrow(/cannot be done now/);
     savePlan(w.db, w.dm, id, plan(w, { cause: "The alarm is too quiet to hear." }));
@@ -385,7 +470,10 @@ describe("CA-07 closing it", () => {
   it("CA-07 the PSMF note stays until every action is verified", async () => {
     const w = await makeWorld();
     const { id, a } = approved(w);
+    expect(() => setPsmfNote(w.db, w.rep, id, "open", "Major finding of the PV audit.")).toThrow(/records the PSMF note/);
+    expect(() => setPsmfNote(w.db, w.controller, id, "removed", WHY)).toThrow(/Nothing was changed/);
     setPsmfNote(w.db, w.controller, id, "open", "Major finding of the PV audit.");
+    expect(() => setPsmfNote(w.db, w.controller, id, "open", WHY)).toThrow(/Nothing was changed/);
     expect(() => setPsmfNote(w.db, w.controller, id, "removed", WHY)).toThrow(/until every action is done/);
     finish(w, a, w.rep);
     setPsmfNote(w.db, w.controller, id, "removed", WHY);
@@ -400,6 +488,47 @@ describe("CA-07 closing it", () => {
     expect(listCapas(w.db, w.controller, { view: "closed" }, TODAY).map((r) => [r.number, r.state, r.conclusion])).toEqual([["CAPA-2026-001", "cancelled", "The same as a paper CAPA."]]);
     const other = approved(w, { title: "Wrong leaflet in a carton", touches: "" });
     expect(() => cancelCapa(w.db, w.approver, other.id, WHY, TODAY)).toThrow(/cannot be done now/);
+  });
+});
+
+describe("CA-04, CA-07 each step at its own stage, by its own role", () => {
+  it("CA-04 no step of a CAPA is done before its stage or after it", async () => {
+    const w = await makeWorld();
+    const input: CapaInput = { title: "Cold samples stored too warm", details: "The fridge read 11 degrees for ten hours.", touches: "", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null, source: "trend", sourceRef: "Quarter 4", foundOn: TODAY, priority: "minor", priorityReason: "The samples were thrown away.", number: "", psmfNote: false, different: false };
+    const approval = { priority: "major", priorityReason: "Product quality may be touched.", consulted: "", longReason: "" };
+    const steps = (id: number): Record<string, () => unknown> => ({
+      edit: () => editCapa(w.db, w.controller, id, input, WHY, TODAY), plan: () => savePlan(w.db, w.dm, id, plan(w)), action: () => saveAction(w.db, w.approver, "capa", id, null, action(w), WHY), send: () => submitPlan(w.db, w.dm, id, TODAY),
+      return: () => returnPlan(w.db, w.approver, id, WHY), approve: () => approvePlan(w.db, w.approver, id, approval, TODAY), close: () => closeCapa(w.db, w.approver, id, "All is well now.", TODAY), cancel: () => cancelCapa(w.db, w.approver, id, WHY, TODAY),
+    });
+    const refused = (id: number, names: string[]) => { for (const n of names) expect(steps(id)[n], `${n} at ${state(w, id)}`).toThrow(/cannot be done now/); };
+    const id = capa(w);
+    refused(id, ["return", "approve", "close"]);
+    savePlan(w.db, w.dm, id, plan(w));
+    const a = saveAction(w.db, w.dm, "capa", id, null, action(w));
+    submitPlan(w.db, w.dm, id, TODAY);
+    refused(id, ["edit", "plan", "action", "send", "close"]);
+    approvePlan(w.db, w.approver, id, approval, TODAY);
+    refused(id, ["edit", "plan", "send", "return", "approve", "close", "cancel"]);
+    finish(w, a, w.rep);
+    refused(id, ["edit", "plan", "action", "send", "return", "approve", "close", "cancel"]);
+  });
+
+  it("CA-04 the steps of Quality are refused to the owner of the CAPA", async () => {
+    const w = await makeWorld();
+    const id = capa(w);
+    expect(() => editCapa(w.db, w.dm, id, { title: "Cold samples", details: "Nothing much happened.", touches: "", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null, source: "trend", sourceRef: "Quarter 4", foundOn: TODAY, priority: "minor", priorityReason: "It is small.", number: "", psmfNote: false, different: false }, WHY, TODAY)).toThrow(/role does not allow/);
+    savePlan(w.db, w.dm, id, plan(w));
+    const a = saveAction(w.db, w.dm, "capa", id, null, action(w));
+    submitPlan(w.db, w.dm, id, TODAY);
+    expect(() => returnPlan(w.db, w.dm, id, WHY)).toThrow(/role does not allow/);
+    expect(() => approvePlan(w.db, w.dm, id, { priority: "minor", priorityReason: "It is small.", consulted: "", longReason: "" }, TODAY)).toThrow(/role does not allow/);
+    approvePlan(w.db, w.approver, id, { priority: "minor", priorityReason: "It is small.", consulted: "", longReason: "" }, TODAY);
+    askExtension(w.db, w.rep, a, addDays(TODAY, 25), WHY, TODAY);
+    expect(() => answerExtension(w.db, w.dm, a, true, WHY, false, TODAY)).toThrow(/role does not allow/);
+    changeOwner(w.db, w.controller, "capa", id, w.approver.id, "Laila moved to another area.");
+    finish(w, a, w.rep);
+    recordCheck(w.db, w.reviewer, id, { effective: true, result: "No reading above 8 degrees.", document: null }, TODAY);
+    expect(() => closeCapa(w.db, w.approver, id, "All is well now.", TODAY)).toThrow(/You own CAPA-2026-001/);
   });
 });
 

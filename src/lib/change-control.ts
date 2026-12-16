@@ -448,7 +448,7 @@ export function withdrawChange(db: Db, user: User, id: number, reason: string, t
 export function nextOfChange(r: QaRecord, c: Change, areas: Assessment[], actions: QaAction[], today: string): Next | null {
   // An emergency has five working days for everything up to the approval; every other change has the days of its step.
   const papers = c.emergency_on ? addWorkingDays(c.emergency_on, EMERGENCY_DAYS) : null;
-  if (r.state === "screen") return nextIs(today, "Screen it: is it a change?", QUALITY, null, papers ?? addWorkingDays(r.opened_on, 2), "request");
+  if (r.state === "screen") return nextIs(today, "Say whether it is a change", QUALITY, null, papers ?? addWorkingDays(r.opened_on, 2), "request");
   if (r.state === "classify") return nextIs(today, "Classify it, and choose who assesses it", APPROVER, null, papers ?? addWorkingDays(r.opened_on, 5), "impact");
   if (r.state === "assess") {
     const due = papers ?? addWorkingDays(c.classified_on as string, 10);
