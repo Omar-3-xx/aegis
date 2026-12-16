@@ -8,25 +8,27 @@ their audit trail. A careless change here is a data-integrity finding at an insp
 - Its own code, store, file store, accounts and hosting. It never writes to Phoenix; it only reads the staff feed.
 - Nothing from the Phoenix repository is imported or copied in at run time.
 
-## 2. The trial, then the code freeze on 7 February 2027 (NF-03)
+## 2. Free building, then a freeze on the owner's word (NF-03)
 
-- **AEGIS is in trial until 7 February 2027** (owner's decision, 15 December 2026). Until then new modules and changes
-  are built freely, with no change request. Each change still ships the normal way: its own branch and pull request,
-  green tests, a new line at the top of `RELEASES` in `src/lib/version.ts` with the same version in `package.json`,
-  and a merge only on the owner's word.
-- **Production go is 7 February 2027, the day before the IQ.** What is in AEGIS that day is what the outsourced CSV
-  provider validates (AEGIS-VP-001). A new module is validated with release 1 only if its requirements are in
-  AEGIS-URS-001 by 15 January 2027, when the provider starts writing the protocols. A module that misses that date is
-  taken out of the release before 7 February and comes back later through change control.
-- **From 7 February 2027 the code is frozen:** every change needs an approved change request from Quality before it is
-  written, retested in proportion to its risk (AEGIS-RA-001), and released as a new line at the top of `RELEASES`
-  with that change request as its `changeRef`.
-- No change goes live without its version, its change reference and green tests. No "small fix" skips this.
+- **There is no plan date in AEGIS** (owner's decision, 16 December 2026: "we will not follow it"). The earlier dates
+  for the freeze, for writing requirements and for each module are cancelled. Never bring one back, never hold a
+  module because of one, and never offer one unasked. Modules are built in the order the owner chooses.
+- **AEGIS is in trial until the owner says, in his own words, that it is frozen for validation.** Until then new
+  modules and changes are built freely, with no change request. Each change still ships the normal way: its own branch
+  and pull request, green tests, a new line at the top of `RELEASES` in `src/lib/version.ts` with the same version in
+  `package.json`, and a merge only on the owner's word.
+- **What the date removal does not change:** the signed paper original stays the official record until AEGIS is
+  validated (GEN-02), and AEGIS stays out of the PSMF until its outsourced validation report is approved. The
+  outsourced CSV provider validates what is in AEGIS on the day of the freeze (AEGIS-VP-001), so a module built later
+  comes in through change control.
+- **From the freeze on:** every change needs an approved change request from Quality before it is written, retested in
+  proportion to its risk (AEGIS-RA-001), and released as a new line at the top of `RELEASES` with that change request
+  as its `changeRef`. No "small fix" skips this.
 - The builder of AEGIS holds no role in the live system except Inspector (`AEGIS_BUILDER_HR_ID`, AC-08).
-- **Lifted until 7 February 2027** (owner's decision, 14 December 2026): Omar Gawish holds System Administrator while
-  AEGIS is built, and `AEGIS_BUILDER_HR_ID` is unset on Railway. **By 7 February 2027** he steps back to Inspector,
-  IT takes the System Administrator role, and `AEGIS_BUILDER_HR_ID=B-10` is set again: see `docs/operations.md`,
-  "By 7 February 2027: the builder steps down".
+  **Lifted while AEGIS is built** (owner's decision, 14 December 2026): Omar Gawish holds System Administrator, and
+  `AEGIS_BUILDER_HR_ID` is unset on Railway. **At the freeze** he steps back to Inspector, IT takes the System
+  Administrator role, and `AEGIS_BUILDER_HR_ID=B-10` is set again: see `docs/operations.md`, "At the freeze: the
+  builder steps down".
 
 ### Adding a requirement during the trial
 

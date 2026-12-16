@@ -211,7 +211,7 @@ const pvDesk = createFolder(db, nadia, "dept:PV", "Safety desk", { roles: [], jo
 linkDocument(db, nadia, pvDesk, pvs001);
 setPreset(db, nadia, "dept:QA", true);
 setFavourite(db, nadia, qas001, true);
-setBroadcast(db, nadia, "AEGIS is on trial until 7 February 2027. The signed paper original is the official record.", today, addDays(today, 30));
+setBroadcast(db, nadia, "AEGIS is on trial. The signed paper original is the official record.", today, addDays(today, 30));
 const asked = giveFeedback(db, who("DEMO-009"), pvs001, "Please add the weekend telephone number of the safety desk to Section 3.");
 answerFeedback(db, nadia, asked, "Agreed. It goes into issue 02, which opens in January.");
 giveFeedback(db, who("DEMO-007"), qas002, "Section 3: does the one month start on the joining date or on the first field day?");

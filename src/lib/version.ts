@@ -5,7 +5,7 @@ import { nowIso } from "./time.ts";
 /**
  * CM-03: AEGIS shows its version, and every release is listed with its date and its change control reference.
  * A new release is one more line at the top of RELEASES and the same version in package.json (a test holds the
- * two together). From the code freeze on 7 February 2027, the change control reference is the approved change request (NF-03).
+ * two together). From the code freeze, which the owner calls, the change control reference is the approved change request (NF-03).
  */
 export const RELEASES = [
   {
