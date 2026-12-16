@@ -20,6 +20,7 @@ the first System Administrator is set up (First start, below).
 | --- | --- |
 | The image | `Dockerfile`: Node 24, `pnpm install --frozen-lockfile`, `pnpm build` (which type-checks everything first), then `next start` on the host's port |
 | The data | the service's disk, mounted at `/data` (`AEGIS_DATA_DIR`): `aegis.db`, `files/`, `backups/` |
+| The release list | `instrumentation.ts` records the running release when the server starts (`src/server/start.ts`), before it answers anyone (CM-03) |
 | The nightly run | `instrumentation-node.ts` runs `scripts/daily.ts` once a day after 00:30 Cairo time (`AEGIS_NIGHTLY=on`, set in the image); `nightly-last-day.txt` on the disk stops a second run after a restart |
 | The health page | `/api/healthz`: `ok`, `store`, `revision` (the commit, `AEGIS_REVISION`) and `lastBackup`. Open to everyone; it says nothing about any person or record |
 | Disk backups | Railway's daily (6 days) and weekly (27 days), switched on in the disk's settings: the second layer under AEGIS's own nightly backup |

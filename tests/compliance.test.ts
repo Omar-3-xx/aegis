@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { register } from "../instrumentation.ts";
 import { complianceMatrix, REQUIREMENT_ID } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
 import { prepareStore } from "../src/lib/setup.ts";
+import { openDb, type Db } from "../src/lib/store/db.ts";
 import { APP_VERSION, recordRelease, releases, RELEASES } from "../src/lib/version.ts";
 import { auditActions, makeWorld } from "./helpers.ts";
 
@@ -12,6 +14,45 @@ const root = process.cwd();
 const testNames = readdirSync(join(root, "tests"))
   .filter((f) => f.endsWith(".test.ts"))
   .flatMap((f) => [...readFileSync(join(root, "tests", f), "utf8").matchAll(/\bit\("([^"]+)"/g)].map((m) => m[1]));
+
+describe("the start of the server", () => {
+  const shared = globalThis as { __aegisDb?: Db; __aegisPrepared?: boolean };
+  afterEach(() => {
+    delete shared.__aegisDb;
+    delete shared.__aegisPrepared;
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("CM-03 the server records its release as it starts, before anyone visits, and once", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("AEGIS_NIGHTLY", "");
+    const db = (shared.__aegisDb = openDb(":memory:"));
+    expect(releases(db)).toEqual([]);
+    const from = new Date().toISOString();
+    await register();
+    expect(releases(db)).toEqual([expect.objectContaining({ version: APP_VERSION })]);
+    const row = db.prepare("SELECT at FROM audit_events WHERE action = 'Release installed'").get() as { at: string };
+    expect(row.at >= from && row.at <= new Date().toISOString()).toBe(true);
+    delete shared.__aegisPrepared; // the server starts again
+    await register();
+    expect(auditActions(db).filter((a) => a === "Release installed")).toHaveLength(1);
+  });
+
+  it("CM-03 a store that cannot be prepared does not stop the start, and the next try records the release", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("AEGIS_NIGHTLY", "");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const db = (shared.__aegisDb = openDb(":memory:"));
+    db.exec("ALTER TABLE releases RENAME TO releases_away");
+    await register();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(shared.__aegisPrepared).toBeUndefined();
+    db.exec("ALTER TABLE releases_away RENAME TO releases");
+    await register();
+    expect(releases(db).map((r) => r.version)).toEqual([APP_VERSION]);
+  });
+});
 
 describe("compliance matrix", () => {
   it("CM-01 every requirement of the URS is traced to the function that meets it", () => {

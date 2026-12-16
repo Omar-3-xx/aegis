@@ -328,7 +328,7 @@
     },
     "CM-03": {
       "method": "test",
-      "meets": "Version and release list with date and change control reference (System)."
+      "meets": "Version and release list with date and change control reference (System). The release is recorded when the server starts (src/server/start.ts)."
     },
     "NF-01": {
       "method": "procedure",
