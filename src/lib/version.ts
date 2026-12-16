@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.9.0",
+    releasedOn: "2026-12-16",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Training tests and certificates (TR-14 to TR-19), as QAS002 and its form F05 describe them. Quality writes a test for one issue of a document, or for the induction, and a Quality Approver who wrote none of it signs it. From then on that training is signed only after its test is passed. AEGIS marks the test against the pass mark in the settings. After a fail the person sees where to read again, and the next attempt opens once Quality records the retraining; from the second fail it is raised to HR and the manager. A passed and completed training gives a numbered certificate that prints on one page and is never changed, only withdrawn with a reason. Quality sees who passed the first time and which questions people miss. A document without a test is signed as before.",
+  },
+  {
     version: "1.8.0",
     releasedOn: "2026-12-16",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -1010,6 +1010,73 @@
       ]
     },
     {
+      "id": "TR-14",
+      "group": "Training",
+      "text": "Quality shall write a training test for one issue of a document, or for the induction: at least five questions, each with the place in the document where its answer is, two to six answers, and the right one or ones marked. A Quality Approver who wrote none of it shall approve it with an electronic signature. An approved test shall never change: a change is a new version, which says what changed and is approved again, and every version shall be kept.",
+      "source": "QAS002 and form QAS002-F05 (training assessment)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-48"
+      ]
+    },
+    {
+      "id": "TR-15",
+      "group": "Training",
+      "text": "Where an issue has an approved test, its read-and-understood confirmation (TR-06) shall be refused until the person has passed that test, and the induction shall not be recorded as complete before its own test is passed. Once an issue of a document has had a test, a later issue shall wait for its own. The writer and the approver of a test, who know its answers, shall sign without taking it, and their statement shall say so. Only a Quality Approver shall take a test out of use, with a reason.",
+      "source": "QAS002 and form QAS002-F05 (training assessment); TR-06",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-49"
+      ]
+    },
+    {
+      "id": "TR-16",
+      "group": "Training",
+      "text": "A person shall take the test themselves, on their own open training, with the questions and the answers in their own order. The right answers shall not be sent to the person's screen before they pass, and only Quality shall read them, except a member of Quality who still has the test to take. The system shall mark the test itself against the pass mark of that day (P-07), shall not round a score up, shall refuse a test with a question left unanswered, and shall never change a marked attempt.",
+      "source": "QAS002 and form QAS002-F05 (training assessment); QAS003",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-50",
+        "R-51"
+      ]
+    },
+    {
+      "id": "TR-17",
+      "group": "Training",
+      "text": "After a failed attempt the person shall see the score and the places in the document to read again. The next attempt shall open only once Quality has recorded the retraining: its date, who gave it and what it covered. From the second fail, the day it was raised to HR and the department manager shall be recorded too, and a notice to the manager shall be prepared. Nobody shall record their own retraining, and every attempt shall be kept.",
+      "source": "QAS002 (retraining after a failed assessment)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-52"
+      ]
+    },
+    {
+      "id": "TR-18",
+      "group": "Training",
+      "text": "When training with a passed test is complete, the system shall issue one certificate with its own number: the person, the job title, the document and issue, the score, the pass mark, the date, and who approved the test. It shall never be changed or deleted. A Quality Approver may withdraw another person's certificate with a reason, and it shall then show when, by whom and why. It shall say when the document has a newer issue. Only the person, their line manager, Quality and the Inspector shall see it, and it shall print on one page.",
+      "source": "QAS002 (training record); System Builder's proposal, December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-53"
+      ]
+    },
+    {
+      "id": "TR-19",
+      "group": "Training",
+      "text": "Quality shall see for each test how many people passed it the first time, who has not passed yet, and how often each question is answered rightly, the most missed first.",
+      "source": "QAS002 (training effectiveness)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-54"
+      ]
+    },
+    {
       "id": "SL-01",
       "group": "Staff link from Phoenix",
       "text": "AEGIS shall receive the staff list from Phoenix through a one-way, read-only, authenticated feed. AEGIS shall never write to Phoenix.",
