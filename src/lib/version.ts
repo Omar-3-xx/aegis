@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.9.1",
+    releasedOn: "2026-12-16",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "AEGIS records a release the moment it starts (CM-03). Until now it did so at the first visit of a signed-in person, so the time in the audit trail could be later than the installation: 1.8.0 was installed at about 07:32 Cairo time on 16 December 2026 and recorded at 08:15, together with 1.9.0. No screen changes.",
+  },
+  {
     version: "1.9.0",
     releasedOn: "2026-12-16",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
