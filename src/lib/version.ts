@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.1",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Home no longer offers Set up problem reports (GEN-06). Setting up the Issue Manager is not everyday work: Quality finds it under the Issue Manager's own Set up menu. Report a problem now reads \"A finding, or a problem with no log of its own\", since deviations, complaints and CAPA each have their own log.",
+  },
+  {
     version: "1.16.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

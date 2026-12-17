@@ -56,12 +56,20 @@ describe("GEN-06 what a person may start", () => {
     const quality = (u: World["rep"]) => startsFor(w.db, u).quality.map((s) => s.name);
     const kind = (name: string, raisedBy: "everyone" | "quality") =>
       saveIssueType(w.db, w.approver, null, { ...TYPE, name, raisedBy, handlerId: w.controller.id }, "Set up for AEGIS.");
-    expect([quality(w.rep), quality(w.controller)]).toEqual([["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"], ["Set up problem reports", "Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change", "Open a CAPA", "Start a recall", "Receive a batch"]]);
+    expect([quality(w.rep), quality(w.controller)]).toEqual([["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"], ["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change", "Open a CAPA", "Start a recall", "Receive a batch"]]);
     expect([startsFor(w.db, w.rep).documents.length, startsFor(w.db, w.controller).documents.length]).toEqual([0, 1]);
     kind("Audit finding", "quality");
     expect([quality(w.rep)[0], quality(w.controller)[0]]).toEqual(["Report a complaint", "Report a problem"]);
-    kind("Deviation", "everyone");
+    kind("Supplier problem", "everyone");
     expect(quality(w.rep)).toEqual(["Report a problem", "Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"]);
+  });
+
+  it("GEN-06 setting up the Issue Manager is never offered on Home, even to Quality with no kind of problem in use", async () => {
+    const w = await makeWorld();
+    for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
+      const starts = [...startsFor(w.db, u).quality, ...startsFor(w.db, u).documents];
+      expect(starts.filter((s) => s.href.startsWith("/navigator/issues/admin")), u.name).toEqual([]);
+    }
   });
 });
 

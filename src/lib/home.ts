@@ -13,11 +13,8 @@ export const canReport = (db: Db, user: User): boolean => issueTypes(db).some((t
 
 /** GEN-06: what a person may start, on Home and on Quality. A button is offered only when it leads somewhere. */
 export function startsFor(db: Db, user: User): { documents: Start[]; quality: Start[] } {
-  const report: Start[] = canReport(db, user)
-    ? [{ href: "/navigator/issues/new", name: "Report a problem", about: "A deviation, a finding" }]
-    : can(user, "manageIssues")
-      ? [{ href: "/navigator/issues/admin", name: "Set up problem reports", about: "The kinds of problem, and who handles each" }]
-      : [];
+  // Setting up the Issue Manager is not everyday work: it stays in the Issue Manager's own Set up menu, never on Home.
+  const report: Start[] = canReport(db, user) ? [{ href: "/navigator/issues/new", name: "Report a problem", about: "A finding, or a problem with no log of its own" }] : [];
   return {
     documents: can(user, "manageDocuments") ? [{ href: "/documents/new", name: "Write a new SOP", about: "Or a form, a policy or a manual" }] : [],
     quality: [
