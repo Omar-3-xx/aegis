@@ -8,15 +8,18 @@
  * effect before it is approved, and a closed record is never changed.
  *
  * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states, and schema 12 a
- * complaint (CP-01 to CP-09, complaint-schema.ts). Schema 14 adds an audit (AU-01 to AU-12, audit-schema.ts).
+ * complaint (CP-01 to CP-09, complaint-schema.ts). Schema 14 adds an audit (AU-01 to AU-12, audit-schema.ts), and schema 15
+ * a batch release and a non-conformance report (RL-01 to RL-12, release-schema.ts).
  */
-type Since = 9 | 11 | 12 | 14;
+type Since = 9 | 11 | 12 | 14 | 15;
 const RECALL_STATES = "('hazard', 'recalling', 'disposal', 'close', 'closed', 'cancelled', 'no_recall')";
 const COMPLAINT_STATES = "('received', 'classify', 'investigate', 'decide', 'reply', 'close', 'closed', 'withdrawn')";
 const AUDIT_STATES = "('planned', 'prepare', 'audit', 'report', 'approval', 'answer', 'doing', 'close', 'closed', 'withdrawn')";
+const RELEASE_STATES = "('quarantine', 'review', 'decide', 'held', 'stock', 'closed', 'rejected', 'withdrawn')";
+const NONCONFORMANCE_STATES = "('assess', 'investigate', 'decide', 'disposal', 'close', 'closed', 'withdrawn')";
 const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""}${since >= 14 ? ", 'audit'" : ""})),
+  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""}${since >= 14 ? ", 'audit'" : ""}${since >= 15 ? ", 'release', 'nonconformance'" : ""})),
   number TEXT NOT NULL UNIQUE COLLATE NOCASE,
   title TEXT NOT NULL CHECK (length(trim(title)) >= 3),
   details TEXT NOT NULL CHECK (length(trim(details)) >= 5),
@@ -38,7 +41,9 @@ const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
     OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn'))${since >= 11 ? `
     OR (kind = 'recall' AND state IN ${RECALL_STATES})` : ""}${since >= 12 ? `
     OR (kind = 'complaint' AND state IN ${COMPLAINT_STATES})` : ""}${since >= 14 ? `
-    OR (kind = 'audit' AND state IN ${AUDIT_STATES})` : ""})
+    OR (kind = 'audit' AND state IN ${AUDIT_STATES})` : ""}${since >= 15 ? `
+    OR (kind = 'release' AND state IN ${RELEASE_STATES})
+    OR (kind = 'nonconformance' AND state IN ${NONCONFORMANCE_STATES})` : ""})
 );`;
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
 
@@ -198,8 +203,11 @@ CREATE TABLE qa_documents (
 );
 CREATE INDEX qa_documents_by_record ON qa_documents(record_id);`;
 
-/** Every trigger of the quality records. A recall adds one more way to end: decided, and not needed. */
-function rules(recalls: boolean): string {
+/**
+ * Every trigger of the quality records. A recall adds one more way to end: decided, and not needed. A release is closed
+ * by the store when the batch goes into saleable stock, so it has its own rule for that (release-schema.ts).
+ */
+function rules(recalls: boolean, releases = false): string {
   const ended = `('closed', 'cancelled', 'rejected', 'withdrawn'${recalls ? ", 'no_recall'" : ""})`;
   return `${["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"]
   .map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
@@ -238,7 +246,7 @@ WHEN NEW.state IN ${ended} AND (NEW.closed_at IS NULL OR NEW.closed_on IS NULL O
   OR EXISTS (SELECT 1 FROM qa_actions a WHERE a.record_id = NEW.id AND a.status IN ('draft', 'open', 'reported')))
 BEGIN SELECT RAISE(ABORT, 'A record ends with its conclusion, and with no action left open.'); END;
 CREATE TRIGGER qa_records_closed_by_quality BEFORE UPDATE OF state ON qa_records
-WHEN NEW.state = 'closed' AND (NEW.closed_by = NEW.owner_id OR NOT ${approver("NEW.closed_by")})
+WHEN NEW.state = 'closed' AND ${releases ? "NEW.kind <> 'release' AND " : ""}(NEW.closed_by = NEW.owner_id OR NOT ${approver("NEW.closed_by")})
 BEGIN SELECT RAISE(ABORT, 'It is closed by a Quality Approver who does not own it.'); END;
 -- CA-06, CA-07: a CAPA closes only when its check showed that it worked, and no note is left in the PSMF.
 CREATE TRIGGER qa_records_capa_worked BEFORE UPDATE OF state ON qa_records
@@ -317,12 +325,13 @@ WHEN NEW.in_effect_on IS NOT NULL AND OLD.in_effect_on IS NULL AND NEW.ready_on 
 BEGIN SELECT RAISE(ABORT, 'A change is never made before it is approved and ready.'); END;`;
 }
 
-const quality = (since: Since) => [recordsTable("qa_records", since), INDEXES, TABLES, rules(since >= 11)].join("\n");
-/** As they were made by schemas 9, 11 and 12, for a store that comes from before. */
+const quality = (since: Since) => [recordsTable("qa_records", since), INDEXES, TABLES, rules(since >= 11, since >= 15)].join("\n");
+/** As they were made by schemas 9, 11, 12 and 14, for a store that comes from before. */
 export const QUALITY_RECORDS_9 = quality(9);
 export const QUALITY_RECORDS_11 = quality(11);
 export const QUALITY_RECORDS_12 = quality(12);
-export const QUALITY_RECORDS = quality(14);
+export const QUALITY_RECORDS_14 = quality(14);
+export const QUALITY_RECORDS = quality(15);
 
 const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
 const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER ${m[1]};`).join("\n");
@@ -345,5 +354,7 @@ const again = (since: Since, ...others: string[]) => rebuilt(since, [rules(true)
 export const qualityWithComplaints = (recallRules: string) => again(12, recallRules);
 /** The step from 12 to 14: the same, with the rules of a complaint. */
 export const qualityWithAudits = (recallRules: string, complaintRules: string) => again(14, recallRules, complaintRules);
+/** The step from 14 to 15: the same, with the rules of an audit; a release is closed by its own rule from now on. */
+export const qualityWithReleases = (...others: string[]) => rebuilt(15, [rules(true), ...others].join("\n"), [rules(true, true), ...others].join("\n"));
 
 export const QUALITY_TABLES = ["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"] as const;
