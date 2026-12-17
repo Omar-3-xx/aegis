@@ -1462,7 +1462,7 @@ ul.sq li::before {
 }
 
 /* The document page: four steps, one thing to do, and the rest folded away. */
-.next {
+section.next {
   border: 1px solid var(--ink);
   background: var(--white);
   margin: 18px 0 26px;

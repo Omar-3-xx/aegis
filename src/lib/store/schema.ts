@@ -1,7 +1,8 @@
-import { COMPLAINTS } from "./complaint-schema.ts";
+import { AUDITS } from "./audit-schema.ts";
+import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithComplaints } from "./quality-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
@@ -10,7 +11,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export const ROLES = [
   "system_admin",
@@ -592,6 +593,8 @@ ${RECALLS}
 ${COMPLAINTS}
 
 ${COPIES}
+
+${AUDITS}
 `;
 
 /**
@@ -663,4 +666,10 @@ ${COMPLAINTS}
 `,
   // 13: PC-01 to PC-09, numbered printed copies. New tables only; nothing that was there before is touched.
   13: COPIES,
+  // 14: AU-01 to AU-12, internal audit. The table of quality records is rebuilt once more in the same way, to let an audit
+  // be one; the ten tables of an audit are new.
+  14: `
+${qualityWithAudits(RECALL_RULES, COMPLAINT_RULES)}
+${AUDITS}
+`,
 };

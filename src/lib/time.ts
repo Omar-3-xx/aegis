@@ -39,6 +39,8 @@ export function datesIn(text: string): string {
   return text.replace(/\b(\d{4}-\d{2}-\d{2})\b(?!T)/g, (day) => showDate(day));
 }
 
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+
 export function isDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
@@ -75,6 +77,17 @@ export function addWorkingDays(day: string, count: number): string {
   let left = count;
   while (left > 0) {
     current = addDays(current, 1);
+    if (isWorkingDay(current)) left -= 1;
+  }
+  return current;
+}
+
+/** The last day that still leaves a given number of working days before another day, such as the notice of an audit (AU-05). */
+export function workingDaysBefore(day: string, count: number): string {
+  let current = day;
+  let left = count;
+  while (left > 0) {
+    current = addDays(current, -1);
     if (isWorkingDay(current)) left -= 1;
   }
   return current;

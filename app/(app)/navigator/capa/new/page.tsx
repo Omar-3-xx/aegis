@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { auditLine, findingName, GRADES, readsFindings } from "@/lib/audit-record";
 import type { Source } from "@/lib/capa";
 import { complaintLine } from "@/lib/complaint";
 import { issueName, seenIssue } from "@/lib/issue-manager";
@@ -18,8 +19,8 @@ export const metadata = { title: "New CAPA" };
 /** The type of an issue says where its CAPA comes from, when Quality named that type after the source. */
 const sourceOf = (type: string): Source | "" => (/deviation/i.test(type) ? "deviation" : /complaint/i.test(type) ? "complaint" : /change/i.test(type) ? "change" : "");
 
-/** CA-01, CA-02, CP-07, RC-07: Quality opens a CAPA, from an issue, a recall, a complaint or the paper of its source. */
-export default async function NewCapa({ searchParams }: { searchParams: Promise<{ issue?: string; recall?: string; complaint?: string }> }) {
+/** CA-01, CA-02, CP-07, RC-07, AU-08: Quality opens a CAPA, from an issue, a recall, a complaint, a finding of an audit or the paper of its source. */
+export default async function NewCapa({ searchParams }: { searchParams: Promise<{ issue?: string; recall?: string; complaint?: string; audit?: string; finding?: string }> }) {
   const user = await requireUser();
   if (!isQuality(user)) redirect(CAPA);
   const store = db();
@@ -32,6 +33,12 @@ export default async function NewCapa({ searchParams }: { searchParams: Promise<
   const complaint = heard ? complaintLine(store, heard) : null;
   // What an exercise has to put right is the gaps it found, on the day it found them.
   const traced = recall?.step("mock_done");
+  const looked = Number(asked.audit);
+  const held = Number.isInteger(looked) && looked > 0 ? seenRecord(store, user, "audit", looked) : null;
+  const audit = held ? auditLine(store, held) : null;
+  const finding = audit && readsFindings(user, audit) ? audit.standing.find((f) => String(f.no) === asked.finding) : undefined;
+  const ref = audit && finding ? findingName(audit.number, finding) : "";
+  const graded = finding && finding.grade !== "recommendation" ? finding.grade : undefined;
   const today = cairoDay();
   const start = issue
     ? { title: issue.subject, details: issue.details, source: sourceOf(issue.type), sourceRef: issueName(issue), foundOn: cairoDay(issue.raised_at) }
@@ -39,11 +46,17 @@ export default async function NewCapa({ searchParams }: { searchParams: Promise<
       ? { title: recall.title, details: traced?.detail || recall.details, source: "recall", sourceRef: recall.number, foundOn: traced ? cairoDay(traced.at) : recall.recall.found_on }
       : complaint
         ? { title: complaint.title, details: complaint.complaint.findings.cause || complaint.details, source: "complaint" as const, sourceRef: complaint.number, foundOn: cairoDay(complaint.complaint.received_at) }
-        : undefined;
+        : audit && finding
+          ? {
+              title: finding.text.length <= 200 && !finding.text.includes("\n") ? finding.text : `Finding ${ref}: ${audit.audit.area}`, details: `${finding.text}\n\nEvidence: ${finding.evidence}${finding.requirement ? `\n\nIt breaks: ${finding.requirement}` : ""}${finding.cause ? `\n\nThe auditee's answer: ${finding.cause}` : ""}`,
+              source: (audit.audit.type === "inspection" ? "inspection" : audit.audit.pv ? "pv" : audit.audit.area_kind === "third" ? "supplier_audit" : "internal_audit") satisfies Source, sourceRef: ref, foundOn: cairoDay(finding.found_at),
+              ...(graded ? { priority: graded, priorityReason: `The audit graded it ${GRADES[graded].toLowerCase()}.` } : {}),
+            }
+          : undefined;
   return (
     <Section title="New CAPA">
       <p>
-        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : recall ? `It starts from ${recall.number}. Keep that number as its reference: the recall finds its CAPA by it.` : complaint ? `It starts from ${complaint.number}. Keep that number as its reference: the complaint finds its CAPA by it.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."} Its number will be {nextNumber(store, "capa", today)}.
+        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : recall ? `It starts from ${recall.number}. Keep that number as its reference: the recall finds its CAPA by it.` : complaint ? `It starts from ${complaint.number}. Keep that number as its reference: the complaint finds its CAPA by it.` : finding ? `It answers ${ref}. Keep that as its reference: the audit finds its CAPA by it, and its priority is never lighter than the grade of the finding.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."} Its number will be {nextNumber(store, "capa", today)}.
       </p>
       <ActionForm action={openCapaAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
@@ -52,7 +65,7 @@ export default async function NewCapa({ searchParams }: { searchParams: Promise<
           <span>Only when it is so</span>
           <div className="checks">
             <Tick name="different">AEGIS says it looks like another CAPA, and it is a different problem</Tick>
-            <Tick name="psmf">A critical or major finding of a pharmacovigilance audit: its note is in the PSMF</Tick>
+            <Tick name="psmf" checked={!!audit?.audit.pv && (graded === "critical" || graded === "major")}>A critical or major finding of a pharmacovigilance audit: its note is in the PSMF</Tick>
           </div>
         </div>
         <details className="panel">

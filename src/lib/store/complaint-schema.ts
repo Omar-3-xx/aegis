@@ -98,7 +98,7 @@ CREATE INDEX cp_events_by_record ON cp_events(record_id, kind);`;
 
 const FACTS = ["channel", "from_kind", "from_name", "from_contact", "product", "strength", "batch", "expiry", "maker", "found", "safety", "safety_detail", "sample", "urgent"];
 
-const RULES = `${COMPLAINT_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
+export const COMPLAINT_RULES = `${COMPLAINT_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
 BEGIN SELECT RAISE(ABORT, 'A complaint and its records are never deleted.'); END;`).join("\n")}
 ${["cp_classes", "cp_decisions", "cp_events"].map((t) => `CREATE TRIGGER ${t}_ended_no_more BEFORE INSERT ON ${t} WHEN ${ended("NEW.record_id")}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`).join("\n")}
@@ -159,4 +159,4 @@ WHEN NEW.kind = 'complaint' AND NEW.state = 'withdrawn' AND (NEW.closed_by = NEW
 BEGIN SELECT RAISE(ABORT, 'That complaint goes on to its end. It cannot be withdrawn.'); END;`;
 
 export const COMPLAINTS = `${TABLES}
-${RULES}`;
+${COMPLAINT_RULES}`;

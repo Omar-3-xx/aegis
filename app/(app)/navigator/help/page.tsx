@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The other screens of AEGIS that your role opens. The Issue Manager, CAPA, Change Control, Complaints and Recall open on their own, and are also under Quality in the main menu."],
+            ["My Additional Modules", "The other screens of AEGIS that your role opens. The Issue Manager, CAPA, Change Control, Complaints, Recall and Internal Audit open on their own, and are also under Quality in the main menu."],
           ]}
         />
       </Section>
@@ -94,6 +94,18 @@ export default async function Help() {
             ["Your part", "If you are in its team, its steps of your part come to your To Do list. Record a step when it is done, not before."],
             ["Quantities", "Every pack sent is recovered, still held, sold or used, or not known. Write the totals so far at each customer; the earlier counts are kept."],
             ["The mock recall", "Once a year one real batch is traced to everyone who received it, within 24 hours. The gaps it finds become a CAPA."],
+          ]}
+        />
+      </Section>
+      <Section title="Internal Audit">
+        <Facts
+          items={[
+            ["What it is", "Somebody with no part in the work checks that a process does what its procedures say. Quality plans the year by risk; nobody audits their own work."],
+            ["If your work is audited", "You are told ten working days before, with the records to have ready. Hear the findings at the closing meeting, and say there what you do not agree with."],
+            ["Findings", "Critical, major, minor, or a recommendation. Answer each within thirty days of the report: why it happened, and what else it may affect. Quality opens its CAPA."],
+            ["If you are an auditor", "Say first that you have no part in the work. Then prepare, hold the meetings, and write each finding with its evidence and the requirement it breaks."],
+            ["How it ends", "A finding closes on evidence, checked by somebody who did not answer it. A critical one is checked by a follow-up audit."],
+            ["An inspection by the Authority", "It is kept here too: what was asked, what was handed over and what is still owed, then its findings, followed like any other."],
           ]}
         />
       </Section>

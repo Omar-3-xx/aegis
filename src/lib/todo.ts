@@ -9,6 +9,8 @@ import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
 import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
 import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue } from "./complaint.ts";
+import { programmeDuties } from "./audit-plan.ts";
+import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
@@ -32,7 +34,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -48,6 +50,8 @@ export type TodoItem = {
 const DAYS_NEW = 14;
 /** The yearly mock recall comes into the list this many days before it is due. */
 const MOCK_DAYS = 30;
+/** The work on a planned audit comes into the list this many days before its notice is due, so a plan of a year does not fill a list in January. */
+const AUDIT_DAYS = 30;
 
 type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; created_at: string; code: string; title: string; type: DocType };
 
@@ -117,6 +121,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
   complaintsToDo(db, user, today, add);
   recallsToDo(db, user, today, add);
+  auditsToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -226,9 +231,9 @@ function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "tit
 /** The moment a list of that day is read at: now, or the end of another day. */
 const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCairoDay(today));
 
-/** Everything a recall or a complaint waits for, in the list of the person whose part it is. */
-function dutiesToDo<L extends QaRecord & { duties: Duty[] }>(user: User, rows: L[], of: {
-  module: "Recalls" | "Complaints"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: Duty) => boolean; who: (r: L, d: Duty) => string; skip?: (d: Duty, due: string | null) => boolean;
+/** Everything a recall, a complaint or an audit waits for, in the list of the person whose part it is. */
+function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: User, rows: L[], of: {
+  module: "Recalls" | "Complaints" | "Audits"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
 }, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
   for (const r of rows) {
@@ -241,7 +246,7 @@ function dutiesToDo<L extends QaRecord & { duties: Duty[] }>(user: User, rows: L
     const since = of.since(r);
     for (const d of r.duties) {
       const due = d.due ? cairoDay(d.due) : null;
-      if (d.done || of.skip?.(d, due)) continue;
+      if (d.done || of.skip?.(d, due, r)) continue;
       const item = { ...base, href: recordHref(r, d.tab), due, since };
       if (of.mine(r, d)) add({ ...item, key: `${of.key}:${r.id}:${d.key}`, group: "incoming", detail: d.what, urgent: d.late });
       else if (r.owner_id === user.id) add({ ...item, key: `${of.key}-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${of.who(r, d)}: ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`, urgent: d.late });
@@ -276,6 +281,29 @@ function recallsToDo(db: Db, user: User, today: string, add: Add) {
   const mock = lastMock(db);
   if (mock && addDays(mock.due, -MOCK_DAYS) <= today && !rows.some((r) => r.recall.type === "mock" && !r.closed_at)) {
     add({ key: `rc-mock:${mock.due}`, group: "incoming", module: "Recalls", title: "The yearly mock recall", detail: `The last was ${mock.number}, on ${showDate(mock.on)}. Start the next one`, href: "/navigator/recall/new?type=mock", due: mock.due, since: `${addDays(mock.due, -MOCK_DAYS)}T00:00:00.000Z` });
+  }
+}
+
+/** AU-10: what each audit waits for, and what the programme of the year asks of Quality. */
+function auditsToDo(db: Db, user: User, today: string, add: Add) {
+  const rows = listAudits(db, user, { view: "all" }, momentOf(today));
+  const early = (on: string | null) => on !== null && on > addDays(today, AUDIT_DAYS);
+  dutiesToDo<AuditDuty, (typeof rows)[number]>(user, rows, {
+    module: "Audits", key: "au", owner: "its owner", since: (r) => r.opened_at, mine: (r, d) => auditMine(user, r, d), who: (_, d) => d.who,
+    // The approval of the plan is one thing, told once below. A step that cannot be taken yet, and one of an audit months away, is no work for today.
+    skip: (d, due, r) => {
+      const kind = d.key.split(":")[0];
+      if (d.key === "plan" || (Object.hasOwn(AUDIT_STEPS, kind) && !stepOpen(r, kind as AuditStep))) return true;
+      return !r.step("opening") && early(noticeDue(r.audit) ?? due);
+    },
+  }, today, add);
+  if (has(user, "inspector")) return;
+  for (const r of rows) {
+    const mine = r.closed_at || r.state === "planned" || early(noticeDue(r.audit)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at);
+    if (mine) add({ key: `au-word:${mine.id}`, group: "incoming", module: "Audits", title: `${r.number} ${r.title}`, detail: `You are in its team. Say that you have no part in the work: ${aboutAudit(r)}`, href: recordHref(r, "prepare"), due: r.audit.starts_on, since: r.opened_at });
+  }
+  for (const d of programmeDuties(db, today)) {
+    if (d.mine(user)) add({ key: `au-${d.key}`, group: "incoming", module: "Audits", title: d.what, detail: d.detail, href: d.href, due: d.due, since: `${addDays(d.due, -MOCK_DAYS)}T00:00:00.000Z` });
   }
 }
 
