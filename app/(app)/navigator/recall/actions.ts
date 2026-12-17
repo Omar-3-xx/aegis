@@ -6,7 +6,7 @@ import { recordFor } from "@/lib/quality-record";
 import { HAZARD_KEYS, PAPERS, type PaperForm } from "@/lib/recall";
 import { checkContact, retireContact, saveContact } from "@/lib/recall-contacts";
 import {
-  addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, joinTeam, leaveTeam, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep,
+  addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep,
 } from "@/lib/recall-work";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
@@ -41,20 +41,6 @@ export async function batchAction(record: number, batch: number | null, _: ActSt
   return act(HERE, (store, user) => {
     saveBatch(store, user, record, batch, { batch: text(form, "batch"), expiry: text(form, "expiry"), madeOn: text(form, "madeOn"), made: text(form, "made"), released: text(form, "released") });
     return batch ? "The batch is corrected." : "The batch was added.";
-  });
-}
-
-export async function joinAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    joinTeam(store, user, record, text(form, "part"), id(form, "person"));
-    return "The person is in the team, and finds the recall in To Do.";
-  });
-}
-
-export async function leaveAction(record: number, member: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    leaveTeam(store, user, record, member, text(form, "reason"));
-    return "The person is out of the team.";
   });
 }
 

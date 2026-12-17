@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The Issue Manager, CAPA, Change Control, Recall, and the other tabs of AEGIS your role opens, such as Training."],
+            ["My Additional Modules", "The Issue Manager, CAPA, Change Control, Complaints, Recall, and the other tabs of AEGIS your role opens, such as Training."],
           ]}
         />
       </Section>
@@ -60,6 +60,18 @@ export default async function Help() {
             ["Impact", "The people the change touches each say what it would do to their part of the work. Every effect they find needs an action."],
             ["Decision and Effect", "Approved by a Quality Approver, made when everything before it is done, then reviewed to see that it did what it was meant to."],
             ["An emergency", "When a patient, a product or a record has to be protected at once, a Quality Approver may let it be made first. Its papers follow within 5 working days."],
+          ]}
+        />
+      </Section>
+      <Section title="Complaints">
+        <Facts
+          items={[
+            ["New Complaint", "Anybody who hears one writes it here the same day, in the words of the person who complains. It goes to Quality at once, and you follow it from there."],
+            ["Somebody was harmed, or it did not work", "Say so in the complaint, and tell Pharmacovigilance the same day too."],
+            ["The sample", "Ask for the pack and what is left in it. Keep it sealed in a bag with the date and the name of the person who gave it. Nobody opens it, tests it or throws it away."],
+            ["What to tell them", "That it is received, its number, and when to expect an answer. Never a cause, a fault or a result before the investigation."],
+            ["Clock", "Everything that is due, by when and with whom, from the minute it was received. If you are in its team, the steps of your part come to your To Do list."],
+            ["How it ends", "A Quality Approver who does not own it decides it and closes it: answered, the stock decided, and a CAPA open for what went wrong."],
           ]}
         />
       </Section>

@@ -5,11 +5,12 @@ import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import { cancelCapa, openCapa } from "../src/lib/capa.ts";
 import { changeOwner, evidenceOf, getRecord, journalOfRecord, seenRecord, writeNote } from "../src/lib/quality-record.ts";
+import { joinTeam, leaveTeam, type Part } from "../src/lib/quality-steps.ts";
 import { checkContact, checkDue, checksDue, contacts, retireContact, saveContact, type ContactInput } from "../src/lib/recall-contacts.ts";
 import {
-  addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, joinTeam, leaveTeam, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep, type CountInput, type DecideInput, type RecallInput, type StepInput,
+  addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep, type CountInput, type DecideInput, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
-import { closeMissing, countsOf, gapsOf, HAZARD_KEYS, isMine, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type Part, type RecallLine, type StepKind } from "../src/lib/recall.ts";
+import { closeMissing, countsOf, gapsOf, HAZARD_KEYS, isMine, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type RecallLine, type StepKind } from "../src/lib/recall.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, fromCairo } from "../src/lib/time.ts";

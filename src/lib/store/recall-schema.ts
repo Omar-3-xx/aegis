@@ -18,7 +18,7 @@ const LAST_COUNT = "c.id = (SELECT MAX(x.id) FROM rc_counts x WHERE x.customer_i
 const untold = (record: string, kind: string) =>
   `(NOT EXISTS (SELECT 1 FROM rc_customers u WHERE u.record_id = ${record}) OR EXISTS (SELECT 1 FROM rc_customers u WHERE u.record_id = ${record} AND NOT EXISTS (SELECT 1 FROM rc_events e WHERE e.customer_id = u.id AND e.kind = '${kind}' AND e.struck_at IS NULL)))`;
 
-export const RECALLS = `CREATE TABLE rc_recalls (
+const TABLES = `CREATE TABLE rc_recalls (
   record_id INTEGER PRIMARY KEY REFERENCES qa_records(id),
   type TEXT NOT NULL CHECK (type IN ('voluntary', 'statutory', 'falsified', 'mock')),
   source TEXT NOT NULL CHECK (source IN ('complaint', 'deviation', 'stability', 'safety', 'manufacturer', 'abroad', 'authority', 'exercise', 'other')),
@@ -132,8 +132,10 @@ CREATE TABLE rc_events (
   struck_reason TEXT
 );
 CREATE INDEX rc_events_by_record ON rc_events(record_id, kind);
-CREATE INDEX rc_events_by_customer ON rc_events(customer_id, kind);
-${RECALL_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
+CREATE INDEX rc_events_by_customer ON rc_events(customer_id, kind);`;
+
+/** Every rule of a recall, apart from its tables: a step that rebuilds the table of quality records takes these off and puts them back. */
+export const RECALL_RULES = `${RECALL_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
 BEGIN SELECT RAISE(ABORT, 'A recall and its records are never deleted.'); END;`).join("\n")}
 ${["rc_batches", "rc_team", "rc_decisions", "rc_customers", "rc_counts", "rc_events"].map((t) => `CREATE TRIGGER ${t}_ended_no_more BEFORE INSERT ON ${t} WHEN ${ended("NEW.record_id")}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`).join("\n")}
@@ -193,3 +195,6 @@ BEGIN SELECT RAISE(ABORT, 'A recall closes only when every customer was told, ev
 CREATE TRIGGER qa_records_no_recall_by_quality BEFORE UPDATE OF state ON qa_records
 WHEN NEW.state = 'no_recall' AND (NEW.closed_by = NEW.owner_id OR NOT ${approver("NEW.closed_by")})
 BEGIN SELECT RAISE(ABORT, 'It is decided by a Quality Approver who does not coordinate it.'); END;`;
+
+export const RECALLS = `${TABLES}
+${RECALL_RULES}`;

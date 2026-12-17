@@ -1,16 +1,17 @@
 import { AegisError, requireReason } from "./audit.ts";
 import { readyDocument, type DocumentInput } from "./issue-manager.ts";
-import { lines, oneOf, wholeNumber, words, worker } from "./issue-setup.ts";
+import { lines, oneOf, wholeNumber, words } from "./issue-setup.ts";
 import {
   addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isEnded, keepEvidence, keptNumber, nextNumber, openRecordFor, runs, setState, tell, tellIssue, type QaRecord, type RecordInput, type State,
 } from "./quality-record.ts";
+import { dayStart, expiryOf, mayRecord, moment, PARTS, short } from "./quality-steps.ts";
 import { contacts } from "./recall-contacts.ts";
 import {
-  CLASSES, closeMissing, CUSTOMERS, decisionMissing, decisionsOf, gapsOf, HAZARD, HAZARD_KEYS, LEVELS, LIMITS, mayRecord, PARTS, recallLine, recallOf, reconcileMissing, SOURCES, stepLabel, STEPS, TYPES, type CustomerKind, type Hazard, type Level,
+  CLASSES, closeMissing, CUSTOMERS, decisionMissing, decisionsOf, gapsOf, HAZARD, HAZARD_KEYS, LEVELS, LIMITS, recallLine, recallOf, reconcileMissing, SOURCES, stepLabel, STEPS, TYPES, type CustomerKind, type Hazard, type Level,
   type RecallClass, type RecallLine, type StepKind,
 } from "./recall.ts";
 import { tx, type Db } from "./store/db.ts";
-import { cairoDay, cairoMinute, fromCairo, isDay, nowIso, showDate, showTime } from "./time.ts";
+import { cairoDay, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
 
 /** Everything that changes a recall (RC-01 to RC-08). Each checks the person, the stage and the time, then writes the journal and the audit record with the change. */
@@ -21,17 +22,6 @@ function open(db: Db, user: User, id: number, now: string): { r: QaRecord; line:
   return { r, line: recallLine(db, r, now) };
 }
 
-/** A moment typed in Cairo time. It has happened: never later than now, and never before what it follows. */
-function moment(local: string, what: string, now: string, from?: string | null): string {
-  const at = fromCairo(local);
-  if (!at) throw new AegisError(`Please give the day and the time of ${what}, in Cairo time.`);
-  if (at > now) throw new AegisError(`The time of ${what} has not come yet.`);
-  // A form writes whole minutes, so the minute something happened in is not before it.
-  if (from && cairoMinute(at) < cairoMinute(from)) throw new AegisError(`The time of ${what} cannot be before ${showTime(from)}.`);
-  return at;
-}
-const dayStart = (day: string) => fromCairo(`${day}T00:00`) ?? fromCairo(`${day}T01:00`);
-const short = (v: string, what: string, max = 200) => (v.trim() ? words(v, what, 1, max) : "");
 const isReal = (line: Pick<RecallLine, "recall">) => line.recall.type === "voluntary" || line.recall.type === "statutory";
 const unlocked = (line: RecallLine) => {
   if (line.step("reconciled")) throw new AegisError("The quantities are reconciled, so they are locked.");
@@ -125,7 +115,7 @@ export function editRecall(db: Db, user: User, id: number, input: RecallInput, r
   });
 }
 
-// ── Its batches, its team and who received it (RC-01, RC-04) ──
+// ── Its batches and who received it (RC-01, RC-04) ──
 
 export type BatchInput = { batch: string; expiry: string; madeOn: string; made: string; released: string };
 const packsOf = (v: string, what: string) => (v.trim() ? wholeNumber(v, what, 0, 100_000_000) : null);
@@ -138,8 +128,7 @@ export function saveBatch(db: Db, user: User, id: number, batchId: number | null
   if (batchId && !old) throw new AegisError("That batch is not in this recall.");
   const batch = old?.batch ?? words(input.batch, "the batch number", 1, 60);
   if (!old && line.batches.some((b) => b.batch.toLowerCase() === batch.toLowerCase())) throw new AegisError(`Batch ${batch} is already in this recall.`);
-  const expiry = input.expiry.trim();
-  if (expiry && !/^(0[1-9]|1[0-2])\/20\d{2}$/.test(expiry)) throw new AegisError("The expiry is written as on the pack, such as 06/2028.");
+  const expiry = expiryOf(input.expiry);
   if (input.madeOn && (!isDay(input.madeOn) || input.madeOn > cairoDay(now))) throw new AegisError("Please give the day it was made, or leave it empty.");
   const made = packsOf(input.made, "The packs made");
   const released = packsOf(input.released, "The packs released");
@@ -153,30 +142,6 @@ export function saveBatch(db: Db, user: User, id: number, batchId: number | null
     tell(db, actorOf(user), id, old ? `Batch ${batch} corrected` : `Batch ${batch} added`, said ? `${said}.` : "", {
       before: old ? { expiry: old.expiry, madeOn: old.made_on, made: old.made, released: old.released } : undefined, after: { batch, expiry, madeOn: input.madeOn, made, released },
     }, now);
-  });
-}
-
-export function joinTeam(db: Db, user: User, id: number, part: string, userId: number, now = nowIso()) {
-  const { r, line } = open(db, user, id, now);
-  if (!runs(user, r)) throw new AegisError("Only its coordinator, or Quality, chooses the team.");
-  const which = oneOf(part, PARTS, "their part");
-  const person = worker(db, userId, "a person");
-  if (line.team.some((m) => m.part === which && m.user_id === person.id)) throw new AegisError(`${person.name} already does that part.`);
-  tx(db, () => {
-    db.prepare("INSERT INTO rc_team (record_id, part, user_id, added_at) VALUES (?, ?, ?, ?)").run(id, which, person.id, now);
-    tell(db, actorOf(user), id, `${person.name} joined the recall`, `${PARTS[which]}.`, { after: { part: PARTS[which], person: person.name } }, now);
-  });
-}
-
-export function leaveTeam(db: Db, user: User, id: number, memberId: number, reason: string, now = nowIso()) {
-  const { r, line } = open(db, user, id, now);
-  if (!runs(user, r)) throw new AegisError("Only its coordinator, or Quality, chooses the team.");
-  const m = line.team.find((x) => x.id === memberId);
-  if (!m) throw new AegisError("That person is not in the team.");
-  const why = requireReason(reason);
-  tx(db, () => {
-    db.prepare("UPDATE rc_team SET removed_at = ? WHERE id = ?").run(now, m.id);
-    tell(db, actorOf(user), id, `${m.name} left the recall`, `${PARTS[m.part]}. ${why}`, { before: { part: PARTS[m.part], person: m.name }, reason: why }, now);
   });
 }
 

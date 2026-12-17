@@ -13,8 +13,8 @@ import { recordListPrint } from "../../../documents/actions";
 
 export const metadata = { title: "Report" };
 
-/** A day, as AEGIS writes it: it stays on one line. */
-const DAY = /^\d{1,2} [A-Z][a-z]{2} \d{4}$/;
+/** A day, or a figure such as "2 of 3": both stay on one line. */
+const DAY = /^(\d{1,2} [A-Z][a-z]{2} \d{4}|\d+ of \d+)$/;
 
 /** NV-08: a report, read from the records now. Its print and its CSV are recorded. */
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dept?: string; from?: string; to?: string }> }) {
@@ -57,7 +57,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             {report.byPeriod ? (
               <>
                 <label className="check" style={{ alignItems: "center" }}>
-                  <span>Raised from</span>
+                  <span>From</span>
                   <input type="date" name="from" defaultValue={period.from} style={{ width: "auto", marginTop: 0 }} />
                 </label>
                 <label className="check" style={{ alignItems: "center" }}>
