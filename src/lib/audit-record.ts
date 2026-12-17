@@ -337,7 +337,7 @@ function dutiesOf(line: AuditLine, now: string): AuditDuty[] {
   const once = (key: StepKind, what: string, due: string | null) => add(key, what, "lead", due, step(key)?.at, "steps");
 
   if (a.plan_id && !a.plan_approved) {
-    add("plan", `Have the plan of ${a.plan_year} approved`, "approver", null, null, "clock");
+    add("plan", `Have the plan of ${a.plan_year} finished and approved`, "quality", null, null, "clock");
     return out;
   }
   const opening = step("opening");

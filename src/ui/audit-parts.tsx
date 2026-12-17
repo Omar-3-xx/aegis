@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { areas, auditors, choices, type Auditor, type YearFigures } from "@/lib/audit-plan";
-import { GRADE_MEANS, GRADES, isInspection, monthName, shortName, type Audit, type AuditLine, type Finding, type Grade } from "@/lib/audit-record";
+import { GRADE_MEANS, GRADES, isInspection, monthName, type Audit, type AuditLine, type Finding, type Grade } from "@/lib/audit-record";
 import { recordByNumber, seenRecord, type Kind } from "@/lib/quality-record";
 import type { Db } from "@/lib/store/db";
 import { MONTHS } from "@/lib/time";
@@ -135,5 +135,3 @@ export const figureFacts = (n: YearFigures): [string, ReactNode][] => [
   ["In time", `Notices ${of(n.notice)}. Reports ${of(n.report)}. Answers ${of(n.answers)}`],
   ["With something late", n.overdue.join(", ") || "None"],
 ];
-
-export const namesOf = (found: Pick<Finding, "no">[]) => found.map(shortName).join(", ");

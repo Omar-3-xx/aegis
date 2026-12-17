@@ -39,7 +39,9 @@ export default async function NewAudit({ searchParams }: { searchParams: Promise
   const today = cairoDay();
   const year = Number(today.slice(0, 4));
   const inUse = plans(store).filter((p) => p.year >= year).reverse();
-  const plan = type === "planned" ? (planOf(store, Number(asked.year)) ?? inUse[0] ?? null) : null;
+  // An approved plan takes an audit only from a Quality Approver, so the others start at the plan that is being written.
+  const adds = can(user, "approveQuality");
+  const plan = type === "planned" ? (planOf(store, Number(asked.year)) ?? inUse.find((p) => adds || !p.approved_at) ?? inUse[0] ?? null) : null;
   const firstMonth = plan?.year === year ? Number(today.slice(5, 7)) : 1;
   const due = plan ? uncovered(store, plan) : [];
   const before = type === "follow_up" ? listAudits(store, user, { view: "all" }).filter((r) => r.step("approved")) : [];
@@ -49,7 +51,7 @@ export default async function NewAudit({ searchParams }: { searchParams: Promise
 
   const stop = !places.length ? <>Nothing is in the list of what is audited yet. <Link href={`${AUDITS}/auditors`}>Write that list first</Link></>
     : type === "planned" && !plan ? <>The plan of {year} is not started yet. <Link href={`${AUDITS}/plan`}>Start it first</Link></>
-      : plan?.approved_at && !can(user, "approveQuality") ? <>The plan of {plan.year} is approved, so only a Quality Approver adds an audit to it, with the reason.</>
+      : plan?.approved_at && !adds ? <>The plan of {plan.year} is approved, so only a Quality Approver adds an audit to it, with the reason.</>
         : type === "follow_up" && !before.length ? <>No audit has an approved report yet, so there is nothing to follow up.</>
           : null;
 
