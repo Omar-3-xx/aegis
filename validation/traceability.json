@@ -589,6 +589,54 @@
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
     },
+    "AU-01": {
+      "method": "test",
+      "meets": "One screen keeps the auditors and what trained them (src/lib/audit-plan.ts). Only an approved auditor can be chosen for an audit, and the database refuses any other."
+    },
+    "AU-02": {
+      "method": "test",
+      "meets": "AEGIS reads the last audit and the open findings from its own records, and refuses a year later than the risk allows, counted from the last audit."
+    },
+    "AU-03": {
+      "method": "test",
+      "meets": "One list says what the plan still needs, and the same list is on the screen. The database locks an approved plan, and each change after it is kept beside it with its reason."
+    },
+    "AU-04": {
+      "method": "test",
+      "meets": "One rule compares each auditor with what is audited, and names why somebody cannot be chosen. The database also refuses the head of the work, and anyone of Quality for an audit of Quality. Each confirms with their own account, and one from outside on paper, which is attached."
+    },
+    "AU-05": {
+      "method": "test",
+      "meets": "The opening meeting cannot be written while one of these is missing, and the preparation is locked from then on. A notice sent late shows as late."
+    },
+    "AU-06": {
+      "method": "test",
+      "meets": "The form shows what each grade means. The report cannot be finished while somebody is still to be told of a critical finding. The findings are locked from then on, by the rule, and by the database once the report is approved."
+    },
+    "AU-07": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database. Each person who must have the report is a duty of its own, and the audit does not close while one is open."
+    },
+    "AU-08": {
+      "method": "test",
+      "meets": "The CAPA form opens filled in from the finding. AEGIS finds the CAPA by its reference, and names one that is lighter than the finding until its priority is raised."
+    },
+    "AU-09": {
+      "method": "test",
+      "meets": "One list says what is left, and the same list is on the screen. The database closes none that has an open finding, and locks a closed one."
+    },
+    "AU-10": {
+      "method": "test",
+      "meets": "The logs, the figures, the summary and To Do read the same records. The review writes what was open and late into the audit trail, and To Do asks for the next one."
+    },
+    "AU-11": {
+      "method": "test",
+      "meets": "One rule decides who sees it and from when, for the log, the page, the journal, the files, To Do and the reports."
+    },
+    "AU-12": {
+      "method": "test",
+      "meets": "An inspection begins whether the preparation is written or not, and has no auditors of ours. The day the Authority set replaces the thirty days of an audit."
+    },
     "PC-01": {
       "method": "test",
       "meets": "One form gives a copy, and one button gives a copy to every place that kept the last issue (src/lib/copy-work.ts). The database gives the next number only, refuses any issue but the Effective one, and refuses a change to what a copy is."

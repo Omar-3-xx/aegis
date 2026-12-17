@@ -1214,6 +1214,140 @@
       ]
     },
     {
+      "id": "AU-01",
+      "group": "Internal audit",
+      "text": "Quality shall keep the list of approved auditors, our own by their account and others with their firm, each with the training that approves them. One who no longer audits shall leave the list with a reason, never in the middle of an audit, and shall stay in sight.",
+      "source": "Owner's request, 17/12/2026; QAS011 (choose the auditors); QAS002",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-75"
+      ]
+    },
+    {
+      "id": "AU-02",
+      "group": "Internal audit",
+      "text": "Quality shall keep the list of what is audited: every process of the Quality Manual, and every third party that makes, stores or distributes for Sato Pharma. Each year each one shall be given its risk, with the reason, its last audit and the findings still open. High risk shall be audited every year, medium every two years and low every three.",
+      "source": "Owner's request, 17/12/2026; QAS011 (what is audited, and how often; assess the risk); EDA GVP guideline (audits)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-74"
+      ]
+    },
+    {
+      "id": "AU-03",
+      "group": "Internal audit",
+      "text": "Each year shall have one Yearly Audit Plan with the risks, the audits and their months, the three-year strategy, the room kept for other audits and what the QPPV said. It shall be approved only when nothing is missing, by a Quality Approver and with the signature of the Chief Executive Officer. No planned audit shall begin before that. After it, an audit shall be added, moved or taken out only by a Quality Approver with the reason, and an area that is due and has no audit left shall be named.",
+      "source": "Owner's request, 17/12/2026; QAS011 (assess the risk and plan the year); QAS011-F01",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-74"
+      ]
+    },
+    {
+      "id": "AU-04",
+      "group": "Internal audit",
+      "text": "AEGIS shall give each audit the next number of its year, keep the number of one that began on paper, and never use a number twice. Nobody shall audit their own work, the work of their department or of the person they report to, and nobody who works for Quality shall audit Quality. Each auditor shall confirm that they are independent before the audit opens. One that is not needed shall be withdrawn by a Quality Approver with the reason, only before it begins, and shall keep its number.",
+      "source": "Owner's request, 17/12/2026; QAS011 (choose the auditors); EDA GVP guideline (independence of audits)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-75"
+      ]
+    },
+    {
+      "id": "AU-05",
+      "group": "Internal audit",
+      "text": "An audit shall have its objectives, its criteria, the risks of the area, what is sampled, its agenda and its checklist before it opens. The auditee shall be told ten working days before, or sooner for an audit with a cause, and the QPPV of every audit of pharmacovigilance. Each step shall keep the time it was really done, shall never be rewritten, and shall be struck out only with a reason.",
+      "source": "Owner's request, 17/12/2026; QAS011 (prepare; carry out the audit)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-76"
+      ]
+    },
+    {
+      "id": "AU-06",
+      "group": "Internal audit",
+      "text": "Each finding shall have its grade, its evidence and the requirement it breaks. A recommendation shall break none. The QA Manager and the Chief Executive Officer shall be told of a critical finding the same day, and the audit shall keep when. A finding shall be corrected or struck out only with a reason and only until the report is finished, and its number shall never be used again.",
+      "source": "Owner's request, 17/12/2026; QAS011 (grade each finding)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-77"
+      ]
+    },
+    {
+      "id": "AU-07",
+      "group": "Internal audit",
+      "text": "The report shall be finished within ten working days of the closing meeting, with what was sampled and the conclusion. A Quality Approver who did not audit shall approve it, or return it with the reason, and an audit of Quality shall also be accepted by the Chief Executive Officer. It shall then be sent to everybody who must have it: the QPPV for pharmacovigilance, and the third party with Toll Manufacturing. An approved report shall never be rewritten.",
+      "source": "Owner's request, 17/12/2026; QAS011 (report); QAS011-F02",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-78"
+      ]
+    },
+    {
+      "id": "AU-08",
+      "group": "Internal audit",
+      "text": "The head of what was audited shall answer each finding within 30 days of the report, with its root cause and what else it may affect. Each finding but a recommendation shall need a CAPA of at least its weight that names it, or the word of a Quality Approver that an open CAPA of that weight covers it. An answer shall be written again only with a reason. The QPPV shall have a copy of the CAPA plans of an audit of pharmacovigilance.",
+      "source": "Owner's request, 17/12/2026; QAS011 (answer and act); QAS007",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-79"
+      ]
+    },
+    {
+      "id": "AU-09",
+      "group": "Internal audit",
+      "text": "A finding shall be closed only on evidence, once its CAPA is closed, and never by the person who answered it or heads the work. A critical one shall also wait for a follow-up audit with an approved report. Only a Quality Approver who did not audit shall close the audit, when nothing is left. A closed audit shall never change, and shall show until when its papers are kept.",
+      "source": "Owner's request, 17/12/2026; QAS011 (follow up and close; records)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-80"
+      ]
+    },
+    {
+      "id": "AU-10",
+      "group": "Internal audit",
+      "text": "One log shall hold every audit and inspection, and one every finding, with its CAPA, its owner, its dates and its state. Quality shall review them every month, and what the review showed shall be kept. Each step shall wait in the To Do of the person who owes it. The figures of any period shall show how many audits kept to their times. When a year ends, its summary shall be written for the management review before the next plan is approved, and shall never be rewritten.",
+      "source": "Owner's request, 17/12/2026; QAS011 (the yearly summary and management review); QAS011-F03",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-33",
+        "R-43"
+      ]
+    },
+    {
+      "id": "AU-11",
+      "group": "Internal audit",
+      "text": "An audit shall be seen by the people it involves and by the roles that read every issue. The head of what is audited shall read what is sampled and the checklist only once the audit has begun, and the findings only after the closing meeting. The Yearly Audit Plan, the Audit Report and the Audit Finding and CAPA Log shall print as the forms of QAS011.",
+      "source": "Owner's request, 17/12/2026; QAS011 (forms F01, F02 and F03); DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-34",
+        "R-81"
+      ]
+    },
+    {
+      "id": "AU-12",
+      "group": "Internal audit",
+      "text": "An inspection by the Authority shall be kept in the same log: who hosts it, what was made ready, each question asked and document handed over, and what is still owed at the end of each day. Its findings shall be written as the Authority graded them, answered by the day the Authority set, and followed as any other finding. It shall close only when the answer was sent.",
+      "source": "Owner's request, 17/12/2026; QAS011 (inspections by the Authority); EDA GVP guideline (inspections)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-82"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",
