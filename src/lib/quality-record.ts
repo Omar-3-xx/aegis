@@ -104,8 +104,10 @@ export function listRecords(db: Db, user: User, kind: Kind, f: RecordFilter = {}
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const columns = ["r.number", "r.title", "r.details", "r.touches", "r.own_ref", "d.name", "o.name"];
-    where.push(`(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(" OR ")} OR EXISTS (SELECT 1 FROM qa_actions a WHERE a.record_id = r.id AND a.text LIKE ? ESCAPE '\\'))`);
-    args.push(...columns.map(() => like), like);
+    // A recall is looked for by its product, or by the batch number on the pack.
+    const inside = ["qa_actions x WHERE x.record_id = r.id AND x.text", "rc_recalls x WHERE x.record_id = r.id AND x.product", "rc_batches x WHERE x.record_id = r.id AND x.batch"];
+    where.push(`(${[...columns.map((c) => `${c} LIKE ? ESCAPE '\\'`), ...inside.map((s) => `EXISTS (SELECT 1 FROM ${s} LIKE ? ESCAPE '\\')`)].join(" OR ")})`);
+    args.push(...[...columns, ...inside].map(() => like));
   }
   return db.prepare(`${SELECT} WHERE ${where.join(" AND ")} ORDER BY r.id DESC`).all(...args) as QaRecord[];
 }

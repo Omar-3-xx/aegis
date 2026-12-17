@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The Issue Manager, CAPA, Change Control, and the other tabs of AEGIS your role opens, such as Training."],
+            ["My Additional Modules", "The Issue Manager, CAPA, Change Control, Recall, and the other tabs of AEGIS your role opens, such as Training."],
           ]}
         />
       </Section>
@@ -60,6 +60,17 @@ export default async function Help() {
             ["Impact", "The people the change touches each say what it would do to their part of the work. Every effect they find needs an action."],
             ["Decision and Effect", "Approved by a Quality Approver, made when everything before it is done, then reviewed to see that it did what it was meant to."],
             ["An emergency", "When a patient, a product or a record has to be protected at once, a Quality Approver may let it be made first. Its papers follow within 5 working days."],
+          ]}
+        />
+      </Section>
+      <Section title="Recall">
+        <Facts
+          items={[
+            ["What it is", "Taking a batch back from the market, or warning of a falsified product. Anybody who learns of a defect that may need it tells Quality at once, by phone, and then raises an issue."],
+            ["Clock", "Everything that is due, by when and with whom, from the minute it was decided. Each step is written with the time it was really taken. A step written by mistake is struck out, never deleted."],
+            ["Your part", "If you are in its team, its steps of your part come to your To Do list. Record a step when it is done, not before."],
+            ["Quantities", "Every pack sent is recovered, still held, sold or used, or not known. Write the totals so far at each customer; the earlier counts are kept."],
+            ["The mock recall", "Once a year one real batch is traced to everyone who received it, within 24 hours. The gaps it finds become a CAPA."],
           ]}
         />
       </Section>

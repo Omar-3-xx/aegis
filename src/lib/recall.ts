@@ -382,3 +382,12 @@ export function lastMock(db: Db): { on: string; number: string; due: string } | 
   const row = db.prepare("SELECT e.at, q.number FROM rc_events e JOIN qa_records q ON q.id = e.record_id WHERE e.kind = 'mock_done' AND e.struck_at IS NULL AND q.state <> 'cancelled' ORDER BY e.at DESC LIMIT 1").get() as { at: string; number: string } | undefined;
   return row ? { on: cairoDay(row.at), number: row.number, due: addMonths(cairoDay(row.at), 12) } : null;
 }
+
+// ── Its four forms on paper (RC-10) ──
+
+export const PAPERS = {
+  record: { name: "Recall Record", code: "QAS010-F01" }, notice: { name: "Withdrawal Notice", code: "QAS010-F02" }, reconciliation: { name: "Recall Reconciliation", code: "QAS010-F03" }, mock: { name: "Mock Recall Report", code: "QAS010-F04" },
+} as const;
+export type PaperForm = keyof typeof PAPERS;
+/** The papers of this type of recall: an exercise has its report, and nothing to give to a customer. */
+export const papersOf = (line: Pick<RecallLine, "recall" | "start">): PaperForm[] => (line.recall.type === "mock" ? ["mock"] : line.recall.type === "falsified" ? ["record", "notice"] : line.start ? ["record", "notice", "reconciliation"] : ["record"]);

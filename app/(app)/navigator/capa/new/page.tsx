@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Source } from "@/lib/capa";
 import { issueName, seenIssue } from "@/lib/issue-manager";
-import { isQuality, nextNumber } from "@/lib/quality-record";
+import { isQuality, nextNumber, seenRecord } from "@/lib/quality-record";
+import { recallLine } from "@/lib/recall";
 import { cairoDay } from "@/lib/time";
 import { db, requireUser } from "@/server/context";
 import { CAPA } from "@/server/modules";
@@ -16,22 +17,32 @@ export const metadata = { title: "New CAPA" };
 /** The type of an issue says where its CAPA comes from, when Quality named that type after the source. */
 const sourceOf = (type: string): Source | "" => (/deviation/i.test(type) ? "deviation" : /complaint/i.test(type) ? "complaint" : /change/i.test(type) ? "change" : "");
 
-/** CA-01, CA-02: Quality opens a CAPA, from an issue or from the paper of its source. */
-export default async function NewCapa({ searchParams }: { searchParams: Promise<{ issue?: string }> }) {
+/** CA-01, CA-02, RC-07: Quality opens a CAPA, from an issue, from a recall or from the paper of its source. */
+export default async function NewCapa({ searchParams }: { searchParams: Promise<{ issue?: string; recall?: string }> }) {
   const user = await requireUser();
   if (!isQuality(user)) redirect(CAPA);
   const store = db();
-  const no = Number((await searchParams).issue);
+  const asked = await searchParams;
+  const [no, from] = [Number(asked.issue), Number(asked.recall)];
   const issue = Number.isInteger(no) && no > 0 ? seenIssue(store, user, no) : null;
+  const seen = Number.isInteger(from) && from > 0 ? seenRecord(store, user, "recall", from) : null;
+  const recall = seen ? recallLine(store, seen) : null;
+  // What an exercise has to put right is the gaps it found, on the day it found them.
+  const traced = recall?.step("mock_done");
   const today = cairoDay();
+  const start = issue
+    ? { title: issue.subject, details: issue.details, source: sourceOf(issue.type), sourceRef: issueName(issue), foundOn: cairoDay(issue.raised_at) }
+    : recall
+      ? { title: recall.title, details: traced?.detail || recall.details, source: "recall", sourceRef: recall.number, foundOn: traced ? cairoDay(traced.at) : recall.recall.found_on }
+      : undefined;
   return (
     <Section title="New CAPA">
       <p>
-        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."} Its number will be {nextNumber(store, "capa", today)}.
+        {issue ? `It starts from ${issueName(issue)}, and both records name each other.` : recall ? `It starts from ${recall.number}. Keep that number as its reference: the recall finds its CAPA by it.` : "A CAPA is opened within 5 working days of the deviation, complaint, finding or trend it comes from."} Its number will be {nextNumber(store, "capa", today)}.
       </p>
       <ActionForm action={openCapaAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
-        <CapaFields store={store} start={issue ? { title: issue.subject, details: issue.details, source: sourceOf(issue.type), sourceRef: issueName(issue), foundOn: cairoDay(issue.raised_at) } : undefined} />
+        <CapaFields store={store} start={start} />
         <div className="fld">
           <span>Only when it is so</span>
           <div className="checks">

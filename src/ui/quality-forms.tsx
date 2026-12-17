@@ -21,12 +21,12 @@ import { JournalList } from "./journal";
 import { RefreshButton } from "./refresh";
 import { Table, Tag } from "./ui";
 
-/** What the screens of CAPA and of change control share. Server components: no script reaches the browser from here. */
+/** What the screens of CAPA, change control and recalls share. Server components: no script reaches the browser from here. */
 
 const plain = (iso: string) => showTime(iso).replace(/ Cairo time$/, "");
 export const people = (store: Db): Option[] => workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }));
 export const options = (names: Record<string, string>): Option[] => Object.entries(names).map(([value, label]) => ({ value, label }));
-const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancelled", rejected: "cancelled", withdrawn: "cancelled" };
+const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancelled", rejected: "cancelled", withdrawn: "cancelled", no_recall: "cancelled" };
 export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{STATES[r.state]}</Tag>;
 
 /** Words somebody wrote, with the lines as they wrote them. */
@@ -44,7 +44,7 @@ export function Long({ name, label, hint, value, rows = 4, max = 4000, required 
   );
 }
 
-export function Short({ name, label, hint, value, type = "text", max = 200, required }: { name: string; label: string; hint?: ReactNode; value?: string | null; type?: "text" | "date"; max?: number; required?: boolean }) {
+export function Short({ name, label, hint, value, type = "text", max = 200, required }: { name: string; label: string; hint?: ReactNode; value?: string | null; type?: "text" | "date" | "datetime-local" | "number"; max?: number; required?: boolean }) {
   return (
     <label className="fld">
       <span>{label}</span>
@@ -144,7 +144,7 @@ export function RecordHead({ r, tabs, tab, next }: { r: QaRecord; tabs: readonly
   );
 }
 
-/** What every CAPA and every change says about itself. */
+/** What every CAPA, every change and every recall says about itself. */
 export function RecordFields({ store, now, start, words, children }: {
   store: Db; now?: QaRecord; start?: { title: string; details: string }; words: { details: string; detailsHint: string; ownRef: string; ownRefHint: string; owner: string; ownerHint: string }; children?: ReactNode;
 }) {
@@ -219,7 +219,7 @@ export function EvidencePart({ store, user, r, actions }: { store: Db; user: Use
       </Section>
       {mayWrite(user) && !isEnded(r) ? (
         <Section title="Attach">
-          <p>The evidence of an action is attached by its owner, when it is reported done, under Actions.</p>
+          <p>{r.kind === "recall" ? "The certificate of the destruction is attached with its step, under Steps." : "The evidence of an action is attached by its owner, when it is reported done, under Actions."}</p>
           <ActionForm action={attachEvidenceAction.bind(null, r.kind, r.id)}>
             <AttachFields />
             <Send>Attach it</Send>
@@ -250,7 +250,7 @@ export function JournalPart({ store, user, r, adding }: { store: Db; user: User;
   const docs = withLinks(store, user, evidenceOf(store, r.id));
   return (
     <JournalList
-      record={r.kind === "capa" ? "CAPA" : "change"}
+      record={r.kind === "capa" ? "CAPA" : r.kind}
       addLabel="Write a journal entry"
       addHref={mayAdd ? `${here}&add=1` : null}
       auditHref={can(user, "readAudit") ? `/audit?ref=${encodeURIComponent(r.number)}` : null}
@@ -267,6 +267,7 @@ const ACTION_TAG = { draft: "approved", open: "open", reported: "approved", veri
 const KIND_HINT = {
   capa: "A correction puts right what was found. A corrective action removes its cause. A preventive action stops it somewhere else. Retraining alone is never enough.",
   change: "What has to be ready before the change is made, or what is done after it.",
+  recall: "",
 } as const;
 
 function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?: QaAction; dueHint?: string }) {

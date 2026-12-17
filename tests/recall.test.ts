@@ -13,6 +13,8 @@ import { closeMissing, countsOf, HAZARD_KEYS, keptUntil, lastMock, LIMITS, listR
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, fromCairo } from "../src/lib/time.ts";
+import { exportReport, runReport } from "../src/lib/reports.ts";
+import { todoFor } from "../src/lib/todo.ts";
 import type { User } from "../src/lib/users.ts";
 import { beforeSchema11, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -503,7 +505,10 @@ describe("RC-10 the Recall Log", () => {
     expect(ids(w.approver, { view: "mine" })).toEqual([other, x.id]);
     cancelRecall(w.db, w.approver, other, "Opened twice.", h(3));
     expect(ids(w.controller, { view: "closed" })).toEqual([other]);
-    expect(ids(w.controller, { q: "Satocal" })).toEqual([]);
+    // The product and the batch on the pack both find it.
+    expect(ids(w.controller, { view: "all", q: "Satocal" })).toEqual([other, x.id]);
+    expect(ids(w.controller, { view: "all", q: "2611a" })).toEqual([x.id]);
+    expect(ids(w.controller, { view: "all", q: "Nothing like it" })).toEqual([]);
   });
 });
 
@@ -548,5 +553,82 @@ describe("recalls in an older store", () => {
     expect(() => db.prepare("UPDATE qa_records SET number = 'CAPA-2026-009' WHERE id = 4").run()).toThrow(/never change/);
     expect(() => db.prepare("INSERT INTO qa_journal (record_id, no, comment, detail, by_id, by_name, at, state) VALUES (99, 1, 'A note', '', 1, 'Mona Adel', ?, 'Closed')").run(T0)).toThrow(/FOREIGN KEY/);
     db.close();
+  });
+});
+
+describe("RC-03 RC-09 what a recall asks of each person, in To Do", () => {
+  const listed = (w: World, u: User, group: "incoming" | "outgoing" | "notifications", day: string) =>
+    todoFor(w.db, w.fresh(u), day).filter((t) => t.module === "Recalls" && t.group === group).map((t) => t.detail);
+
+  it("RC-03 a duty is in the list of the person whose part it is, and Quality does it while nobody is named", async () => {
+    const w = await makeWorld();
+    const x = decided(w);
+    const stop = "Stop supply at the store and every distributor (0 of 2)";
+    expect(listed(w, w.controller, "incoming", TODAY)).toContain(stop);
+    joinTeam(w.db, w.controller, x.id, "store", w.rep.id, h(1));
+    expect(listed(w, w.controller, "incoming", TODAY)).not.toContain(stop);
+    expect(listed(w, w.rep, "incoming", TODAY)).toContain(stop);
+    expect(listed(w, w.dm, "outgoing", TODAY)).toContain("With Ahmed Samir: stop supply at the store and every distributor (0 of 2)");
+    step(w, x.id, "stopped", 3, { customers: [x.store, x.dist] });
+    expect(listed(w, w.rep, "incoming", TODAY).some((d) => d.startsWith("Stop supply"))).toBe(false);
+    // The statement of every day comes on its day, and a day without it is late.
+    const daily = "Give the Authority the statement of quantities, every day";
+    expect(listed(w, w.rep, "incoming", TODAY)).not.toContain(daily);
+    expect(listed(w, w.rep, "incoming", addDays(TODAY, 1))).toContain(daily);
+    expect(todoFor(w.db, w.fresh(w.rep), addDays(TODAY, 3)).find((t) => t.detail === daily)).toMatchObject({ urgent: true, due: addDays(TODAY, 1) });
+    // An inspector reads, and is asked for nothing.
+    expect(listed(w, w.inspector, "incoming", addDays(TODAY, 3))).toEqual([]);
+  });
+
+  it("RC-03 those who opened or coordinated it are told how it ended, and not the person who ended it", async () => {
+    const w = await makeWorld();
+    const id = start(w);
+    cancelRecall(w.db, w.approver, id, "Opened twice.", h(1));
+    expect(listed(w, w.controller, "notifications", TODAY)).toEqual(["Cancelled by Youssef Kamal. Opened twice."]);
+    expect(listed(w, w.dm, "notifications", TODAY)).toEqual(["Cancelled by Youssef Kamal. Opened twice."]);
+    expect(listed(w, w.approver, "notifications", TODAY)).toEqual([]);
+    expect(listed(w, w.controller, "notifications", addDays(TODAY, 15))).toEqual([]);
+  });
+
+  it("RC-08 RC-09 Quality is told when a contact is to be called, and a month before the yearly exercise is due", async () => {
+    const w = await makeWorld();
+    contact(w, "United Distribution", "distributor");
+    expect(listed(w, w.controller, "incoming", "2027-12-13")).toEqual([]);
+    expect(listed(w, w.controller, "incoming", "2027-12-14")).toEqual(["Call Karim Nabil on 0100 000 0000: its recall contact is checked once a year"]);
+    expect(listed(w, w.rep, "incoming", "2027-12-14")).toEqual([]);
+    const id = mock(w);
+    const store = add(w, id, "Sato's store", "store");
+    step(w, id, "reached", 2, { customers: [store] });
+    step(w, id, "mock_done", 3);
+    closeRecall(w.db, w.approver, id, "Traced in three hours.", h(4));
+    const due = () => listed(w, w.controller, "incoming", "2027-11-14").concat(listed(w, w.controller, "incoming", "2027-11-13"));
+    expect(due()).toEqual(["The last was RCL-2026-12-01, on 14 Dec 2026. Start the next one"]);
+    start(w, { type: "mock", source: "exercise", startedAt: typed(5) }, h(5));
+    expect(due().some((d) => d.startsWith("The last was"))).toBe(false);
+  });
+});
+
+describe("RC-10 the reports of the recalls", () => {
+  it("RC-10 says how many kept to their limits, and how much came back", async () => {
+    const w = await makeWorld();
+    const x = reconciled(w);
+    const figure = (name: string) => runReport(w.db, w.controller, "recall-figures", "", TODAY)!.rows.find((r) => r.cells[0] === name)!.cells;
+    expect(figure("Opened")).toEqual(["Opened", "1", "Voluntary recall: 1"]);
+    expect(figure("Class II")[1]).toBe("1");
+    expect(figure("Class I")[1]).toBe("0");
+    expect(figure("Supply stopped within 24 hours")[1]).toBe("1 of 1");
+    expect(figure("Customers told within their limit")[1]).toBe("1 of 1");
+    expect(figure("Finished within their limit")[1]).toBe("1 of 1");
+    expect(figure("Packs recovered").slice(1)).toEqual(["72%", "7,100 of 9,900 packs sent"]);
+    expect(figure("Every pack accounted for")[1]).toBe("0 of 1");
+    expect(figure("Mock recall traced within 24 hours").slice(1)).toEqual(["None yet", "No mock recall is recorded yet"]);
+    expect(runReport(w.db, w.controller, "recall-log", "", TODAY)!.rows[0].cells.slice(0, 5)).toEqual(["RCL-2026-12-01", "Tablets that do not dissolve", "Satocal: 2611A", "Voluntary recall", "Class II"]);
+    // A recall told late is counted as late.
+    const late = decided(w);
+    step(w, late.id, "told", 80, { customers: late.all });
+    expect(figure("Customers told within their limit")[1]).toBe("1 of 2");
+    expect(runReport(w.db, w.controller, "recall-figures", "", TODAY, { from: addDays(TODAY, 1), to: "" })!.rows[0].cells[1]).toBe("0");
+    expect(runReport(w.db, w.rep, "recall-log")).toBeNull();
+    expect(exportReport(w.db, w.controller, "recall-log", "", TODAY).csv).toContain(getRecord(w.db, x.id)!.number);
   });
 });

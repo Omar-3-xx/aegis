@@ -2,7 +2,7 @@ import { AegisError, audit, csvCell } from "./audit.ts";
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
-import { CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, FIGURE_COLUMNS } from "./quality-reports.ts";
+import { CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, FIGURE_COLUMNS, RECALL_COLUMNS, recallFigures, recallRows } from "./quality-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -148,6 +148,14 @@ const REPORTS: Definition[] = [
   {
     id: "change-figures", title: "Change figures", about: "How many changes were proposed, classified, made and reviewed, and how many kept to the days QAS008 gives.",
     columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => changeFigures(db, u, p, today),
+  },
+  {
+    id: "recall-log", title: "Recall Log", about: "Every recall, alert and mock recall: its product and batches, its class, where it stands and what comes next.",
+    columns: RECALL_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => recallRows(db, u, p),
+  },
+  {
+    id: "recall-figures", title: "Recall figures", about: "How many recalls there were, how many kept to the hours and days of their class, and how much came back.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => recallFigures(db, u, p, today),
   },
   {
     id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",

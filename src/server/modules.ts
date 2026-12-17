@@ -18,9 +18,10 @@ export type ModuleDef = {
 
 /** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
 export const ISSUES = "/navigator/issues";
-/** CA-08, CC-09: the two logs stand beside it. */
+/** CA-08, CC-09, RC-10: the three logs stand beside it. */
 export const CAPA = "/navigator/capa";
 export const CHANGES = "/navigator/change-control";
+export const RECALLS = "/navigator/recall";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
@@ -72,6 +73,14 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a Change" }] : []),
         { href: CHANGES, label: "Change Log" },
         ...(setUp ? [{ href: "/navigator/reports/change-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Recall", paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
+      menu: [
+        ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New Recall" }] : []),
+        { href: RECALLS, label: "Recall Log" },
+        ...(setUp ? [{ href: `${RECALLS}/contacts`, label: "Recall Contacts" }, { href: "/navigator/reports/recall-figures", label: "Figures" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

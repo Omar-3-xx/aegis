@@ -7,21 +7,16 @@ import {
   approveEmergency, AREAS, askAssessment, assess, classifyChange, closeChange, confirmReady, decideChange, editChange, proposeChange, reclassify, recordAuthority, recordCeoTold, reviewChange, saveRisk, screenChange, submitChange,
   takeEffect, withdrawChange, type Area,
 } from "@/lib/change-control";
-import { answerExtension, askExtension, changeOwner, getRecord, passAction, recordHref, reportAction, saveAction, verifyAction, withdrawAction, writeNote, type Kind, type QaRecord } from "@/lib/quality-record";
-import type { Db } from "@/lib/store/db";
+import { answerExtension, askExtension, changeOwner, passAction, reportAction, saveAction, verifyAction, withdrawAction, writeNote, type Kind } from "@/lib/quality-record";
 import { cairoDay } from "@/lib/time";
 import { act, id, text, type ActState } from "@/server/act";
 import { documentOf } from "@/server/attach";
+import { hrefOf, recordInput } from "@/server/record-form";
 
 /** Every form of CAPA (CA-01 to CA-08) and of change control (CC-01 to CC-09). Each calls one rule, which checks the person again. */
-const HERE = ["/navigator/capa", "/navigator/change-control"];
-const hrefOf = (store: Db, record: number, tab = "") => recordHref(getRecord(store, record) as QaRecord, tab);
+const HERE = ["/navigator/capa", "/navigator/change-control", "/navigator/recall"];
 
-const recordInput = (form: FormData) => ({
-  title: text(form, "title"), details: text(form, "details"), touches: text(form, "touches"), department: text(form, "department"), site: text(form, "site"), ownRef: text(form, "ownRef"), ownerId: id(form, "owner"), issueId: id(form, "issue") || null,
-});
-
-// ── What both share ──
+// ── What CAPAs, changes and recalls share ──
 
 export async function ownerAction(kind: Kind, record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
