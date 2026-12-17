@@ -673,19 +673,19 @@ describe("CP-08 CP-09 the log, its review and To Do", () => {
     closeComplaint(w.db, w.approver, id, "Answered, and put right.", h(58));
     const second = start(w, { product: "Royamol", maker: "Nile Pharma", safety: "no_effect", safetyDetail: "The fever stayed." });
     sorted(w, second, CRITICAL);
-    const log = runReport(w.db, w.approver, "complaint-log", null, TODAY)!;
+    const log = runReport(w.db, w.approver, "complaint-log", undefined, TODAY)!;
     expect(log.columns).toEqual(["Number", "Received", "Product and batch", "Kind and class", "Notices", "Result", "Actions", "Stage", "Next step"]);
     expect(log.rows).toHaveLength(2);
     const row = log.rows.find((r) => r.cells[0] === numberOf(w, id))!.cells;
     expect(row[5]).toContain("Justified");
     expect(row[6]).toContain("CAPA-2026-001");
-    const figures = runReport(w.db, w.approver, "complaint-figures", null, TODAY)!.rows.map((r) => r.cells);
+    const figures = runReport(w.db, w.approver, "complaint-figures", undefined, TODAY)!.rows.map((r) => r.cells);
     const of = (name: string) => figures.find((r) => r[0] === name)?.[1];
     expect(of("Received")).toBe("2");
     expect(of("Critical")).toBe("1");
     expect(of("Justified")).toBe("1 of 1");
-    expect(runReport(w.db, w.rep, "complaint-log", null, TODAY)).toBeNull();
-    expect(exportReport(w.db, w.approver, "complaint-log", null, TODAY)).not.toBeNull();
+    expect(runReport(w.db, w.rep, "complaint-log", undefined, TODAY)).toBeNull();
+    expect(exportReport(w.db, w.approver, "complaint-log", undefined, TODAY)).not.toBeNull();
   });
 
   it("CP-09 in the figures, a limit that passed with nothing done is missed, and a withdrawn complaint is counted apart", async () => {
@@ -696,7 +696,7 @@ describe("CP-08 CP-09 the log, its review and To Do", () => {
     const twice = start(w, old);
     step(w, start(w, { receivedAt: typed(-1), passedAt: typed(-1) }), "ack", 0);
     withdrawComplaint(w.db, w.approver, twice, "It was passed on twice.", h(1));
-    const figures = runReport(w.db, w.approver, "complaint-figures", null, TODAY)!.rows.map((r) => r.cells);
+    const figures = runReport(w.db, w.approver, "complaint-figures", undefined, TODAY)!.rows.map((r) => r.cells);
     const row = (name: string) => figures.find((r) => r[0] === name)!;
     expect(row("Received")[1]).toBe("3");
     expect(row("Received")[2]).toContain("1 more withdrawn");
