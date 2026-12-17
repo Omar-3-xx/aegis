@@ -4,7 +4,7 @@ import { attachDraftFile, createDocument, reviewsOf, recordReview, sendForReview
 import { homeFor, qualityLists, startsFor, verbOf } from "../src/lib/home.ts";
 import { HOW_TO, howToFor } from "../src/lib/how-to.ts";
 import { saveIssueType } from "../src/lib/issue-setup.ts";
-import { menuFor, screensFor } from "../src/lib/screens.ts";
+import { additionalModules, menuFor, screensFor } from "../src/lib/screens.ts";
 import { addReminder, todoFor } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { effectiveDocument, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
@@ -83,6 +83,23 @@ describe("GEN-06 the Quality page", () => {
       const quality = menuFor(u).main.find((l) => l.label === "Quality");
       expect(quality?.owns?.some((p) => p.startsWith("/navigator/issues")), u.name).toBe(false);
     }
+  });
+});
+describe("NV-01 My Additional Modules", () => {
+  it("NV-01 IM-03 the seven logs of Quality are listed, and the Issue Manager is not", async () => {
+    const w = await makeWorld();
+    for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
+      const mods = additionalModules(u);
+      expect(mods.slice(0, 7).map((m) => m.label), u.name).toEqual(["CAPA", "Change Control", "Complaints", "Recall", "Internal Audit", "Batch Release", "Deviations"]);
+      expect(mods.filter((m) => m.href.startsWith("/navigator/issues")), u.name).toEqual([]);
+      expect(new Set(mods.map((m) => m.href)).size, u.name).toBe(mods.length);
+    }
+  });
+
+  it("IM-03 no screen outside the Issue Manager sends anyone to raise an issue there, and the Navigator lists its modules from additionalModules", () => {
+    const pages = globSync("app/**/*.tsx").filter((f) => !f.replace(/\\/g, "/").includes("navigator/issues/"));
+    expect(pages.filter((f) => readFileSync(f, "utf8").includes("/navigator/issues/new"))).toEqual([]);
+    expect(readFileSync("app/(app)/navigator/layout.tsx", "utf8")).toContain("const screens = additionalModules(user);");
   });
 });
 describe("GEN-06 the menu", () => {

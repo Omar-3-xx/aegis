@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.3",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The Issue Manager is no longer under My Additional Modules in the Navigator (NV-01, IM-03): every kind of record Quality follows has a log of its own. Its screens still open from To Do and from a record that came from an issue. Deviations, which was missing from My Additional Modules, is listed with the other logs of Quality. Proposing a change now sends a one-time departure to Report a deviation, no longer to the Issue Manager.",
+  },
+  {
     version: "1.16.2",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

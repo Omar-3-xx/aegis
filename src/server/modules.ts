@@ -21,7 +21,7 @@ export type ModuleDef = {
   record?: { prefix: string; under: string; label?: string; close: string };
 };
 
-/** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
+/** IM-03: the Issue Manager is in no menu, since every kind of record Quality follows has a log of its own. Its screens still open by their address, from To Do and from a record that came from an issue. */
 export const ISSUES = "/navigator/issues";
 /** CA-08, CC-09, CP-09, RC-10, AU-10: the other logs of Quality stand beside it. */
 export const CAPA = "/navigator/capa";
