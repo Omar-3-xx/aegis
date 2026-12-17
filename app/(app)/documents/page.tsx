@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { codeWithVersion, myDocuments, register, searchEffective, STATUS_LABELS } from "@/lib/documents";
+import { parseQuery, searchDocuments } from "@/lib/doc-search";
+import { codeWithVersion, myDocuments, register, STATUS_LABELS } from "@/lib/documents";
+import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
 import { departments } from "@/lib/settings";
 import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -16,7 +18,8 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const store = db();
   const { q = "", status = "", dept = "" } = await searchParams;
   const mine = myDocuments(store, user);
-  const found = q.trim() ? searchEffective(store, q) : [];
+  const moving = onTheirWay(store, user);
+  const found = q.trim() ? searchDocuments(store, user, parseQuery(new URLSearchParams({ q }))) : null;
   const all = can(user, "readAllIssues");
   const names = new Map(departments(store).map((d) => [d.code, d.name]));
   const rows = all
@@ -34,7 +37,6 @@ export default async function Documents({ searchParams }: { searchParams: Promis
             Controlled <em>documents</em>
           </>
         }
-        lead="Only the Effective issue is the working version. A print or download carries your name, the time and the words For Information."
       >
         {can(user, "manageDocuments") ? (
           <p className="acts noprint" style={{ marginTop: 14 }}>
@@ -46,6 +48,68 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="noprint">
+        <form className="find" role="search" method="get" style={{ marginTop: 0 }}>
+          <input type="search" name="q" defaultValue={q} maxLength={200} placeholder="Its code, its title or words inside it" aria-label="Find a document" />
+          <button className="btn" type="submit">
+            Find
+          </button>
+        </form>
+
+        {found ? (
+          <Section title="Found" count={found.total}>
+            {found.hits.length ? (
+              <ul className="tasks">
+                {found.hits.map((h) => (
+                  <li key={h.code}>
+                    <div>
+                      <Link href={`/documents/${h.code}`}>
+                        <b>
+                          {h.shownCode} {h.title}
+                        </b>
+                      </Link>
+                      {h.snippet ? (
+                        <span>
+                          {h.snippet.before}
+                          <mark>{h.snippet.match}</mark>
+                          {h.snippet.after}
+                        </span>
+                      ) : null}
+                    </div>
+                    {h.status === "effective" ? <span /> : <Tag kind={h.status}>{h.statusLabel}</Tag>}
+                    <Link className="btn ghost" href={`/documents/${h.code}`} aria-label={`Open ${h.shownCode}`}>
+                      Open
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty">Nothing found. Try fewer words.</p>
+            )}
+            {found.total > found.hits.length || found.unread + found.noText ? (
+              <p className="small muted">
+                {found.total > found.hits.length ? `The best ${found.hits.length} are shown. ` : ""}
+                {found.unread + found.noText ? `${countOf(found.unread + found.noText, "document")} can be found by code and title only. ` : ""}
+                <Link href={`/navigator/search?q=${encodeURIComponent(q)}`}>Search in detail</Link>
+              </p>
+            ) : null}
+          </Section>
+        ) : null}
+
+        {moving.length ? (
+          <Section title="On their way" count={moving.length}>
+            <Table
+              rows={moving}
+              keyOf={(m) => m.issue.id}
+              empty=""
+              columns={[
+                { label: "Code", width: "11rem", cell: (m) => <Link className="id" href={`/documents/${m.doc.code}`}>{codeWithVersion(m.doc, m.issue.issue_no)}</Link> },
+                { label: "Title", cell: (m) => m.doc.title },
+                { label: "Next", width: "16rem", cell: (m) => STAGE_LABELS[m.stage] },
+              ]}
+            />
+          </Section>
+        ) : null}
+
         <Section title="For your job" count={mine.length}>
           <Table
             rows={mine}
@@ -53,45 +117,22 @@ export default async function Documents({ searchParams }: { searchParams: Promis
             empty={`No document is set for the job title ${user.job_title} yet. Quality keeps the training matrix.`}
             columns={[
               { label: "Code", width: "11rem", cell: (d) => <Link className="id" href={`/documents/${d.code}`}>{codeWithVersion(d, d.issue_no)}</Link> },
-              { label: "Title", cell: (d) => d.title },
-              { label: "Issue", width: "5rem", cell: (d) => String(d.issue_no).padStart(2, "0") },
-              { label: "Effective", width: "9rem", cell: (d) => showDate(d.effective_date) },
+              { label: "Title", cell: (d) => <Link className="plain" href={`/documents/${d.code}`}>{d.title}</Link> },
+              { label: "In use since", width: "9rem", cell: (d) => showDate(d.effective_date) },
             ]}
           />
         </Section>
 
-        <Section title="Search every Effective document">
-          <form className="f wide" method="get">
-            <div className="row">
-              <label className="fld">
-                <span>Code or words of the title</span>
-                <input type="search" name="q" defaultValue={q} />
-              </label>
-            </div>
-            <button className="btn ghost" type="submit">
-              Search
-            </button>
-          </form>
-          {q.trim() ? (
-            <div style={{ marginTop: 14 }}>
-              <Table
-                rows={found}
-                keyOf={(d) => d.code}
-                empty="No Effective document matches."
-                columns={[
-                  { label: "Code", width: "11rem", cell: (d) => <Link className="id" href={`/documents/${d.code}`}>{codeWithVersion(d, d.issue_no)}</Link> },
-                  { label: "Title", cell: (d) => d.title },
-                  { label: "Department", width: "12rem", cell: (d) => names.get(d.department) ?? d.department },
-                  { label: "Effective", width: "9rem", cell: (d) => showDate(d.effective_date) },
-                ]}
-              />
-            </div>
-          ) : null}
-        </Section>
+        <p>
+          <Link href="/navigator">Browse every document by department</Link>
+        </p>
       </div>
 
       {all ? (
-        <Section title="Master list" count={countOf(rows.length, "document")}>
+        <details className="fold" open={!!dept || !!status}>
+          <summary>
+            Master list <span className="small muted">{countOf(rows.length, "document")}</span>
+          </summary>
           <form className="f wide noprint" method="get" style={{ marginBottom: 14 }}>
             <div className="row">
               <label className="fld">
@@ -171,7 +212,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
               },
             ]}
           />
-        </Section>
+        </details>
       ) : null}
     </>
   );

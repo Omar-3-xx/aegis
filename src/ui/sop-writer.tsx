@@ -13,44 +13,56 @@ const LISTS: Record<ListKey, { fields: Field[]; add: string; empty: Row }> = {
   definitions: { fields: [{ name: "term", label: "Term" }, { name: "meaning", label: "Meaning", long: true }], add: "Add a term", empty: { term: "", meaning: "" } },
   abbreviations: { fields: [{ name: "term", label: "Abbreviation" }, { name: "meaning", label: "Meaning" }], add: "Add an abbreviation", empty: { term: "", meaning: "" } },
   responsibilities: {
-    fields: [{ name: "role", label: "Role" }, { name: "duties", label: "Responsibilities", long: true, hint: "One per line. Start a line with - to make a list." }],
+    fields: [{ name: "role", label: "Role" }, { name: "duties", label: "Responsibilities", long: true, hint: "One per line, each starting with -" }],
     add: "Add a role",
     empty: { role: "", duties: "" },
   },
   procedure: {
-    fields: [{ name: "heading", label: "Step heading" }, { name: "text", label: "What is done", long: true, hint: "A blank line starts a new paragraph. Lines that start with - are a list; lines that start with 1. are numbered steps." }],
+    fields: [{ name: "heading", label: "Step heading" }, { name: "text", label: "What is done", long: true, hint: "Start a line with 1. for a numbered step, or with - for a bullet." }],
     add: "Add a step",
     empty: { heading: "", text: "" },
   },
   appendices: { fields: [{ name: "title", label: "Appendix title" }, { name: "text", label: "Content", long: true }], add: "Add an appendix", empty: { title: "", text: "" } },
 };
 
+const noForm: Action = async (state) => state;
+
 /**
  * DC-19: the SOP template as a form. The text is sent whole on each save; AEGIS keeps every saved version. Leaving
  * the page with unsaved changes asks first.
  */
-export function SopWriter({ initial, missingAtStart, forms, save, make }: {
+export function SopWriter({ initial, forms, save, finish, addForm, inReview }: {
   initial: SopText;
-  missingAtStart: string[];
   forms: { code: string; title: string }[];
   save: Action;
-  make: Action;
+  finish: Action;
+  /** Only Document Control adds a form, and only while the SOP is a Draft. */
+  addForm: Action | null;
+  inReview: boolean;
 }) {
-  const [text, setText] = useState<SopText>(initial);
+  // The two lists every SOP needs start with a row to fill in. An empty row is never saved.
+  const [text, setText] = useState<SopText>(() => ({
+    ...initial,
+    responsibilities: initial.responsibilities.length ? initial.responsibilities : [{ role: "", duties: "" }],
+    procedure: initial.procedure.length ? initial.procedure : [{ heading: "", text: "" }],
+  }));
   const [refs, setRefs] = useState(initial.references.join("\n"));
   const [dirty, setDirty] = useState(false);
   const [saveState, runSave, saving] = useActionState(save, null);
-  const [makeState, runMake, making] = useActionState(make, null);
-  const busy = saving || making;
-  const state = [saveState, makeState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
+  const [finishState, runFinish, finishing] = useActionState(finish, null);
+  const [formState, runAddForm, adding] = useActionState(addForm ?? noForm, null);
+  const [formTitle, setFormTitle] = useState("");
+  const busy = saving || finishing || adding;
+  const state = [saveState, finishState, formState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
   const lastAt = useRef(0);
 
   useEffect(() => {
     if (state && state.at !== lastAt.current) {
       lastAt.current = state.at;
       if (state.ok) setDirty(false);
+      if (state.ok && state === formState) setFormTitle("");
     }
-  }, [state]);
+  }, [state, formState]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -77,24 +89,45 @@ export function SopWriter({ initial, missingAtStart, forms, save, make }: {
     set(key, rows as never);
   };
 
+  // A section the SOP may not need is one line until it is opened: nothing to fill in, nothing to skip.
+  const optional = (key: ListKey, no: string, title: string, numbered?: (i: number) => string) =>
+    list(key).length ? (
+      rows(key, no, title, "", numbered)
+    ) : (
+      <section className="sop-sec closed">
+        <h2 className="sop-h">
+          <span className="no">{no}</span>
+          {title}
+          <span className="small muted">None</span>
+        </h2>
+        <button type="button" className="btn ghost small" onClick={() => addRow(key)}>
+          {LISTS[key].add}
+        </button>
+      </section>
+    );
+
   const rows = (key: ListKey, no: string, title: string, intro: string, numbered?: (i: number) => string) => (
     <section className="sop-sec">
       <h2 className="sop-h">
         <span className="no">{no}</span>
         {title}
       </h2>
-      <p className="small muted">{intro}</p>
+      {intro ? <p className="small muted">{intro}</p> : null}
       {list(key).map((row, i) => (
         <div className="sop-row" key={i}>
           <div className="sop-row-head">
             <span className="tech-label">{numbered ? numbered(i) : `${i + 1}`}</span>
             <span className="acts">
-              <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, -1)} disabled={i === 0} aria-label="Move up">
-                Up
-              </button>
-              <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, 1)} disabled={i === list(key).length - 1} aria-label="Move down">
-                Down
-              </button>
+              {list(key).length > 1 ? (
+                <>
+                  <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, -1)} disabled={i === 0} aria-label="Move up">
+                    Up
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, 1)} disabled={i === list(key).length - 1} aria-label="Move down">
+                    Down
+                  </button>
+                </>
+              ) : null}
               <button type="button" className="btn ghost small" onClick={() => removeRow(key, i)}>
                 Remove
               </button>
@@ -124,19 +157,13 @@ export function SopWriter({ initial, missingAtStart, forms, save, make }: {
   return (
     <form className="f wide sop-writer" action={runSave}>
       <input type="hidden" name="content" value={JSON.stringify(payload)} />
-      {missingAtStart.length ? (
-        <p className="note">
-          <b>Still to write before the paper can be made:</b> {missingAtStart.join("; ")}.
-        </p>
-      ) : null}
-
       <section className="sop-sec">
         <h2 className="sop-h">
           <span className="no">01</span>Purpose
         </h2>
         <label className="fld">
           <span>Why this SOP exists</span>
-          <textarea value={text.purpose} onChange={(e) => set("purpose", e.target.value)} rows={4} />
+          <textarea value={text.purpose} onChange={(e) => set("purpose", e.target.value)} rows={3} />
         </label>
       </section>
 
@@ -147,13 +174,12 @@ export function SopWriter({ initial, missingAtStart, forms, save, make }: {
         <label className="fld">
           <span>What and who it applies to, and what it does not cover</span>
           <textarea value={text.scope} onChange={(e) => set("scope", e.target.value)} rows={4} />
-          <small>A blank line starts a new paragraph. Lines that start with - are a list.</small>
-        </label>
+                  </label>
       </section>
 
-      {rows("definitions", "03", "Definitions", "The terms a reader needs explained. Leave empty if there are none.")}
-      {rows("abbreviations", "04", "Abbreviations", "Every abbreviation the SOP uses. Leave empty if there are none.")}
-      {rows("responsibilities", "05", "Responsibilities", "Each role and what it is responsible for under this SOP.")}
+      {optional("definitions", "03", "Definitions")}
+      {optional("abbreviations", "04", "Abbreviations")}
+      {rows("responsibilities", "05", "Responsibilities", "Who does what.")}
 
       <section className="sop-sec">
         <h2 className="sop-h">
@@ -168,41 +194,59 @@ export function SopWriter({ initial, missingAtStart, forms, save, make }: {
             ))}
           </ul>
         ) : (
-          <p className="small muted">This SOP has no forms yet.</p>
+          <p className="small muted">No forms yet.</p>
         )}
-        <p className="small muted">Filled in by AEGIS from the forms registered under this SOP. Document Control adds a form from New document.</p>
+        {addForm ? (
+          <div className="sop-add">
+            <label className="fld">
+              <span>Add a form by its title</span>
+              <input
+                name="formTitle"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.preventDefault(); // Enter here would save the page, not add the form
+                }}
+              />
+            </label>
+            <button className="btn ghost" type="submit" formAction={runAddForm} disabled={busy || formTitle.trim().length < 3}>
+              {adding ? "Adding…" : "Add the form"}
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      {rows("procedure", "07", "Procedure", "The steps, in order. Each step is numbered 7.1, 7.2 and so on.", (i) => `7.${i + 1}`)}
+      {rows("procedure", "07", "Procedure", "The steps, in order.", (i) => `7.${i + 1}`)}
 
       <section className="sop-sec">
         <h2 className="sop-h">
           <span className="no">08</span>References
         </h2>
         <label className="fld">
-          <span>One reference per line</span>
+          <span>One per line (leave empty if there are none)</span>
           <textarea
             value={refs}
             onChange={(e) => {
               setRefs(e.target.value);
               setDirty(true);
             }}
-            rows={4}
+            rows={2}
           />
         </label>
       </section>
 
-      {rows("appendices", "09", "Appendices", "Material the procedure refers to. Leave empty if there is none.", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
+      {optional("appendices", "09", "Appendices", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
 
       <div className="sop-bar">
         <span className="acts">
-          <button className="btn" type="submit" disabled={busy}>
+          {/* Save comes first in the page, so Enter in a one-line field saves and stays here. */}
+          <button className="btn ghost" type="submit" disabled={busy}>
             {saving ? "Saving…" : "Save"}
           </button>
-          <button className="btn ghost" type="submit" formAction={runMake} disabled={busy}>
-            {making ? "Making the PDF…" : "Save and make the PDF"}
+          <button className="btn" type="submit" formAction={runFinish} disabled={busy}>
+            {finishing ? "Saving…" : inReview ? "Save and go back" : "Finish writing"}
           </button>
-          <span className="small muted">{dirty ? "Unsaved changes" : "Everything is saved"}</span>
+          <span className="small muted">{dirty ? "Unsaved changes" : ""}</span>
         </span>
         {state ? (
           <p className={state.ok ? "msg" : "msg err"} role={state.ok ? "status" : "alert"} key={state.at}>

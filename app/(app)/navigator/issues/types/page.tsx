@@ -45,7 +45,7 @@ export default async function Types({ searchParams }: { searchParams: Promise<{ 
         <Table
           rows={types}
           keyOf={(t) => t.id}
-          empty={edits ? "No issue type is set up yet. Add one, or load the proposed start in Issue Admin." : "No issue type is set up yet."}
+          empty={edits ? "No issue type is set up yet. Add one, or set them up in one step in Issue Admin." : "No issue type is set up yet."}
           dim={(t) => !!t.retired}
           columns={[
             { label: "Issue type", width: "20%", cell: (t) => <><Link href={`${HERE}?id=${t.id}`}><b>{t.name}</b></Link>{t.retired ? <span className="small muted"> Out of use</span> : null}</> },

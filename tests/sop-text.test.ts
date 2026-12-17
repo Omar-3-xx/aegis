@@ -110,7 +110,7 @@ describe("SOP writing", () => {
       { step: "Reviewed by", name: w.reviewer.name, title: w.reviewer.job_title },
       { step: "Approved by", name: w.approver.name, title: w.approver.job_title },
     ]);
-    expect(f.history).toEqual([{ issue: "01", date: expect.stringMatching(/^In Review, \d{2} \w{3} \d{4}$/), change: "New document." }]);
+    expect(f.history).toEqual([{ issue: "01", date: expect.stringMatching(/^In Review, \d{2} \w{3} \d{4}$/), change: "First issue." }]);
   });
 
   it("DC-19 the paper escapes every value the author wrote and carries every section of the template", async () => {

@@ -1,0 +1,103 @@
+import { canRaise } from "./issue-workflow.ts";
+import { can, has, type User } from "./users.ts";
+
+/**
+ * GEN-06: the everyday tasks, step by step, in English and in Arabic. The words in «» are the words on the screen, so
+ * they stay in English in both. A step that changes on a screen is changed here in the same release.
+ */
+export type HowTo = { id: string; href: string; en: string; ar: string; steps: { en: string; ar: string }[]; for?: (user: User) => boolean };
+
+const controller = (u: User) => can(u, "manageDocuments");
+const staff = (u: User) => !has(u, "inspector");
+
+export const HOW_TO: HowTo[] = [
+  {
+    id: "new-sop", href: "/documents/new", en: "Write a new SOP with its forms", ar: "إنشاء تعليمة جديدة مع نماذجها", for: controller,
+    steps: [
+      { en: "On Home, press «Write a new SOP».", ar: "من الصفحة الرئيسية اضغط «Write a new SOP»." },
+      { en: "Choose the department and write the title. Write the title of each form on its own line.", ar: "اختر الإدارة واكتب عنوان التعليمة، ثم اكتب عنوان كل نموذج في سطر وحده." },
+      { en: "Give the date the request (QAS001-F01) was signed and press «Start writing». AEGIS gives every code and links the forms to the SOP.", ar: "أدخل تاريخ توقيع الطلب (QAS001-F01) واضغط «Start writing». يعطي النظام الأكواد كلها ويربط النماذج بالتعليمة." },
+      { en: "Write each section, then press «Finish writing». The text is in English.", ar: "اكتب كل قسم ثم اضغط «Finish writing». النص يُكتب بالإنجليزية." },
+      { en: "Make each form in Word, save it as a PDF, choose all of them and press «Attach».", ar: "جهّز كل نموذج على Word واحفظه PDF، ثم اخترها كلها واضغط «Attach»." },
+      { en: "Tick who reviews it and press «Send for review». The forms go with the SOP.", ar: "حدّد من سيراجعها واضغط «Send for review». النماذج تذهب مع التعليمة." },
+    ],
+  },
+  {
+    id: "sign", href: "/documents", en: "Have a reviewed SOP signed", ar: "توقيع التعليمة بعد المراجعة واعتمادها", for: controller,
+    steps: [
+      { en: "When the reviewers have answered, the SOP is on your Home. Press «Sign and scan».", ar: "بعد رد المراجعين تظهر التعليمة في صفحتك الرئيسية. اضغط «Sign and scan»." },
+      { en: "Print the SOP and its forms. The author, the reviewers and the Quality Approver sign by hand.", ar: "اطبع التعليمة ونماذجها، ويوقّع عليها بخط اليد المُعِدّ والمراجعون ومسؤول اعتماد الجودة." },
+      { en: "Scan the signed paper as one file and attach it. Give who approved it, the day it was signed and the day it starts.", ar: "امسح الأصل الموقّع ضوئيًا في ملف واحد وأرفقه، ثم حدّد من اعتمدها وتاريخ التوقيع وتاريخ بدء العمل بها." },
+      { en: "Press «Record the approval». On its day AEGIS makes the SOP and its forms Effective.", ar: "اضغط «Record the approval». في تاريخها يجعل النظام التعليمة ونماذجها سارية." },
+    ],
+  },
+  {
+    id: "new-form", href: "/documents/new?type=Form", en: "Add a form to an SOP already in use", ar: "إضافة نموذج إلى تعليمة سارية", for: controller,
+    steps: [
+      { en: "On Home, press «Write a new SOP» and change «What is it?» to Form.", ar: "من الصفحة الرئيسية اضغط «Write a new SOP» وغيّر «What is it?» إلى Form." },
+      { en: "Choose the SOP it belongs to, write its title and press the button.", ar: "اختر التعليمة التي يتبعها، واكتب عنوانه، ثم اضغط الزر." },
+      { en: "Attach its PDF and send it for review.", ar: "أرفق ملف PDF الخاص به وأرسله للمراجعة." },
+    ],
+  },
+  {
+    id: "change-sop", href: "/documents", en: "Change an SOP already in use", ar: "تعديل تعليمة سارية", for: controller,
+    steps: [
+      { en: "Open the SOP, then open «Open a new issue (a revision)».", ar: "افتح التعليمة، ثم افتح «Open a new issue (a revision)»." },
+      { en: "Choose who writes it, say what changes and why, and press «Open the new issue».", ar: "اختر من يكتبها، واذكر ما الذي يتغير ولماذا، ثم اضغط «Open the new issue»." },
+      { en: "From here it is the same as a new SOP. Staff keep using the issue in use until the new one starts.", ar: "بعد ذلك نفس خطوات التعليمة الجديدة. يظل العمل بالإصدار الساري حتى يبدأ الجديد." },
+    ],
+  },
+  {
+    id: "review", href: "/", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
+    steps: [
+      { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review»." },
+      { en: "Read the SOP and its forms.", ar: "اقرأ التعليمة ونماذجها." },
+      { en: "Choose «No comments», or «I have comments» and write them. Press «Record my review».", ar: "اختر «No comments»، أو «I have comments» واكتب ملاحظاتك، ثم اضغط «Record my review»." },
+    ],
+  },
+  {
+    id: "read", href: "/training", en: "Read and sign an SOP", ar: "قراءة تعليمة والتوقيع عليها",
+    steps: [
+      { en: "It is on your Home. Press «Read and sign».", ar: "تجدها في صفحتك الرئيسية. اضغط «Read and sign»." },
+      { en: "Open the document and read it. Take its test if it has one.", ar: "افتح المستند واقرأه، وأجب عن اختباره إن وُجد." },
+      { en: "Confirm with your own password. It is your signature: never sign for anybody else.", ar: "أكّد بكلمة المرور الخاصة بك. هذا توقيعك، فلا توقّع عن أحد غيرك." },
+    ],
+  },
+  {
+    id: "find", href: "/documents", en: "Find an SOP or a form", ar: "البحث عن تعليمة أو نموذج",
+    steps: [
+      { en: "On Home, type its code, its title or words inside it, and press «Find».", ar: "في الصفحة الرئيسية اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find»." },
+      { en: "Press its code, then «Open the document».", ar: "اضغط على الكود، ثم «Open the document»." },
+    ],
+  },
+  {
+    id: "problem", href: "/navigator/issues/new", en: "Report a problem", ar: "الإبلاغ عن مشكلة", for: canRaise,
+    steps: [
+      { en: "On Home, press «Report a problem» and choose the kind.", ar: "من الصفحة الرئيسية اضغط «Report a problem» واختر النوع." },
+      { en: "Say what happened, where and when. Facts only, and never a patient's name.", ar: "اكتب ما حدث وأين ومتى. وقائع فقط، ولا تكتب اسم أي مريض." },
+      { en: "Press «Raise the issue». It goes to the person who handles it.", ar: "اضغط «Raise the issue». تصل المشكلة إلى المسؤول عنها." },
+      { en: "An adverse event is not reported here: tell Pharmacovigilance the same working day.", ar: "الأعراض الجانبية لا يُبلَّغ عنها هنا: أبلغ إدارة اليقظة الدوائية في نفس يوم العمل." },
+    ],
+  },
+  {
+    id: "complaint", href: "/navigator/complaints/new", en: "Report a complaint", ar: "الإبلاغ عن شكوى", for: canRaise,
+    steps: [
+      { en: "On Home, press «Report a complaint».", ar: "من الصفحة الرئيسية اضغط «Report a complaint»." },
+      { en: "Give the product, the batch number if you know it, and the problem in their words.", ar: "اكتب اسم المنتج ورقم التشغيلة إن عرفته، والمشكلة كما قالوها." },
+      { en: "Say whether anybody was harmed. If so, tell Pharmacovigilance today as well.", ar: "حدّد هل تضرر أحد. إن حدث ضرر فأبلغ إدارة اليقظة الدوائية اليوم أيضًا." },
+      { en: "Press «Pass it to Quality». You can follow it under «Quality».", ar: "اضغط «Pass it to Quality». يمكنك متابعتها من «Quality»." },
+    ],
+  },
+  {
+    id: "change", href: "/navigator/change-control/new", en: "Propose a change", ar: "اقتراح تغيير", for: canRaise,
+    steps: [
+      { en: "On Home, press «Propose a change».", ar: "من الصفحة الرئيسية اضغط «Propose a change»." },
+      { en: "Say what is done today, what you propose and why.", ar: "اكتب ما يُعمل به اليوم، وما تقترحه، ولماذا." },
+      { en: "Wait for the approval. Nothing is changed before it.", ar: "انتظر الموافقة. لا يتغير شيء قبلها." },
+    ],
+  },
+];
+
+/** The tasks of this person's role. Reporting a problem is shown once Quality has set it up (`reporting`). */
+export const howToFor = (user: User, reporting = true): HowTo[] =>
+  HOW_TO.filter((h) => (staff(user) ? (!h.for || h.for(user)) && (reporting || h.id !== "problem") : h.id === "find"));

@@ -1,5 +1,6 @@
 import { AegisError } from "./audit.ts";
-import { codeWithVersion, dueForReview, myReviews, type DocType } from "./documents.ts";
+import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, type DocType } from "./documents.ts";
+import { stageOf, travelsWith } from "./pack.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
@@ -47,7 +48,7 @@ const DAYS_NEW = 14;
 /** The yearly mock recall comes into the list this many days before it is due. */
 const MOCK_DAYS = 30;
 
-type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; has_file: number; created_at: string; code: string; title: string; type: DocType };
+type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; created_at: string; code: string; title: string; type: DocType };
 
 export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   const out: TodoItem[] = [];
@@ -69,15 +70,17 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   const controller = can(user, "manageDocuments");
   const approver = can(user, "approveQuality");
   const open = db.prepare(
-    `SELECT i.id, i.issue_no, i.status, i.author_id, u.name AS author, i.file_sha256 IS NOT NULL AS has_file, i.created_at, d.code, d.title, d.type
+    `SELECT i.id, i.issue_no, i.status, i.author_id, u.name AS author, i.created_at, d.code, d.title, d.type
      FROM issues i JOIN documents d ON d.id = i.document_id JOIN users u ON u.id = i.author_id WHERE i.status IN ('draft', 'in_review') ORDER BY i.id`,
   ).all() as OpenIssue[];
   for (const i of open) {
+    if (travelsWith(db, getDocument(db, i.code)!)) continue; // DC-21: a form on its way with its SOP is the SOP's work, not another task
     const base = { module: "Documents" as const, title: `${codeWithVersion(i, i.issue_no)} ${i.title}`, href: `/documents/${i.code}`, since: i.created_at };
     const mine = i.author_id === user.id;
     if (i.status === "draft") {
-      if (mine && !i.has_file) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to write and attach", due: null });
-      else if (controller && i.has_file) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null });
+      const ready = stageOf(db, getIssue(db, i.id)!) === "send";
+      if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to finish", due: null });
+      else if (controller && ready) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null });
       else if (controller) add({ ...base, key: `await-draft:${i.id}`, group: "outgoing", detail: `Draft being written by ${i.author}`, due: null });
       else if (mine) add({ ...base, key: `await-send:${i.id}`, group: "outgoing", detail: "With Document Control, to send for review", due: null });
       continue;

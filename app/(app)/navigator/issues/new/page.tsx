@@ -23,11 +23,11 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
   const type = types.find((t) => t.id === asked);
   if (!type) {
     return (
-      <Section title="New Issue">
+      <Section title="What kind of problem is it?">
         <Table
           rows={types.map((t, i) => ({ ...t, no: i + 1 }))}
           keyOf={(t) => t.id}
-          empty={can(user, "manageIssues") ? "No issue type is set up yet. Start in Issue Admin." : "Quality has not set up the Issue Manager yet. Tell Quality what happened."}
+          empty={can(user, "manageIssues") ? "No kind of problem is set up yet. Set them up in one step in Issue Admin." : "Quality has not set up the Issue Manager yet. Tell Quality what happened."}
           columns={[
             { label: "No.", width: "4rem", cell: (t) => <No n={t.no} /> },
             { label: "Issue type", width: "26%", cell: (t) => <Link href={`/navigator/issues/new?type=${t.id}`}><b>{t.name}</b></Link> },
@@ -35,12 +35,15 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
             { label: "Handled by", width: "22%", cell: (t) => t.handler_name },
           ]}
         />
+        <p>
+          A patient, a doctor or a pharmacy is not satisfied with a product? <Link href="/navigator/complaints/new">Report a complaint</Link>
+        </p>
         <p className="small muted">An adverse event is never raised here. Tell Pharmacovigilance the same working day.</p>
       </Section>
     );
   }
   return (
-    <Section title={`New Issue: ${type.name}`}>
+    <Section title={`Report: ${type.name}`}>
       <p>
         {type.about} It goes to {type.handler_name}, with a target of {showDate(addDays(cairoDay(), type.target_days))}. <Link href="/navigator/issues/new">Choose another type</Link>
       </p>

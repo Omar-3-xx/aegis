@@ -12,6 +12,10 @@ export type ModuleDef = {
   /** The addresses this part owns. */
   paths: string[];
   menu: ModuleLink[];
+  /** GEN-06: a part of Quality. It stands on its own, without the Navigator's title, strip and sidebar around it. */
+  alone?: boolean;
+  /** What is set once and rarely touched again: shown folded, under the everyday links. */
+  setUp?: ModuleLink[];
   /** The open record is shown in the menu, under this link, with a cross that closes it: a document by its code, an issue as "Issue 19". */
   record?: { prefix: string; under: string; label?: string; close: string };
 };
@@ -51,17 +55,16 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Issue Manager", paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES },
+      name: "Issue Manager", alone: true, paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES },
       menu: [
         ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New Issue" }] : []),
         { href: ISSUES, label: "Issues" },
-        ...(setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }] : []),
         { href: `${ISSUES}/reports`, label: "Reports" },
-        ...(setUp ? [{ href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : []),
       ],
+      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
     {
-      name: "CAPA", paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
+      name: "CAPA", alone: true, paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
       menu: [
         ...(isQuality(user) ? [{ href: `${CAPA}/new`, label: "New CAPA" }] : []),
         { href: CAPA, label: "CAPA Log" },
@@ -69,7 +72,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Change Control", paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
+      name: "Change Control", alone: true, paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
       menu: [
         ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a Change" }] : []),
         { href: CHANGES, label: "Change Log" },
@@ -77,7 +80,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Complaints", paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
+      name: "Complaints", alone: true, paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
       menu: [
         ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New Complaint" }] : []),
         { href: COMPLAINTS, label: "Complaint Log" },
@@ -85,7 +88,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Recall", paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
+      name: "Recall", alone: true, paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
       menu: [
         ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New Recall" }] : []),
         { href: RECALLS, label: "Recall Log" },

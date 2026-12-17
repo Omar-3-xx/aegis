@@ -211,16 +211,22 @@ export type SopFacts = {
   printedOn: string;
 };
 
-export function sopFacts(db: Db, issueId: number, today = cairoDay()): SopFacts {
-  const issue = getIssue(db, issueId);
-  if (!issue) throw new AegisError("Unknown issue.");
+/**
+ * `forReviewBy` prints the paper as it stands once it is sent: in review, with the reviewers Document Control is
+ * naming now, so the paper is made once, with their names already on it.
+ */
+export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewBy?: number[]): SopFacts {
+  const stored = getIssue(db, issueId);
+  if (!stored) throw new AegisError("Unknown issue.");
+  const issue: IssueRow = forReviewBy ? { ...stored, status: "in_review" } : stored;
   const doc = getDocumentById(db, issue.document_id)!;
   const author = getUser(db, issue.author_id)!;
   const department = departments(db).find((d) => d.code === doc.department)?.name ?? doc.department;
   const reviews = reviewsOf(db, issueId);
   const round = reviews.length ? Math.max(...reviews.map((r) => r.round)) : 0;
   const people = listUsers(db);
-  const reviewers = reviews.filter((r) => r.round === round).map((r) => people.find((p) => p.id === r.reviewer_id)!).filter(Boolean);
+  const reviewerIds = forReviewBy ?? reviews.filter((r) => r.round === round).map((r) => r.reviewer_id);
+  const reviewers = reviewerIds.map((id) => people.find((p) => p.id === id)!).filter(Boolean);
   // The approver: the one who signed, once recorded; before that, the Quality Approver who can sign it, if there is
   // exactly one (never the author, never a System Administrator). With more than one, the line names the role.
   const signer = issue.approver_id ? people.find((p) => p.id === issue.approver_id) : null;
@@ -242,7 +248,7 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay()): SopFacts 
     .sort((a, b) => a.issue_no - b.issue_no)
     .map((i) => ({
       issue: pad(i.issue_no, 2),
-      date: i.issue_date ? showDate(i.issue_date) : `${STATUS_LABELS[i.status]}, ${showDate(cairoDay(i.created_at))}`,
+      date: i.issue_date ? showDate(i.issue_date) : `${STATUS_LABELS[i.id === issue.id ? issue.status : i.status]}, ${showDate(cairoDay(i.created_at))}`,
       change: i.change_summary,
     }));
   return {
@@ -272,13 +278,14 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay()): SopFacts 
  */
 export async function makeSopPdf(
   db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+  forReviewBy?: number[],
 ): Promise<{ sha256: string; text: string }> {
   const { issue, doc } = needWritable(db, user, issueId);
   const saved = latestSopText(db, issueId);
   if (!saved) throw new AegisError("Save the SOP's text first.");
   const missing = missingParts(saved.text);
   if (missing.length) throw new AegisError(`Before the paper is made, please write: ${missing.join("; ")}.`);
-  const bytes = await print(paper(sopFacts(db, issueId), saved.text, saved.saved_at));
+  const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
   tx(db, () => {
     attachDraftFile(db, user, issueId, hash);

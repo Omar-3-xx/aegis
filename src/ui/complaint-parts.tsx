@@ -4,7 +4,7 @@ import {
 import type { QaRecord } from "@/lib/quality-record";
 import type { Db } from "@/lib/store/db";
 import type { Step } from "./bar";
-import { Pick } from "./issue-forms";
+import { Optional, Pick } from "./issue-forms";
 import { Long, options, people, Short, Tick } from "./quality-forms";
 import { day, When } from "./step-parts";
 import { Table } from "./ui";
@@ -37,14 +37,9 @@ export function ComplaintFields({ store, now, c, start, quality, asks }: {
             ))}
           </datalist>
         </label>
-        <Short name="strength" label="Strength" hint="Such as 500 mg." value={c?.strength} />
-      </div>
-      <div className="row">
         <Short name="batch" label="Batch number" hint="Left empty when it is not known." value={c?.batch} max={120} />
-        <Short name="expiry" label="Expiry" hint="As on the pack, such as 06/2028." value={c?.expiry} max={7} />
       </div>
       <Long name="details" label="The problem, in their words" hint="What they said, not what you think caused it. Never write a patient's name." value={now?.details ?? start?.details} max={5000} required />
-      <Short name="found" label="Where and when it was found" hint="Such as: on opening the pack, at a pharmacy in Giza, on 12 December." value={c?.found} max={500} />
       <div className="row">
         <Pick name="fromKind" label="Who complains" value={c?.from_kind ?? null} options={options(COMPLAINERS)} required />
         <Short name="fromName" label="Their name" hint="For a patient, a first name is enough." value={c?.from_name} />
@@ -76,6 +71,13 @@ export function ComplaintFields({ store, now, c, start, quality, asks }: {
           <Tick name="urgent" checked={!!c?.urgent}>It may be dangerous: the wrong medicine or strength in the pack, contamination, or a pack that looks false. It is then classified the same day.</Tick>
         </div>
       </div>
+      <Optional open={!!now}>
+        <div className="row">
+          <Short name="strength" label="Strength" hint="Such as 500 mg." value={c?.strength} />
+          <Short name="expiry" label="Expiry" hint="As on the pack, such as 06/2028." value={c?.expiry} max={7} />
+        </div>
+        <Short name="found" label="Where and when it was found" hint="Such as: on opening the pack, at a pharmacy in Giza, on 12 December." value={c?.found} max={500} />
+      </Optional>
     </>
   );
 }

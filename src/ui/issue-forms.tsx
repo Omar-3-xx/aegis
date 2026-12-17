@@ -36,6 +36,16 @@ export function Reason({ hint }: { hint?: string }) {
   );
 }
 
+/** GEN-06: what a form does not need is folded, and open when a record that may hold it is corrected. */
+export function Optional({ open = false, children }: { open?: boolean; children: ReactNode }) {
+  return (
+    <details className="panel" open={open}>
+      <summary>More details, if you have them</summary>
+      <div style={{ display: "grid", gap: 12 }}>{children}</div>
+    </details>
+  );
+}
+
 /** Takes an entry out of use, or brings it back, with a reason. */
 export function Retire({ table, id, retired }: { table: Retirable; id: number; retired: boolean }) {
   return (
@@ -88,6 +98,9 @@ export function IssueFields({ type, now, fields, values, companies, contacts, li
   type: IssueType; now?: IssueNow; fields: Field[]; values?: Map<number, string>; companies: Company[]; contacts: Contact[];
   lists: { severity: ListItem[]; category: ListItem[]; product: ListItem[] }; children?: ReactNode;
 }) {
+  const ask = (f: Field) => <Question key={f.id} field={f} value={values?.get(f.id) ?? ""} />;
+  // What is needed only before an issue is cleared is for its handler, so it does not stand in the reporter's way.
+  const later = (f: Field) => !now && f.needed === "clear";
   return (
     <>
       <label className="fld">
@@ -118,17 +131,18 @@ export function IssueFields({ type, now, fields, values, companies, contacts, li
           />
         </div>
       ) : null}
-      {fields.map((f) => (
-        <Question key={f.id} field={f} value={values?.get(f.id) ?? ""} />
-      ))}
-      <div className="row">
-        <Pick name="priority" label="Priority" value={now?.priority ?? type.priority} options={Object.entries(PRIORITIES).map(([value, label]) => ({ value, label }))} />
-        <Pick name="severity" label="Severity" value={now?.severity_id ?? null} empty="Not set" options={keep(lists.severity, now?.severity_id, now?.severity)} />
-      </div>
-      <div className="row">
-        <Pick name="category" label="Issue category" value={now?.category_id ?? null} empty="Not set" options={keep(lists.category, now?.category_id, now?.category)} />
-        <Pick name="product" label="Product or asset" value={now?.product_id ?? null} empty="Not set" options={keep(lists.product, now?.product_id, now?.product)} />
-      </div>
+      {fields.filter((f) => !later(f)).map(ask)}
+      <Optional open={!!now}>
+        {fields.filter(later).map(ask)}
+        <div className="row">
+          <Pick name="priority" label="Priority" value={now?.priority ?? type.priority} options={Object.entries(PRIORITIES).map(([value, label]) => ({ value, label }))} />
+          <Pick name="severity" label="Severity" value={now?.severity_id ?? null} empty="Not set" options={keep(lists.severity, now?.severity_id, now?.severity)} />
+        </div>
+        <div className="row">
+          <Pick name="category" label="Issue category" value={now?.category_id ?? null} empty="Not set" options={keep(lists.category, now?.category_id, now?.category)} />
+          <Pick name="product" label="Product or asset" value={now?.product_id ?? null} empty="Not set" options={keep(lists.product, now?.product_id, now?.product)} />
+        </div>
+      </Optional>
       {children}
     </>
   );

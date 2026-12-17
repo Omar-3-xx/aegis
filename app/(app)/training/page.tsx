@@ -18,6 +18,7 @@ export default async function Training() {
   const open = rows.filter((t) => t.status === "open");
   const closed = rows.filter((t) => t.status !== "open");
   const quality = can(user, "seeOverdue");
+  const runs = can(user, "manageTraining") || quality;
   const late = quality ? overdue(store, today) : isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
   const notices = can(user, "manageTraining") ? outbox(store).filter((o) => o.subject.startsWith("Overdue")) : [];
 
@@ -30,7 +31,7 @@ export default async function Training() {
             Read, understood, <em>signed.</em>
           </>
         }
-        lead="Open each document, read it, pass its test where it has one, then confirm with your own password. Your confirmation is your electronic acknowledgement: it records your name, the time, the document and its issue."
+        lead="Open the document, read it, then confirm with your own password. That is your signature."
       >
         <p className="acts" style={{ marginTop: 14 }}>
           <Link className="btn ghost" href={`/training/record/${encodeURIComponent(user.hr_id)}`}>
@@ -39,24 +40,6 @@ export default async function Training() {
           <Link className="btn ghost" href="/training/certificates">
             Certificates
           </Link>
-          {can(user, "manageTraining") || can(user, "seeOverdue") ? (
-            <>
-              <Link className="btn ghost" href="/training/matrix">
-                Training matrix
-              </Link>
-              <Link className="btn ghost" href="/training/tests">
-                Training tests
-              </Link>
-              <Link className="btn ghost" href="/training/plan">
-                Annual training plan
-              </Link>
-            </>
-          ) : null}
-          {can(user, "manageTraining") || can(user, "seeOverdue") || isManagerOfAnyone(store, user) ? (
-            <Link className="btn ghost" href="/training/compliance">
-              Training compliance
-            </Link>
-          ) : null}
         </p>
       </PageHead>
 
@@ -129,6 +112,33 @@ export default async function Training() {
           <p className="empty">Nothing to complete.</p>
         )}
       </Section>
+
+      {runs || isManagerOfAnyone(store, user) ? (
+        <Section title={runs ? "Run the training" : "Your team"}>
+          <nav className="starts" aria-label="Run the training" style={{ marginTop: 0 }}>
+            {runs ? (
+              <>
+                <Link href="/training/matrix">
+                  <b>Who reads what</b>
+                  <span>The training matrix, by job title</span>
+                </Link>
+                <Link href="/training/tests">
+                  <b>Tests</b>
+                  <span>Write them and approve them</span>
+                </Link>
+                <Link href="/training/plan">
+                  <b>Yearly plan</b>
+                  <span>The annual training plan</span>
+                </Link>
+              </>
+            ) : null}
+            <Link href="/training/compliance">
+              <b>Who has finished</b>
+              <span>Training compliance</span>
+            </Link>
+          </nav>
+        </Section>
+      ) : null}
 
       <Section title="Completed" count={closed.length}>
         <Table

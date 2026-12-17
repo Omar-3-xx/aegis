@@ -1,145 +1,188 @@
 import Link from "next/link";
-import { dueForReview, myDocuments, myReviews, overdueReviews, codeWithVersion } from "@/lib/documents";
-import { noticesFor } from "@/lib/notices";
-import { showDate, showTime, cairoDay } from "@/lib/time";
-import { isManagerOfAnyone, overdue, trainingOf } from "@/lib/training";
+import { dueForReview } from "@/lib/documents";
+import { homeFor, startsFor, type Task } from "@/lib/home";
+import { cairoDay, showDate } from "@/lib/time";
+import type { TodoItem } from "@/lib/todo";
+import { isManagerOfAnyone, overdue } from "@/lib/training";
 import { can } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
-import { PageHead, Section, Table, Tag } from "@/ui/ui";
+import { ActionForm } from "@/ui/client";
+import { PageHead, Table, Tag } from "@/ui/ui";
+import { removeItemsAction } from "./navigator/to-do/actions";
 
 export const metadata = { title: "Home" };
 
+/** More than this is folded: the first ones are the late and the soonest. */
+const SHOWN = 8;
+
+/** GEN-06: what to do now, what to start, and where to look. Everything else is folded under them. */
 export default async function Home() {
   const user = await requireUser();
   const store = db();
   const today = cairoDay();
-  const open = trainingOf(store, user.id).filter((t) => t.status === "open");
-  const reviews = myReviews(store, user.id);
-  const docs = myDocuments(store, user);
-  const notices = noticesFor(store, user.id, 8);
-  const quality = can(user, "seeOverdue");
-  const teamOverdue = isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
-  const allOverdue = quality ? overdue(store, today) : [];
-  const lateReviews = can(user, "manageDocuments") ? overdueReviews(store, today) : [];
-  const periodic = can(user, "approveQuality") || can(user, "manageDocuments") ? dueForReview(store, today) : [];
+  const { now, waiting, news } = homeFor(store, user, today);
+  const late = can(user, "seeOverdue") ? overdue(store, today) : isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
+  // A Quality Approver has these in the list above already.
+  const periodic = can(user, "manageDocuments") && !can(user, "approveQuality") ? dueForReview(store, today) : [];
   const first = user.name.split(" ")[0];
+  const begin = startsFor(store, user);
+  const starts = [
+    ...begin.documents,
+    // A recall is rare and never started by chance: it is on Quality.
+    ...begin.quality.filter((s) => s.href !== "/navigator/recall/new"),
+    { href: "/how-to", name: "How do I…?", about: "Short steps, in Arabic and English" },
+  ];
 
   return (
     <>
       <PageHead
-        eyebrow={`${showDate(today)} · ${user.job_title}`}
+        eyebrow={showDate(today)}
         title={
-          <>
-            Good to see you, <em>{first}.</em>
-          </>
+          now.length ? (
+            <>
+              {countOf(now.length, "thing")} to do, <em>{first}.</em>
+            </>
+          ) : (
+            <>
+              All done, <em>{first}.</em>
+            </>
+          )
         }
-        lead="What needs you today: the documents to read and confirm, the drafts to review, and what is late."
       />
-      <div className="figs">
-        <div className="fig">
-          <b className={open.length ? undefined : "ink"}>{open.length}</b>
-          <span className="micro">Training to complete</span>
-        </div>
-        <div className="fig">
-          <b className={reviews.length ? undefined : "ink"}>{reviews.length}</b>
-          <span className="micro">Drafts to review</span>
-        </div>
-        <div className="fig">
-          <b className="ink">{docs.length}</b>
-          <span className="micro">Documents for your job</span>
-        </div>
-        {quality ? (
-          <div className="fig">
-            <b className={allOverdue.length ? undefined : "ink"}>{allOverdue.length}</b>
-            <span className="micro">Overdue training, everyone</span>
-          </div>
+
+      {now.length ? <Tasks rows={now.slice(0, SHOWN)} today={today} /> : <p className="lead">Nothing waits for you.</p>}
+      {now.length > SHOWN ? (
+        <details className="fold">
+          <summary>{countOf(now.length - SHOWN, "more thing")} to do</summary>
+          <Tasks rows={now.slice(SHOWN)} today={today} />
+        </details>
+      ) : null}
+
+      <form className="find" role="search" action="/documents">
+        <input type="search" name="q" maxLength={200} placeholder="Find an SOP or a form: its code, its title or words inside it" aria-label="Find a document" required />
+        <button className="btn" type="submit">
+          Find
+        </button>
+      </form>
+
+      <nav className="starts" aria-label="Start something">
+        {starts.map((s) => (
+          <Link key={s.href} href={s.href}>
+            <b>{s.name}</b>
+            <span>{s.about}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="folds">
+        {news.length ? (
+          <details className="fold">
+            <summary>News ({news.length})</summary>
+            <Lines rows={news} today={today} />
+            <ActionForm action={removeItemsAction}>
+              {news.map((n) => (
+                <input key={n.key} type="hidden" name="item" value={n.key} />
+              ))}
+              <button className="btn ghost small" type="submit">
+                I have read these
+              </button>
+            </ActionForm>
+          </details>
+        ) : null}
+        {waiting.length ? (
+          <details className="fold">
+            <summary>Waiting for others ({waiting.length})</summary>
+            <Lines rows={waiting} today={today} />
+          </details>
+        ) : null}
+        {late.length ? (
+          <details className="fold">
+            <summary>{can(user, "seeOverdue") ? "Late training, everyone" : "Late training in your team"} ({late.length})</summary>
+            <Table
+              rows={late}
+              keyOf={(r) => r.id}
+              empty=""
+              columns={[
+                { label: "Person", width: "30%", cell: (r) => r.name },
+                { label: "Training", cell: (r) => r.title },
+                { label: "Was due", width: "9rem", cell: (r) => showDate(r.due_on) },
+              ]}
+            />
+          </details>
+        ) : null}
+        {periodic.length ? (
+          <details className="fold">
+            <summary>Documents to review again within 60 days ({periodic.length})</summary>
+            <Table
+              rows={periodic}
+              keyOf={(r) => r.issue_id}
+              empty=""
+              columns={[
+                { label: "Code", width: "11rem", cell: (r) => <Link className="id" href={`/documents/${r.code}`}>{r.code}</Link> },
+                { label: "Title", cell: (r) => r.title },
+                { label: "Review by", width: "9rem", cell: (r) => (r.next_review_date < today ? <Tag kind="overdue">{showDate(r.next_review_date)}</Tag> : showDate(r.next_review_date)) },
+              ]}
+            />
+          </details>
         ) : null}
       </div>
-
-      <Section title="Your training" count={open.length ? `${open.length} open` : undefined}>
-        <Table
-          rows={open}
-          keyOf={(t) => t.id}
-          empty="Nothing to complete. Every document your job needs is read and confirmed."
-          columns={[
-            { label: "Training", cell: (t) => <Link href={`/training#t${t.id}`}>{t.title}</Link> },
-            { label: "Due", width: "9rem", cell: (t) => (t.due_on < today ? <Tag kind="overdue">{showDate(t.due_on)}</Tag> : showDate(t.due_on)) },
-          ]}
-        />
-      </Section>
-
-      {reviews.length ? (
-        <Section title="Drafts waiting for your review" count={reviews.length}>
-          <Table
-            rows={reviews}
-            keyOf={(r) => r.id}
-            empty=""
-            columns={[
-              { label: "Code", width: "11rem", cell: (r) => <Link className="id" href={`/documents/${r.code}`}>{codeWithVersion(r, r.issue_no)}</Link> },
-              { label: "Title", cell: (r) => r.title },
-              { label: "Due", width: "9rem", cell: (r) => (r.due_on < today ? <Tag kind="overdue">{showDate(r.due_on)}</Tag> : showDate(r.due_on)) },
-            ]}
-          />
-        </Section>
-      ) : null}
-
-      {teamOverdue.length ? (
-        <Section title="Overdue in your team" count={teamOverdue.length}>
-          <Table
-            rows={teamOverdue}
-            keyOf={(r) => r.id}
-            empty=""
-            columns={[
-              { label: "Person", width: "30%", cell: (r) => r.name },
-              { label: "Training", cell: (r) => r.title },
-              { label: "Was due", width: "9rem", cell: (r) => showDate(r.due_on) },
-            ]}
-          />
-        </Section>
-      ) : null}
-
-      {lateReviews.length ? (
-        <Section title="Reviews past their due date" count={lateReviews.length}>
-          <Table
-            rows={lateReviews}
-            keyOf={(r) => r.id}
-            empty=""
-            columns={[
-              { label: "Code", width: "11rem", cell: (r) => <Link className="id" href={`/documents/${r.code}`}>{r.code}</Link> },
-              { label: "Reviewer", cell: (r) => r.reviewer_name },
-              { label: "Was due", width: "9rem", cell: (r) => showDate(r.due_on) },
-            ]}
-          />
-        </Section>
-      ) : null}
-
-      {periodic.length ? (
-        <Section title="Periodic review due within 60 days" count={periodic.length}>
-          <Table
-            rows={periodic}
-            keyOf={(r) => r.issue_id}
-            empty=""
-            columns={[
-              { label: "Code", width: "11rem", cell: (r) => <Link className="id" href={`/documents/${r.code}`}>{r.code}</Link> },
-              { label: "Title", cell: (r) => r.title },
-              { label: "Review by", width: "9rem", cell: (r) => (r.next_review_date < today ? <Tag kind="overdue">{showDate(r.next_review_date)}</Tag> : showDate(r.next_review_date)) },
-            ]}
-          />
-        </Section>
-      ) : null}
-
-      <Section title="Notices" count={notices.length || undefined}>
-        <Table
-          rows={notices}
-          keyOf={(n) => n.id}
-          empty="No notices."
-          columns={[
-            { label: "Notice", cell: (n) => (<><b>{n.subject}</b><div className="small muted" style={{ whiteSpace: "pre-line" }}>{n.body}</div></>) },
-            { label: "Prepared", width: "14rem", cell: (n) => <span className="small">{showTime(n.created_at)}</span> },
-          ]}
-        />
-        <p className="small muted">Release 1 sends no e-mail. Notices wait here until Quality switches sending on.</p>
-      </Section>
     </>
+  );
+}
+
+function Due({ item, today }: { item: TodoItem; today: string }) {
+  if (!item.due) return item.urgent ? <Tag kind="overdue">Now</Tag> : null;
+  return item.due < today ? <Tag kind="overdue">Late, {showDate(item.due)}</Tag> : <span className="small muted">By {showDate(item.due)}</span>;
+}
+
+/** One line for each thing to do: what it is, what is asked, by when, and one button that goes straight to it. */
+function Tasks({ rows, today }: { rows: Task[]; today: string }) {
+  return (
+    <ul className="tasks">
+      {rows.map((t) => (
+        <li key={t.key}>
+          <div>
+            <b>{t.title}</b>
+            {t.detail ? <span>{t.detail}</span> : null}
+          </div>
+          <Due item={t} today={today} />
+          {t.href ? (
+            <Link className="btn" href={t.href} aria-label={`${t.verb}: ${t.title}`}>
+              {t.verb}
+            </Link>
+          ) : (
+            <ActionForm action={removeItemsAction} className="one">
+              <input type="hidden" name="item" value={t.key} />
+              <button className="btn ghost" type="submit">
+                Done
+              </button>
+            </ActionForm>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Lines({ rows, today }: { rows: TodoItem[]; today: string }) {
+  return (
+    <ul className="tasks">
+      {rows.map((t) => (
+        <li key={t.key}>
+          <div>
+            {t.href && t.href !== "/" ? (
+              <Link href={t.href}>
+                <b>{t.title}</b>
+              </Link>
+            ) : (
+              <b>{t.title}</b>
+            )}
+            {t.detail ? <span>{t.detail}</span> : null}
+          </div>
+          <Due item={t} today={today} />
+        </li>
+      ))}
+    </ul>
   );
 }

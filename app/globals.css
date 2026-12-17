@@ -163,6 +163,66 @@ a:hover {
   border-bottom-color: var(--ground-sig);
 }
 
+/* GEN-06: every other screen, under one word. */
+.nav-more {
+  position: relative;
+}
+.nav-more > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 8px 8px;
+  margin: 0 2px;
+  font-family: var(--tech);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ground-soft);
+  border-bottom: 2px solid transparent;
+}
+.nav-more > summary::-webkit-details-marker {
+  display: none;
+}
+.nav-more > summary::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 2px 3px 8px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+.nav-more > summary:hover,
+.nav-more > summary.here {
+  color: var(--ground-text);
+}
+.nav-more > summary.here {
+  border-bottom-color: var(--ground-sig);
+}
+.nav-more > ul {
+  position: absolute;
+  z-index: 50;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  min-width: 210px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  background: var(--ground);
+  border: 1px solid var(--ground-line);
+  border-top: 2px solid var(--ground-sig);
+}
+.nav-more li a {
+  padding: 10px 16px;
+  margin: 0;
+  border: 0;
+}
+.nav-more li a:hover,
+.nav-more li a[aria-current="page"] {
+  background: var(--ink2);
+}
+
 /* ── The mark: the shield of record (src/ui/shield.tsx), on the dark ground of the bar and the gate ── */
 .shield {
   flex: none;
@@ -1399,4 +1459,333 @@ ul.sq li::before {
   .cert-print {
     display: block;
   }
+}
+
+/* The document page: four steps, one thing to do, and the rest folded away. */
+.next {
+  border: 1px solid var(--ink);
+  background: var(--white);
+  margin: 18px 0 26px;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--hair);
+}
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 12px;
+  border-left: 1px solid var(--hair-soft);
+  border-bottom: 3px solid transparent;
+  font-family: var(--tech);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--grey);
+}
+.steps li:first-child {
+  border-left: 0;
+}
+.steps li.done {
+  color: var(--ok);
+  border-bottom-color: var(--ok);
+}
+.steps li.now {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--sig);
+}
+.steps li.now .no {
+  color: var(--sig);
+}
+.next-body {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+.next-body > *,
+.next-body p {
+  margin: 0;
+}
+.next-do {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.sop-add {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.form-pdf {
+  border-top: 1px solid var(--hair-soft);
+  padding-top: 10px;
+}
+.sop-add > .msg {
+  grid-column: 1 / -1;
+}
+.sop-add {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 12px;
+}
+.sop-sec.closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+}
+details.fold {
+  margin-top: 30px;
+  border-top: 1px solid var(--ink);
+}
+details.fold > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 0;
+  font-family: var(--serif);
+  font-size: 20px;
+}
+details.fold > summary::-webkit-details-marker {
+  display: none;
+}
+details.fold > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 22px;
+  font-family: var(--tech);
+  color: var(--sig);
+}
+details.fold[open] > summary::before {
+  content: "\2013";
+}
+@media (max-width: 560px) {
+  .steps li {
+    flex-direction: column;
+    gap: 0;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .next-body {
+    padding: 14px;
+  }
+  .sop-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Home, Quality and How to (GEN-06) ── */
+.tasks,
+.lists {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.tasks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 9.5rem;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.folds .tasks li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.tasks b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tasks li > div > span {
+  display: block;
+  color: var(--grey);
+  font-size: 14px;
+  white-space: pre-line;
+}
+.tasks .btn {
+  justify-self: stretch;
+  width: 100%;
+}
+.tasks form {
+  margin: 0;
+}
+.folds {
+  margin-top: 34px;
+}
+.folds .fold {
+  margin-top: 0;
+}
+.folds .fold:last-child {
+  border-bottom: 1px solid var(--ink);
+}
+.fold > form,
+.fold > .tw {
+  margin: 0 0 18px;
+}
+.fold > .tasks + form {
+  margin-top: 12px;
+}
+.find {
+  display: flex;
+  margin-top: 34px;
+}
+.find input[type="search"] {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px 14px;
+  font-size: 16px;
+  border: 1px solid var(--ink);
+  border-right: 0;
+  background: var(--white);
+}
+.find .btn {
+  padding-inline: 26px;
+}
+.starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.starts a {
+  display: block;
+  padding: 15px 16px 16px;
+  border: 1px solid var(--hair);
+  background: var(--white);
+  text-decoration: none;
+}
+.starts a:hover {
+  border-color: var(--ink);
+}
+.starts b {
+  display: block;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.25;
+}
+.starts span {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--grey);
+}
+.lists {
+  margin: 30px 0 16px;
+}
+.lists a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hair);
+  text-decoration: none;
+}
+.lists a:hover b {
+  color: var(--sig);
+}
+.lists b {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 20px;
+}
+.lists .n {
+  font-family: var(--tech);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+.lists .none {
+  color: var(--grey);
+}
+.howto .fold {
+  margin-top: 0;
+}
+.howto .fold:last-child {
+  border-bottom: 1px solid var(--ink);
+}
+.howto summary span {
+  float: right;
+  font-family: var(--body);
+  font-size: 17px;
+}
+.howto .two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 6px 44px;
+}
+.howto ol {
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 24px;
+}
+.howto li {
+  padding: 5px 4px;
+}
+.howto .key {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.howto ol[lang="ar"] {
+  font-size: 16px;
+  line-height: 1.75;
+}
+.howto p {
+  margin: 12px 0 20px;
+}
+@media (max-width: 720px) {
+  .nav-in {
+    padding: 0 6px;
+    justify-content: space-between;
+  }
+  .nav a,
+  .nav-more > summary {
+    margin: 0;
+    padding-inline: 6px;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+  }
+  .nav-more li a {
+    padding: 13px 16px;
+  }
+  .find .btn {
+    padding-inline: 18px;
+  }
+  .howto summary span {
+    float: none;
+    display: block;
+    padding-inline-start: 0;
+  }
+}
+.tasks mark {
+  background: none;
+  color: var(--sig);
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .tasks li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tasks li > div {
+    grid-column: 1 / -1;
+  }
+  .tasks li > .btn,
+  .tasks li > form {
+    grid-column: 2;
+    width: auto;
+    min-width: 8.5rem;
+  }
+}
+.ph h1,
+.fold > summary {
+  font-variant-numeric: lining-nums;
 }
