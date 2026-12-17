@@ -25,6 +25,13 @@ import { editIssue, getQualityIssue, setAreas, writeEntry, type QualityIssue } f
 import { classify, closeComplaint, decideComplaint, finishReport, openComplaint, recordStep as complaintStep, reviewLog, saveFindings, type ComplaintInput } from "../src/lib/complaint-work.ts";
 import { FINDING_KEYS } from "../src/lib/complaint.ts";
 import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
+import {
+  addAuditor, addProcesses, approvePlan as approveAuditPlan, areas as auditAreas, auditors, moveAudit, rateArea, saveArea, savePlanText, startPlan,
+} from "../src/lib/audit-plan.ts";
+import { auditLine, findingName } from "../src/lib/audit-record.ts";
+import {
+  addFinding, answerFinding, approveReport, closeAudit, closeFinding, confirmIndependent, finishReport as finishAuditReport, joinAudit, openAudit, recordStep as auditStep, reviewLog as reviewAudits, savePreparation, saveReport, type AuditInput,
+} from "../src/lib/audit-work.ts";
 import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
 import { HAZARD_KEYS } from "../src/lib/recall.ts";
@@ -540,6 +547,142 @@ counted(pale, addHours(decidedAt, 21), [[0, 1900, 1900, 0, 0], [3, 2400, 0, 700,
 openRecall(db, nadia, {
   ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Issue 2", issueId: late, foundOn: addDays(today, -2), title: "Torn seals on outer cartons", details: "Two of six cartons arrived with a torn outer seal. The boxes inside were closed.", product: "Demonstration product A", strength: "500 mg",
 } satisfies RecallInput, addHours(clockNow, -1));
+
+// ── Internal audits: the plan of the year, and an audit at each of its stages ──
+const planAt = daysAgo(200);
+const planYear = Number(cairoDay(planAt).slice(0, 4));
+addProcesses(db, nadia, planAt);
+const makerArea = saveArea(db, nadia, null, { name: "Demonstration Pharmaceuticals", kind: "third", department: "", pv: false }, "", planAt);
+const areaNamed = (name: string) => auditAreas(db).find((a) => a.name === name)!.id;
+for (const u of [nadia, laila, youssef]) addAuditor(db, nadia, { userId: u.id, name: "", firm: "", training: "QAS011 and audit technique, one day, with two audits beside a trained auditor." }, planAt);
+addAuditor(db, nadia, { userId: 0, name: "Magdy Halim", firm: "Demonstration Audit House", training: "Lead auditor certificate, and twelve years of audits." }, planAt);
+const auditorNamed = (name: string) => auditors(db).find((a) => a.name === name)!.id;
+const monthOf = (at: string) => Number(cairoDay(at).slice(5, 7));
+const auditStart = { year: 0, month: 0, followsId: 0, cause: "", ownerId: nadia.id, contact: "", startsOn: "", endsOn: "", number: "", ownRef: "", issueId: null, reason: "" };
+const storeArea = areaNamed("Storage and distribution (the store)");
+
+startPlan(db, nadia, planYear, planAt);
+savePlanText(db, nadia, planYear, {
+  strategy: "Pharmacovigilance and the store are audited every year. Every other process is audited once in three years, the ones with open findings first.", room: "Two weeks in each half of the year are kept free for follow-up and for-cause audits.", qppv: "The QPPV read the plan and asked that the safety inbox is looked at.",
+}, planAt);
+const highRisk: Record<string, string> = { Pharmacovigilance: "Patients depend on it, and the law asks for it.", "Storage and distribution (the store)": "Products that need the cold chain pass through it.", "Document control": "Every other process depends on it." };
+for (const a of auditAreas(db)) rateArea(db, nadia, planYear, a.id, { level: highRisk[a.name] ? "high" : "low", why: highRisk[a.name] ?? "It is stable, and nothing in it changed since last year.", lastOn: "", openFindings: "", year: highRisk[a.name] ? planYear : planYear + 2 }, planAt);
+/** In the plan while its month is in the plan's year, and for a cause when the demonstration is made early in a year. */
+const planned = (at: string, input: Omit<AuditInput, keyof typeof auditStart | "type">): number => {
+  const inYear = Number(cairoDay(at).slice(0, 4)) === planYear;
+  return openAudit(db, nadia, { ...auditStart, ...input, ...(inYear ? { type: "planned", year: planYear, month: monthOf(at) } : { type: "for_cause", cause: "It was due last year." }) }, planAt);
+};
+const [pvAt, storeAt, paperAt] = [daysAgo(120), daysAgo(26), daysAgo(6)];
+const pvAudit = planned(pvAt, { areaId: areaNamed("Pharmacovigilance"), objectives: "How safety information is received, recorded and passed on in time.", criteria: "The pharmacovigilance procedures, and the national guideline.", leadId: auditorNamed("Nadia Samir"), auditeeId: laila.id });
+const storeAudit = planned(storeAt, { areaId: storeArea, objectives: "Receipt, storage and delivery of products that need the cold chain.", criteria: "The store procedures, and the guideline on good storage and distribution.", leadId: auditorNamed("Youssef Hamdy"), auditeeId: district.id });
+const firstMonth = daysAgo(50);
+const paperAudit = planned(Number(cairoDay(firstMonth).slice(0, 4)) === planYear ? firstMonth : paperAt, { areaId: areaNamed("Document control"), objectives: "How documents are written, approved, given out and taken back.", criteria: "QAS001 and its forms.", leadId: auditorNamed("Youssef Hamdy"), auditeeId: hossam.id });
+approveAuditPlan(db, hossam, planYear, { ceo: "Demonstration Chief Executive Officer", ceoOn: cairoDay(planAt) }, addHours(planAt, 2));
+if (cairoDay(paperAt).slice(0, 4) === String(planYear) && monthOf(paperAt) !== monthOf(firstMonth)) moveAudit(db, hossam, paperAudit, monthOf(paperAt), "The new issue of QAS001 took effect in that month.", daysAgo(55));
+
+const auditNo = (id: number) => getRecord(db, id)!.number;
+const lineNow = (id: number) => auditLine(db, getRecord(db, id)!);
+const did = (id: number, by: User, kind: string, at: string, detail = "", findingId = 0) => auditStep(db, by, id, { kind, at: cairoMinute(at), ref: "", detail, findingId, document: null }, at);
+const ready = (id: number, by: User, first: string, at: string, days = 0) => {
+  const a = lineNow(id).audit;
+  savePreparation(db, by, id, {
+    objectives: a.objectives, criteria: a.criteria, auditeeId: a.auditee_id ?? 0, contact: "The heads of the teams that are visited", startsOn: cairoDay(first), endsOn: addDays(cairoDay(first), days), risks: "Records written after the work, and steps that depend on one person.",
+    sampling: "Ten records of the last six months, chosen at random, and the last change.", agenda: "09:30 Opening meeting\n10:00 Walk through the place of work\n11:00 Records\n14:00 The auditors write their findings\n15:00 Closing meeting",
+    checklist: "Is the procedure in use the one in force?\nWas each record written when the work was done?\nIs each person trained in what they do?\nWere the findings of the last audit corrected?",
+  }, "", at);
+  for (const t of lineNow(id).team) confirmIndependent(db, t.user_id ? getUser(db, t.user_id)! : by, id, t.id, t.user_id ? "" : "Signed on paper, and kept with the contract.", t.user_id ? null : proof, at);
+};
+const found = (id: number, by: User, at: string, grade: string, text: string, evidence: string, requirement: string, disagreed = "") => addFinding(db, by, id, { grade, text, evidence, requirement, disagreed, at: cairoMinute(at) }, at);
+const wrote = (id: number, by: User, at: string, sampled: string, outcome: string, ref = "", untilOn = "") => {
+  saveReport(db, by, id, { sampled, outcome }, at);
+  finishAuditReport(db, by, id, { at: cairoMinute(at), ref, untilOn, document: ref ? proof : null }, at);
+};
+
+// One in the plan, carried to its end.
+ready(pvAudit, nadia, pvAt, addCairoDays(pvAt, -22));
+did(pvAudit, nadia, "qppv_told", addCairoDays(pvAt, -21));
+did(pvAudit, nadia, "notice", addCairoDays(pvAt, -20), "By e-mail. Asked for: the list of reports of the last year, and the training records.");
+did(pvAudit, nadia, "opening", pvAt, "Laila Mansour and Nadia Samir");
+const inbox = found(pvAudit, nadia, addHours(pvAt, 2), "minor", "Two reports of twelve have no note of the hour they were received.", "Reports 4 and 9 of the spring, read with Laila Mansour.", "The procedure on receiving reports, step 3");
+const second = found(pvAudit, nadia, addHours(pvAt, 3), "recommendation", "A second person could read the inbox when the officer is on leave.", "The leave list of the summer.", "");
+did(pvAudit, nadia, "closing", addHours(pvAt, 5), "Laila Mansour and Nadia Samir. Both findings were accepted.");
+wrote(pvAudit, nadia, addCairoDays(pvAt, 4), "Twelve reports of the spring, the safety inbox of one month, and three training records.", "Safety information is received and passed on in time. One record is not complete.");
+approveReport(db, hossam, pvAudit, { ceo: "" }, addCairoDays(pvAt, 5));
+for (const kind of ["sent", "qppv_report"]) did(pvAudit, nadia, kind, addCairoDays(pvAt, 6));
+answerFinding(db, laila, pvAudit, inbox, { cause: "The form has no place for the hour.", impact: "Every report of the year was read again. Two more had no hour, and all were passed on in time.", at: cairoMinute(addCairoDays(pvAt, 12)) }, "", addCairoDays(pvAt, 12));
+answerFinding(db, laila, pvAudit, second, { cause: "Nobody was named for a leave.", impact: "Only the two weeks of the summer leave.", at: cairoMinute(addCairoDays(pvAt, 12)) }, "", addCairoDays(pvAt, 12));
+const pvDay = (n: number) => addDays(cairoDay(pvAt), n);
+const hour = openCapa(db, nadia, {
+  ...capaStart, title: "The form of a safety report has no place for the hour", details: "Two reports of twelve have no note of the hour they were received.", touches: "The form of a safety report", department: "PV", ownerId: laila.id, source: "internal_audit", sourceRef: findingName(auditNo(pvAudit), { no: 1 }), foundOn: pvDay(0), priority: "minor", priorityReason: "Every report was passed on in time.",
+} satisfies CapaInput, pvDay(13));
+act("capa", hour, laila, { kind: "corrective", text: "Add the hour to the form", proof: "The new form", owner: laila, due: pvDay(25) });
+savePlan(db, laila, hour, { ...planBlank, cause: "The form has no place for the hour.", category: "procedure", measure: "Reports with no hour in the next six weeks", effectiveWhen: "None", checkerId: youssef.id } satisfies PlanInput);
+submitPlan(db, laila, hour, pvDay(15));
+approvePlan(db, hossam, hour, { priority: "minor", priorityReason: "Every report was passed on in time.", consulted: "", longReason: "" }, pvDay(16));
+finish(hour, 1, pvDay(22), "The form has the hour since this week, and the old forms were destroyed.");
+recordCheck(db, youssef, hour, { effective: true, result: "All nine reports of the six weeks have their hour.", document: null }, pvDay(65));
+closeCapa(db, hossam, hour, "The form asks for the hour, and every report has it.", pvDay(66));
+did(pvAudit, nadia, "qppv_plan", addCairoDays(pvAt, 17));
+did(pvAudit, laila, "feedback", addCairoDays(pvAt, 17), "The notice came early, and the questions were clear. Half a day more would have helped.");
+closeFinding(db, nadia, pvAudit, inbox, { note: "The new form, and the nine reports written on it.", document: null }, addCairoDays(pvAt, 67));
+closeFinding(db, nadia, pvAudit, second, { note: "Youssef Hamdy is named for every leave of the officer.", document: null }, addCairoDays(pvAt, 67));
+closeAudit(db, hossam, pvAudit, "Both findings are answered, and the form is corrected.", addCairoDays(pvAt, 68));
+reviewAudits(db, nadia, "One audit, closed in time. Nothing is late.", daysAgo(40));
+
+// One with a critical finding: half answered, with a follow-up audit that is being prepared.
+ready(storeAudit, youssef, storeAt, addCairoDays(storeAt, -20));
+joinAudit(db, nadia, storeAudit, auditorNamed("Laila Mansour"), false, addCairoDays(storeAt, -19));
+confirmIndependent(db, laila, storeAudit, lineNow(storeAudit).team.find((t) => !t.lead)!.id, "", null, addCairoDays(storeAt, -18));
+did(storeAudit, youssef, "notice", addCairoDays(storeAt, -18), "By e-mail. Asked for: the temperature records of six months, and the delivery notes of one week.");
+did(storeAudit, youssef, "opening", storeAt, "Rania Fouad, the storekeeper and the two auditors");
+const doorOpen = found(storeAudit, youssef, addHours(storeAt, 1), "critical", "The temperature of the cold room was above 8 degrees for eleven hours, and the stock was sent out.", "The record of the cold room of 3 days, and delivery notes 118 to 121.", "The store procedure, step 6, and the guideline on good storage", "Rania Fouad says that the thermometer was at fault.");
+did(storeAudit, youssef, "critical_told", addHours(storeAt, 2), "The rest of the stock is held, and a recall is considered.", doorOpen);
+found(storeAudit, youssef, addHours(storeAt, 3), "major", "Nobody is named to read the temperature at the weekend.", "The duty list of the last three months.", "The store procedure, step 4");
+did(storeAudit, youssef, "closing", addHours(storeAt, 5), "Rania Fouad, the storekeeper and the two auditors. One finding was not agreed.");
+wrote(storeAudit, youssef, addCairoDays(storeAt, 3), "Six months of temperature records, twenty delivery notes and the training records of the store.", "The store keeps its records, but the cold chain is not under control.");
+approveReport(db, hossam, storeAudit, { ceo: "" }, addCairoDays(storeAt, 4));
+did(storeAudit, youssef, "sent", addCairoDays(storeAt, 4));
+answerFinding(db, district, storeAudit, doorOpen, { cause: "The alarm of the cold room calls a telephone that is switched off at night.", impact: "Four deliveries. Every pharmacy was called, and the packs are kept apart.", at: cairoMinute(addCairoDays(storeAt, 10)) }, "", addCairoDays(storeAt, 10));
+openCapa(db, nadia, {
+  ...capaStart, title: "The alarm of the cold room reaches nobody at night", details: "The cold room was above 8 degrees for eleven hours, and the stock was sent out.", touches: "The cold room of the main store", department: "QA", ownerId: district.id, source: "internal_audit", sourceRef: findingName(auditNo(storeAudit), { no: 1 }), foundOn: cairoDay(storeAt), priority: "critical", priorityReason: "Products that were too warm reached the market.",
+} satisfies CapaInput, addDays(cairoDay(storeAt), 11));
+openAudit(db, nadia, { ...auditStart, type: "follow_up", areaId: storeArea, followsId: storeAudit, objectives: "Whether the alarm of the cold room reaches somebody at any hour.", criteria: "The CAPA of the first finding, and the store procedure.", leadId: auditorNamed("Youssef Hamdy"), auditeeId: district.id, startsOn: addDays(today, 24) }, daysAgo(3));
+
+// One of Quality's own work, led by somebody from outside. Its report waits for approval and for the Chief Executive Officer.
+joinAudit(db, nadia, paperAudit, auditorNamed("Magdy Halim"), true, addCairoDays(paperAt, -22));
+ready(paperAudit, youssef, paperAt, addCairoDays(paperAt, -20), 1);
+did(paperAudit, youssef, "notice", addCairoDays(paperAt, -19), "By e-mail. Asked for: the master list, and the register of printed copies.");
+did(paperAudit, youssef, "opening", paperAt, "Hossam Ibrahim, Nadia Samir and the auditors");
+found(paperAudit, youssef, addHours(paperAt, 2), "minor", "One old printed copy was still on a shelf of the samples store.", "The register of printed copies, and the shelf itself.", "QAS001, the part on taking copies back");
+did(paperAudit, youssef, "closing", addCairoDays(paperAt, 1), "Hossam Ibrahim, Nadia Samir and the auditors");
+wrote(paperAudit, youssef, addCairoDays(paperAt, 4), "Twelve documents, their reviews and approvals, and every printed copy of two of them.", "Documents are written, approved and given out as the procedure says. One old copy was not taken back.");
+
+// One for a cause, of a third party. It began this morning.
+const makerAt = addHours(clockNow, -4);
+const makerAudit = openAudit(db, nadia, { ...auditStart, type: "for_cause", areaId: makerArea, cause: "Broken tablets and a wrong carton from the same maker in four months.", objectives: "The blister line, and how a printed carton is approved.", criteria: "The technical agreement, and good manufacturing practice.", leadId: auditorNamed("Nadia Samir"), auditeeId: district.id }, daysAgo(5));
+ready(makerAudit, nadia, makerAt, daysAgo(4));
+did(makerAudit, nadia, "notice", daysAgo(4), "By telephone and by e-mail. Asked for: the batch records of DEMO-17 and DEMO-18.");
+did(makerAudit, nadia, "opening", makerAt, "The quality manager of the maker, and Nadia Samir");
+found(makerAudit, nadia, addHours(makerAt, 2), "major", "The setting of the feeder is not written in the batch record.", "The batch record of DEMO-18, page 14.", "The technical agreement, annex 2");
+
+// An inspection by the Authority, with the day its answer is due.
+const visitAt = daysAgo(40);
+const visit = openAudit(db, nadia, { ...auditStart, type: "inspection", areaId: areaNamed("Product lifecycle and regulatory status"), objectives: "The registration files of two products, and the promotional material.", criteria: "The registration licences, and the rules of the Authority.", leadId: 0, auditeeId: youssef.id, startsOn: cairoDay(visitAt) }, addCairoDays(visitAt, -2));
+did(visit, nadia, "opening", visitAt, "Two inspectors, Youssef Hamdy and Nadia Samir");
+did(visit, nadia, "asked", addHours(visitAt, 1), "They asked for the leaflet in force of Demonstration product B. A copy was given to the first inspector.");
+did(visit, nadia, "day_end", addHours(visitAt, 5), "The licence of Demonstration product A, to be sent the next morning.");
+did(visit, nadia, "closing", addHours(visitAt, 6), "Two inspectors, Youssef Hamdy and Nadia Samir");
+const leafletOld = found(visit, nadia, addHours(visitAt, 6), "major", "The leaflet printed in two cartons is not the one that was approved last.", "Two cartons of Demonstration product B, opened by the inspectors.", "The licence of the product, condition 4");
+wrote(visit, nadia, daysAgo(12), "Two registration files, eight cartons and the promotional material of one quarter.", "One finding, on the leaflet.", "Demonstration report 77", addDays(today, 5));
+approveReport(db, hossam, visit, { ceo: "" }, daysAgo(11));
+did(visit, nadia, "sent", daysAgo(11));
+answerFinding(db, youssef, visit, leafletOld, { cause: "The printer was told of the new leaflet by telephone only.", impact: "One batch. The batches after it have the right leaflet.", at: cairoMinute(daysAgo(6)) }, "", daysAgo(6));
+
+// The plan of the year to come, half written.
+const nextYear = Number(today.slice(0, 4)) + 1;
+startPlan(db, nadia, nextYear, daysAgo(2));
+for (const a of auditAreas(db).filter((x) => x.pv || x.id === storeArea)) rateArea(db, nadia, nextYear, a.id, { level: "high", why: highRisk[a.name], lastOn: cairoDay(a.pv ? pvAt : storeAt), openFindings: "", year: nextYear }, daysAgo(2));
+openAudit(db, nadia, { ...auditStart, type: "planned", areaId: areaNamed("Pharmacovigilance"), year: nextYear, month: 3, objectives: "The safety inbox, and the reports of the year.", criteria: "The pharmacovigilance procedures, and the national guideline.", leadId: 0, auditeeId: laila.id }, daysAgo(1));
 
 // ── Numbered printed copies: an SOP whose new issue took effect three days ago, so its old copies are coming back ──
 const keeping = ["Keeping of Samples by the Field Force", "To keep product samples safe and within their storage conditions from the store to the doctor.", "Every person who carries samples."] as const;
