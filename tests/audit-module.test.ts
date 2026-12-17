@@ -8,7 +8,7 @@ import {
   startPlan, summaryOf, uncovered, writeSummary, type RatingInput,
 } from "../src/lib/audit-plan.ts";
 import {
-  aboutAudit, auditLine, closeMissing, findingState, findingStops, GRADES, isMine, keptUntil, lastReview, listAudits, listFindings, mayAnswer, noticeDue, notIndependent, openingMissing, readsFindings, readsPrepared, readsProgramme, reviewDue, reviewOf, stageOf, stepOpen, STEPS, type AuditLine, type Grade, type StepKind,
+  aboutAudit, auditLine, closeMissing, findingState, findingStops, GRADES, isMine, keptUntil, lastReview, listAudits, listFindings, mayAnswer, noticeDue, notIndependent, openingMissing, readsFindings, readsPrepared, readsProgramme, reviewDue, reviewOf, settleAudit, stageOf, stepOpen, STEPS, type AuditLine, type Grade, type StepKind,
 } from "../src/lib/audit-record.ts";
 import {
   addFinding, answerFinding, approveReport, closeAudit, closeFinding, confirmIndependent, coverByCapa, editFinding, finishReport, INDEPENDENT, joinAudit, leaveAudit, mayCheck, openAudit, recordStep, returnReport, reviewLog, savePreparation, saveReport, strikeFinding, strikeStep, withdrawAudit,
@@ -1547,6 +1547,396 @@ describe("AU-12 what an inspection asks", () => {
     report(w, id, 20);
     approveReport(w.db, w.approver, id, { ceo: "" }, h(21));
     expect(line(w, id).step("approved")?.ref).toBe("");
+  });
+});
+
+describe("AU-01 to AU-12 the last words of each rule", () => {
+  const ratedAll = (w: World, year: number, hours = 0) => { for (const a of areas(w.db)) rateArea(w.db, w.controller, year, a.id, a.pv ? rating({ level: "high", year }) : rating({ year: year + 2 }), h(hours)); };
+
+  it("AU-02 an area without its name is asked for by what it is, and an audit that never closed audited nothing", async () => {
+    const w = await makeProgramme();
+    expect(() => saveArea(w.db, w.controller, null, { name: "", kind: "third", department: "", pv: false }, "", T0)).toThrow("the name of the third party");
+    expect(() => saveArea(w.db, w.controller, null, { name: "", kind: "process", department: "", pv: false }, "", T0)).toThrow("the name of the process");
+    const id = begun(w);
+    expect(lastAuditOf(w.db, line(w, id).audit.area_id)).toBeNull();
+  });
+
+  it("AU-03 only a Quality Approver approves a plan, and then neither its words nor a rating changes", async () => {
+    const w = await makeProgramme();
+    const id = writtenPlan(w);
+    expect(() => approvePlan(w.db, w.controller, 2027, signed, h(1))).toThrow("does not allow");
+    expect(() => withdrawAudit(w.db, w.dm, id, "It is not needed.", h(1)), "its lead auditor does not take it out of the plan").toThrow("does not allow");
+    approvePlan(w.db, w.approver, 2027, signed, h(1));
+    expect(searchAudit(w.db, { action: "Yearly Audit Plan approved" })[0].summary).toMatch(/It holds 1 audit\.$/);
+    expect(() => savePlanText(w.db, w.controller, 2027, { strategy: "Another strategy.", room: "None at all.", qppv: "" }, h(2))).toThrow("An audit is added to it or moved, with the reason");
+    expect(() => planned(w, { month: 6, reason: "The Authority asked for it." }, h(2))).toThrow("does not allow");
+    const loose = start(w);
+    expect(() => withdrawAudit(w.db, w.controller, loose, "It is not needed.", h(2))).toThrow("Only a Quality Approver withdraws it");
+    const two = await makeProgramme();
+    writtenPlan(two);
+    planned(two, { month: 5 });
+    approvePlan(two.db, two.approver, 2027, signed, h(1));
+    expect(searchAudit(two.db, { action: "Yearly Audit Plan approved" })[0].summary).toMatch(/It holds 2 audits\.$/);
+  });
+
+  it("AU-03 the summary of the year before is missing from the first of January, and a plan being written asks for no audit", async () => {
+    const w = await makeProgramme();
+    startPlan(w.db, w.controller, 2026, T0);
+    ratedAll(w, 2026);
+    expect(uncovered(w.db, planOf(w.db, 2026)!).map((g) => g.area)).toEqual(["Pharmacovigilance"]);
+    expect(programmeDuties(w.db, TODAY).map((d) => d.key)).toEqual(["plan:2026", "plan:2027"]);
+    const x = await makeProgramme();
+    writtenPlan(x);
+    approvePlan(x.db, x.approver, 2027, signed, h(1));
+    startPlan(x.db, x.controller, 2028, on("2027-12-20"));
+    const summary = (today: string) => planMissing(x.db, planOf(x.db, 2028)!, today).includes("the summary of 2027");
+    expect([summary("2027-12-31"), summary("2028-01-01")]).toEqual([false, true]);
+  });
+
+  it("AU-04 each way round the team, it is our own rule that refuses, and the history says who left and who follows it", async () => {
+    const w = await makeProgramme();
+    const id = start(w, { leadId: auditor(w, "Karim Fouad"), ownerId: w.author.id });
+    expect(() => prepare(w, start(w), { auditeeId: w.dm.id })).toThrow("Laila Mansour heads the work that is audited.");
+    joinAudit(w.db, w.controller, id, auditor(w, "Laila Mansour"), false, h(1));
+    expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "Laila Mansour joined the team", detail: "" });
+    leaveAudit(w.db, w.controller, id, line(w, id).team[1].id, "No time for it.", h(1));
+    const left = searchAudit(w.db, { action: "left the team" })[0];
+    expect([left.before_json, left.after_json].map((x) => JSON.parse(x as string).team)).toEqual([["Karim Fouad", "Laila Mansour"], ["Karim Fouad"]]);
+    joinAudit(w.db, w.controller, id, auditor(w, "Dina Lotfy"), true, h(2));
+    expect(journalOfRecord(w.db, id)[0], "they followed it already").toMatchObject({ comment: "Dina Lotfy leads the audit", detail: "" });
+    joinAudit(w.db, w.controller, id, auditor(w, "Laila Mansour"), true, h(2));
+    expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "Laila Mansour leads the audit", detail: "And follows it to its end." });
+    w.db.prepare("UPDATE users SET department = 'Quality Assurance', manager_hr_id = NULL WHERE id = ?").run(w.author.id);
+    const own = start(w, { areaId: area(w, "Deviations"), leadId: auditor(w, "Laila Mansour"), auditeeId: w.controller.id });
+    const quality = (w.db.prepare("SELECT name FROM departments WHERE code = 'QA'").get() as { name: string }).name;
+    w.db.prepare("UPDATE users SET department = ? WHERE id = ?").run(quality, w.author.id);
+    expect(() => joinAudit(w.db, w.controller, own, auditor(w, "Dina Lotfy"), false, h(2))).toThrow("Dina Lotfy works in that department.");
+  });
+
+  it("AU-05 an audit of January that a paper log holds keeps its month, a reason that was given is kept, and a prepared audit that began is closed to changes", async () => {
+    const w = await makeProgramme();
+    startPlan(w.db, w.controller, 2026, T0);
+    expect(line(w, planned(w, { year: 2026, month: 1, number: "AUD-2026-01" })).audit.month).toBe(1);
+    const id = start(w);
+    prepare(w, id, {}, 1, w.controller, "The checklist of last year was used.");
+    expect(journalOfRecord(w.db, id)[0].detail).toContain("The checklist of last year was used.");
+    const going = begun(w);
+    expect(() => prepare(w, going, { risks: "Another risk." }, 48)).toThrow("so its preparation is never rewritten");
+  });
+
+  it("AU-07 the history counts the findings of a report in words", async () => {
+    const w = await makeProgramme();
+    const said = (id: number) => journalOfRecord(w.db, id).find((j) => j.comment === "Report finished")?.detail;
+    expect(said(sent(w, ["minor"]))).toMatch(/1 finding$/);
+    expect(said(sent(w, ["minor", "major"]))).toMatch(/2 findings$/);
+    expect(said(sent(w, []))).toMatch(/No findings$/);
+  });
+
+  it("AU-08 only the auditee or Quality answers, and a CAPA is waited for once the finding is answered", async () => {
+    const w = await makeProgramme();
+    const id = sent(w, ["major"]);
+    expect(() => answerFinding(w.db, w.dm, id, findingIds(w, id)[0], { cause: "Nobody looked at it.", impact: "Every weekend.", at: typed(60) }, "", h(60))).toThrow("Rania Fathy answers it, or Quality writes the answer");
+    capa(w, `${numberOf(w, id)}/F01`);
+    expect(keys(w, id, 60)).not.toContain("wait:F01");
+    answered(w, id);
+    expect(keys(w, id, 60)).toContain("wait:F01");
+    const light = sent(w, ["major"]);
+    capa(w, `${numberOf(w, light)}/F01`, { priority: "minor" });
+    answered(w, light);
+    expect(keys(w, light, 60)).toEqual(["capa:F01"]);
+  });
+
+  it("AU-08 the plans of the CAPAs go to the QPPV only when something is to be put right", async () => {
+    const w = await makeProgramme();
+    const pv = { areaId: area(w, "Pharmacovigilance"), auditeeId: w.reviewer.id };
+    const audited = (grade: Grade) => {
+      const id = start(w, pv);
+      prepare(w, id);
+      confirmIndependent(w.db, w.dm, id, line(w, id).team[0].id, "", null, h(1));
+      step(w, id, "qppv_told", 2);
+      step(w, id, "notice", 2);
+      step(w, id, "opening", 47);
+      finding(w, id, grade);
+      step(w, id, "closing", 54);
+      report(w, id);
+      approveReport(w.db, w.approver, id, { ceo: "" }, h(57));
+      step(w, id, "sent", 58);
+      return id;
+    };
+    const advice = audited("recommendation");
+    const minor = audited("minor");
+    expect([stepOpen(line(w, advice), "qppv_plan"), stepOpen(line(w, minor), "qppv_plan")]).toEqual([false, true]);
+    expect([keys(w, advice, 59), keys(w, minor, 59)].map((k) => k.includes("qppv_plan"))).toEqual([false, true]);
+  });
+
+  it("AU-10 what is due today is late only once the day has ended", async () => {
+    const w = await makeProgramme();
+    const id = start(w);
+    const late = (at: string) => auditLine(w.db, getRecord(w.db, id)!, at).duties.find((d) => d.key === "opening")?.late;
+    expect([late("2026-12-16T21:59:00.000Z"), late("2026-12-16T21:59:00.001Z")]).toEqual([false, true]);
+  });
+});
+
+describe("AU-01 to AU-09 what the store itself refuses, whatever the screen sends", () => {
+  const run = (w: World, sql: string, ...args: (string | number | null)[]) => () => w.db.prepare(sql).run(...args);
+  const journalOf = (w: World, id: number) => (w.db.prepare("SELECT MAX(id) AS j FROM qa_journal WHERE record_id = ?").get(id) as { j: number }).j;
+  const event = (w: World, id: number, kind: string, by: User, hours = 47) =>
+    run(w, "INSERT INTO au_events (record_id, kind, at, ref, by_id, recorded_at, journal_id) VALUES (?, ?, ?, '', ?, ?, ?)", id, kind, h(hours), by.id, h(hours), journalOf(w, id));
+  /** Each column in turn takes another value: a number moves by a thousand, and a text gains a letter. */
+  const eachMoved = (w: World, table: string, columns: string[], id: number, rule: string) => {
+    for (const c of columns) expect(run(w, `UPDATE ${table} SET ${c} = CASE WHEN typeof(${c}) = 'integer' THEN ${c} + 1000 ELSE COALESCE(${c}, '') || 'x' END WHERE id = ?`, id), `${table}.${c}`).toThrow(rule);
+  };
+
+  it("AU-01 and AU-02 an auditor and an area keep their names and their history, and leave the list once", async () => {
+    const w = await makeProgramme();
+    const [dina, karim] = [auditor(w, "Dina Lotfy"), auditor(w, "Karim Fouad")];
+    const ONE = "An auditor leaves the list with a reason";
+    eachMoved(w, "au_auditors", ["user_id", "name", "firm", "added_at", "added_by"], karim, ONE);
+    expect(run(w, "UPDATE au_auditors SET training = 'Trained again in 2027.' WHERE id = ?", karim)()).toMatchObject({ changes: 1 });
+    removeAuditor(w.db, w.controller, dina, "Moved to another job.", T0);
+    expect(run(w, "UPDATE au_auditors SET training = 'Trained again in 2027.' WHERE id = ?", dina)).toThrow(ONE);
+    const store = area(w, "Storage and distribution (the store)");
+    const AREA = "An area leaves the list with a reason";
+    eachMoved(w, "au_areas", ["name", "kind", "added_at", "added_by"], store, AREA);
+    expect(run(w, "UPDATE au_areas SET pv = 1 WHERE id = ?", store)()).toMatchObject({ changes: 1 });
+    retireArea(w.db, w.controller, store, "The store was given up.", T0);
+    expect(run(w, "UPDATE au_areas SET pv = 0 WHERE id = ?", store)).toThrow(AREA);
+  });
+
+  it("AU-03 the store approves a plan only for a Quality Approver, with the signature, the words and every area in it", async () => {
+    const w = await makeProgramme();
+    writtenPlan(w);
+    const plan = planOf(w.db, 2027)!.id;
+    const RULE = "A plan is approved by a Quality Approver and signed by the Chief Executive Officer";
+    const approve = (by: User, ceo = "Amr Adel", ceoOn: string | null = TODAY) => run(w, "UPDATE au_plans SET approved_at = ?, approved_by = ?, ceo = ?, ceo_on = ? WHERE id = ?", h(1), by.id, ceo, ceoOn, plan);
+    expect(approve(w.controller)).toThrow(RULE);
+    expect(approve(w.approver, "Am")).toThrow(RULE);
+    expect(approve(w.approver, "Amr Adel", null)).toThrow(RULE);
+    for (const column of ["strategy", "room"]) {
+      const was = (w.db.prepare(`SELECT ${column} AS v FROM au_plans WHERE id = ?`).get(plan) as { v: string }).v;
+      w.db.prepare(`UPDATE au_plans SET ${column} = 'No' WHERE id = ?`).run(plan);
+      expect(approve(w.approver), column).toThrow(RULE);
+      w.db.prepare(`UPDATE au_plans SET ${column} = ? WHERE id = ?`).run(was, plan);
+    }
+    const added = saveArea(w.db, w.controller, null, { name: "The new store", kind: "process", department: "", pv: false }, "", T0);
+    expect(approve(w.approver), "an area with no risk").toThrow(RULE);
+    retireArea(w.db, w.controller, added, "It never opened.", T0);
+    const [only] = auditsOfPlan(w.db, plan, T0);
+    withdrawAudit(w.db, w.controller, only.id, "It is not needed.", T0);
+    expect(approve(w.approver), "an area due with no audit").toThrow(RULE);
+    planned(w);
+    expect(approve(w.approver)()).toMatchObject({ changes: 1 });
+  });
+
+  it("AU-04 the store keeps out of the team an auditor who left, the auditee, and Quality from Quality's own work", async () => {
+    const w = await makeProgramme();
+    const id = start(w);
+    const join = (record: number, auditorId: number) => run(w, "INSERT INTO au_team (record_id, auditor_id, lead, added_at) VALUES (?, ?, 0, ?)", record, auditorId, h(1));
+    const OWN = "Nobody audits their own work.";
+    const rania = addAuditor(w.db, w.controller, { userId: w.rep2.id, name: "", firm: "", training: "QAS011, 2 December 2026." }, T0);
+    expect(join(id, rania)).toThrow(OWN);
+    const karim = auditor(w, "Karim Fouad");
+    removeAuditor(w.db, w.controller, karim, "The contract ended.", T0);
+    expect(join(id, karim)).toThrow(OWN);
+    const youssef = addAuditor(w.db, w.controller, { userId: w.approver.id, name: "", firm: "", training: "QAS011, 2 December 2026." }, T0);
+    const quality = start(w, { areaId: area(w, "Deviations"), auditeeId: w.rep.id });
+    expect(join(quality, youssef)).toThrow(OWN);
+    join(id, youssef)();
+    expect(join(id, youssef)).toThrow(/UNIQUE/);
+    expect(run(w, "UPDATE au_audits SET auditee_id = ? WHERE record_id = ?", w.approver.id, id)).toThrow(OWN);
+    const TEAM = "An auditor leaves the team with a reason";
+    const member = line(w, id).team[1].id;
+    eachMoved(w, "au_team", ["record_id", "auditor_id", "added_at"], member, TEAM);
+    w.db.prepare("UPDATE au_team SET removed_at = ?, removed_reason = 'No time for it.' WHERE id = ?").run(h(2), member);
+    expect(run(w, "UPDATE au_team SET confirmed = 'Too late.' WHERE id = ?", member)).toThrow(TEAM);
+  });
+
+  it("AU-05 the store opens an audit only with its lead, every word of independence, the notice, its head, its days and its Part A", async () => {
+    const w = await makeProgramme();
+    const id = start(w);
+    prepare(w, id);
+    confirmIndependent(w.db, w.dm, id, line(w, id).team[0].id, "", null, h(1));
+    step(w, id, "notice", 2);
+    const OPEN = "An audit opens when its plan is approved";
+    const without = (table: string, column: string, value: string | number | null, where: string) => {
+      const was = (w.db.prepare(`SELECT ${column} AS v FROM ${table} WHERE ${where}`).get(id) as { v: string | number | null }).v;
+      w.db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${where}`).run(value, id);
+      expect(event(w, id, "opening", w.controller), `${table}.${column}`).toThrow(OPEN);
+      w.db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${where}`).run(was, id);
+    };
+    for (const column of ["risks", "sampling", "agenda", "checklist"]) without("au_audits", column, "No", "record_id = ?");
+    without("au_audits", "auditee_id", null, "record_id = ?");
+    w.db.prepare("UPDATE au_audits SET starts_on = NULL, ends_on = NULL WHERE record_id = ?").run(id);
+    expect(event(w, id, "opening", w.controller), "no days").toThrow(OPEN);
+    w.db.prepare("UPDATE au_audits SET starts_on = '2026-12-16', ends_on = '2026-12-16' WHERE record_id = ?").run(id);
+    without("au_team", "confirmed_at", null, "record_id = ?");
+    without("au_team", "lead", 0, "record_id = ?");
+    w.db.prepare("UPDATE au_events SET struck_at = ?, struck_by = ?, struck_reason = 'Sent to the wrong person.' WHERE record_id = ? AND kind = 'notice'").run(h(3), w.controller.id, id);
+    expect(event(w, id, "opening", w.controller)).toThrow(OPEN);
+    // One of a plan opens once the plan is approved.
+    const plan = writtenPlan(w);
+    w.db.prepare("UPDATE au_audits SET starts_on = '2027-03-10', ends_on = '2027-03-10', risks = 'Late reports.', sampling = 'Ten reports.', agenda = 'All day.', checklist = 'Is each in time?' WHERE record_id = ?").run(plan);
+    w.db.prepare("UPDATE au_team SET confirmed_at = ? WHERE record_id = ?").run(h(1), plan);
+    event(w, plan, "notice", w.controller, 2)();
+    expect(event(w, plan, "opening", w.controller)).toThrow(OPEN);
+    approvePlan(w.db, w.approver, 2027, signed, h(3));
+    expect(event(w, plan, "opening", w.controller)()).toMatchObject({ changes: 1 });
+  });
+
+  it("AU-05 a step is struck out once, with who and why, and nothing else of it ever changes", async () => {
+    const w = await makeProgramme();
+    const id = begun(w);
+    const STEP = "A step is never changed";
+    const opening = line(w, id).step("opening")!.id;
+    eachMoved(w, "au_events", ["record_id", "kind", "finding_id", "at", "ref", "detail", "until_on", "by_id", "recorded_at", "journal_id"], opening, STEP);
+    expect(run(w, "UPDATE au_events SET struck_reason = 'Wrong day written.' WHERE id = ?", opening)).toThrow(STEP);
+    expect(run(w, "UPDATE au_events SET struck_at = ?, struck_reason = 'Wrong day written.' WHERE id = ?", h(48), opening)).toThrow(STEP);
+    w.db.prepare("UPDATE au_events SET struck_at = ?, struck_by = ?, struck_reason = 'Wrong day written.' WHERE id = ?").run(h(48), w.controller.id, opening);
+    expect(run(w, "UPDATE au_events SET struck_reason = 'Another day was meant.' WHERE id = ?", opening)).toThrow(STEP);
+  });
+
+  it("AU-06 a finding keeps its place, and once closed or struck out it never changes", async () => {
+    const w = await makeProgramme();
+    const id = begun(w);
+    const [a, b] = [finding(w, id, "recommendation"), finding(w, id, "major")];
+    eachMoved(w, "au_findings", ["record_id", "no", "found_at", "by_id", "recorded_at"], a, "never rewritten");
+    expect(run(w, "UPDATE au_findings SET struck_at = ?, struck_reason = 'It was found again.' WHERE id = ?", h(51), a)).toThrow("never rewritten");
+    expect(run(w, "UPDATE au_findings SET text = 'Two gaps in the records.' WHERE id = ?", a)()).toMatchObject({ changes: 1 });
+    strikeFinding(w.db, w.controller, id, b, "It was found again.", h(52));
+    expect(run(w, "UPDATE au_findings SET text = 'Two gaps in the records.' WHERE id = ?", b)).toThrow("never rewritten");
+    step(w, id, "closing", 54);
+    report(w, id);
+    approveReport(w.db, w.approver, id, { ceo: "" }, h(57));
+    eachMoved(w, "au_findings", ["grade", "text", "evidence", "requirement", "disagreed"], a, "never rewritten");
+    step(w, id, "sent", 58);
+    answered(w, id);
+    closeFinding(w.db, w.dm, id, a, { note: "The label was changed.", document: null }, h(61));
+    expect(run(w, "UPDATE au_findings SET closed_note = 'Another note of it.' WHERE id = ?", a)).toThrow("never rewritten");
+  });
+
+  it("AU-07 the store takes an approval only after the report, from a Quality Approver who neither owns nor audited it", async () => {
+    const w = await makeProgramme();
+    const RULE = "A report is approved by a Quality Approver who did not audit";
+    expect(event(w, held(w, []), "approved", w.approver, 57)).toThrow(RULE);
+    const id = held(w, []);
+    report(w, id);
+    expect(event(w, id, "approved", w.controller, 57)).toThrow(RULE);
+    const owner = getRecord(w.db, id)!.owner_id;
+    w.db.prepare("UPDATE qa_records SET owner_id = ? WHERE id = ?").run(w.approver.id, id);
+    expect(event(w, id, "approved", w.approver, 57)).toThrow(RULE);
+    w.db.prepare("UPDATE qa_records SET owner_id = ? WHERE id = ?").run(owner, id);
+    const youssef = addAuditor(w.db, w.controller, { userId: w.approver.id, name: "", firm: "", training: "QAS011, 2 December 2026." }, T0);
+    const t = Number(w.db.prepare("INSERT INTO au_team (record_id, auditor_id, lead, added_at) VALUES (?, ?, 0, ?)").run(id, youssef, h(56)).lastInsertRowid);
+    expect(event(w, id, "approved", w.approver, 57)).toThrow(RULE);
+    w.db.prepare("UPDATE au_team SET removed_at = ?, removed_reason = 'Joined by mistake.' WHERE id = ?").run(h(56), t);
+    expect(event(w, id, "approved", w.approver, 57)()).toMatchObject({ changes: 1 });
+  });
+
+  it("AU-09 the store closes a finding only on its closed CAPA, and never by who answered it or heads the work", async () => {
+    const w = await makeProgramme();
+    const RULE = "A finding closes when its CAPA is closed";
+    const close = (f: number, by: User) => run(w, "UPDATE au_findings SET closed_at = ?, closed_by = ?, closed_note = 'The log is complete.' WHERE id = ?", h(92), by.id, f);
+    const bare = sent(w, ["major"]);
+    answered(w, bare, 60, w.controller);
+    expect(close(findingIds(w, bare)[0], w.dm), "no CAPA at all").toThrow(RULE);
+    const id = sent(w, ["major"]);
+    answered(w, id, 60, w.controller);
+    endCapa(w, capa(w, `${numberOf(w, id)}/F01`));
+    const [f] = findingIds(w, id);
+    expect(close(f, w.controller), "who answered it").toThrow(RULE);
+    expect(close(f, w.rep2), "the auditee").toThrow(RULE);
+    expect(close(f, w.dm)()).toMatchObject({ changes: 1 });
+    expect(openFindingsOf(w.db, line(w, id).audit.area_id)).not.toContain(`${numberOf(w, id)}/F01`);
+  });
+
+  it("AU-09 the store closes an audit once the QPPV and the third party have its report, and never by one of its auditors", async () => {
+    const w = await makeProgramme();
+    const RULE = "An audit closes when its report was approved and sent";
+    const close = (id: number, by: User) => run(w, "UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'All is well.' WHERE id = ?", h(80), cairoDay(h(80)), by.id, id);
+    const pv = sent(w, [], { areaId: area(w, "Pharmacovigilance"), auditeeId: w.reviewer.id });
+    expect(close(pv, w.approver)).toThrow(RULE);
+    step(w, pv, "qppv_report", 59);
+    expect(close(pv, w.approver)()).toMatchObject({ changes: 1 });
+    const third = sent(w, [], { areaId: area(w, "Delta Pharma") });
+    expect(close(third, w.approver)).toThrow(RULE);
+    step(w, third, "maker_report", 59);
+    expect(close(third, w.dm), "its lead auditor").toThrow(RULE);
+    expect(close(third, w.approver)()).toMatchObject({ changes: 1 });
+  });
+});
+
+describe("AU-07 to AU-10 who is asked, and when", () => {
+  it("AU-07 the report is asked for before its approval, and the close of a Quality Approver who did not audit", async () => {
+    const w = await makeProgramme();
+    expect(keys(w, held(w, []), 54)).toEqual(["report"]);
+    const id = held(w, []);
+    report(w, id);
+    const approve = duty(w, id, "approve", 56)!;
+    expect([w.approver, w.controller, w.dm].map((u) => isMine(u, line(w, id, 56), approve))).toEqual([true, false, false]);
+    approveReport(w.db, w.approver, id, { ceo: "" }, h(57));
+    step(w, id, "sent", 58);
+    const close = duty(w, id, "close", 59)!;
+    expect(close).toMatchObject({ who: "Quality Approver", done: null });
+    expect([w.approver, w.controller, w.dm].map((u) => isMine(u, line(w, id, 59), close))).toEqual([true, false, false]);
+  });
+
+  it("AU-05 nothing is written on an audit whose plan is being written, or that has ended", async () => {
+    const w = await makeProgramme();
+    const plan = writtenPlan(w);
+    expect(stepOpen(line(w, plan), "qppv_told")).toBe(false);
+    approvePlan(w.db, w.approver, 2027, signed, h(1));
+    expect(stepOpen(line(w, plan, 1), "qppv_told")).toBe(true);
+    const gone = start(w, { areaId: area(w, "Pharmacovigilance"), auditeeId: w.reviewer.id });
+    expect(stepOpen(line(w, gone), "qppv_told")).toBe(true);
+    withdrawAudit(w.db, w.approver, gone, "It is not needed.", h(2));
+    expect(stepOpen(line(w, gone, 2), "qppv_told")).toBe(false);
+    settleAudit(w.db, gone, h(3));
+    expect(getRecord(w.db, gone)!.state).toBe("withdrawn");
+  });
+
+  it("AU-10 the next review is a month after the last one", async () => {
+    const w = await makeProgramme();
+    sent(w, []);
+    expect(reviewDue(w.db)).toBe("2027-01-16");
+    reviewLog(w.db, w.controller, "Nothing open and nothing late.", on("2026-12-20"));
+    expect(reviewDue(w.db)).toBe("2027-01-20");
+  });
+});
+
+describe("AU-03 to AU-07 the last few rules", () => {
+  it("AU-03 a paper log may bring in, after the year, an audit of December of that year", async () => {
+    const w = await makeProgramme();
+    startPlan(w.db, w.controller, 2026, T0);
+    const id = planned(w, { year: 2026, month: 12, number: "AUD-2026-09" }, on("2027-02-01"));
+    expect(line(w, id).audit).toMatchObject({ month: 12, plan_year: 2026 });
+  });
+
+  it("AU-04 an audit has one lead auditor at a time", async () => {
+    const w = await makeProgramme();
+    const id = start(w);
+    joinAudit(w.db, w.controller, id, auditor(w, "Dina Lotfy"), false, h(1));
+    expect(() => w.db.prepare("UPDATE au_team SET lead = 1 WHERE id = ?").run(line(w, id).team[1].id)).toThrow(/UNIQUE/);
+  });
+
+  it("AU-06 a critical finding says in the history that it is told the same day, and neither a struck finding nor a recommendation has a CAPA", async () => {
+    const w = await makeProgramme();
+    const id = begun(w);
+    finding(w, id, "critical");
+    expect(journalOfRecord(w.db, id)[0].detail).toContain("The QA Manager and the Chief Executive Officer are told the same day.");
+    finding(w, id, "minor");
+    expect(journalOfRecord(w.db, id)[0].detail).not.toContain("told the same day");
+    const [, minor] = findingIds(w, id);
+    const advice = finding(w, id, "recommendation");
+    strikeFinding(w.db, w.controller, id, minor, "It was found again.", h(52));
+    capa(w, `${numberOf(w, id)}/F02 and ${numberOf(w, id)}/F03`);
+    expect(line(w, id).findings.filter((f) => f.id === minor || f.id === advice).map((f) => f.capas)).toEqual([[], []]);
+  });
+
+  it("AU-07 while the report waits for its approval, nothing after it is asked", async () => {
+    const w = await makeProgramme();
+    const id = held(w, ["minor"], { areaId: area(w, "Delta Pharma") });
+    report(w, id);
+    expect(keys(w, id, 56)).toEqual(["approve"]);
   });
 });
 
