@@ -79,3 +79,29 @@ export function addWorkingDays(day: string, count: number): string {
   }
   return current;
 }
+
+/** An instant as a form writes it, in Cairo time: 2026-12-14T04:57. */
+export function cairoMinute(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(Date.parse(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/** The instant of a day and a time typed in Cairo time, or null when there is no such time, as in the hour the clock skips. */
+export function fromCairo(local: string): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)$/.exec(local);
+  if (!m || !isDay(m[1])) return null;
+  // Cairo is two or three hours ahead of UTC. In the hour the clock repeats, the earlier of the two is taken.
+  return [3, 2].map((h) => nowIso(Date.parse(`${local}:00Z`) - h * 3_600_000)).find((iso) => cairoMinute(iso) === local) ?? null;
+}
+
+export const addHours = (iso: string, hours: number): string => nowIso(Date.parse(iso) + hours * 3_600_000);
+
+/** The same time of the clock some days later, as a person counts days. */
+export function addCairoDays(iso: string, days: number): string {
+  const [day, time] = cairoMinute(iso).split("T");
+  return fromCairo(`${addDays(day, days)}T${time}`) ?? addHours(iso, days * 24);
+}
+
+/** The last minute of a day in Cairo. */
+export const endOfCairoDay = (day: string): string => fromCairo(`${day}T23:59`) ?? addHours(`${day}T20:59:00.000Z`, 0);

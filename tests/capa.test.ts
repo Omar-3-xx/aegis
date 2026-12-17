@@ -20,7 +20,7 @@ import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, addMonths } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { actorOf, disableUser, grantRole, type User } from "../src/lib/users.ts";
-import { beforeSchema9, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema9, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const WHY = "Asked for by Quality.";
 
@@ -616,8 +616,7 @@ describe("CA-08 the CAPA Log", () => {
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(db.prepare("SELECT code FROM departments").all()).toEqual([{ code: "QA" }]);
-    const shape = (d: typeof db) => d.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
-    expect(shape(db)).toEqual(shape(openDb(":memory:")));
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     db.close();
   });
 });

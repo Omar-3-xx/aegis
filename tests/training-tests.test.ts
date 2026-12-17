@@ -17,7 +17,7 @@ import {
   approveTest, getTest, issuesMissingTest, mayReadAnswers, needFor, questionsOf, removeQuestion, returnTest, saveQuestion, sendTest, stopTest, writeTest, type QuestionInput,
 } from "../src/lib/training-tests.ts";
 import { grantRole, type User } from "../src/lib/users.ts";
-import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const question = (n: number, patch: Partial<QuestionInput> = {}): QuestionInput => ({
   text: `Question number ${n}?`, place: `Section ${n}`, many: false, answers: [{ text: `Right ${n}`, right: true }, { text: `Wrong ${n}a`, right: false }, { text: `Wrong ${n}b`, right: false }], ...patch,
@@ -486,8 +486,7 @@ describe("training tests in an older store", () => {
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(db.prepare("SELECT code FROM departments").all()).toEqual([{ code: "QA" }]);
-    const shape = (d: typeof db) => d.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
-    expect(shape(db)).toEqual(shape(openDb(":memory:")));
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     db.close();
   });
 });

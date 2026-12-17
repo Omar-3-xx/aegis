@@ -6,13 +6,13 @@
  * What protects the record is written here as triggers, like everywhere else in AEGIS: nothing is deleted, a number is
  * never reused, an action is verified on evidence by someone else, an approved plan is locked, a change never takes
  * effect before it is approved, and a closed record is never changed.
+ *
+ * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states.
  */
-const ENDED = "('closed', 'cancelled', 'rejected', 'withdrawn')";
-const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
-
-export const QUALITY_RECORDS = `CREATE TABLE qa_records (
+const RECALL_STATES = "('hazard', 'recalling', 'disposal', 'close', 'closed', 'cancelled', 'no_recall')";
+const recordsTable = (name: string, recalls: boolean) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change')),
+  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${recalls ? ", 'recall'" : ""})),
   number TEXT NOT NULL UNIQUE COLLATE NOCASE,
   title TEXT NOT NULL CHECK (length(trim(title)) >= 3),
   details TEXT NOT NULL CHECK (length(trim(details)) >= 5),
@@ -31,11 +31,14 @@ export const QUALITY_RECORDS = `CREATE TABLE qa_records (
   closed_by INTEGER REFERENCES users(id),
   conclusion TEXT,
   CHECK ((kind = 'capa' AND state IN ('plan', 'approval', 'doing', 'check', 'close', 'closed', 'cancelled'))
-    OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn')))
-);
-CREATE INDEX qa_records_by_state ON qa_records(kind, state);
-CREATE INDEX qa_records_by_issue ON qa_records(issue_id);
-CREATE TABLE ca_capas (
+    OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn'))${recalls ? `
+    OR (kind = 'recall' AND state IN ${RECALL_STATES})` : ""})
+);`;
+const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
+
+const INDEXES = `CREATE INDEX qa_records_by_state ON qa_records(kind, state);
+CREATE INDEX qa_records_by_issue ON qa_records(issue_id);`;
+const TABLES = `CREATE TABLE ca_capas (
   record_id INTEGER PRIMARY KEY REFERENCES qa_records(id),
   source TEXT NOT NULL CHECK (source IN ('deviation', 'complaint', 'internal_audit', 'supplier_audit', 'inspection', 'pv', 'trend', 'recall', 'management_review', 'change', 'other')),
   source_ref TEXT NOT NULL,
@@ -187,10 +190,14 @@ CREATE TABLE qa_documents (
   added_at TEXT NOT NULL,
   CHECK ((sha256 IS NOT NULL) + (url IS NOT NULL) + (document_id IS NOT NULL) = 1)
 );
-CREATE INDEX qa_documents_by_record ON qa_documents(record_id);
-${["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"]
+CREATE INDEX qa_documents_by_record ON qa_documents(record_id);`;
+
+/** Every trigger of the quality records. A recall adds one more way to end: decided, and not needed. */
+function rules(recalls: boolean): string {
+  const ended = `('closed', 'cancelled', 'rejected', 'withdrawn'${recalls ? ", 'no_recall'" : ""})`;
+  return `${["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"]
   .map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
-BEGIN SELECT RAISE(ABORT, 'A CAPA or a change is never deleted.'); END;`)
+BEGIN SELECT RAISE(ABORT, '${recalls ? "A quality record" : "A CAPA or a change"} is never deleted.'); END;`)
   .join("\n")}
 CREATE TRIGGER qa_journal_no_change BEFORE UPDATE ON qa_journal
 BEGIN SELECT RAISE(ABORT, 'A journal entry is never changed. Write a new one.'); END;
@@ -201,14 +208,14 @@ CREATE TRIGGER qa_records_origin_locked BEFORE UPDATE ON qa_records
 WHEN NEW.id IS NOT OLD.id OR NEW.kind IS NOT OLD.kind OR NEW.number IS NOT OLD.number OR NEW.opened_by IS NOT OLD.opened_by OR NEW.opened_at IS NOT OLD.opened_at OR NEW.opened_on IS NOT OLD.opened_on
 BEGIN SELECT RAISE(ABORT, 'The number of a record, who opened it and when never change.'); END;
 -- CA-07, CC-08: what has ended is locked for good.
-CREATE TRIGGER qa_records_ended_locked BEFORE UPDATE ON qa_records WHEN OLD.state IN ${ENDED}
+CREATE TRIGGER qa_records_ended_locked BEFORE UPDATE ON qa_records WHEN OLD.state IN ${ended}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;
 ${[["ca_capas", "record_id"], ["ca_plans", "record_id"], ["cc_changes", "record_id"], ["cc_areas", "record_id"], ["qa_actions", "record_id"]]
-  .map(([t, c]) => `CREATE TRIGGER ${t}_ended_locked BEFORE UPDATE ON ${t} WHEN (SELECT state FROM qa_records WHERE id = OLD.${c}) IN ${ENDED}
+  .map(([t, c]) => `CREATE TRIGGER ${t}_ended_locked BEFORE UPDATE ON ${t} WHEN (SELECT state FROM qa_records WHERE id = OLD.${c}) IN ${ended}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`)
   .join("\n")}
 ${["ca_plans", "cc_areas", "qa_actions", "qa_journal", "qa_documents"]
-  .map((t) => `CREATE TRIGGER ${t}_ended_no_more BEFORE INSERT ON ${t} WHEN (SELECT state FROM qa_records WHERE id = NEW.record_id) IN ${ENDED}
+  .map((t) => `CREATE TRIGGER ${t}_ended_no_more BEFORE INSERT ON ${t} WHEN (SELECT state FROM qa_records WHERE id = NEW.record_id) IN ${ended}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`)
   .join("\n")}
 -- CA-04, CC-05: what a record says is fixed once it is approved.
@@ -221,7 +228,7 @@ WHEN (NEW.priority IS NOT OLD.priority OR NEW.priority_reason IS NOT OLD.priorit
   AND EXISTS (SELECT 1 FROM ca_plans p WHERE p.record_id = OLD.record_id AND p.rev = OLD.rev AND p.approved_on IS NOT NULL)
 BEGIN SELECT RAISE(ABORT, 'What was approved is never rewritten.'); END;
 CREATE TRIGGER qa_records_ending_needs BEFORE UPDATE OF state ON qa_records
-WHEN NEW.state IN ${ENDED} AND (NEW.closed_at IS NULL OR NEW.closed_on IS NULL OR NEW.closed_by IS NULL OR length(trim(COALESCE(NEW.conclusion, ''))) < 5
+WHEN NEW.state IN ${ended} AND (NEW.closed_at IS NULL OR NEW.closed_on IS NULL OR NEW.closed_by IS NULL OR length(trim(COALESCE(NEW.conclusion, ''))) < 5
   OR EXISTS (SELECT 1 FROM qa_actions a WHERE a.record_id = NEW.id AND a.status IN ('draft', 'open', 'reported')))
 BEGIN SELECT RAISE(ABORT, 'A record ends with its conclusion, and with no action left open.'); END;
 CREATE TRIGGER qa_records_closed_by_quality BEFORE UPDATE OF state ON qa_records
@@ -302,5 +309,26 @@ BEGIN SELECT RAISE(ABORT, 'The change is not ready yet.'); END;
 CREATE TRIGGER cc_changes_effect BEFORE UPDATE OF in_effect_on ON cc_changes
 WHEN NEW.in_effect_on IS NOT NULL AND OLD.in_effect_on IS NULL AND NEW.ready_on IS NULL AND NEW.emergency_on IS NULL
 BEGIN SELECT RAISE(ABORT, 'A change is never made before it is approved and ready.'); END;`;
+}
+
+const quality = (recalls: boolean) => [recordsTable("qa_records", recalls), INDEXES, TABLES, rules(recalls)].join("\n");
+/** As it was made by schema 9, for a store that comes from before it. */
+export const QUALITY_RECORDS_9 = quality(false);
+export const QUALITY_RECORDS = quality(true);
+
+const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
+const namesIn = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => m[1]);
+/**
+ * The step from 10 to 11 for these tables. SQLite cannot widen a CHECK in place, so the table of records is rebuilt (its
+ * own 12-step procedure, with foreign keys off and checked before it commits): every row is copied with its id, and
+ * every trigger comes back, at least as strict as before.
+ */
+export const QUALITY_WITH_RECALLS = `${namesIn(rules(false)).map((t) => `DROP TRIGGER ${t};`).join("\n")}
+${recordsTable("qa_records_new", true)}
+INSERT INTO qa_records_new (${COLUMNS}) SELECT ${COLUMNS} FROM qa_records;
+DROP TABLE qa_records;
+ALTER TABLE qa_records_new RENAME TO qa_records;
+${INDEXES}
+${rules(true)}`;
 
 export const QUALITY_TABLES = ["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"] as const;
