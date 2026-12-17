@@ -274,6 +274,7 @@ const KIND_HINT = {
   audit: "",
   release: "",
   nonconformance: "",
+  deviation: "",
 } as const;
 
 function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?: QaAction; dueHint?: string }) {

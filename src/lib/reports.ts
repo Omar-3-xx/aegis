@@ -3,7 +3,7 @@ import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } 
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
-import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
+import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, DEVIATION_COLUMNS, deviationFigures, deviationRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -165,6 +165,14 @@ const REPORTS: Definition[] = [
   {
     id: "complaint-figures", title: "Complaint figures", about: "What QAS009 gives the Quality Manager and Pharmacovigilance every quarter: by product, manufacturer, kind, class and defect, and how the times were kept.",
     columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => complaintFigures(db, u, p),
+  },
+  {
+    id: "deviation-log", title: "Deviation Log", about: "QAS006-F02: every deviation in number order, with its dates, where it happened, its type and class, its batches and their decisions, its root cause, its actions and its state.",
+    columns: DEVIATION_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => deviationRows(db, u, p, today),
+  },
+  {
+    id: "deviation-figures", title: "Deviation figures", about: "What QAS006 gives the QA Manager every quarter: by department, class and root-cause category, what repeats and spreads, and how the times were kept.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => deviationFigures(db, u, p, today),
   },
   {
     id: "recall-log", title: "Recall Log", about: "Every recall, alert and mock recall: its product and batches, its class, where it stands and what comes next.",

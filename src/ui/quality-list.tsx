@@ -55,7 +55,7 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
         <form className="noprint" method="get" style={{ marginBottom: 14 }}>
           <input type="hidden" name="view" value={asked.view} />
           <div className="acts">
-            <input type="search" name="q" defaultValue={asked.q} maxLength={200} placeholder={kind === "recall" || kind === "complaint" || kind === "release" || kind === "nonconformance" ? "A number, a product or a batch" : kind === "audit" ? "A number, an area or words" : "A number, a person or words"} aria-label={`Find a ${one}`} style={{ width: "min(100%, 270px)" }} />
+            <input type="search" name="q" defaultValue={asked.q} maxLength={200} placeholder={kind === "recall" || kind === "complaint" || kind === "release" || kind === "nonconformance" || kind === "deviation" ? "A number, a product or a batch" : kind === "audit" ? "A number, an area or words" : "A number, a person or words"} aria-label={`Find a ${one}`} style={{ width: "min(100%, 270px)" }} />
             <select name="weight" defaultValue={asked.weight ?? ""} aria-label={weightName} style={{ width: "auto", maxWidth: "100%" }}>
               <option value="">{kind === "capa" ? "All priorities" : kind === "audit" ? "All types" : kind === "release" ? "All decisions" : kind === "nonconformance" ? "Found anywhere" : "All classes"}</option>
               {Object.entries(weights).map(([value, label]) => (

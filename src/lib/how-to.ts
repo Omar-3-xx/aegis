@@ -123,6 +123,15 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "deviation", href: "/navigator/deviations/new", en: "Report a deviation", ar: "الإبلاغ عن انحراف", for: canRaise,
+    steps: [
+      { en: "First do what keeps it safe: stop the work, and hold and label any batch it touches.", ar: "أولًا افعل ما يحمي المنتج: أوقف العمل، واحجز أي تشغيلة متأثرة وضع عليها ملصقًا." },
+      { en: "On Home, press «Report a deviation». Say what happened, what it departs from, and what you did at once.", ar: "من الصفحة الرئيسية اضغط «Report a deviation». اكتب ما حدث، وعن أي إجراء انحرف، وما فعلته فورًا." },
+      { en: "Press «Report it» the same working day. Quality classifies it within one working day.", ar: "اضغط «Report it» في يوم العمل نفسه. تصنّفه الجودة خلال يوم عمل واحد." },
+      { en: "A change you plan on purpose is asked for first, with «Ask for a Planned Deviation», and done only once it is approved.", ar: "أي انحراف مخطط له يُطلب أولًا من «Ask for a Planned Deviation»، ولا يُنفَّذ إلا بعد الموافقة عليه." },
+    ],
+  },
+  {
     id: "audit", href: "/navigator/audits", en: "Answer an audit finding", ar: "الرد على ملاحظة تدقيق", for: canRaise,
     steps: [
       { en: "On Home, press the finding that waits for you.", ar: "من الصفحة الرئيسية اضغط الملاحظة التي تنتظرك." },

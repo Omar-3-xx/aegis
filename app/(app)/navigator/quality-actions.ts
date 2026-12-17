@@ -15,7 +15,7 @@ import { documentOf } from "@/server/attach";
 import { hrefOf, recordInput } from "@/server/record-form";
 
 /** Every form of CAPA (CA-01 to CA-08) and of change control (CC-01 to CC-09). Each calls one rule, which checks the person again. */
-const HERE = ["/navigator/capa", "/navigator/change-control", "/navigator/recall", "/navigator/complaints", "/navigator/audits", "/navigator/release", "/navigator/nonconformance"];
+const HERE = ["/navigator/capa", "/navigator/change-control", "/navigator/recall", "/navigator/complaints", "/navigator/audits", "/navigator/release", "/navigator/nonconformance", "/navigator/deviations"];
 
 // ── What CAPAs, changes, recalls, complaints and audits share ──
 

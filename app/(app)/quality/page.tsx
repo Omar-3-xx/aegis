@@ -5,7 +5,7 @@ import { listRecords } from "@/lib/quality-record";
 import { cairoDay } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { AUDITS, CAPA, CHANGES, COMPLAINTS, ISSUES, NONCONFORMANCE, RECALLS, RELEASES } from "@/server/modules";
+import { AUDITS, CAPA, CHANGES, COMPLAINTS, DEVIATIONS, ISSUES, NONCONFORMANCE, RECALLS, RELEASES } from "@/server/modules";
 import { PageHead } from "@/ui/ui";
 
 export const metadata = { title: "Quality" };
@@ -18,6 +18,7 @@ export default async function Quality() {
   const lists = [
     { href: ISSUES, name: "Problems reported", n: listIssues(store, user, { view: "open" }, cairoDay()).length },
     { href: COMPLAINTS, name: "Complaints", n: listRecords(store, user, "complaint").length },
+    { href: DEVIATIONS, name: "Deviations", n: listRecords(store, user, "deviation").length },
     { href: CAPA, name: "CAPA", n: listRecords(store, user, "capa").length },
     { href: CHANGES, name: "Changes", n: listRecords(store, user, "change").length },
     { href: RECALLS, name: "Recalls", n: listRecords(store, user, "recall").length },

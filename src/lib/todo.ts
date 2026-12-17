@@ -11,6 +11,7 @@ import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHr
 import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue } from "./complaint.ts";
 import { programmeDuties } from "./audit-plan.ts";
 import { dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
+import { dutyWith as dvWith, isMine as dvMine, listDeviations, reviewDue as dvReviewDue } from "./deviation.ts";
 import { dutyWith as releaseWith, holdsStanding, isMine as releaseMine, listReleases, reviewDue as releaseReviewDue } from "./release.ts";
 import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
 import type { Duty } from "./quality-steps.ts";
@@ -36,7 +37,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -125,6 +126,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   recallsToDo(db, user, today, add);
   auditsToDo(db, user, today, add);
   releasesToDo(db, user, today, add);
+  deviationsToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -236,7 +238,7 @@ const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCair
 
 /** Everything a recall, a complaint or an audit waits for, in the list of the person whose part it is. */
 function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: User, rows: L[], of: {
-  module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
+  module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance" | "Deviations"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
 }, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
   for (const r of rows) {
@@ -286,6 +288,16 @@ function releasesToDo(db: Db, user: User, today: string, add: Add) {
   if (!can(user, "manageIssues")) return;
   const due = releaseReviewDue(db);
   if (due && due <= today) add({ key: `br-review:${due}`, group: "incoming", module: "Releases", title: "The monthly report of releases and non-conformances", detail: "Report the batches released, rejected and held, and the reports open, to the QA Manager", href: `${KIND.release.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+}
+
+/** DV-02 to DV-12: what each deviation waits for, in the list of the person whose part it is; and Quality is told when the log is to be read. */
+function deviationsToDo(db: Db, user: User, today: string, add: Add) {
+  dutiesToDo(user, listDeviations(db, user, { view: "all" }, momentOf(today)), {
+    module: "Deviations", key: "dv", owner: "who follows it for Quality", since: (r) => r.dev.found_at, mine: (r, d) => dvMine(user, r, d), who: (r, d) => dvWith(r, d).who,
+  }, today, add);
+  if (!can(user, "manageIssues")) return;
+  const due = dvReviewDue(db);
+  if (due && due <= today) add({ key: `dv-review:${due}`, group: "incoming", module: "Deviations", title: "The monthly review of the Deviation Log", detail: "Read what is open, what is late, its trends and what came back", href: `${KIND.deviation.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
 }
 
 /** RC-03, RC-09: what each recall waits for; and Quality is told when a contact or the yearly exercise is due. */

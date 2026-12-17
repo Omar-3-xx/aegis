@@ -12,7 +12,8 @@ import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
-import { NONCONFORMANCE } from "@/server/modules";
+import { DEVIATIONS, NONCONFORMANCE } from "@/server/modules";
+import { DECISIONS as DV_DECISIONS, deviationsOnBatch } from "@/lib/deviation";
 import { Road, Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
@@ -53,6 +54,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
   if (!found) notFound();
   const r = releaseLine(store, found, nowIso());
   const b = r.batch;
+  const open = deviationsOnBatch(store, b.product, b.batch);
   const asked = await searchParams;
   const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
@@ -126,6 +128,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
               ["Follows it for Quality", r.owner],
               ...(r.own_ref ? [["Another reference", r.own_ref] as [string, ReactNode]] : []),
               ...(r.reports.length ? [["Non-conformance reports", <Reports key="n" />] as [string, ReactNode]] : []),
+              ...(open.length ? [["Open deviations", <Deviations key="d" />] as [string, ReactNode]] : []),
             ]}
           />
           {mayEdit ? (
@@ -454,6 +457,17 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
         ) : null}
       </Section>
     );
+  }
+
+  /** DV-07: the open deviations on this batch. While one is not decided to release it, the batch is not released. */
+  function Deviations() {
+    return open.map((x, i) => (
+      <span key={x.id}>
+        {i ? ", " : ""}
+        {seenRecord(store, user, "deviation", x.id) ? <Link href={`${DEVIATIONS}/${x.number}`}>{x.number}</Link> : x.number}
+        {x.decision ? ` (${DV_DECISIONS[x.decision].label.toLowerCase()})` : " (not decided: it cannot be released yet)"}
+      </span>
+    ));
   }
 
   /** The non-conformance reports on this batch, each a link for whoever may see it. */

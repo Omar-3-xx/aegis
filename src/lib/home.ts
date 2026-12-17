@@ -26,6 +26,7 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
         ? [
             { href: "/navigator/complaints/new", name: "Report a complaint", about: "A patient, a doctor or a pharmacy is not satisfied" },
             { href: "/navigator/nonconformance/new", name: "Report a non-conformance", about: "A product or a delivery fails a requirement" },
+            { href: "/navigator/deviations/new", name: "Report a deviation", about: "Something departed from an approved procedure" },
             { href: "/navigator/change-control/new", name: "Propose a change", about: "Before anything is done differently" },
           ]
         : []),
@@ -56,7 +57,7 @@ export type HomeLists = {
 
 const VERBS: Record<string, string> = {
   review: "Review", draft: "Write", send: "Send", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
-  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm", "br-review": "Review", "br-hold": "Decide",
+  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm", "br-review": "Review", "br-hold": "Decide", "dv-review": "Review",
   "pc-sign": "Sign for it", "pc-print": "Print", "pc-new": "Print", "pc-collect": "Collect", "pc-destroy": "Record it", "pc-stamp": "Stamp",
 };
 
