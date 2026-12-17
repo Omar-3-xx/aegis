@@ -231,7 +231,7 @@ export function deviationFigures(db: Db, user: User, p: Period, today: string): 
     ["Investigated in time", inTimeOf(rows, "report"), "By the day it is due to close"],
     ["Closed in time", of(rows.filter((r) => r.state === "closed" && !!r.dueOn && (r.closed_on as string) <= r.dueOn).length, rows.filter((r) => r.state === "closed").length), "Minor within 15 days, major and critical within 30, or the day it was extended to"],
     ["Extended", count((r) => r.extensions.length), "Of those, given more time by a Quality Approver"],
-    ...t.spread.map((s) => [`Spreads: ${CAUSES[s.cause]}`, String(s.departments.length), `In ${s.departments.join(", ")}. Raised as a preventive action`]),
+    ...t.spread.map((s) => [`Spreads: ${CAUSES[s.cause]}`, String(s.departments.length), `In ${s.departments.join(", ")}. To be raised as a preventive action`]),
   ].map((cells) => ({ cells }));
   for (const [name, n] of Object.entries(t.byDepartment).sort((a, b) => b[1] - a[1])) {
     out.push({ cells: [`Department: ${name}`, String(n), Object.entries(DV_CLASSES).map(([k, c]) => `${c}: ${rows.filter((r) => r.department_name === name && r.class?.class === k).length}`).join(". ")] });

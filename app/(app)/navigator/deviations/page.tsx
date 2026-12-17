@@ -62,7 +62,7 @@ export default async function Deviations({ searchParams }: { searchParams: Promi
                 ["Open", list(t.open)],
                 ["Open beyond their due date", t.overdue.length ? `${list(t.overdue)}. Each is reported with its reason` : "None"],
                 ["Repeats", t.repeats.length ? `${list(t.repeats)}. A repeat is raised one class and needs a CAPA` : "None"],
-                ["The same cause in more than one department", t.spread.length ? `${t.spread.map((s) => `${CAUSES[s.cause]}: ${s.departments.join(", ")}`).join("; ")}. Raised as a preventive action` : "None"],
+                ["The same cause in more than one department", t.spread.length ? `${t.spread.map((s) => `${CAUSES[s.cause]}: ${s.departments.join(", ")}`).join("; ")}. Each is to be raised as a preventive action` : "None"],
               ]}
             />
             <div style={{ height: 12 }} />

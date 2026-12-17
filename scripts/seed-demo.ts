@@ -35,11 +35,15 @@ import {
 import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
 import { HAZARD_KEYS } from "../src/lib/recall.ts";
+import { dvLine } from "../src/lib/deviation.ts";
 import { joinTeam } from "../src/lib/quality-steps.ts";
 import {
   addCustomers, closeRecall, decideRecall, openRecall, reconcile, recordStep, saveBatch, saveCount, saveHazard, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
 import { assessReport, openReport, recordStep as ncStep, saveInvestigation, type ReportInput } from "../src/lib/nonconformance-work.ts";
+import {
+  classify as dvClassify, closeDeviation, decideBatch, finishInvestigation as dvFinish, holdBatch, openDeviation, recordStep as dvStep, saveInvestigation as dvInvestigate, type DeviationInput,
+} from "../src/lib/deviation-work.ts";
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { checkReceipt, decideRelease, finishChecklist, intoStock, nameDelegate, openRelease, recordStep as releaseStep, saveChecklist, type ReleaseInput } from "../src/lib/release-work.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
@@ -759,6 +763,59 @@ const waitingBatch = arrive("DEMO-34", waitingAt);
 receivedAt(waitingBatch, addHours(waitingAt, 1));
 brDid(waitingBatch, youssef, "registration", addHours(waitingAt, 3), "The registration is in force until 2029.");
 brDid(waitingBatch, nadia, "chased", addHours(waitingAt, 4), "The signed certificate of analysis is missing. Asked of the manufacturer's quality unit by e-mail.");
+
+// ── Deviations: one closed, one under investigation on a batch in quarantine, one planned and waiting for approval ──
+const rania = district;
+const dvStart = {
+  number: "", ownRef: "", issueId: null, registered: "no", maker: "", extRef: "", happenedOn: "", lasted: "", highest: "", lowest: "", condition: "", reason: "", startsAt: "", lasts: "", controls: "",
+} as const;
+const dvDid = (id: number, by: User, kind: string, at: string, detail: string, ref = "") => dvStep(db, by, id, { kind, at: cairoMinute(at), ref, detail, document: null }, at);
+
+// Closed: samples carried two days without their cooled bag. Minor, no CAPA needed, the samples destroyed.
+const bagAt = daysAgo(24);
+const bag = openDeviation(db, who("DEMO-007"), {
+  ...dvStart, planned: false, title: "Samples carried two days without their cooled bag", details: "Twelve packs of samples that need the cold chain were carried in the car for two days in a plain bag.",
+  department: "SA", ownerId: nadia.id, origin: "internal", type: "procedure", foundAt: cairoMinute(addHours(bagAt, 2)), finder: "Salma Nabil",
+  against: "SAS001, Keeping of Samples by the Field Force", immediate: "The packs were taken out of use and brought back to the district office the same day.",
+  batches: [{ product: "Demonstration product B", batch: "DEMO-21", quantity: "12 packs", expiry: "05/2028" }],
+} satisfies DeviationInput, addHours(bagAt, 3));
+dvClassify(db, hossam, bag, { class: "minor", reason: "Samples only, none given to a doctor.", impact: "The samples may be spoilt. No patient received any.", others: "Only this representative's samples.", falsified: false, safety: false, authority: false, leadId: rania.id }, addHours(bagAt, 6));
+holdBatch(db, rania, bag, dvLine(db, getRecord(db, bag)!).batches[0].id, { hold: "held", note: "District office, the cupboard for samples out of use, 12 packs" }, addHours(bagAt, 7));
+dvInvestigate(db, rania, bag, {
+  cause: "The cooled bag of the car was broken, and no spare was kept at the district office.", category: "equipment", correction: "A new cooled bag was given, and two spares are kept at the district office.",
+}, addCairoDays(bagAt, 3));
+dvFinish(db, rania, bag, { at: cairoMinute(addCairoDays(bagAt, 3)), document: null }, addCairoDays(bagAt, 3));
+dvDid(bag, rania, "corrected", addCairoDays(bagAt, 3), "A new cooled bag was given the same day; two spares are kept at the district office.");
+dvDid(bag, hossam, "no_capa", addCairoDays(bagAt, 4), "A broken bag, replaced, with spares now kept. Nothing to prevent beyond the correction.");
+decideBatch(db, hossam, bag, dvLine(db, getRecord(db, bag)!).batches[0].id, { decision: "destroy", reason: "Its storage for two days cannot be shown, so its quality cannot be shown.", at: cairoMinute(addCairoDays(bagAt, 4)) }, addCairoDays(bagAt, 4));
+dvDid(bag, nadia, "checked", addCairoDays(bagAt, 5), "The investigation, the correction and the destruction note are in order.");
+closeDeviation(db, hossam, bag, "Corrected: the samples were destroyed, and spare cooled bags are kept at the district office.", addCairoDays(bagAt, 5));
+
+// Under investigation: the store ran warm overnight, with a batch in quarantine in it. Major, so the release waits for it.
+const loggerAt = daysAgo(1);
+const logger = openDeviation(db, nadia, {
+  ...dvStart, planned: false, title: "Store temperature above 25 °C overnight", details: "The data logger of the main store read up to 28.4 °C between 01:10 and 04:50.",
+  department: "QA", ownerId: nadia.id, origin: "internal", type: "excursion", foundAt: cairoMinute(addHours(loggerAt, -5)), finder: "Nadia Samir",
+  against: "The labelled storage condition, and GSDP section 13", immediate: "The air conditioner was restarted, the store was back below 25 °C by 05:30, and the stock in it was checked.",
+  lasted: "3 hours 40 minutes", highest: "28.4", lowest: "22.1", condition: "Store below 25 °C",
+  batches: [{ product: "Demonstration product A", batch: "DEMO-34", quantity: "2400 packs", expiry: "10/2028" }],
+} satisfies DeviationInput, addHours(loggerAt, -4));
+dvClassify(db, hossam, logger, {
+  class: "major", reason: "A batch was above its labelled condition for almost four hours.", impact: "Possible on the dissolution of the tablets, to be judged on the stability data.",
+  others: "Every product in the main store that night. Only DEMO-34 was not yet released.", falsified: false, safety: false, authority: false, leadId: nadia.id,
+}, addHours(loggerAt, -1));
+holdBatch(db, nadia, logger, dvLine(db, getRecord(db, logger)!).batches[0].id, { hold: "held", note: "Quarantine shelf Q2, 2400 packs, labelled On hold" }, loggerAt);
+dvInvestigate(db, nadia, logger, {
+  method: "Five whys, with the data logger record and the electrician's report", cause: "The air conditioner's timer was reset by a power cut at 00:50, and its alarm goes only to the store's phone.", category: "equipment",
+}, addHours(loggerAt, 2));
+
+// Planned: the second store for one week while the main store is repainted. It waits for a Quality Approver.
+openDeviation(db, nadia, {
+  ...dvStart, planned: true, title: "Use the second store for one week", details: "The main store is repainted from next week, so its stock moves to the second store.",
+  department: "QA", ownerId: nadia.id, origin: "internal", type: "procedure", foundAt: "", finder: "Nadia Samir", against: "The storage of finished products in the main store",
+  immediate: "", reason: "The walls of the main store are repainted, which takes one week.", startsAt: cairoMinute(addCairoDays(clockNow, 5)), lasts: "One week",
+  controls: "The second store was mapped in October. Its logger is read every hour during the day, and its alarm rings to the QA Specialist.", batches: [],
+} satisfies DeviationInput, addHours(clockNow, -3));
 
 // ── Numbered printed copies: an SOP whose new issue took effect three days ago, so its old copies are coming back ──
 const keeping = ["Keeping of Samples by the Field Force", "To keep product samples safe and within their storage conditions from the store to the doctor.", "Every person who carries samples."] as const;

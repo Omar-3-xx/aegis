@@ -408,7 +408,7 @@ describe("NV-08 reports", () => {
     const ids = (u: World["rep"]) => reportsFor(w.db, u).map((r) => r.id);
     expect(ids(w.rep)).toEqual(["my-training"]);
     expect(ids(w.dm)).toEqual(["overdue", "my-training"]);
-    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "printed-copies", "copies-destroyed", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "complaint-log", "complaint-figures", "recall-log", "recall-figures", "audit-log", "audit-findings", "audit-figures", "release-log", "nonconforming-stock", "release-figures", "my-training"]);
+    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "printed-copies", "copies-destroyed", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "complaint-log", "complaint-figures", "deviation-log", "deviation-figures", "recall-log", "recall-figures", "audit-log", "audit-findings", "audit-figures", "release-log", "nonconforming-stock", "release-figures", "my-training"]);
     expect(ids(w.admin)).not.toContain("read");
     expect(runReport(w.db, w.rep, "register")).toBeNull();
     expect(() => exportReport(w.db, w.rep, "register")).toThrow(/role does not allow/);

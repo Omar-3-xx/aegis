@@ -12,7 +12,9 @@ import { BatchFields, ClassTable, DeviationFields } from "@/ui/deviation-parts";
 import { Send, Short } from "@/ui/quality-forms";
 import { openDeviationAction } from "../actions";
 
-export const metadata = { title: "Report a Deviation" };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ planned?: string }> }) {
+  return { title: (await searchParams).planned === "1" ? "Ask for a Planned Deviation" : "Report a Deviation" };
+}
 
 /** DV-01: whoever finds a departure makes it safe and reports it the same day. DV-04: a planned deviation is asked for before it happens. */
 export default async function NewDeviation({ searchParams }: { searchParams: Promise<{ planned?: string; issue?: string }> }) {

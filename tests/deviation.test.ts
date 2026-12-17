@@ -14,6 +14,8 @@ import {
 import { checkReceipt, decideRelease, finishChecklist, openRelease, recordStep as releaseStep, saveChecklist } from "../src/lib/release-work.ts";
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { getRecord, journalOfRecord, seenRecord } from "../src/lib/quality-record.ts";
+import { runReport } from "../src/lib/reports.ts";
+import { todoFor } from "../src/lib/todo.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addHours, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
@@ -403,6 +405,32 @@ describe("DV-12 the Deviation Log, its trends and its review", () => {
     expect(() => reviewLog(w.db, w.controller, "Two open, none overdue.", h(5))).toThrow();
     reviewLog(w.db, w.approver, "Two open, none overdue. The air conditioning is the common cause.", h(5));
     expect(lastReview(w.db)).toMatchObject({ on: TODAY, by: "Youssef Kamal", due: "2027-01-14" });
+  });
+
+  it("DV-12 the log and its figures are in Reports, and each person's part waits in their To Do", async () => {
+    const w = await makeWorld();
+    const a = corrected(w);
+    const b = report(w, { title: "The store ran warm again" }, w.rep, 1);
+    classed(w, b, { class: "major" });
+    // QAS006-F02: one line for each deviation, in number order, with its batches and their decisions.
+    const log = runReport(w.db, w.controller, "deviation-log", "", TODAY);
+    expect(log?.rows.map((r) => r.cells[0])).toEqual(["DEV-2026-001", "DEV-2026-002"]);
+    expect(log?.rows[0].cells).toEqual([
+      "DEV-2026-001", "Reported 14 Dec 2026. classified 14 Dec 2026. due 29 Dec 2026", "Purchasing", "Store temperature above 25 °C overnight", "Unplanned. Internal. Minor", "Satocal 2612A: not decided", "Equipment and systems", "Corrected", "Open",
+    ]);
+    expect(runReport(w.db, w.rep, "deviation-log", "", TODAY)).toBeNull();
+    const figures = Object.fromEntries(runReport(w.db, w.controller, "deviation-figures", "", TODAY)!.rows.map((r) => [r.cells[0], r.cells[1]]));
+    expect(figures).toMatchObject({ Reported: "2", Minor: "1", Major: "1", "Batches touched": "2", "Open now": "2", "Classified in time": "2 of 2", "Department: Purchasing": "2" });
+    // The lead finishes the investigation, the owner sees it waiting, and the store holds the batch.
+    const items = (u: User) => todoFor(w.db, u, TODAY).filter((t) => t.module === "Deviations").map((t) => `${t.group} ${t.title.split(" ")[0]} ${t.detail}`);
+    // While nobody of the store is named, the lead holds the batch.
+    expect(items(w.rep2)).toEqual(expect.arrayContaining(["incoming DEV-2026-002 Hold batch 2612A of Satocal, or say where it is", "incoming DEV-2026-002 Finish the investigation"]));
+    expect(items(w.controller)).toEqual(expect.arrayContaining(["outgoing DEV-2026-002 With Rania Fathy: finish the investigation", "incoming DEV-2026-001 Open a CAPA naming DEV-2026-001, or say why none is needed"]));
+    expect(items(w.approver)).toEqual(expect.arrayContaining(["incoming DEV-2026-001 Decide on batch 2612A of Satocal"]));
+    // Once a month the log is to be read, by those who manage the issues.
+    expect(todoFor(w.db, w.controller, "2027-01-14").some((t) => t.key === "dv-review:2027-01-14")).toBe(true);
+    expect(todoFor(w.db, w.rep, "2027-01-14").some((t) => t.key.startsWith("dv-review"))).toBe(false);
+    expect(dv(w, a).capas).toEqual([]);
   });
 });
 
