@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The other screens of AEGIS that your role opens. The Issue Manager, CAPA, Change Control, Complaints, Recall and Internal Audit open on their own, and are also under Quality in the main menu."],
+            ["My Additional Modules", "The other screens of AEGIS that your role opens. The Issue Manager, CAPA, Change Control, Complaints, Recall, Internal Audit and Batch Release open on their own, and are also under Quality in the main menu."],
           ]}
         />
       </Section>
@@ -106,6 +106,18 @@ export default async function Help() {
             ["If you are an auditor", "Say first that you have no part in the work. Then prepare, hold the meetings, and write each finding with its evidence and the requirement it breaks."],
             ["How it ends", "A finding closes on evidence, checked by somebody who did not answer it. A critical one is checked by a follow-up audit."],
             ["An inspection by the Authority", "It is kept here too: what was asked, what was handed over and what is still owed, then its findings, followed like any other."],
+          ]}
+        />
+      </Section>
+      <Section title="Batch Release">
+        <Facts
+          items={[
+            ["What it is", "Every batch a manufacturer delivers goes into quarantine on arrival. Nothing of it is sold until Quality releases it."],
+            ["If you receive a delivery", "Enter it the same day, and check it on its receiving form: against the order and the delivery note, the packs and seals, and the transport temperatures."],
+            ["The release", "Quality completes the nine checks of the checklist on the batch file. The QA Manager, or the QA delegate he names in writing, releases it, rejects it or holds it until what is missing arrives. There is no conditional release."],
+            ["Into stock", "The store moves a released batch into saleable stock on the signed certificate. Released stock whose quality comes into doubt is put on hold at once."],
+            ["If a product fails a requirement", "Whoever finds it, at receipt, in storage, on return or anywhere else, sets it apart and reports it the same working day. A Quality Approver assesses it; the stock is decided on within thirty days."],
+            ["A pack that may be falsified", "It is locked away at once, its sale is suspended and the Authority is told the same day. It never returns to the market."],
           ]}
         />
       </Section>

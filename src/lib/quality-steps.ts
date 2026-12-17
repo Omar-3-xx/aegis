@@ -86,9 +86,10 @@ export function leaveTeam(db: Db, user: User, id: number, memberId: number, reas
   });
 }
 
-/** Only a recall and a complaint have a team. */
+/** Only a recall, a complaint, a release and a non-conformance report have a team. */
 function teamRecord(db: Db, user: User, id: number) {
-  const kind: Kind = getRecord(db, id)?.kind === "complaint" ? "complaint" : "recall";
+  const was = getRecord(db, id)?.kind;
+  const kind: Kind = was === "complaint" || was === "release" || was === "nonconformance" ? was : "recall";
   const r = openRecordFor(db, user, kind, id);
   if (!runs(user, r)) throw new AegisError(`Only ${OWNER[kind] ?? "its owner"}, or Quality, chooses the team.`);
   return { kind, r };

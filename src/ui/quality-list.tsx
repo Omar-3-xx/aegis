@@ -20,7 +20,7 @@ export function readAsked<W extends string>(p: Asked, weights: Record<W, string>
 
 type Line = QaRecord & { next: Next | null; overdue: QaAction[] };
 
-/** CA-08, CC-09, CP-09, RC-10, AU-10: a log: what each record is, what it waits for and from whom. It holds nothing it would refuse to open. */
+/** CA-08, CC-09, CP-09, RC-10, AU-10, RL-12: a log: what each record is, what it waits for and from whom. It holds nothing it would refuse to open. */
 export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, weightName, weightOf, about, add, children }: {
   kind: Kind; title: string; rows: L[]; asked: { q: string; view: RecordView; weight?: string }; weights: Record<string, string>; weightName: string; weightOf: (r: L) => string; about: (r: L) => string; add: string | null; children?: ReactNode;
 }) {
@@ -55,9 +55,9 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
         <form className="noprint" method="get" style={{ marginBottom: 14 }}>
           <input type="hidden" name="view" value={asked.view} />
           <div className="acts">
-            <input type="search" name="q" defaultValue={asked.q} maxLength={200} placeholder={kind === "recall" || kind === "complaint" ? "A number, a product or a batch" : kind === "audit" ? "A number, an area or words" : "A number, a person or words"} aria-label={`Find a ${one}`} style={{ width: "min(100%, 270px)" }} />
+            <input type="search" name="q" defaultValue={asked.q} maxLength={200} placeholder={kind === "recall" || kind === "complaint" || kind === "release" || kind === "nonconformance" ? "A number, a product or a batch" : kind === "audit" ? "A number, an area or words" : "A number, a person or words"} aria-label={`Find a ${one}`} style={{ width: "min(100%, 270px)" }} />
             <select name="weight" defaultValue={asked.weight ?? ""} aria-label={weightName} style={{ width: "auto", maxWidth: "100%" }}>
-              <option value="">{kind === "capa" ? "All priorities" : kind === "audit" ? "All types" : "All classes"}</option>
+              <option value="">{kind === "capa" ? "All priorities" : kind === "audit" ? "All types" : kind === "release" ? "All decisions" : kind === "nonconformance" ? "Found anywhere" : "All classes"}</option>
               {Object.entries(weights).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}

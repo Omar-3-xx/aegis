@@ -56,12 +56,12 @@ describe("GEN-06 what a person may start", () => {
     const quality = (u: World["rep"]) => startsFor(w.db, u).quality.map((s) => s.name);
     const kind = (name: string, raisedBy: "everyone" | "quality") =>
       saveIssueType(w.db, w.approver, null, { ...TYPE, name, raisedBy, handlerId: w.controller.id }, "Set up for AEGIS.");
-    expect([quality(w.rep), quality(w.controller)]).toEqual([["Report a complaint", "Propose a change"], ["Set up problem reports", "Report a complaint", "Propose a change", "Open a CAPA", "Start a recall"]]);
+    expect([quality(w.rep), quality(w.controller)]).toEqual([["Report a complaint", "Report a non-conformance", "Propose a change"], ["Set up problem reports", "Report a complaint", "Report a non-conformance", "Propose a change", "Open a CAPA", "Start a recall", "Receive a batch"]]);
     expect([startsFor(w.db, w.rep).documents.length, startsFor(w.db, w.controller).documents.length]).toEqual([0, 1]);
     kind("Audit finding", "quality");
     expect([quality(w.rep)[0], quality(w.controller)[0]]).toEqual(["Report a complaint", "Report a problem"]);
     kind("Deviation", "everyone");
-    expect(quality(w.rep)).toEqual(["Report a problem", "Report a complaint", "Propose a change"]);
+    expect(quality(w.rep)).toEqual(["Report a problem", "Report a complaint", "Report a non-conformance", "Propose a change"]);
   });
 });
 
@@ -97,9 +97,9 @@ describe("GEN-06 How to", () => {
   it("GEN-06 AC-07 a person is shown the tasks of their role", async () => {
     const w = await makeWorld();
     const ids = (u: World["rep"]) => howToFor(u).map((h) => h.id);
-    expect(ids(w.rep)).toEqual(["read", "find", "my-copy", "problem", "complaint", "audit", "change"]);
-    expect(ids(w.reviewer)).toEqual(["review", "read", "find", "my-copy", "problem", "complaint", "audit", "change"]);
+    expect(ids(w.rep)).toEqual(["read", "find", "my-copy", "problem", "complaint", "nonconformance", "audit", "change"]);
+    expect(ids(w.reviewer)).toEqual(["review", "read", "find", "my-copy", "problem", "complaint", "nonconformance", "audit", "change"]);
     expect(ids(w.controller)).toEqual(HOW_TO.map((h) => h.id));
-    expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "find", "my-copy", "complaint", "audit", "change"]);
+    expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "find", "my-copy", "complaint", "nonconformance", "audit", "change"]);
   });
 });

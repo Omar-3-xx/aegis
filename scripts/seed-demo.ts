@@ -39,6 +39,9 @@ import { joinTeam } from "../src/lib/quality-steps.ts";
 import {
   addCustomers, closeRecall, decideRecall, openRecall, reconcile, recordStep, saveBatch, saveCount, saveHazard, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
+import { assessReport, openReport, recordStep as ncStep, saveInvestigation, type ReportInput } from "../src/lib/nonconformance-work.ts";
+import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
+import { checkReceipt, decideRelease, finishChecklist, intoStock, nameDelegate, openRelease, recordStep as releaseStep, saveChecklist, type ReleaseInput } from "../src/lib/release-work.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
@@ -683,6 +686,79 @@ const nextYear = Number(today.slice(0, 4)) + 1;
 startPlan(db, nadia, nextYear, daysAgo(2));
 for (const a of auditAreas(db).filter((x) => x.pv || x.id === storeArea)) rateArea(db, nadia, nextYear, a.id, { level: "high", why: highRisk[a.name], lastOn: cairoDay(a.pv ? pvAt : storeAt), openFindings: "", year: nextYear }, daysAgo(2));
 openAudit(db, nadia, { ...auditStart, type: "planned", areaId: areaNamed("Pharmacovigilance"), year: nextYear, month: 3, objectives: "The safety inbox, and the reports of the year.", criteria: "The pharmacovigilance procedures, and the national guideline.", leadId: 0, auditeeId: laila.id }, daysAgo(1));
+
+// ── Batch release: batches through quarantine, and the stock that failed ──
+// Nobody of the store has an account yet, so Nadia Samir enters each batch and does the store's part (QAS012, step 2).
+nameDelegate(db, hossam, nadia.id, "Letter QA-12 of the Quality Assurance Manager: Nadia Samir signs batch releases while he is on leave or travelling.", daysAgo(60));
+const brStart = { form: "Film-coated tablets", pack: "3 x 10", maker: "Demonstration Pharmaceuticals", unit: "packs", ownerId: nadia.id, number: "", ownRef: "" };
+const allYes = () => Object.fromEntries(RECEIPT_KEYS.map((k) => [k, { answer: "yes", note: "" }]));
+const arrive = (batch: string, at: string, over: Partial<ReleaseInput> = {}) => {
+  const id = openRelease(db, nadia, {
+    ...brStart, product: "Demonstration product A", strength: "500 mg", batch, quantity: "2400", madeOn: "10/2026", expiry: "10/2028", arrivedAt: cairoMinute(at), deliveryRef: `DN ${batch.slice(-2)}71`, ...over,
+  } satisfies ReleaseInput, at);
+  joinTeam(db, nadia, id, "regulatory", youssef.id, at);
+  return id;
+};
+const receivedAt = (id: number, at: string, answers: Record<string, { answer: string; note: string }> = allYes()) => checkReceipt(db, nadia, id, { answers, at: cairoMinute(at) }, at);
+const brDid = (id: number, by: User, kind: string, at: string, detail: string, document: { title: string; sha256: string } | null = null) => releaseStep(db, by, id, { kind, at: cairoMinute(at), ref: "", detail, document }, at);
+const fileIn = async (id: number, at: string) => {
+  const batch = getRecord(db, id)!.title.split("batch ").pop()!;
+  brDid(id, youssef, "registration", at, "The registration is in force until 2029, and the specification and artwork of the last variation apply.");
+  const file = await pdf(`Batch ${batch}`, "1", `The batch file of ${batch}`, [
+    ["Certificate of analysis", "Signed by the quality unit of Demonstration Pharmaceuticals. Every test of the registered specification is reported."],
+    ["Manufacturer's release", "Released under the manufacturer's own quality system, as the quality agreement requires."],
+    ["Deviations and changes", "None touched the batch."],
+  ]);
+  brDid(id, nadia, "file_complete", addHours(at, 2), "The certificate of analysis, the manufacturer's release, and no deviation or change touched the batch.", { title: `The batch file of ${batch}`, sha256: file });
+};
+const checkedAll = (id: number, at: string, no: Partial<Record<(typeof CHECK_KEYS)[number], string>> = {}) => {
+  saveChecklist(db, nadia, id, Object.fromEntries(CHECK_KEYS.map((k) => [k, no[k] ? { answer: "no", evidence: "The certificate of analysis, page 2", note: no[k] } : { answer: "yes", evidence: k === "receipt" ? "The receiving record" : "The batch file, as listed", note: "" }])), at);
+  finishChecklist(db, nadia, id, at);
+};
+const decided = (id: number, decision: string, reason: string, at: string) => decideRelease(db, hossam, id, { decision, reason, waitingFor: "", at: cairoMinute(at) }, at);
+
+// Released and moved into saleable stock: the release closed itself.
+const firstAt = daysAgo(18);
+const firstBatch = arrive("DEMO-31", firstAt);
+receivedAt(firstBatch, addHours(firstAt, 2));
+await fileIn(firstBatch, addCairoDays(firstAt, 1));
+checkedAll(firstBatch, addCairoDays(firstAt, 2));
+decided(firstBatch, "released", "Every check is in order, and the certificate matches the packs.", addCairoDays(firstAt, 3));
+intoStock(db, nadia, firstBatch, { quantity: "2400", ref: "Stock card 214", at: cairoMinute(addHours(addCairoDays(firstAt, 3), 2)) }, addHours(addCairoDays(firstAt, 3), 2));
+
+// Rejected at release: its report was opened with the decision, and the manufacturer is investigating.
+const failedAt = daysAgo(9);
+const failedBatch = arrive("DEMO-29", failedAt);
+receivedAt(failedBatch, addHours(failedAt, 1));
+await fileIn(failedBatch, addCairoDays(failedAt, 1));
+checkedAll(failedBatch, addCairoDays(failedAt, 2), { coa: "Dissolution at 30 minutes is 71 per cent, below its limit of 80 per cent." });
+decided(failedBatch, "rejected", "Dissolution at 30 minutes is 71 per cent, below its limit of 80 per cent. The batch cannot be sold.", addCairoDays(failedAt, 3));
+const lastReport = () => (db.prepare("SELECT id FROM qa_records WHERE kind = 'nonconformance' ORDER BY id DESC LIMIT 1").get() as { id: number }).id;
+const dissolution = lastReport();
+assessReport(db, hossam, dissolution, { risk: "None to patients: the batch never left quarantine.", others: "The batch made before it on the same line, DEMO-28, was released in the autumn. Its retained samples are to be tested.", othersHeld: "no", told: "The manufacturer, and Regulatory Affairs." }, addHours(addCairoDays(failedAt, 3), 3));
+ncStep(db, nadia, dissolution, { kind: "set_apart", at: cairoMinute(addHours(addCairoDays(failedAt, 3), 4)), ref: "", detail: "Labelled Not for sale, in the quarantine area, cage 3.", document: null }, addHours(addCairoDays(failedAt, 3), 4));
+ncStep(db, nadia, dissolution, { kind: "maker_asked", at: cairoMinute(addCairoDays(failedAt, 4)), ref: "", detail: "By e-mail, with the certificate of analysis and twenty packs for testing.", document: null }, addCairoDays(failedAt, 4));
+
+// The delivery whose receipt failed: a carton was crushed. The rest of the batch waits in review; its report is half investigated.
+const crushedAt = daysAgo(5);
+const crushedBatch = arrive("DEMO-33", crushedAt, { product: "Demonstration product B", strength: "250 mg/5 ml", form: "Powder for oral suspension", pack: "100 ml bottle", quantity: "1800", unit: "bottles", madeOn: "11/2026", expiry: "11/2028" });
+receivedAt(crushedBatch, addHours(crushedAt, 1), { ...allYes(), packs: { answer: "no", note: "One carton of forty bottles was crushed, and six bottles are cracked." } });
+const crushed = openReport(db, nadia, {
+  stage: "receipt", product: "Demonstration product B", strength: "250 mg/5 ml", maker: "Demonstration Pharmaceuticals", failed: "One carton of forty bottles arrived crushed, and six of its bottles are cracked.", against: "Packaging, and the quality agreement on transport", placed: "damaged",
+  releaseNumber: getRecord(db, crushedBatch)!.number, links: "", foundAt: cairoMinute(addHours(crushedAt, 1)), title: "A crushed carton in the delivery of DEMO-33", ownerId: nadia.id, number: "", ownRef: "", issueId: null,
+  stock: [{ batch: "DEMO-33", quantity: "40", unit: "bottles", expiry: "11/2028" }],
+} satisfies ReportInput, addHours(crushedAt, 2));
+ncStep(db, nadia, crushed, { kind: "set_apart", at: cairoMinute(addHours(crushedAt, 2)), ref: "", detail: "Labelled Not for sale, in the area for damaged products, shelf 1.", document: null }, addHours(crushedAt, 2));
+assessReport(db, hossam, crushed, { risk: "Low: the cracked bottles are easy to see, and none left the store.", others: "None: only this carton was crushed.", othersHeld: "no", told: "The transport company, and the manufacturer." }, addHours(crushedAt, 5));
+saveInvestigation(db, nadia, crushed, { by: "The store, with the photographs of the driver.", evidence: "The delivery note signed with a remark, and eight photographs of the truck." }, addCairoDays(crushedAt, 1));
+brDid(crushedBatch, youssef, "registration", addCairoDays(crushedAt, 1), "The registration is in force, and the leaflet of the last variation applies.");
+
+// Waiting for its batch file: the certificate of analysis was chased.
+const waitingAt = daysAgo(2);
+const waitingBatch = arrive("DEMO-34", waitingAt);
+receivedAt(waitingBatch, addHours(waitingAt, 1));
+brDid(waitingBatch, youssef, "registration", addHours(waitingAt, 3), "The registration is in force until 2029.");
+brDid(waitingBatch, nadia, "chased", addHours(waitingAt, 4), "The signed certificate of analysis is missing. Asked of the manufacturer's quality unit by e-mail.");
 
 // ── Numbered printed copies: an SOP whose new issue took effect three days ago, so its old copies are coming back ──
 const keeping = ["Keeping of Samples by the Field Force", "To keep product samples safe and within their storage conditions from the store to the doctor.", "Every person who carries samples."] as const;

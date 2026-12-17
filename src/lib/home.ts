@@ -25,6 +25,7 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
       ...(canRaise(user)
         ? [
             { href: "/navigator/complaints/new", name: "Report a complaint", about: "A patient, a doctor or a pharmacy is not satisfied" },
+            { href: "/navigator/nonconformance/new", name: "Report a non-conformance", about: "A product or a delivery fails a requirement" },
             { href: "/navigator/change-control/new", name: "Propose a change", about: "Before anything is done differently" },
           ]
         : []),
@@ -32,6 +33,7 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
         ? [
             { href: "/navigator/capa/new", name: "Open a CAPA", about: "Find the cause and correct it" },
             { href: "/navigator/recall/new", name: "Start a recall", about: "Take a batch back from the market" },
+            { href: "/navigator/release/new", name: "Receive a batch", about: "Into quarantine, until Quality releases it" },
           ]
         : []),
     ],
@@ -54,7 +56,7 @@ export type HomeLists = {
 
 const VERBS: Record<string, string> = {
   review: "Review", draft: "Write", send: "Send", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
-  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm",
+  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm", "br-review": "Review", "br-hold": "Decide",
   "pc-sign": "Sign for it", "pc-print": "Print", "pc-new": "Print", "pc-collect": "Collect", "pc-destroy": "Record it", "pc-stamp": "Stamp",
 };
 

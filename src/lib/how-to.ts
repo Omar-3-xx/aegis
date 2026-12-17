@@ -115,6 +115,14 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "nonconformance", href: "/navigator/nonconformance/new", en: "Report a damaged or wrong product", ar: "الإبلاغ عن منتج تالف أو غير مطابق", for: canRaise,
+    steps: [
+      { en: "Set it apart first: label it Not for sale and move it to its area.", ar: "اعزل المنتج أولًا: ضع عليه ملصق 'غير صالح للبيع' وانقله إلى منطقته." },
+      { en: "On Home, press «Report a non-conformance». Say what failed, and list each batch with its quantity.", ar: "من الصفحة الرئيسية اضغط «Report a non-conformance». اكتب ما الذي لم يطابق، وسجّل كل تشغيلة وكميتها." },
+      { en: "Press «Report it», the same working day. Quality decides what happens to the stock.", ar: "اضغط «Report it» في يوم العمل نفسه. تقرر الجودة مصير المخزون." },
+    ],
+  },
+  {
     id: "audit", href: "/navigator/audits", en: "Answer an audit finding", ar: "الرد على ملاحظة تدقيق", for: canRaise,
     steps: [
       { en: "On Home, press the finding that waits for you.", ar: "من الصفحة الرئيسية اضغط الملاحظة التي تنتظرك." },

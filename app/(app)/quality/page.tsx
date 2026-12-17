@@ -5,12 +5,12 @@ import { listRecords } from "@/lib/quality-record";
 import { cairoDay } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { AUDITS, CAPA, CHANGES, COMPLAINTS, ISSUES, RECALLS } from "@/server/modules";
+import { AUDITS, CAPA, CHANGES, COMPLAINTS, ISSUES, NONCONFORMANCE, RECALLS, RELEASES } from "@/server/modules";
 import { PageHead } from "@/ui/ui";
 
 export const metadata = { title: "Quality" };
 
-/** GEN-06: one page for what went wrong and what should change: what to start, then the six lists with what is open in each. */
+/** GEN-06: one page for what went wrong and what should change: what to start, then the eight lists with what is open in each. */
 export default async function Quality() {
   const user = await requireUser();
   const store = db();
@@ -22,6 +22,8 @@ export default async function Quality() {
     { href: CHANGES, name: "Changes", n: listRecords(store, user, "change").length },
     { href: RECALLS, name: "Recalls", n: listRecords(store, user, "recall").length },
     { href: AUDITS, name: "Audits", n: listRecords(store, user, "audit").length },
+    { href: RELEASES, name: "Batch releases", n: listRecords(store, user, "release").length },
+    { href: NONCONFORMANCE, name: "Non-conformance", n: listRecords(store, user, "nonconformance").length },
   ];
   return (
     <>

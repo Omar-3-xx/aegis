@@ -29,6 +29,8 @@ export const CHANGES = "/navigator/change-control";
 export const COMPLAINTS = "/navigator/complaints";
 export const RECALLS = "/navigator/recall";
 export const AUDITS = "/navigator/audits";
+export const RELEASES = "/navigator/release";
+export const NONCONFORMANCE = "/navigator/nonconformance";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
@@ -106,6 +108,17 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(setUp ? [{ href: "/navigator/reports/audit-findings", label: "Findings" }] : []),
         ...(readsProgramme(user) ? [{ href: `${AUDITS}/plan`, label: "Yearly Plan" }, { href: `${AUDITS}/auditors`, label: "Auditors and Areas" }] : []),
         ...(setUp ? [{ href: "/navigator/reports/audit-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Batch Release", alone: true, paths: [RELEASES, NONCONFORMANCE], record: { prefix: `${RELEASES}/`, under: RELEASES, close: RELEASES },
+      menu: [
+        ...(canRaise(user) ? [{ href: `${RELEASES}/new`, label: "Receive a Batch" }] : []),
+        { href: RELEASES, label: "Release Register" },
+        ...(canRaise(user) ? [{ href: `${NONCONFORMANCE}/new`, label: "Report a Non-conformance" }] : []),
+        { href: NONCONFORMANCE, label: "Non-conformance Register" },
+        ...(isQuality(user) ? [{ href: `${RELEASES}/delegates`, label: "QA Delegates" }] : []),
+        ...(setUp ? [{ href: "/navigator/reports/release-figures", label: "Figures" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

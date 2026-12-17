@@ -1,9 +1,10 @@
-import { AUDITS } from "./audit-schema.ts";
+import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints } from "./quality-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
+import { RELEASES } from "./release-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
@@ -11,7 +12,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export const ROLES = [
   "system_admin",
@@ -595,6 +596,8 @@ ${COMPLAINTS}
 ${COPIES}
 
 ${AUDITS}
+
+${RELEASES}
 `;
 
 /**
@@ -671,5 +674,11 @@ ${COMPLAINTS}
   14: `
 ${qualityWithAudits(RECALL_RULES, COMPLAINT_RULES)}
 ${AUDITS}
+`,
+  // 15: RL-01 to RL-12, batch release and non-conformance. The table of quality records is rebuilt once more in the same
+  // way, to let a release and a non-conformance report be one; the nine tables they have of their own are new.
+  15: `
+${qualityWithReleases(RECALL_RULES, COMPLAINT_RULES, AUDIT_RULES)}
+${RELEASES}
 `,
 };

@@ -7,9 +7,11 @@ import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
-import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
+import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, stateName, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
 import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue } from "./complaint.ts";
 import { programmeDuties } from "./audit-plan.ts";
+import { dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
+import { dutyWith as releaseWith, holdsStanding, isMine as releaseMine, listReleases, reviewDue as releaseReviewDue } from "./release.ts";
 import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
@@ -34,7 +36,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -122,6 +124,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   complaintsToDo(db, user, today, add);
   recallsToDo(db, user, today, add);
   auditsToDo(db, user, today, add);
+  releasesToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -225,7 +228,7 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
 /** What became of a record, told to those who opened it or ran it, unless they ended it themselves. */
 function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "title" | "href">, today: string, add: Add) {
   if ((r.owner_id !== user.id && r.opened_by !== user.id) || r.closed_by === user.id || (r.closed_on as string) < addDays(today, -DAYS_NEW)) return;
-  add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${STATES[r.state]} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at as string, clearable: true });
+  add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${stateName(r)} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at as string, clearable: true });
 }
 
 /** The moment a list of that day is read at: now, or the end of another day. */
@@ -233,7 +236,7 @@ const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCair
 
 /** Everything a recall, a complaint or an audit waits for, in the list of the person whose part it is. */
 function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: User, rows: L[], of: {
-  module: "Recalls" | "Complaints" | "Audits"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
+  module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
 }, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
   for (const r of rows) {
@@ -263,6 +266,26 @@ function complaintsToDo(db: Db, user: User, today: string, add: Add) {
   if (!can(user, "manageIssues")) return;
   const due = reviewDue(db);
   if (due && due <= today) add({ key: `cp-review:${due}`, group: "incoming", module: "Complaints", title: "The monthly review of the Complaint Log", detail: "Read what is open, what is late and what came back", href: `${KIND.complaint.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+}
+
+/** RL-01 to RL-12: what each batch and each non-conformance report waits for; and Quality is told when the month's report is due. */
+function releasesToDo(db: Db, user: User, today: string, add: Add) {
+  const delegates = (db.prepare("SELECT user_id FROM br_delegates WHERE ended_at IS NULL").all() as { user_id: number }[]).map((r) => r.user_id);
+  dutiesToDo(user, listReleases(db, user, { view: "all" }, momentOf(today)), {
+    module: "Releases", key: "br", owner: "who follows it for Quality", since: (r) => r.batch.arrived_at, mine: (r, d) => releaseMine(user, { ...r, delegates }, d), who: (r, d) => releaseWith(r, d).who,
+  }, today, add);
+  dutiesToDo(user, listReports(db, user, { view: "all" }, momentOf(today)), {
+    module: "Non-conformance", key: "nc", owner: "who follows it for Quality", since: (r) => r.report.found_at, mine: (r, d) => ncMine(user, r, d), who: (r, d) => ncWith(r, d).who,
+  }, today, add);
+  // A batch on hold is never left waiting unseen, though its release is closed.
+  if (can(user, "approveQuality")) {
+    for (const h of holdsStanding(db)) {
+      add({ key: `br-hold:${h.id}`, group: "incoming", module: "Releases", title: `${h.number} ${h.title}`, detail: `On hold since ${showDate(cairoDay(h.at))}: lift the hold, or report it on a non-conformance report`, href: `${KIND.release.path}/${h.number}?tab=stock`, due: null, since: h.at, urgent: true });
+    }
+  }
+  if (!can(user, "manageIssues")) return;
+  const due = releaseReviewDue(db);
+  if (due && due <= today) add({ key: `br-review:${due}`, group: "incoming", module: "Releases", title: "The monthly report of releases and non-conformances", detail: "Report the batches released, rejected and held, and the reports open, to the QA Manager", href: `${KIND.release.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
 }
 
 /** RC-03, RC-09: what each recall waits for; and Quality is told when a contact or the yearly exercise is due. */

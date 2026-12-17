@@ -1348,6 +1348,141 @@
       ]
     },
     {
+      "id": "RL-01",
+      "group": "Batch release",
+      "text": "Every batch a contract manufacturer delivers shall be entered on arrival, by anybody, with its product, strength, manufacturer, batch number, quantity and dates. AEGIS shall number it at once and keep it in quarantine until it is decided. A batch shall be entered only once. What it is may be corrected with a reason until its checklist is finished, and never after. A Quality Approver may withdraw a batch entered by mistake, with a reason, before it is decided.",
+      "source": "Owner's request, 17/12/2026; QAS012 (the status of stock; receive into quarantine)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-83"
+      ]
+    },
+    {
+      "id": "RL-02",
+      "group": "Batch release",
+      "text": "The store shall check each delivery once, on the receiving form, against the order and the delivery note: the product and strength, the batch numbers and quantities, the dates, the packs and seals, and the transport temperatures, the same working day. A line that fails shall be explained and reported on a non-conformance report. The check shall then never be rewritten.",
+      "source": "Owner's request, 17/12/2026; QAS012 (receive into quarantine); GSDP 1.2 and 13.2",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-84"
+      ]
+    },
+    {
+      "id": "RL-03",
+      "group": "Batch release",
+      "text": "The Toll Manufacturing Manager shall record the batch file obtained from the manufacturer, with the file as evidence, and Regulatory Affairs shall confirm that the registration is in force and what the batch is checked against. The file shall be complete only once both are recorded; until then AEGIS shall show that it is chased. A step written by mistake shall be struck out with a reason, and never once the checklist stands on it.",
+      "source": "Owner's request, 17/12/2026; QAS012 (gather the batch file)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-85"
+      ]
+    },
+    {
+      "id": "RL-04",
+      "group": "Batch release",
+      "text": "A QA Specialist shall answer the nine checks of the Batch Release Checklist (QAS012-F01, Part A) yes, no or not applicable, each with its evidence and a no with its explanation, within three working days of a complete batch file and a checked receipt. A finished checklist shall be locked; only a hold opens it again.",
+      "source": "Owner's request, 17/12/2026; QAS012 (review the batch); QAS012-F01",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-85"
+      ]
+    },
+    {
+      "id": "RL-05",
+      "group": "Batch release",
+      "text": "Within two working days the QA Manager, who did not complete the checklist, shall record one decision: released, rejected, or held until named information arrives. A batch shall be released only when every check is answered yes or not applicable; there shall be no conditional release. Nobody who checked the receipt of a batch shall decide it. A decision shall never be changed; a later one is added.",
+      "source": "Owner's request, 17/12/2026; QAS012 (release, reject or hold)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-86"
+      ]
+    },
+    {
+      "id": "RL-06",
+      "group": "Batch release",
+      "text": "The QA Manager shall name a QA delegate in writing, with the letter, and end the naming with a reason; a delegate shall stay in sight. Only a delegate named at the time shall sign in the QA Manager's absence. A delegate's release shall be reviewed by the QA Manager before the release closes.",
+      "source": "Owner's request, 17/12/2026; QAS012 (release, reject or hold); QAM001-A2",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-86"
+      ]
+    },
+    {
+      "id": "RL-07",
+      "group": "Batch release",
+      "text": "The store shall move a released batch into saleable stock only after its release is signed, never more than was received, with its stock record. The release shall then close, and its papers shall be kept a year after the batch expires and never less than five years after its release. A rejected batch shall get its non-conformance report at once and end Rejected.",
+      "source": "Owner's request, 17/12/2026; QAS012 (move to saleable stock; records)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-87"
+      ]
+    },
+    {
+      "id": "RL-08",
+      "group": "Batch release",
+      "text": "Anybody shall be able to put released stock on hold at once, with the reason, when its quality is in doubt. A hold shall be lifted only by a Quality Approver, with a reason, or taken by a non-conformance report on that batch. Until then every Quality Approver shall see it in To Do and in the register.",
+      "source": "Owner's request, 17/12/2026; QAS012 (move to saleable stock); QAM001-A2",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-88"
+      ]
+    },
+    {
+      "id": "RL-09",
+      "group": "Batch release",
+      "text": "Whoever finds that a product, a batch or a delivery fails a requirement, at any stage, shall report it the same working day: the stage, what fails, and the stock it sets apart, each batch with its quantity, expiry and the area it was put in. AEGIS shall number the report NCR-YYYY-NNN. A suspected falsified product shall always be locked away.",
+      "source": "Owner's request, 17/12/2026; QAS012 (report a non-conformance); QAS012-F02; GSDP 13.3 and 16",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-89"
+      ]
+    },
+    {
+      "id": "RL-10",
+      "group": "Batch release",
+      "text": "A Quality Approver who does not own the report shall assess it once its stock is listed: the risk to patients, and the other batches, products or stock that could be affected, which shall be held at once. What the report says shall then be fixed. The investigation shall follow, in proportion to the risk, with its evidence, root cause and impact, and shall be locked once finished.",
+      "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-90"
+      ]
+    },
+    {
+      "id": "RL-11",
+      "group": "Batch release",
+      "text": "Within thirty calendar days of the report, a Quality Approver who does not own it shall decide, on the finished investigation, one disposition: release, return to the manufacturer, destroy, or report to the Authority. Stock shall be released only from quarantine or a return, and destroyed only through the Authority's disposal procedure. A suspected falsified product shall only go to the Authority, with its sale suspended, the Authority told and the declaration made.",
+      "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide; destruction, and suspected falsified products); GSDP 10 and 16",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-91"
+      ]
+    },
+    {
+      "id": "RL-12",
+      "group": "Batch release",
+      "text": "A report shall close only when its disposition is carried out with evidence, the quantities reconcile, and its CAPA is raised, an open CAPA covers it, or a Quality Approver records why none is needed; it shall then never be changed. A report made twice may be withdrawn by a Quality Approver before its stock is decided, and a report on a rejected batch never. Each month the register, the statement of non-conforming stock and the figures of releases, rejections, holds, their times and the reports by source and product shall be in Reports, with the review kept. What waits on each person shall be in their To Do.",
+      "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide; trends and management review)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-43",
+        "R-92",
+        "R-93"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

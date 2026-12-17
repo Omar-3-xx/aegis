@@ -3,7 +3,7 @@ import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } 
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
-import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, RECALL_COLUMNS, recallFigures, recallRows } from "./quality-reports.ts";
+import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -185,6 +185,18 @@ const REPORTS: Definition[] = [
   {
     id: "audit-figures", title: "Audit figures", about: "What QAS011 puts in the summary of the year: audits done against the plan, findings by grade and by area, and how the times were kept.",
     columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => auditFigures(db, u, p),
+  },
+  {
+    id: "release-log", title: "Release Register", about: "Every batch received: its manufacturer and quantity, the decision and who signed it, when it went into saleable stock, and what comes next.",
+    columns: RELEASE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => releaseRows(db, u, p),
+  },
+  {
+    id: "nonconforming-stock", title: "Statement of Non-conforming Stock", about: "QAS012: one line for each batch set apart on a non-conformance report, where it is, and what is decided for it.",
+    columns: NC_STOCK_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => nonconformingStockRows(db, u, p),
+  },
+  {
+    id: "release-figures", title: "Release figures", about: "What QAS012 puts in the month's report: batches released, rejected and held, the days from arrival to the decision, how the times were kept, and the non-conformances by source, product and manufacturer.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => releaseFigures(db, u, p),
   },
   {
     id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",

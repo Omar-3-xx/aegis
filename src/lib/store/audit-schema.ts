@@ -183,7 +183,7 @@ const FOUND = ["grade", "text", "evidence", "requirement", "disagreed", "struck_
 const ANSWER = ["cause", "impact", "answered_at", "answered_by", "covered_by", "covered_id", "covered_why"];
 const REPORT_LOCK = "'The report is approved, so its findings are never rewritten.'";
 
-const RULES = `${AUDIT_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
+export const AUDIT_RULES = `${AUDIT_TABLES.map((t) => `CREATE TRIGGER ${t}_no_delete BEFORE DELETE ON ${t}
 BEGIN SELECT RAISE(ABORT, 'An audit and its records are never deleted.'); END;`).join("\n")}
 ${["au_team", "au_findings", "au_events"].map((t) => `CREATE TRIGGER ${t}_ended_no_more BEFORE INSERT ON ${t} WHEN ${ended("NEW.record_id")}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`).join("\n")}
@@ -289,4 +289,4 @@ WHEN NEW.kind = 'audit' AND NEW.state = 'withdrawn' AND (${step("NEW.id", "openi
 BEGIN SELECT RAISE(ABORT, 'An audit is withdrawn by a Quality Approver, before its opening meeting.'); END;`;
 
 export const AUDITS = `${TABLES}
-${RULES}`;
+${AUDIT_RULES}`;
