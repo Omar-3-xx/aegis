@@ -128,7 +128,7 @@ describe("export as PDF or Word (DC-18)", () => {
       old.prepare("INSERT INTO settings (key, value) VALUES ('P-01', '5')").run();
       old.close();
 
-      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
       const db = openDb(path);
       expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
       expect((db.prepare("PRAGMA table_info(issues)").all() as { name: string }[]).map((c) => c.name)).toContain("word_sha256");

@@ -8,6 +8,7 @@ import { ACTION_STATES, actionName, extensionsOf, recordHref, STATES, type Next 
 import { CLASSES as RECALL_CLASSES, gapsOf, listRecalls, lastMock, STOP_HOURS, TYPES, type RecallLine } from "./recall.ts";
 import { checkDue, contacts } from "./recall-contacts.ts";
 import { DISPOSITIONS, listReports, PLACES, STAGES, type NcLine } from "./nonconformance.ts";
+import { CAUSES, CLASSES as DV_CLASSES, DECISIONS as DV_DECISIONS, isOverdue, listDeviations, ORIGINS, trendOf, type Cause, type DvLine } from "./deviation.ts";
 import { DECISIONS, listReleases, type ReleaseLine } from "./release.ts";
 import type { Duty } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
@@ -18,7 +19,7 @@ import type { User } from "./users.ts";
  * CA-08, CC-09, CP-09, RC-10, AU-10 and RL-12: the logs, the figures QAS007, QAS008 and QAS009 ask for every quarter, how the recalls
  * kept to the limits of QAS010, and the findings and figures of the audits of QAS011. Each is read from the records when it is
  * run. The days a report covers are the days the CAPA or the recall was opened, the change proposed, the complaint received,
- * the audit held, the finding written, the batch received, or the non-conformance found.
+ * the audit held, the finding written, the batch received, the non-conformance found, or the deviation reported.
  */
 type Row = { cells: string[]; href?: string; late?: boolean };
 
@@ -178,6 +179,64 @@ export function complaintFigures(db: Db, user: User, p: Period): Row[] {
   group("Product", (r) => r.complaint.product);
   group("Manufacturer", (r) => r.complaint.maker);
   group("Defect", (r) => (r.class ? DEFECTS[r.class.defect].label : ""));
+  return out;
+}
+
+// ── Deviations (DV-12) ──
+
+const deviations = (db: Db, user: User, p: Period) => listDeviations(db, user, { view: "all" }).filter((r) => (!p.from || r.opened_on >= p.from) && (!p.to || r.opened_on <= p.to))
+  .sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+
+/** The columns of the Deviation Log on paper, QAS006-F02, in number order. */
+export const DEVIATION_COLUMNS = ["Number", "Dates", "Department and site", "Description", "Type and class", "Batches", "Root-cause category", "Actions", "State"];
+export function deviationRows(db: Db, user: User, p: Period, today: string): Row[] {
+  const lines = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(". ");
+  return deviations(db, user, p).map((r: DvLine) => {
+    const d = r.dev;
+    const category = d.investigation.category as Cause | undefined;
+    const checked = r.step("checked");
+    return {
+      href: recordHref(r), late: r.duties.some((x) => !x.done && x.late),
+      cells: [
+        lines(r.number, d.ext_ref),
+        lines(`Reported ${showDate(r.opened_on)}`, r.class && `classified ${showDate(cairoDay(r.class.at))}`, r.dueOn && `due ${showDate(r.dueOn)}`, r.closed_on && `closed ${showDate(r.closed_on)}`),
+        d.planned ? r.department_name : lines(r.department_name, d.origin === "external" ? d.maker || ORIGINS.external : d.origin === "pv" ? ORIGINS.pv : ""),
+        r.title,
+        lines(d.planned ? "Planned" : "Unplanned", d.origin === "internal" ? "Internal" : d.origin === "external" ? "External" : "Pharmacovigilance", r.class ? DV_CLASSES[r.class.class] : "Not classified"),
+        r.batches.map((b) => `${b.product} ${b.batch}: ${b.decision ? DV_DECISIONS[b.decision.decision].label : "not decided"}`).join(". "),
+        category && CAUSES[category] ? CAUSES[category] : "",
+        lines(r.capas.join(", ") || r.step("covered")?.ref, r.step("no_capa") && "No CAPA needed", r.step("corrected") && "Corrected"),
+        lines(r.state === "closed" ? "Closed" : r.state === "withdrawn" ? "Not a deviation" : r.state === "rejected" ? "Not approved" : isOverdue(r, today) ? "Overdue" : "Open", checked && `checked ${showDate(cairoDay(checked.at))}`),
+      ],
+    };
+  });
+}
+
+/** The quarter's summary of QAS006, step 13: by department, class and root-cause category, what repeats, what spreads, and how the times were kept. */
+export function deviationFigures(db: Db, user: User, p: Period, today: string): Row[] {
+  const all = deviations(db, user, p);
+  const rows = all.filter((r) => r.state !== "withdrawn" && r.state !== "rejected");
+  const t = trendOf(all, p.from || "0000-00-00", p.to || "9999-12-31", today);
+  const count = (test: (r: DvLine) => unknown) => String(rows.filter(test).length);
+  const sum = (test: (b: DvLine["batches"][number]) => boolean) => rows.reduce((n, r) => n + r.batches.filter(test).length, 0);
+  const out: Row[] = [
+    ["Reported", String(rows.length), `Deviations reported in these days${all.length > rows.length ? `. ${all.length - rows.length} more were not deviations, or not approved` : ""}`],
+    ["Planned", count((r) => r.dev.planned), "Of those, asked for and approved before they started"],
+    ...Object.entries(DV_CLASSES).map(([k, name]) => [name, count((r) => r.class?.class === k), "Of those, in this class"]),
+    ["Batches touched", String(sum(() => true)), `Released: ${sum((b) => b.decision?.decision === "release")}. Still to decide: ${sum((b) => !b.decision || b.decision.decision === "hold")}`],
+    ["Open now", String(t.open.length), t.open.join(", ") || "None"],
+    ["Overdue now", String(t.overdue.length), t.overdue.join(", ") || "None"],
+    ["Repeats", String(t.repeats.length), t.repeats.join(", ") || "None"],
+    ["Classified in time", inTimeOf(rows, "classify"), "Within 1 working day of the report"],
+    ["Investigated in time", inTimeOf(rows, "report"), "By the day it is due to close"],
+    ["Closed in time", of(rows.filter((r) => r.state === "closed" && !!r.dueOn && (r.closed_on as string) <= r.dueOn).length, rows.filter((r) => r.state === "closed").length), "Minor within 15 days, major and critical within 30, or the day it was extended to"],
+    ["Extended", count((r) => r.extensions.length), "Of those, given more time by a Quality Approver"],
+    ...t.spread.map((s) => [`Spreads: ${CAUSES[s.cause]}`, String(s.departments.length), `In ${s.departments.join(", ")}. To be raised as a preventive action`]),
+  ].map((cells) => ({ cells }));
+  for (const [name, n] of Object.entries(t.byDepartment).sort((a, b) => b[1] - a[1])) {
+    out.push({ cells: [`Department: ${name}`, String(n), Object.entries(DV_CLASSES).map(([k, c]) => `${c}: ${rows.filter((r) => r.department_name === name && r.class?.class === k).length}`).join(". ")] });
+  }
+  for (const [c, n] of Object.entries(t.byCause).sort((a, b) => b[1] - a[1])) out.push({ cells: [`Root cause: ${CAUSES[c as Cause]}`, String(n), "Of those investigated"] });
   return out;
 }
 

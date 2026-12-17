@@ -1483,6 +1483,142 @@
       ]
     },
     {
+      "id": "DV-01",
+      "group": "Deviations",
+      "text": "Whoever finds a departure from an approved procedure, specification or standard shall make it safe and report it the same day, and a deviation found in pharmacovigilance within one working day. Anybody shall be able to report one, and AEGIS shall number it at once. Part A shall say where it happened (in Sato's own work; at a manufacturer or supplier, named, with its own reference; or in pharmacovigilance, with the case number), its type, when it happened and when it was found, who found it, what it departs from, what was done at once and whether it touches a registered detail of a product; a temperature excursion shall add how long it lasted, its highest and lowest readings and the storage condition. Part A may be corrected with a reason until the deviation is classified, and never after.",
+      "source": "Owner's request, 17/12/2026; QAS006 (steps 1 and 2; QAS006-F01, Part A)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-94"
+      ]
+    },
+    {
+      "id": "DV-02",
+      "group": "Deviations",
+      "text": "Every batch a deviation touches shall be listed once, with its product, batch number, quantity and expiry, and held at once in quarantine, labelled and set apart, or recorded as beyond Sato's reach, by name and time. A hold shall never be taken back, and a batch decided on shall never be changed.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 4, quarantine of the batches)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-95"
+      ]
+    },
+    {
+      "id": "DV-03",
+      "group": "Deviations",
+      "text": "A Quality Approver who does not own the deviation shall classify it critical, major or minor within one working day of the report, with the reason, its impact on the product, the patient and other batches, and whether it touches safety or must be told to the Authority, and shall name the investigation lead. A record that may have been falsified shall be critical. A later class may be added with its reason; a class shall never be changed. The lead may be changed by a Quality Approver, with a reason, until the investigation is finished.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 3, classification; the class table)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-96"
+      ]
+    },
+    {
+      "id": "DV-04",
+      "group": "Deviations",
+      "text": "A planned deviation shall be asked for by Sato itself before it happens, with its reason, its start, how long it lasts and its controls, and shall never depart from a registered detail, which is a change through change control. A Quality Approver who does not own it shall approve it, with its class, before it starts, or refuse it; once it has started it can no longer be approved. How it was carried out shall be recorded, and its batches decided.",
+      "source": "Owner's request, 17/12/2026; QAS006 (planned deviations)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-97"
+      ]
+    },
+    {
+      "id": "DV-05",
+      "group": "Deviations",
+      "text": "The investigation shall follow the class. Every deviation shall have its root cause, the category of that cause (people, procedure, product, equipment, environment or supplier) and the correction; a major or critical one shall add how it was investigated, the evidence and the other batches and processes it reaches. Human error shall never stand alone as a root cause: why it happened shall be written. A deviation with the same root cause as one of the 12 months before shall be raised one class and never be minor. A deviation at a manufacturer shall wait for the manufacturer's own investigation report. A finished investigation shall be locked.",
+      "source": "Owner's request, 17/12/2026; QAS006 (steps 5 and 6, investigation and root cause)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-98",
+        "R-99"
+      ]
+    },
+    {
+      "id": "DV-06",
+      "group": "Deviations",
+      "text": "For a critical deviation the Chief Executive Officer shall be told within 24 hours, the QA Manager shall have an interim report within 7 days, and a recall shall be decided on. A deviation that touches safety shall be told to the QPPV the same day; one the Authority must know shall be sent to it, with its reference; one that touches a registered detail shall be taken to Regulatory Affairs. Each step shall keep the time it was really taken and never be changed; a step written by mistake shall be struck out with a reason and stay in sight.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 7, communication and escalation)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-100"
+      ]
+    },
+    {
+      "id": "DV-07",
+      "group": "Deviations",
+      "text": "Each batch shall be decided (released, kept on hold, returned to the manufacturer or destroyed through the Authority's procedure) by a Quality Approver who does not own the deviation, with the reason, once it is held and the investigation is finished or the planned deviation carried out. Only a decision to keep it on hold may be followed by another. A batch whose records may have been falsified shall never be released on the deviation. Batch release shall refuse to release a batch an open deviation touches until the deviation's decision is to release it.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 4, the decision on the batches)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-101"
+      ]
+    },
+    {
+      "id": "DV-08",
+      "group": "Deviations",
+      "text": "A minor deviation shall be closed within 15 calendar days of the report, and a major or critical one within 30. A Quality Approver who does not own it may extend the due date in writing, with the reason, before it passes, by six months at most at a time. Once passed, the deviation shall stay overdue in the log.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 8, time limits)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-102"
+      ]
+    },
+    {
+      "id": "DV-09",
+      "group": "Deviations",
+      "text": "A deviation shall close only when every batch is held and decided; the investigation and the correction are done, or the planned deviation carried out; its CAPA is raised naming it, an open CAPA covers it, or, for a minor one, a Quality Approver records why none is needed; everybody its class asks for has been told; and a second person of Quality has checked it. A Quality Approver other than the one who checked it shall close it. A closed deviation shall never be changed.",
+      "source": "Owner's request, 17/12/2026; QAS006 (steps 9 and 10, CAPA and closure)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-103"
+      ]
+    },
+    {
+      "id": "DV-10",
+      "group": "Deviations",
+      "text": "A report raised in error shall be closed as not a deviation, with the reason, by a Quality Approver who does not own it, before it is investigated and before any batch is decided, and never once it is critical. A planned deviation that is not approved shall be refused the same way. The Deviation Report (QAS006-F01) shall print from the record in its four parts.",
+      "source": "Owner's request, 17/12/2026; QAS006 (QAS006-F01)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-94",
+        "R-103"
+      ]
+    },
+    {
+      "id": "DV-11",
+      "group": "Deviations",
+      "text": "A deviation and everything recorded on it shall be kept and never deleted, at least five years after it closes and a year after the last batch it touches expires. A store of the earlier release shall take deviations on its first start without losing or changing a record.",
+      "source": "Owner's request, 17/12/2026; QAS006 (records); QAS005",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-103"
+      ]
+    },
+    {
+      "id": "DV-12",
+      "group": "Deviations",
+      "text": "The Deviation Log (QAS006-F02) shall show every deviation with its class, state, due date and what it waits for, with the open and overdue ones in sight. The log and its figures for any period, by class, department, type and root cause, with the repeats, the causes that spread and the times to classify, investigate and close, shall be in Reports, as QAS006 gives them to the QA Manager each quarter; the QA Manager's review of the log each month, with its trends, shall be kept. What waits on each person shall be in their To Do.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 11, trending; QAS006-F02)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-43",
+        "R-104"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

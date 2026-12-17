@@ -2,9 +2,10 @@ import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithReleases } from "./quality-schema.ts";
+import { DEVIATIONS } from "./deviation-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
-import { RELEASES } from "./release-schema.ts";
+import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
@@ -12,7 +13,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export const ROLES = [
   "system_admin",
@@ -598,6 +599,8 @@ ${COPIES}
 ${AUDITS}
 
 ${RELEASES}
+
+${DEVIATIONS}
 `;
 
 /**
@@ -680,5 +683,11 @@ ${AUDITS}
   15: `
 ${qualityWithReleases(RECALL_RULES, COMPLAINT_RULES, AUDIT_RULES)}
 ${RELEASES}
+`,
+  // 16: DV-01 to DV-12, deviations. The table of quality records is rebuilt once more in the same way, to let a deviation
+  // be one; the six tables of a deviation are new, and one rule of theirs stands on a batch's release.
+  16: `
+${qualityWithDeviations(RECALL_RULES, COMPLAINT_RULES, AUDIT_RULES, RELEASE_RULES)}
+${DEVIATIONS}
 `,
 };

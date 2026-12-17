@@ -7,12 +7,13 @@ import { actorOf, assertCan, can, has, type User } from "./users.ts";
 
 /**
  * What a CAPA (QAS007), a change (QAS008), a recall (QAS010), a complaint (QAS009), an audit (QAS011), a batch release and a
- * non-conformance report (QAS012) have in common: one
+ * non-conformance report (QAS012) and a deviation (QAS006) have in common: one
  * numbered record, seen by the people it involves, with a journal, its evidence, and actions that each have one owner and
  * one due date. How a CAPA goes is in capa.ts, a change in change-control.ts, a recall in recall.ts, a complaint in
- * complaint.ts, an audit in audit-record.ts, a release in release.ts and a non-conformance in nonconformance.ts.
+ * complaint.ts, an audit in audit-record.ts, a release in release.ts, a non-conformance in nonconformance.ts and a deviation in
+ * deviation.ts.
  */
-export type Kind = "capa" | "change" | "recall" | "complaint" | "audit" | "release" | "nonconformance";
+export type Kind = "capa" | "change" | "recall" | "complaint" | "audit" | "release" | "nonconformance" | "deviation";
 export const KIND: Record<Kind, { one: string; prefix: string; path: string }> = {
   capa: { one: "CAPA", prefix: "CAPA", path: "/navigator/capa" },
   change: { one: "Change", prefix: "CC", path: "/navigator/change-control" },
@@ -21,6 +22,7 @@ export const KIND: Record<Kind, { one: string; prefix: string; path: string }> =
   audit: { one: "Audit", prefix: "AUD", path: "/navigator/audits" },
   release: { one: "Batch release", prefix: "BR", path: "/navigator/release" },
   nonconformance: { one: "Non-conformance report", prefix: "NCR", path: "/navigator/nonconformance" },
+  deviation: { one: "Deviation", prefix: "DEV", path: "/navigator/deviations" },
 };
 
 /** Its screen, and the part of it that is open. */
@@ -33,12 +35,18 @@ export const STATES = {
   received: "To be logged", investigate: "Being investigated", decide: "Waiting for the decision", reply: "Reply and last steps",
   planned: "In a plan being written", prepare: "Being prepared", audit: "Audit under way", report: "Report being written", answer: "Findings being answered",
   quarantine: "In quarantine", review: "Checklist being completed", held: "Held for information", stock: "Released, to go into stock",
+  underway: "Approved, under way",
 } as const;
 export type State = keyof typeof STATES;
 const ENDED: State[] = ["closed", "cancelled", "rejected", "withdrawn", "no_recall"];
 export const isEnded = (r: { state: State }) => ENDED.includes(r.state);
-/** What its state is called. A batch that was not accepted is rejected, in the words of QAS012. */
-export const stateName = (r: { kind?: Kind; state: State }) => (r.kind === "release" && r.state === "rejected" ? "Rejected" : STATES[r.state]);
+/** What its state is called. A batch that was not accepted is rejected, in the words of QAS012; a report raised in error is not a deviation, and a planned one refused is not approved (QAS006). */
+export function stateName(r: { kind?: Kind; state: State }): string {
+  if (r.kind === "release" && r.state === "rejected") return "Rejected";
+  if (r.kind === "deviation" && r.state === "withdrawn") return "Not a deviation";
+  if (r.kind === "deviation" && r.state === "rejected") return "Not approved";
+  return STATES[r.state];
+}
 
 export type QaRecord = {
   id: number; kind: Kind; number: string; title: string; details: string; touches: string; department: string; department_name: string; site: string; own_ref: string; state: State;
@@ -70,8 +78,9 @@ function seenBy(user: User): { sql: string; args: number[] } {
       OR EXISTS (SELECT 1 FROM rc_team a WHERE a.record_id = r.id AND a.user_id = ? AND a.removed_at IS NULL)
       OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?) OR EXISTS (SELECT 1 FROM au_audits a WHERE a.record_id = r.id AND a.auditee_id = ?)
       OR EXISTS (SELECT 1 FROM au_team a JOIN au_auditors p ON p.id = a.auditor_id WHERE a.record_id = r.id AND p.user_id = ? AND a.removed_at IS NULL)
-      OR (r.kind = 'release' AND EXISTS (SELECT 1 FROM br_delegates g WHERE g.user_id = ? AND g.ended_at IS NULL)))`,
-    args: Array<number>(10).fill(user.id),
+      OR (r.kind = 'release' AND EXISTS (SELECT 1 FROM br_delegates g WHERE g.user_id = ? AND g.ended_at IS NULL))
+      OR EXISTS (SELECT 1 FROM dv_deviations a WHERE a.record_id = r.id AND a.lead_id = ?))`,
+    args: Array<number>(11).fill(user.id),
   };
 }
 
@@ -118,10 +127,11 @@ export function listRecords(db: Db, user: User, kind: Kind, f: RecordFilter = {}
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const columns = ["r.number", "r.title", "r.details", "r.touches", "r.own_ref", "d.name", "o.name"];
-    // A recall, a complaint, a release and a non-conformance are looked for by their product, or by the batch number on the pack.
+    // A recall, a complaint, a release, a non-conformance and a deviation are looked for by their product, or by the batch number on the pack.
     const inside = [
       "qa_actions x WHERE x.record_id = r.id AND x.text", "rc_recalls x WHERE x.record_id = r.id AND x.product", "rc_batches x WHERE x.record_id = r.id AND x.batch", "cp_complaints x WHERE x.record_id = r.id AND x.product", "cp_complaints x WHERE x.record_id = r.id AND x.batch",
       "br_releases x WHERE x.record_id = r.id AND x.maker", "nc_reports x WHERE x.record_id = r.id AND x.product", "nc_reports x WHERE x.record_id = r.id AND x.maker", "nc_lines x WHERE x.record_id = r.id AND x.batch",
+      "dv_batches x WHERE x.record_id = r.id AND x.product", "dv_batches x WHERE x.record_id = r.id AND x.batch", "dv_deviations x WHERE x.record_id = r.id AND x.maker", "dv_deviations x WHERE x.record_id = r.id AND x.ext_ref",
     ];
     where.push(`(${[...columns.map((c) => `${c} LIKE ? ESCAPE '\\'`), ...inside.map((s) => `EXISTS (SELECT 1 FROM ${s} LIKE ? ESCAPE '\\')`)].join(" OR ")})`);
     args.push(...[...columns, ...inside].map(() => like));
@@ -129,7 +139,7 @@ export function listRecords(db: Db, user: User, kind: Kind, f: RecordFilter = {}
   return db.prepare(`${SELECT} WHERE ${where.join(" AND ")} ORDER BY r.id DESC`).all(...args) as QaRecord[];
 }
 
-/** The CAPAs, changes, recalls, complaints, audits and non-conformance reports that came from an issue, as far as this person may see them. */
+/** The CAPAs, changes, recalls, complaints, audits, non-conformance reports and deviations that came from an issue, as far as this person may see them. */
 export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] {
   const seen = seenBy(user);
   return db.prepare(`${SELECT} WHERE r.issue_id = ? AND ${seen.sql} ORDER BY r.id`).all(issueId, ...seen.args) as QaRecord[];
@@ -266,7 +276,7 @@ export function openEvidence(db: Db, user: User, evidenceId: number): { sha256: 
 export const ACTION_KINDS = { correction: "Correction", corrective: "Corrective action", preventive: "Preventive action", before: "Before the change", after: "After the change" } as const;
 export type ActionKind = keyof typeof ACTION_KINDS;
 /** A recall, a complaint and an audit have no actions of their own: they have steps, and what they show has to be put right is a CAPA. */
-export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [], complaint: [], audit: [], release: [], nonconformance: [] };
+export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [], complaint: [], audit: [], release: [], nonconformance: [], deviation: [] };
 export const ACTION_STATES = { draft: "Planned", open: "Open", reported: "Reported done", verified: "Verified", withdrawn: "Withdrawn" } as const;
 export type ActionState = keyof typeof ACTION_STATES;
 
@@ -318,13 +328,17 @@ export function weightOf(db: Db, r: Pick<QaRecord, "id" | "kind">): "critical" |
     const grades = (db.prepare("SELECT DISTINCT grade FROM au_findings WHERE record_id = ? AND struck_at IS NULL").all(r.id) as { grade: string }[]).map((f) => f.grade);
     return (["critical", "major", "minor"] as const).find((g) => grades.includes(g)) ?? null;
   }
+  if (r.kind === "deviation") {
+    const last = db.prepare("SELECT class FROM dv_classes WHERE record_id = ? ORDER BY no DESC LIMIT 1").get(r.id) as { class: "critical" | "major" | "minor" } | undefined;
+    return last?.class ?? null;
+  }
   if (r.kind === "release" || r.kind === "nonconformance") return null;
   const row = r.kind === "capa" ? db.prepare("SELECT priority AS w FROM ca_capas WHERE record_id = ?").get(r.id) : db.prepare("SELECT class AS w FROM cc_changes WHERE record_id = ?").get(r.id);
   return (row as { w: "critical" | "major" | "minor" | null }).w;
 }
 
 export type ActionInput = { kind: string; area?: string; text: string; proof: string; changeRef: string; ownerId: number; dueOn: string };
-const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] }, complaint: { writing: [], approved: [] }, audit: { writing: [], approved: [] }, release: { writing: [], approved: [] }, nonconformance: { writing: [], approved: [] } };
+const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] }, complaint: { writing: [], approved: [] }, audit: { writing: [], approved: [] }, release: { writing: [], approved: [] }, nonconformance: { writing: [], approved: [] }, deviation: { writing: [], approved: [] } };
 
 /** While the plan is written, its owner and Quality write its actions. Once it is approved, only a Quality Approver adds one, with a reason. */
 export function saveAction(db: Db, user: User, recordKind: Kind, recordId: number, actionId: number | null, input: ActionInput, reason = ""): number {

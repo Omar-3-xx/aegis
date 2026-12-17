@@ -9,17 +9,19 @@
  *
  * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states, and schema 12 a
  * complaint (CP-01 to CP-09, complaint-schema.ts). Schema 14 adds an audit (AU-01 to AU-12, audit-schema.ts), and schema 15
- * a batch release and a non-conformance report (RL-01 to RL-12, release-schema.ts).
+ * a batch release and a non-conformance report (RL-01 to RL-12, release-schema.ts), and schema 16 a deviation (DV-01 to DV-12,
+ * deviation-schema.ts).
  */
-type Since = 9 | 11 | 12 | 14 | 15;
+type Since = 9 | 11 | 12 | 14 | 15 | 16;
 const RECALL_STATES = "('hazard', 'recalling', 'disposal', 'close', 'closed', 'cancelled', 'no_recall')";
 const COMPLAINT_STATES = "('received', 'classify', 'investigate', 'decide', 'reply', 'close', 'closed', 'withdrawn')";
 const AUDIT_STATES = "('planned', 'prepare', 'audit', 'report', 'approval', 'answer', 'doing', 'close', 'closed', 'withdrawn')";
 const RELEASE_STATES = "('quarantine', 'review', 'decide', 'held', 'stock', 'closed', 'rejected', 'withdrawn')";
 const NONCONFORMANCE_STATES = "('assess', 'investigate', 'decide', 'disposal', 'close', 'closed', 'withdrawn')";
+const DEVIATION_STATES = "('approval', 'underway', 'classify', 'investigate', 'decide', 'close', 'closed', 'withdrawn', 'rejected')";
 const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""}${since >= 14 ? ", 'audit'" : ""}${since >= 15 ? ", 'release', 'nonconformance'" : ""})),
+  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""}${since >= 14 ? ", 'audit'" : ""}${since >= 15 ? ", 'release', 'nonconformance'" : ""}${since >= 16 ? ", 'deviation'" : ""})),
   number TEXT NOT NULL UNIQUE COLLATE NOCASE,
   title TEXT NOT NULL CHECK (length(trim(title)) >= 3),
   details TEXT NOT NULL CHECK (length(trim(details)) >= 5),
@@ -43,7 +45,8 @@ const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
     OR (kind = 'complaint' AND state IN ${COMPLAINT_STATES})` : ""}${since >= 14 ? `
     OR (kind = 'audit' AND state IN ${AUDIT_STATES})` : ""}${since >= 15 ? `
     OR (kind = 'release' AND state IN ${RELEASE_STATES})
-    OR (kind = 'nonconformance' AND state IN ${NONCONFORMANCE_STATES})` : ""})
+    OR (kind = 'nonconformance' AND state IN ${NONCONFORMANCE_STATES})` : ""}${since >= 16 ? `
+    OR (kind = 'deviation' AND state IN ${DEVIATION_STATES})` : ""})
 );`;
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
 
@@ -326,12 +329,13 @@ BEGIN SELECT RAISE(ABORT, 'A change is never made before it is approved and read
 }
 
 const quality = (since: Since) => [recordsTable("qa_records", since), INDEXES, TABLES, rules(since >= 11, since >= 15)].join("\n");
-/** As they were made by schemas 9, 11, 12 and 14, for a store that comes from before. */
+/** As they were made by schemas 9, 11, 12, 14 and 15, for a store that comes from before. */
 export const QUALITY_RECORDS_9 = quality(9);
 export const QUALITY_RECORDS_11 = quality(11);
 export const QUALITY_RECORDS_12 = quality(12);
 export const QUALITY_RECORDS_14 = quality(14);
-export const QUALITY_RECORDS = quality(15);
+export const QUALITY_RECORDS_15 = quality(15);
+export const QUALITY_RECORDS = quality(16);
 
 const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
 const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER ${m[1]};`).join("\n");
@@ -356,5 +360,7 @@ export const qualityWithComplaints = (recallRules: string) => again(12, recallRu
 export const qualityWithAudits = (recallRules: string, complaintRules: string) => again(14, recallRules, complaintRules);
 /** The step from 14 to 15: the same, with the rules of an audit; a release is closed by its own rule from now on. */
 export const qualityWithReleases = (...others: string[]) => rebuilt(15, [rules(true), ...others].join("\n"), [rules(true, true), ...others].join("\n"));
+/** The step from 15 to 16: the same, with the rules of a release and a non-conformance report. */
+export const qualityWithDeviations = (...others: string[]) => rebuilt(16, [rules(true, true), ...others].join("\n"), [rules(true, true), ...others].join("\n"));
 
 export const QUALITY_TABLES = ["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"] as const;

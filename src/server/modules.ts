@@ -31,6 +31,7 @@ export const RECALLS = "/navigator/recall";
 export const AUDITS = "/navigator/audits";
 export const RELEASES = "/navigator/release";
 export const NONCONFORMANCE = "/navigator/nonconformance";
+export const DEVIATIONS = "/navigator/deviations";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
@@ -119,6 +120,14 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         { href: NONCONFORMANCE, label: "Non-conformance Register" },
         ...(isQuality(user) ? [{ href: `${RELEASES}/delegates`, label: "QA Delegates" }] : []),
         ...(setUp ? [{ href: "/navigator/reports/release-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Deviations", alone: true, paths: [DEVIATIONS], record: { prefix: `${DEVIATIONS}/`, under: DEVIATIONS, close: DEVIATIONS },
+      menu: [
+        ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new`, label: "Report a Deviation" }, { href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a Planned Deviation" }] : []),
+        { href: DEVIATIONS, label: "Deviation Log" },
+        ...(setUp ? [{ href: "/navigator/reports/deviation-figures", label: "Figures" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

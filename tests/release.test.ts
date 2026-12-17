@@ -554,10 +554,10 @@ describe("RL-11 RL-12 the disposition and the close", () => {
 });
 
 describe("RL step 14 to 15", () => {
-  it("RL-01 the store is at schema 15 and holds the release and non-conformance tables", async () => {
+  it("RL-01 schema 15 added the release and non-conformance tables, and the store still holds them", async () => {
     const w = await makeWorld();
-    expect(SCHEMA_VERSION).toBe(15);
-    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(15);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(15);
+    expect(MIGRATIONS[15]).toContain("CREATE TABLE br_releases");
     expect(SCHEMA).toContain("CREATE TABLE br_releases");
     const tables = (w.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND (name GLOB 'br_*' OR name GLOB 'nc_*') ORDER BY name").all() as { name: string }[]).map((t) => t.name);
     expect(tables).toEqual(["br_decisions", "br_delegates", "br_events", "br_holds", "br_releases", "nc_dispositions", "nc_events", "nc_lines", "nc_reports"]);

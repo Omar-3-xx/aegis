@@ -685,6 +685,54 @@
       "method": "test",
       "meets": "The database closes a report only on a carried-out disposition with evidence, a reconciliation by a Quality Approver and a settled CAPA, and refuses any change after. The register, the statement and the monthly figures read the same records as the screens (src/lib/release.ts, src/lib/nonconformance.ts), and To Do names each person's next step."
     },
+    "DV-01": {
+      "method": "test",
+      "meets": "Reporting numbers the deviation and measures its day against the time it was found. The database refuses a Part A that leaves out what its origin and type ask for, a day it happened after the day it was found, and any change to Part A once a class stands on it."
+    },
+    "DV-02": {
+      "method": "test",
+      "meets": "A batch is listed once per deviation, and its hold is written once with who and when. The database refuses a batch moved to another deviation, a hold taken back or rewritten, and any change to a batch once it is decided on."
+    },
+    "DV-03": {
+      "method": "test",
+      "meets": "The database accepts a class only from a Quality Approver who does not own the deviation, with the lead named, numbered in order, and never changes one; a suspected falsification can only be critical. The lead is refused once the investigation is finished. The working day is measured."
+    },
+    "DV-04": {
+      "method": "test",
+      "meets": "The database refuses a planned deviation from outside Sato or on a registered detail, an approval after its start, a refusal after its approval, and a close before it is carried out."
+    },
+    "DV-05": {
+      "method": "test",
+      "meets": "The investigation opens only after the class. The database finishes it only on every answer its class asks for, refuses human error without its reason, a repeat deviation classed minor and an external one without the manufacturer's report, and locks it once finished. AEGIS names the deviations of the 12 months before with the same cause."
+    },
+    "DV-06": {
+      "method": "test",
+      "meets": "Each step is written with the time it was taken and measured against its limit. The database refuses a step that does not belong to the class, any change to a step but striking it out once with a reason, and the close while a step its class asks for is missing."
+    },
+    "DV-07": {
+      "method": "test",
+      "meets": "The database accepts a decision only from a Quality Approver who does not own the deviation, on a held batch, after the investigation, numbered in order, and never changes one. A batch release is refused while an open deviation on the same product and batch has not decided to release it."
+    },
+    "DV-08": {
+      "method": "test",
+      "meets": "The due date is worked out by the database from the report day and the last class, or the last extension. The database accepts an extension only from a Quality Approver who does not own it, from the day then due, written on or before it, and never changes one."
+    },
+    "DV-09": {
+      "method": "test",
+      "meets": "The database closes a deviation only on every one of these conditions and with a checker who is not the closer, and refuses any change after. A CAPA opened from the deviation names it, and only an open CAPA covers another."
+    },
+    "DV-10": {
+      "method": "test",
+      "meets": "The database refuses a withdrawal by the owner or after the investigation, a decision or a critical class, and a refusal of anything but a planned deviation not yet approved. The printed report is drawn from the same records as the screens."
+    },
+    "DV-11": {
+      "method": "test",
+      "meets": "The database refuses every deletion and every addition to a closed deviation. The keeping date is shown on the record. The step from schema 15 to 16 is tested on a store of schema 15."
+    },
+    "DV-12": {
+      "method": "test",
+      "meets": "The log, its figures and the month's review read the same records as the screens (src/lib/deviation.ts, src/lib/quality-reports.ts). Reports holds the log and its figures, and To Do names each person's next step with its due."
+    },
     "PC-01": {
       "method": "test",
       "meets": "One form gives a copy, and one button gives a copy to every place that kept the last issue (src/lib/copy-work.ts). The database gives the next number only, refuses any issue but the Effective one, and refuses a change to what a copy is."

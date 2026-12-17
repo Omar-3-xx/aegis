@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Deviation handling is a module of the Navigator (DV-01 to DV-12, SOP QAS006). Whoever finds a deviation reports it the same working day, with what was done at once and the batches it touches, and it is numbered at once; a deviation at a manufacturer or in pharmacovigilance carries the other party's reference, and an excursion its readings. A planned deviation is asked for, and approved or refused by a Quality Approver before it starts. A Quality Approver who does not own it classifies it critical, major or minor within one working day and names the investigation lead; a record that may have been falsified is critical, and the Chief Executive Officer, the QPPV, Regulatory Affairs and the Authority are told when the class or the facts call for it. Every batch it touches is held at once and is never released while the deviation is open, until a Quality Approver decides on it. The investigation is in proportion to the class, human error never stands alone, and earlier deviations of the same department and cause are shown so a repeat is raised a class. It closes in 15 or 30 days, or the day a Quality Approver extended it to, once its CAPA is opened or covered, or, for a minor one, said not to be needed, every batch is decided and Quality has checked it complete. The Deviation Log and its quarterly figures are in Reports, the report prints on QAS006-F01, the QA Manager reviews the log every month with its trends, and Home, To Do, CAPA and batch release include it.",
+  },
+  {
     version: "1.15.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
