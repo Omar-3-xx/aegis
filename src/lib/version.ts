@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.10.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Recall is a module of the Navigator (RC-01 to RC-10, SOP QAS010). A voluntary or statutory recall, a falsified product alert and the yearly mock recall go from the hazard assessment and the decision to the last pack and the close. Every step is measured against its time limit, the quantities are counted for each customer and batch, stock is destroyed only after the Authority answers, and the four forms print. AEGIS keeps one list of recall contacts, checked once a year. To Do and Reports include recalls.",
+  },
+  {
     version: "1.9.1",
     releasedOn: "2026-12-16",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

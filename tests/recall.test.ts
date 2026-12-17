@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
-import { openCapa } from "../src/lib/capa.ts";
+import { cancelCapa, openCapa } from "../src/lib/capa.ts";
 import { changeOwner, evidenceOf, getRecord, journalOfRecord, seenRecord, writeNote } from "../src/lib/quality-record.ts";
 import { checkContact, checkDue, checksDue, contacts, retireContact, saveContact, type ContactInput } from "../src/lib/recall-contacts.ts";
 import {
   addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, joinTeam, leaveTeam, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep, type CountInput, type DecideInput, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
-import { closeMissing, countsOf, gapsOf, HAZARD_KEYS, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type Part, type RecallLine, type StepKind } from "../src/lib/recall.ts";
+import { closeMissing, countsOf, gapsOf, HAZARD_KEYS, isMine, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type Part, type RecallLine, type StepKind } from "../src/lib/recall.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, fromCairo } from "../src/lib/time.ts";
@@ -128,7 +128,7 @@ describe("RC-01 opening a recall", () => {
     expect(line(w, id).recall.product).toBe("Satocal Plus");
     expect(() => editRecall(w.db, w.reviewer, id, recallInput(w), "The name on the pack.", T0)).toThrow(/Only its coordinator/);
     decideRecall(w.db, w.approver, id, decision(), h(1));
-    expect(() => editRecall(w.db, w.dm, id, recallInput(w), "The name on the pack.", h(2))).toThrow(/never rewritten/);
+    expect(() => editRecall(w.db, w.dm, id, recallInput(w), "The name on the pack.", h(2))).toThrow(/decided on these facts/);
     expect(() => w.db.prepare("UPDATE rc_recalls SET product = 'Other' WHERE record_id = ?").run(id)).toThrow(/never rewritten/);
   });
 
@@ -173,6 +173,15 @@ describe("RC-02 the hazard and the decision", () => {
     expect(() => decideRecall(w.db, w.approver, id, decision(), h(1))).toThrow(/You own RCL/);
     expect(() => w.db.prepare("INSERT INTO rc_decisions (record_id, no, recall, class, level, reason, ceo, at, by_id, recorded_at) VALUES (?, 1, 1, 'I', 'consumers', 'Directly', 'Somebody', ?, ?, ?)").run(id, T0, w.approver.id, T0)).toThrow(/does not coordinate/);
     expect(() => w.db.prepare("UPDATE qa_records SET state = 'recalling' WHERE id = ?").run(id)).toThrow(/only as it was decided/);
+  });
+
+  it("RC-02 RC-03 before the decision only what cannot wait is written: the Authority is told of a recall once it is one", async () => {
+    const w = await makeWorld();
+    const id = assessed(w);
+    expect(() => step(w, id, "authority", 1, { ref: "Request 118" })).toThrow(/not decided yet/);
+    step(w, id, "promotion", 1);
+    expect(line(w, id).step("promotion")).toBeTruthy();
+    expect(state(w, id)).toBe("hazard");
   });
 
   it("RC-02 a decision of no recall ends the record with its reason", async () => {
@@ -315,6 +324,7 @@ describe("RC-06 the Authority and the destruction", () => {
     expect(() => step(w, early.id, "final", 5, { ref: "Report 12" })).toThrow(/comes before it: quantities reconciled/);
     const x = reconciled(w);
     expect(() => step(w, x.id, "destroyed", 100, { detail: "Burned" })).toThrow(/comes before it: the Authority answered/);
+    expect(() => w.db.prepare("INSERT INTO rc_events (record_id, kind, at, by_id, recorded_at, journal_id) VALUES (?, 'destroyed', ?, ?, ?, 1)").run(x.id, h(100), w.controller.id, h(100))).toThrow(/reconciliation and the Authority's answer/);
     step(w, x.id, "disposal_request", 100, { ref: "Request 140" });
     expect(duty(w, x.id, "disposal_answer", 100)).toMatchObject({ due: endOfCairoDay("2027-03-14") });
     step(w, x.id, "disposal_answer", 200, { detail: "Agreed, by the end of April", untilOn: "2027-04-30" });
@@ -354,8 +364,15 @@ describe("RC-07 closing a recall", () => {
       steps: ["The manufacturer's investigation finished", "Final report sent to the Authority", "The stock was destroyed"], capa: "A CAPA for what went wrong, with RCL-2026-12-01 as its reference",
     });
     expect(() => closeRecall(w.db, w.approver, x.id, "Every pack accounted for.", h(97))).toThrow(/Still missing.*investigation.*destroyed.*CAPA/);
+    const told = line(w, x.id).events.find((v) => v.kind === "told" && v.customer_id === x.hosp)!;
+    strikeStep(w.db, w.dm, x.id, told.id, "It was another hospital.", h(98));
+    expect(closeMissing(line(w, x.id)).steps).toContain("Notified of the recall: Cairo Hospital");
     const y = ready(await makeWorld().then((v) => Object.assign(w, v)));
     expect(state(w, y.id)).toBe("close");
+    // What another step stands on is struck out only after that one.
+    for (const kind of ["disposal_answer", "disposal_request"] as const)
+      expect(() => strikeStep(w.db, w.dm, y.id, line(w, y.id).step(kind)!.id, "It was another request.", h(301))).toThrow(/stands on it/);
+    expect(() => strikeStep(w.db, w.approver, y.id, line(w, y.id).step("reconciled")!.id, "A box was found.", h(301))).toThrow(/stands on it/);
     const e = line(w, y.id).step("investigation")!;
     strikeStep(w.db, w.dm, y.id, e.id, "The report was a draft.", h(301));
     expect(state(w, y.id)).toBe("disposal");
@@ -373,6 +390,16 @@ describe("RC-07 closing a recall", () => {
     expect(verifyChain(w.db).ok).toBe(true);
   });
 
+  it("RC-07 a cancelled CAPA puts nothing right, so it does not let a recall close", async () => {
+    const w = await makeWorld();
+    const x = ready(w);
+    const { capas } = line(w, x.id);
+    expect(capas).toHaveLength(1);
+    cancelCapa(w.db, w.approver, (w.db.prepare("SELECT id FROM qa_records WHERE number = ?").get(capas[0]) as { id: number }).id, "Opened twice.", TODAY);
+    expect(line(w, x.id).capas).toEqual([]);
+    expect(() => closeRecall(w.db, w.approver, x.id, "Every pack accounted for.", h(301))).toThrow(/Still missing.*CAPA/);
+  });
+
   it("RC-07 the store itself refuses to close one with a customer not told or no CAPA", async () => {
     const w = await makeWorld();
     const close = (id: number) => w.db.prepare("UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'Closed directly.' WHERE id = ?").run(T0, TODAY, w.approver.id, id);
@@ -385,6 +412,10 @@ describe("RC-07 closing a recall", () => {
     step(w, x.id, "destroyed", 300, { detail: "Burned", document: { title: "Certificate", sha256: storePdf(w, "c") } });
     expect(() => close(x.id)).toThrow(/closes only when/);
     capa(w, "RCL-2026-12-01");
+    const told = line(w, x.id).events.find((v) => v.kind === "told" && v.customer_id === x.hosp)!;
+    strikeStep(w.db, w.dm, x.id, told.id, "It was another hospital.", h(301));
+    expect(() => close(x.id)).toThrow(/closes only when every customer was told/);
+    step(w, x.id, "told", 302, { customers: [x.hosp] });
     close(x.id);
     expect(state(w, x.id)).toBe("closed");
   });
@@ -439,6 +470,13 @@ describe("RC-08 the mock recall", () => {
     capa(w, "RCL-2026-12-01");
     closeRecall(w.db, w.approver, id, "Traced in 23 hours.", h(24));
     expect(lastMock(w.db)).toEqual({ on: "2026-12-15", number: "RCL-2026-12-01", due: "2027-12-15" });
+    // An exercise whose end was struck out was not finished, so it does not count as the last one.
+    const unfinished = mock(w, 30);
+    add(w, unfinished, "United Distribution", "distributor", 31);
+    step(w, unfinished, "mock_done", 32);
+    expect(lastMock(w.db)!.number).toBe("RCL-2026-12-02");
+    strikeStep(w.db, w.dm, unfinished, line(w, unfinished).step("mock_done")!.id, "The batch was not traced.", h(33));
+    expect(lastMock(w.db)!.number).toBe("RCL-2026-12-01");
     const clean = mock(w, 40);
     add(w, clean, "United Distribution", "distributor", 41);
     step(w, clean, "mock_done", 42);
@@ -579,6 +617,11 @@ describe("RC-03 RC-09 what a recall asks of each person, in To Do", () => {
     expect(listed(w, w.rep, "incoming", TODAY)).not.toContain(daily);
     expect(listed(w, w.rep, "incoming", addDays(TODAY, 1))).toContain(daily);
     expect(todoFor(w.db, w.fresh(w.rep), addDays(TODAY, 3)).find((t) => t.detail === daily)).toMatchObject({ urgent: true, due: addDays(TODAY, 1) });
+    // What waits for a Quality Approver is not for the one who coordinates the recall.
+    const approve = (owner: number) => isMine(w.approver, { team: [], owner_id: owner }, { part: "approver" });
+    expect([approve(w.dm.id), approve(w.approver.id)]).toEqual([true, false]);
+    const { team } = line(w, x.id);
+    expect(isMine(w.inspector, { team: team.map((m) => ({ ...m, user_id: w.inspector.id })), owner_id: w.dm.id }, { part: "store" })).toBe(false);
     // An inspector reads, and is asked for nothing.
     expect(listed(w, w.inspector, "incoming", addDays(TODAY, 3))).toEqual([]);
   });

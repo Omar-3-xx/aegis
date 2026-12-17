@@ -1,5 +1,5 @@
 {
-  "reviewedOn": "2026-12-16",
+  "reviewedOn": "2026-12-17",
   "reviewedBy": "",
   "items": {
     "GEN-01": {
@@ -504,6 +504,46 @@
     "CC-09": {
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports."
+    },
+    "RC-01": {
+      "method": "test",
+      "meets": "Opened by Quality only and numbered by the month (src/lib/recall-work.ts). Once it is decided, the database refuses any change to the facts."
+    },
+    "RC-02": {
+      "method": "test",
+      "meets": "One list says what is missing before the decision, and the same list is on the screen. The database refuses a decision by the coordinator, one without the Chief Executive Officer's name, and any change to one."
+    },
+    "RC-03": {
+      "method": "test",
+      "meets": "Every limit is worked out from the decision or the Authority's letter (src/lib/recall.ts). The database refuses any change to a step except striking it out once, with a reason."
+    },
+    "RC-04": {
+      "method": "test",
+      "meets": "The list comes from the recall contacts or by name. Each step names who it was taken with, and the close asks for every name still missing."
+    },
+    "RC-05": {
+      "method": "test",
+      "meets": "The balance is added up from the last count of each customer and is never typed in. A balance with a pack missing is refused without an explanation, and the database locks the counts after it."
+    },
+    "RC-06": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database, which also closes no recall whose destruction has no certificate."
+    },
+    "RC-07": {
+      "method": "test",
+      "meets": "One list of what is missing decides it, and the same list is on the screen. The database locks a closed recall."
+    },
+    "RC-08": {
+      "method": "test",
+      "meets": "The time is measured from the start of the exercise, a count that takes stock back is refused, and To Do reminds Quality 30 days before."
+    },
+    "RC-09": {
+      "method": "test",
+      "meets": "The list shows when each number was last checked, and To Do asks for the check when its year has passed (src/lib/recall-contacts.ts)."
+    },
+    "RC-10": {
+      "method": "test",
+      "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
     }
   }
 }

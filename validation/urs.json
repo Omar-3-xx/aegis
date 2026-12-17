@@ -872,6 +872,120 @@
       ]
     },
     {
+      "id": "RC-01",
+      "group": "Recall",
+      "text": "Quality shall open a recall, a falsified product alert or a mock recall, with its product, its batches and its coordinator. AEGIS shall give it the next number of its month, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
+      "source": "Owner's request, 16/12/2026; QAS010 (opening, and the Recall Log)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-61"
+      ]
+    },
+    {
+      "id": "RC-02",
+      "group": "Recall",
+      "text": "A recall shall be decided only after every question of the hazard assessment is answered and Pharmacovigilance has a part in it, by a Quality Approver who does not coordinate it, with the name of the Chief Executive Officer who decides it with them. The class shall set how far the recall reaches and its time limits, and a recall shall never reach less far than its class asks unless the Authority says so. A decision shall never be rewritten: a class set by the Authority shall be added beside it.",
+      "source": "Owner's request, 16/12/2026; QAS010 (hazard assessment and classification); EDA recall guideline",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-55",
+        "R-59"
+      ]
+    },
+    {
+      "id": "RC-03",
+      "group": "Recall",
+      "text": "Each step of a recall shall be written with the time it was taken, in Cairo time, and measured against its limit: supply stopped within 24 hours, customers told within 24, 72 or 120 hours by class, and the recall finished within 14, 21 or 30 days. What is late shall show at once. A wrong step shall be struck out with a reason and shall stay in sight.",
+      "source": "Owner's request, 16/12/2026; QAS010 (time limits); QAS003 (contemporaneous)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-56",
+        "R-59"
+      ]
+    },
+    {
+      "id": "RC-04",
+      "group": "Recall",
+      "text": "The recall shall list everyone who received the batch, and shall record for each one when supply stopped, when they were told, when a distributor told its own customers, and the reply. It shall not close while one of them was not told. Each member of the team shall write the steps of their own part only.",
+      "source": "Owner's request, 16/12/2026; QAS010 (notifying customers)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-56"
+      ]
+    },
+    {
+      "id": "RC-05",
+      "group": "Recall",
+      "text": "Quantities shall be counted for each customer and each batch: sent, recovered, still held, and sold or used. A count that cannot be right shall be refused, and every earlier count shall be kept. A Quality Approver who does not coordinate the recall shall approve the balance and explain every pack that is missing, and the quantities shall then be locked.",
+      "source": "Owner's request, 16/12/2026; QAS010 (recovery and reconciliation)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-57"
+      ]
+    },
+    {
+      "id": "RC-06",
+      "group": "Recall",
+      "text": "Recalled stock shall be recorded as destroyed only after the quantities are reconciled and the Authority has answered, with the certificate attached, and never while an appeal or a grievance waits for its answer. Destruction shall be due three months after the request or the letter, or on the later day the Authority agreed to.",
+      "source": "Owner's request, 16/12/2026; QAS010 (disposal, appeal and grievance)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-58"
+      ]
+    },
+    {
+      "id": "RC-07",
+      "group": "Recall",
+      "text": "Only a Quality Approver who does not coordinate the recall shall close it, when every customer, the manufacturer and Pharmacovigilance were told, every pack is accounted for, the stock is destroyed, the final report was sent and a CAPA names the recall. A closed recall shall stay in the log and shall not change, and shall show until when its papers are kept.",
+      "source": "Owner's request, 16/12/2026; QAS010 (closing and records)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-59"
+      ]
+    },
+    {
+      "id": "RC-08",
+      "group": "Recall",
+      "text": "Once a year a mock recall shall trace one real batch to everyone who received it within 24 hours, without taking stock back. A gap found shall have a CAPA. Quality shall be reminded a month before the next one is due.",
+      "source": "Owner's request, 16/12/2026; QAS010 (mock recall)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-60"
+      ]
+    },
+    {
+      "id": "RC-09",
+      "group": "Recall",
+      "text": "AEGIS shall keep one list of who to call at any hour, at the store, each distributor, each manufacturer and Sato Pharma. Each number shall be called and checked once a year, and every change shall be in the audit trail.",
+      "source": "Owner's request, 16/12/2026; QAS010 (recall contacts)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-60"
+      ]
+    },
+    {
+      "id": "RC-10",
+      "group": "Recall",
+      "text": "A recall shall be seen by the people it involves and by the roles that read every issue. The log shall show what each one waits for, from whom and by when; each step shall wait in that person's To Do; its four forms shall print; and the figures shall show how many recalls kept to their limits.",
+      "source": "Owner's request, 16/12/2026; QAS010 (forms F01 to F04 and the Recall Log); DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-34",
+        "R-43"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",
