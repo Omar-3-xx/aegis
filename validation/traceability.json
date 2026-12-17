@@ -637,6 +637,54 @@
       "method": "test",
       "meets": "An inspection begins whether the preparation is written or not, and has no auditors of ours. The day the Authority set replaces the thirty days of an audit."
     },
+    "RL-01": {
+      "method": "test",
+      "meets": "Entering a batch numbers it and puts it in quarantine; a second entry of the same batch is refused. The database refuses a change to what the batch is once its checklist is finished, and a withdrawal by anyone but a Quality Approver or after the decision."
+    },
+    "RL-02": {
+      "method": "test",
+      "meets": "The receipt asks the six lines yes or no, a no with its explanation, and its day is measured. The database refuses a second check and any rewriting of the first."
+    },
+    "RL-03": {
+      "method": "test",
+      "meets": "The database accepts the complete file only after the confirmation of Regulatory Affairs, with its document. A step is struck out with a reason, and the database refuses to strike one the checklist stands on."
+    },
+    "RL-04": {
+      "method": "test",
+      "meets": "The checklist cannot be finished before the file is complete and the receipt checked, or with a line unanswered or without evidence. Its three working days are measured, and the database refuses any change to a finished checklist."
+    },
+    "RL-05": {
+      "method": "test",
+      "meets": "The database accepts a decision only from the QA Manager who did not complete the checklist, or a QA delegate, and never from whoever checked the receipt. It refuses a release with any check answered no, and any change to a decision."
+    },
+    "RL-06": {
+      "method": "test",
+      "meets": "Only the QA Manager names or ends a delegate, never themself, and the database refuses any other change. A delegate whose naming ended cannot sign. A delegate's release stays open until the QA Manager records the review."
+    },
+    "RL-07": {
+      "method": "test",
+      "meets": "The database refuses the move before the release is signed, above the quantity received, and any change to it. A rejection opens its non-conformance report in the same transaction, and a rejected release can only end with it."
+    },
+    "RL-08": {
+      "method": "test",
+      "meets": "A hold reopens the release at once. The database refuses a hold on a batch not released, and any change to a hold other than its lifting by a Quality Approver or its taking by a report. Each standing hold is in the register and in each Quality Approver's To Do until then."
+    },
+    "RL-09": {
+      "method": "test",
+      "meets": "Anybody may report, and the report is numbered at once. A suspected falsified product is put in the locked area whatever is chosen. The database refuses any change to who set the stock apart, and when."
+    },
+    "RL-10": {
+      "method": "test",
+      "meets": "The database accepts the assessment only from a Quality Approver who does not own the report, once its stock is listed, and refuses any change to the report after it. Other affected stock is added as held. The investigation follows the assessment and is locked once finished."
+    },
+    "RL-11": {
+      "method": "test",
+      "meets": "The database accepts a disposition only from a Quality Approver who does not own the report, on the finished investigation, and refuses a release of other stock, any disposition of a falsified product but the Authority, and a destruction outside the Authority. Its thirty days are measured, and a disposition is never changed."
+    },
+    "RL-12": {
+      "method": "test",
+      "meets": "The database closes a report only on a carried-out disposition with evidence, a reconciliation by a Quality Approver and a settled CAPA, and refuses any change after. The register, the statement and the monthly figures read the same records as the screens (src/lib/release.ts, src/lib/nonconformance.ts), and To Do names each person's next step."
+    },
     "PC-01": {
       "method": "test",
       "meets": "One form gives a copy, and one button gives a copy to every place that kept the last issue (src/lib/copy-work.ts). The database gives the next number only, refuses any issue but the Effective one, and refuses a change to what a copy is."
