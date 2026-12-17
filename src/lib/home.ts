@@ -1,6 +1,6 @@
 import { issueTypes } from "./issue-setup.ts";
 import { canRaise, canRaiseType } from "./issue-workflow.ts";
-import { isQuality } from "./quality-record.ts";
+import { isQuality, listRecords } from "./quality-record.ts";
 import type { Db } from "./store/db.ts";
 import { cairoDay } from "./time.ts";
 import { todoFor, type TodoItem } from "./todo.ts";
@@ -36,6 +36,24 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
         : []),
     ],
   };
+}
+
+/**
+ * GEN-06: the logs of Quality on its one page, each with what is open in it. The Issue Manager is not one of them: every
+ * kind of record Quality follows has a log of its own, and the Issue Manager opens from the Navigator (IM-03).
+ */
+export function qualityLists(db: Db, user: User): { href: string; name: string; n: number }[] {
+  const log = (href: string, name: string, kind: Parameters<typeof listRecords>[2]) => ({ href, name, n: listRecords(db, user, kind).length });
+  return [
+    log("/navigator/complaints", "Complaints", "complaint"),
+    log("/navigator/deviations", "Deviations", "deviation"),
+    log("/navigator/capa", "CAPA", "capa"),
+    log("/navigator/change-control", "Changes", "change"),
+    log("/navigator/recall", "Recalls", "recall"),
+    log("/navigator/audits", "Audits", "audit"),
+    log("/navigator/release", "Batch releases", "release"),
+    log("/navigator/nonconformance", "Non-conformance", "nonconformance"),
+  ];
 }
 
 /**

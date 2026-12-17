@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.2",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The Quality page no longer lists Problems reported (GEN-06, IM-03). It lists the eight logs of Quality (complaints, deviations, CAPA, changes, recalls, audits, batch releases and non-conformance), each of which has its own log. The Issue Manager opens from the Navigator, under My Additional Modules, and the Quality tab no longer lights up on its screens.",
+  },
+  {
     version: "1.16.1",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

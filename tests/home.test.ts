@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { attachDraftFile, createDocument, reviewsOf, recordReview, sendForReview } from "../src/lib/documents.ts";
-import { homeFor, startsFor, verbOf } from "../src/lib/home.ts";
+import { homeFor, qualityLists, startsFor, verbOf } from "../src/lib/home.ts";
 import { HOW_TO, howToFor } from "../src/lib/how-to.ts";
 import { saveIssueType } from "../src/lib/issue-setup.ts";
 import { menuFor, screensFor } from "../src/lib/screens.ts";
@@ -73,6 +73,18 @@ describe("GEN-06 what a person may start", () => {
   });
 });
 
+describe("GEN-06 the Quality page", () => {
+  it("GEN-06 IM-03 the Quality page lists the eight logs of Quality, and the Issue Manager is not one of them", async () => {
+    const w = await makeWorld();
+    for (const u of [w.rep, w.controller, w.approver, w.admin]) {
+      const lists = qualityLists(w.db, u);
+      expect(lists.map((l) => l.name), u.name).toEqual(["Complaints", "Deviations", "CAPA", "Changes", "Recalls", "Audits", "Batch releases", "Non-conformance"]);
+      expect(lists.filter((l) => l.href.startsWith("/navigator/issues")), u.name).toEqual([]);
+      const quality = menuFor(u).main.find((l) => l.label === "Quality");
+      expect(quality?.owns?.some((p) => p.startsWith("/navigator/issues")), u.name).toBe(false);
+    }
+  });
+});
 describe("GEN-06 the menu", () => {
   it("GEN-06 NV-01 AC-07 four everyday screens for everyone, and every other screen a person may open once, under More", async () => {
     const w = await makeWorld();
