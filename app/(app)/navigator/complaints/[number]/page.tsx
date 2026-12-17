@@ -1,0 +1,429 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import {
+  CHANNELS, CLASSES, closeMissing, COMPLAINERS, COMPLAINT_PARTS, complaintLine, DEFECTS, dutyWith, FINDING_KEYS, FINDINGS, findingsMissing, keptUntil, KINDS, mayInvestigate, mayWriteStep, PAPER, RECALLING, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
+  type ComplaintEvent, type StepKind,
+} from "@/lib/complaint";
+import { withdrawStops } from "@/lib/complaint-work";
+import { issueName, seenIssue } from "@/lib/issue-manager";
+import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
+import { nowIso, showDate, showTime } from "@/lib/time";
+import { can } from "@/lib/users";
+import { countOf } from "@/lib/words";
+import { db, requireUser } from "@/server/context";
+import { CAPA, COMPLAINTS, RECALLS } from "@/server/modules";
+import { Road, Section } from "@/ui/bar";
+import { ActionForm } from "@/ui/client";
+import { ClassTable, ComplaintFields, DefectField, kindAndClass, productOf, roadOf } from "@/ui/complaint-parts";
+import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { RefreshButton } from "@/ui/refresh";
+import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
+import { Facts, Table } from "@/ui/ui";
+import {
+  classifyComplaintAction, closeComplaintAction, complaintStepAction, coverAction, decideComplaintAction, editComplaintAction, findingsAction, finishReportAction, logComplaintAction, strikeComplaintAction, withdrawComplaintAction,
+} from "../actions";
+
+export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
+  return { title: decodeURIComponent((await params).number) };
+}
+
+const TABS = [
+  { id: "clock", label: "Clock" },
+  { id: "facts", label: "The Complaint" },
+  { id: "class", label: "Classification" },
+  { id: "steps", label: "Steps" },
+  { id: "investigation", label: "Investigation" },
+  { id: "decision", label: "Decision and Closure" },
+  { id: "documents", label: "Documents" },
+  { id: "journal", label: "Journal" },
+] as const;
+const YES_NO = [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+
+type Asked = { tab?: string; edit?: string; add?: string };
+
+/** CP-01 to CP-08: one complaint. Each form is shown only to the people it works for; the domain checks again. */
+export default async function ComplaintPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
+  const user = await requireUser();
+  const store = db();
+  const named = recordByNumber(store, decodeURIComponent((await params).number));
+  const found = named ? seenRecord(store, user, "complaint", named.id) : null;
+  if (!found) notFound();
+  const r = complaintLine(store, found, nowIso());
+  const c = r.complaint;
+  const asked = await searchParams;
+  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
+  const ended = isEnded(r);
+  const logged = !!c.logged_at;
+  const work = logged && runs(user, r) && !ended;
+  const approver = logged && isApprover(user, r) && !ended;
+  const mayLog = !logged && !ended && can(user, "manageIssues");
+  const mayEdit = work && !r.decision;
+  /** What stands between a Quality Approver and the record they own. */
+  const other = (does: string) => <p className="muted">{can(user, "approveQuality") ? `You own it, so another Quality Approver ${does} it.` : `A Quality Approver who does not own it ${does} it.`}</p>;
+
+  return (
+    <>
+      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
+      {tab === "clock" ? <Standing /> : null}
+      {tab === "facts" ? mayLog ? <Log /> : asked.edit === "1" && mayEdit ? <Edit /> : <TheComplaint /> : null}
+      {tab === "class" ? <Classification /> : null}
+      {tab === "steps" ? <Steps /> : null}
+      {tab === "investigation" ? <Investigation /> : null}
+      {tab === "decision" ? <Decision /> : null}
+      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
+      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
+    </>
+  );
+
+  // ── CP-02: where it stands ──
+
+  function Standing() {
+    const stops = withdrawStops(r);
+    const owns = work || approver;
+    return (
+      <>
+        <Section title={kindAndClass(r)} tools={<RefreshButton />}>
+          {r.state === "withdrawn" ? null : <Road steps={roadOf(r)} />}
+          <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
+          <div className="acts noprint" style={{ marginTop: 14 }}>
+            <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
+              {PAPER.name}
+            </Link>
+          </div>
+        </Section>
+        {owns || (!ended && can(user, "approveQuality")) ? (
+          <div className="noprint" style={{ marginTop: 22 }}>
+            {logged ? <OwnerForm store={store} user={user} r={r} /> : null}
+            {isApprover(user, r) && !ended && !stops ? (
+              <details className="panel">
+                <summary>It came twice, or is no complaint: withdraw it</summary>
+                <ActionForm action={withdrawComplaintAction.bind(null, r.id)} confirm={`Withdraw ${r.number}?`}>
+                  <Reason hint="It keeps its number in the log, with this reason. A critical one, or one that somebody outside was told of, goes on to its end." />
+                  <Send warn>Withdraw the complaint</Send>
+                </ActionForm>
+              </details>
+            ) : null}
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  // ── CP-01, CP-02: what was said, and logging it ──
+
+  function Log() {
+    return (
+      <Section title="Log It">
+        <p>
+          {c.receiver} passed it on, {showTime(c.passed_at)}. Received {showTime(c.received_at)}. Read it, complete what is missing, and name who follows it to its end.
+        </p>
+        <ActionForm action={logComplaintAction.bind(null, r.id)}>
+          <ComplaintFields store={store} now={r} c={c} quality asks="owner" />
+          <Send>Log the complaint</Send>
+        </ActionForm>
+      </Section>
+    );
+  }
+
+  function Edit() {
+    return (
+      <Section title="Correct the Facts">
+        <ActionForm action={editComplaintAction.bind(null, r.id)}>
+          <ComplaintFields store={store} now={r} c={c} quality asks="facts" />
+          <Reason hint="It goes into the journal with your name. Once the complaint is decided, its facts are never rewritten." />
+          <Send beside={<Link href={recordHref(r, "facts")}>Leave them as they are</Link>}>Save the facts</Send>
+        </ActionForm>
+      </Section>
+    );
+  }
+
+  function TheComplaint() {
+    const issue = r.issue_id ? seenIssue(store, user, r.issue_id) : null;
+    return (
+      <>
+        <Section title="The Complaint" tools={<RefreshButton />}>
+          <Facts
+            items={[
+              ["Product", productOf(c)],
+              ["Batch", [c.batch, c.expiry ? `expiry ${c.expiry}` : ""].filter(Boolean).join(", ")],
+              ["Manufacturer", c.maker],
+              ["The problem, in their words", <Lines key="d">{r.details}</Lines>],
+              ["Where and when it was found", c.found],
+              ["Who complains", [COMPLAINERS[c.from_kind], c.from_name, c.from_contact].filter(Boolean).join(", ")],
+              ["Harm, or no effect", c.safety === "none" ? "None told" : <><b>{SAFETY[c.safety]}</b><div><Lines>{c.safety_detail}</Lines></div></>],
+              ["A sample", SAMPLES[c.sample]],
+              ["Received", `${CHANNELS[c.channel]}, by ${c.receiver}, ${showTime(c.received_at)}`],
+              ["With Quality since", showTime(c.passed_at)],
+              ["Logged", logged ? `${c.logger}, ${showTime(c.logged_at)}` : "Not yet. Quality logs it and names its owner"],
+              ...(logged ? [["Owner", r.owner] as [string, ReactNode]] : []),
+              ...(r.own_ref ? [["Their own reference", r.own_ref] as [string, ReactNode]] : []),
+              ...(issue ? [["From the Issue Manager", <Link key="i" href={`/navigator/issues/${issue.id}`}>{issueName(issue)}: {issue.subject}</Link>] as [string, ReactNode]] : []),
+            ]}
+          />
+          {mayEdit ? (
+            <div className="acts noprint" style={{ marginTop: 14 }}>
+              <Link className="btn ghost" href={`${recordHref(r, "facts")}&edit=1`}>
+                Correct the facts
+              </Link>
+            </div>
+          ) : null}
+        </Section>
+        {logged ? <TeamPart store={store} r={r} parts={COMPLAINT_PARTS} work={work} about="Each person does the steps of their part, and finds them in To Do. A part with nobody is with the owner." /> : null}
+      </>
+    );
+  }
+
+  // ── CP-03: its class ──
+
+  function Classification() {
+    const k = r.class;
+    const open = logged && !r.decision && !ended;
+    const form = (
+      <ActionForm action={classifyComplaintAction.bind(null, r.id)} confirm={k ? "Classify it again? The earlier class stays in the record." : undefined}>
+        <div className="row">
+          <DefectField value={k?.defect} />
+          <Pick name="class" label="Its class" value={k?.class ?? null} options={options(CLASSES)} hint="When in doubt, the higher one." required />
+        </div>
+        <Long name="reason" label="Why" rows={2} max={2000} required />
+        <div className="row">
+          <Choose name="hold" label="Is stock held until the decision?" value={k ? (k.hold ? "yes" : "no") : undefined} options={YES_NO} required />
+          <Choose name="authority" label="Is the Authority told?" value={k ? (k.authority ? "yes" : "no") : undefined} options={YES_NO} required />
+        </div>
+        <Long name="authorityWhy" label="Why the Authority is not told" hint="Only when the answer is no. A critical complaint, or a defect that could lead to a recall, is always told." value={k?.authority_why} rows={2} max={1000} />
+        <When label="The time of the classification" />
+        <Send>{k ? "Classify it again" : "Record the classification"}</Send>
+      </ActionForm>
+    );
+    return (
+      <>
+        {r.classes.length ? (
+          <Section title="Its Class" count={r.classes.length > 1 ? "The last one counts" : undefined} tools={<RefreshButton />}>
+            <Table
+              rows={[...r.classes].reverse()}
+              keyOf={(x) => x.no}
+              empty=""
+              columns={[
+                { label: "On", width: "19%", cell: (x) => clock(x.at) },
+                { label: "Class", cell: (x) => <><b>{KINDS[x.kind]}, {CLASSES[x.class].toLowerCase()}</b><div>{DEFECTS[x.defect].label}</div><div className="small"><Lines>{x.reason}</Lines></div></> },
+                { label: "What follows", width: "32%", cell: (x) => <>{x.hold ? "Stock is held" : "No stock is held"}<div>{x.authority ? "The Authority is told" : "The Authority is not told"}</div>{x.authority_why ? <div className="small"><Lines>{x.authority_why}</Lines></div> : null}</> },
+                { label: "By", width: "20%", cell: (x) => x.by },
+              ]}
+            />
+            {r.repeats.length ? <p className="note"><b>It came back.</b> The same defect on this product within twelve months: <Records numbers={r.repeats} kind="complaint" path={COMPLAINTS} />. A CAPA is opened, whatever is decided here.</p> : null}
+          </Section>
+        ) : null}
+        {!logged ? <Section title="Classify It"><p className="muted">Quality logs it first.</p></Section> : null}
+        {open ? (
+          k ? (approver ? <details className="panel noprint" style={{ marginTop: 22 }}><summary>Classify it again</summary>{form}</details> : null) : (
+            <Section title="Classify It">
+              <ClassTable />
+              <div style={{ height: 14 }} />
+              {approver ? form : other("classifies")}
+            </Section>
+          )
+        ) : null}
+      </>
+    );
+  }
+
+  // ── CP-04: the steps ──
+
+  function Steps() {
+    const due = new Set(r.duties.filter((d) => !d.done).flatMap((d) => (d.key === "sample" ? ["sample_received", "sample_none"] : [d.key])));
+    const open = (Object.keys(STEPS) as StepKind[]).filter((k) => stepOpen(r, k) && mayWriteStep(user, r, k));
+    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const strike = (e: ComplaintEvent) => ((e.kind === "covered" ? approver : work) && !(e.kind === "report" && r.decision) ? <StrikeForm action={strikeComplaintAction.bind(null, r.id, e.id)} /> : null);
+    return (
+      <>
+        <Section title="Record a Step" tools={<RefreshButton />}>
+          {offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : "Nothing is open here for you now."}</p>}
+          {offered.map((k) => {
+            const s = STEPS[k];
+            return (
+              <details key={k} className="panel noprint">
+                <summary>
+                  {s.label}
+                  {due.has(k) ? null : <span className="muted">&nbsp;(when it applies)</span>}
+                </summary>
+                <ActionForm action={complaintStepAction.bind(null, r.id, k)}>
+                  <div className="row">
+                    <When label="When" />
+                    {s.ref ? <Short name="ref" label={s.ref} required /> : null}
+                    {s.until ? <Short name="until" type="date" label="The new date" required /> : null}
+                  </div>
+                  {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
+                  <AttachFields folded="Attach a file, a link or a document" />
+                  <Send>Record the step</Send>
+                </ActionForm>
+              </details>
+            );
+          })}
+        </Section>
+        {r.events.length ? (
+          <Section title="Steps Written" count={r.events.filter((e) => !e.struck_at).length}>
+            <Written events={r.events} label={(e) => stepLabel(e.kind)} until="New date:" strike={strike} />
+          </Section>
+        ) : null}
+      </>
+    );
+  }
+
+  // ── CP-05: the investigation ──
+
+  function Investigation() {
+    const done = r.step("report");
+    const missing = findingsMissing(c);
+    const writes = !!r.class && !done && !ended && mayInvestigate(user, r);
+    const answers = FINDING_KEYS.map((k) => [FINDINGS[k], c.findings[k] ? <Lines key={k}>{c.findings[k]}</Lines> : ""] as [string, ReactNode]);
+    return (
+      <>
+        <Section title="The Investigation" count={done ? `Finished ${clock(done.at)}` : `${FINDING_KEYS.length - missing.length} of ${FINDING_KEYS.length} written`} tools={<RefreshButton />}>
+          {r.class ? (
+            <p>
+              {r.class.kind === "distribution" ? "The store looks into it with the distributor: storage, transport and delivery." : r.class.kind === "falsified" ? "The manufacturer compares it with a genuine pack, and the distributor traces where it came from. The stock stays apart." : "The manufacturer looks into it with Sato: the sample against the retained one, the batch record and its tests."}{" "}
+              <Link href={`${COMPLAINTS}?${new URLSearchParams({ view: "all", q: c.product })}`}>Other complaints about {c.product}</Link>
+            </p>
+          ) : <p className="muted">It is classified first.</p>}
+          {writes ? (
+            <ActionForm key={JSON.stringify(c.findings)} action={findingsAction.bind(null, r.id)}>
+              {FINDING_KEYS.map((k) => (
+                <Long key={k} name={`finding_${k}`} label={FINDINGS[k]} value={c.findings[k]} rows={2} />
+              ))}
+              <Send>Save what is written</Send>
+            </ActionForm>
+          ) : r.class ? <Facts items={answers} /> : null}
+        </Section>
+        {writes ? (
+          <Section title="Finish It">
+            <Missing title="Still to write" items={missing} />
+            {missing.length ? null : (
+              <ActionForm action={finishReportAction.bind(null, r.id)} confirm="Finish the investigation? What it says is locked after it.">
+                <When label="The time the report was finished" hint="In Cairo time. The days to decide count from it." />
+                <AttachFields folded="Attach the report of the manufacturer or the distributor" />
+                <Send>Finish the investigation</Send>
+              </ActionForm>
+            )}
+          </Section>
+        ) : null}
+      </>
+    );
+  }
+
+  // ── CP-06, CP-07, CP-08: the decision and the end ──
+
+  function Decision() {
+    const d = r.decision;
+    const waits = !r.step("report");
+    const again = !!d && !r.step("replied");
+    const form = (
+      <ActionForm action={decideComplaintAction.bind(null, r.id)} confirm={`Record the decision on ${r.number}? It is never rewritten.`}>
+        <Choose name="justified" label="Is the complaint justified?" value={d ? (d.justified ? "yes" : "no") : undefined} options={YES_NO} required />
+        <Long name="reason" label="Why" rows={3} required />
+        <div className="row">
+          {r.held ? <Pick name="stock" label="The held stock" value={d?.stock ?? null} options={options(STOCK).filter((o) => o.value !== "none")} required /> : <input type="hidden" name="stock" value="none" />}
+          <Pick name="recall" label="A recall" value={d?.recall ?? null} options={options(RECALLING)} required />
+        </div>
+        <div className="row">
+          <Short name="ceo" label="Decided with, as Chief Executive Officer" hint="Only when a recall is considered or decided." value={d?.ceo} max={100} />
+          <When label="The time of the decision" hint="In Cairo time. The days to answer count from it." />
+        </div>
+        <Send>{d ? "Decide it again" : "Record the decision"}</Send>
+      </ActionForm>
+    );
+    return (
+      <>
+        {r.decisions.length ? (
+          <Section title="The Decision" count={r.decisions.length > 1 ? "The last one counts" : undefined} tools={<RefreshButton />}>
+            <Table
+              rows={[...r.decisions].reverse()}
+              keyOf={(x) => x.no}
+              empty=""
+              columns={[
+                { label: "On", width: "19%", cell: (x) => clock(x.at) },
+                { label: "Decided", cell: (x) => <><b>{x.justified ? "Justified" : "Not justified"}</b><div className="small"><Lines>{x.reason}</Lines></div></> },
+                { label: "Stock and recall", width: "30%", cell: (x) => <>{x.stock === "none" ? STOCK.none : `The held stock: ${STOCK[x.stock].charAt(0).toLowerCase()}${STOCK[x.stock].slice(1)}`}<div>{x.recall === "not_needed" ? "No recall is needed" : x.recall === "recall" ? "It is recalled" : "A recall was considered, and is not needed"}</div></> },
+                { label: "By", width: "20%", cell: (x) => <>{x.by}{x.ceo ? <div>with {x.ceo}</div> : null}</> },
+              ]}
+            />
+          </Section>
+        ) : null}
+        {ended ? null : waits ? (
+          <Section title="The Decision"><p className="muted">It is decided when its investigation is finished.</p></Section>
+        ) : d ? (again && approver ? <details className="panel noprint" style={{ marginTop: 22 }}><summary>Decide it again</summary>{form}</details> : null) : (
+          <Section title="Decide It">{approver ? form : other("decides")}</Section>
+        )}
+        {d || ended ? <Closure /> : null}
+      </>
+    );
+  }
+
+  function Closure() {
+    const missing = closeMissing(r);
+    const kept = keptUntil(r);
+    const owes = (key: string) => r.duties.some((x) => x.key === key && !x.done);
+    const covered = r.step("covered");
+    const followed: [string, ReactNode][] = [
+      ["Its CAPA", r.capas.length ? <Records key="c" numbers={r.capas} kind="capa" path={CAPA} /> : covered ? <><Records numbers={[covered.ref]} kind="capa" path={CAPA} />, which covers it: {covered.detail}</> : r.capaFor ? "Not yet" : "None is needed"],
+      ...(r.recalls.length || r.decision?.recall === "recall" ? [["Its recall", r.recalls.length ? <Records key="r" numbers={r.recalls} kind="recall" path={RECALLS} /> : "Not yet"] as [string, ReactNode]] : []),
+    ];
+    if (ended) {
+      return (
+        <Section title="Closure">
+          <Facts
+            items={[
+              ["Ended by", `${r.closer}, ${showTime(r.closed_at)}`],
+              ["Conclusion", <Lines key="c">{r.conclusion}</Lines>],
+              ...(r.state === "closed" ? followed : []),
+              ...(kept ? [["Its papers are kept until", showDate(kept)] as [string, ReactNode]] : []),
+            ]}
+          />
+        </Section>
+      );
+    }
+    return (
+      <Section title="Closure">
+        <Missing title={`Before it is closed, ${countOf(missing.length, "thing")} to finish`} items={missing} />
+        <Facts items={followed} />
+        {isQuality(user) && (owes("capa") || owes("recall")) ? (
+          <div className="acts noprint" style={{ margin: "14px 0" }}>
+            {owes("recall") ? <Link className="btn" href={`${RECALLS}/new?complaint=${r.id}`}>Open its recall</Link> : null}
+            {owes("capa") ? <Link className="btn ghost" href={`${CAPA}/new?complaint=${r.id}`}>Open a CAPA from it</Link> : null}
+          </div>
+        ) : null}
+        {owes("capa") && approver ? (
+          <details className="panel noprint">
+            <summary>An open CAPA covers it already</summary>
+            <ActionForm action={coverAction.bind(null, r.id)}>
+              <Short name="capa" label="Its number" hint="Such as CAPA-2026-001." max={20} required />
+              <Long name="reason" label="Why it covers this complaint" rows={2} max={2000} required />
+              <Send>Record it</Send>
+            </ActionForm>
+          </details>
+        ) : null}
+        {missing.length ? null : approver ? (
+          <div style={{ marginTop: 14 }}>
+            <ActionForm action={closeComplaintAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
+              <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+              <Send>Close the complaint</Send>
+            </ActionForm>
+          </div>
+        ) : other("reads it and closes")}
+      </Section>
+    );
+  }
+
+  /** Other records by their numbers: each opens for a person who may see it. */
+  function Records({ numbers, kind, path }: { numbers: string[]; kind: "capa" | "recall" | "complaint"; path: string }) {
+    return numbers.map((n, i) => {
+      const q = recordByNumber(store, n);
+      return (
+        <span key={n}>
+          {i ? ", " : ""}
+          {q && seenRecord(store, user, kind, q.id) ? <Link href={`${path}/${n}`}>{n}</Link> : n}
+        </span>
+      );
+    });
+  }
+}

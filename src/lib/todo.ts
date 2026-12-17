@@ -5,7 +5,9 @@ import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
-import { APPROVER, isOpenAction, isQuality, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
+import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
+import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue } from "./complaint.ts";
+import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
 import type { Db } from "./store/db.ts";
@@ -28,7 +30,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Recalls" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -108,6 +110,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
+  complaintsToDo(db, user, today, add);
   recallsToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
@@ -215,30 +218,52 @@ function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "tit
   add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${STATES[r.state]} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at as string, clearable: true });
 }
 
-/** RC-03, RC-09: everything a recall waits for is in the list of the person whose part it is; and Quality is told when a contact or the yearly exercise is due. */
-function recallsToDo(db: Db, user: User, today: string, add: Add) {
+/** The moment a list of that day is read at: now, or the end of another day. */
+const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCairoDay(today));
+
+/** Everything a recall or a complaint waits for, in the list of the person whose part it is. */
+function dutiesToDo<L extends QaRecord & { duties: Duty[] }>(user: User, rows: L[], of: {
+  module: "Recalls" | "Complaints"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: Duty) => boolean; who: (r: L, d: Duty) => string; skip?: (d: Duty, due: string | null) => boolean;
+}, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
-  const quality = isQuality(user) && !readsOnly;
-  const rows = listRecalls(db, user, { view: "all" }, today === cairoDay() ? nowIso() : endOfCairoDay(today));
   for (const r of rows) {
-    const base = { module: "Recalls" as const, title: `${r.number} ${r.title}`, href: recordHref(r) };
+    const base = { module: of.module, title: `${r.number} ${r.title}`, href: recordHref(r) };
     if (r.closed_at) {
       tellEnded(user, r, base, today, add);
       continue;
     }
     if (readsOnly) continue;
-    const since = r.start ?? r.opened_at;
+    const since = of.since(r);
     for (const d of r.duties) {
-      if (d.done) continue;
       const due = d.due ? cairoDay(d.due) : null;
-      // The statement of every day and the report of every week come into the list on their day.
-      if ((d.key === "daily" || d.key === "weekly") && due !== null && due > today) continue;
+      if (d.done || of.skip?.(d, due)) continue;
       const item = { ...base, href: recordHref(r, d.tab), due, since };
-      if (isMine(user, r, d)) add({ ...item, key: `rc:${r.id}:${d.key}`, group: "incoming", detail: d.what, urgent: d.late });
-      else if (r.owner_id === user.id) add({ ...item, key: `rc-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${dutyWith(r, d).who}: ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`, urgent: d.late });
+      if (of.mine(r, d)) add({ ...item, key: `${of.key}:${r.id}:${d.key}`, group: "incoming", detail: d.what, urgent: d.late });
+      else if (r.owner_id === user.id) add({ ...item, key: `${of.key}-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${of.who(r, d)}: ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`, urgent: d.late });
     }
-    if (quality && !r.owner_active) add({ ...base, key: `rc-owner:${r.id}`, group: "incoming", detail: `${r.owner}, its coordinator, has left. Pass it to another person`, due: null, since, urgent: true });
+    if (isQuality(user) && !r.owner_active) add({ ...base, key: `${of.key}-owner:${r.id}`, group: "incoming", detail: `${r.owner}, ${of.owner}, has left. Pass it to another person`, due: null, since, urgent: true });
   }
+}
+
+/** CP-04, CP-08: what each complaint waits for; and Quality is told when the log is to be read. */
+function complaintsToDo(db: Db, user: User, today: string, add: Add) {
+  dutiesToDo(user, listComplaints(db, user, { view: "all" }, momentOf(today)), {
+    module: "Complaints", key: "cp", owner: "its owner", since: (r) => r.complaint.received_at, mine: (r, d) => complaintMine(user, r, d), who: (r, d) => complaintWith(r, d).who,
+  }, today, add);
+  if (!can(user, "manageIssues")) return;
+  const due = reviewDue(db);
+  if (due && due <= today) add({ key: `cp-review:${due}`, group: "incoming", module: "Complaints", title: "The monthly review of the Complaint Log", detail: "Read what is open, what is late and what came back", href: `${KIND.complaint.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+}
+
+/** RC-03, RC-09: what each recall waits for; and Quality is told when a contact or the yearly exercise is due. */
+function recallsToDo(db: Db, user: User, today: string, add: Add) {
+  const quality = isQuality(user) && !has(user, "inspector");
+  const rows = listRecalls(db, user, { view: "all" }, momentOf(today));
+  dutiesToDo(user, rows, {
+    module: "Recalls", key: "rc", owner: "its coordinator", since: (r) => r.start ?? r.opened_at, mine: (r, d) => isMine(user, r, d), who: (r, d) => dutyWith(r, d).who,
+    // The statement of every day and the report of every week come into the list on their day.
+    skip: (d, due) => (d.key === "daily" || d.key === "weekly") && due !== null && due > today,
+  }, today, add);
   if (!quality) return;
   for (const c of checksDue(db, today)) {
     add({ key: `rc-contact:${c.id}`, group: "incoming", module: "Recalls", title: c.name, detail: `Call ${c.person} on ${c.phone}: its recall contact is checked once a year`, href: "/navigator/recall/contacts", due: checkDue(c), since: `${checkDue(c)}T00:00:00.000Z` });

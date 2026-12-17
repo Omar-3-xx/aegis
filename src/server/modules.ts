@@ -18,9 +18,10 @@ export type ModuleDef = {
 
 /** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
 export const ISSUES = "/navigator/issues";
-/** CA-08, CC-09, RC-10: the three logs stand beside it. */
+/** CA-08, CC-09, CP-09, RC-10: the four logs stand beside it. */
 export const CAPA = "/navigator/capa";
 export const CHANGES = "/navigator/change-control";
+export const COMPLAINTS = "/navigator/complaints";
 export const RECALLS = "/navigator/recall";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
@@ -73,6 +74,14 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a Change" }] : []),
         { href: CHANGES, label: "Change Log" },
         ...(setUp ? [{ href: "/navigator/reports/change-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Complaints", paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
+      menu: [
+        ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New Complaint" }] : []),
+        { href: COMPLAINTS, label: "Complaint Log" },
+        ...(setUp ? [{ href: "/navigator/reports/complaint-figures", label: "Figures" }] : []),
       ],
     },
     {

@@ -57,7 +57,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             {report.byPeriod ? (
               <>
                 <label className="check" style={{ alignItems: "center" }}>
-                  <span>Raised from</span>
+                  <span>From</span>
                   <input type="date" name="from" defaultValue={period.from} style={{ width: "auto", marginTop: 0 }} />
                 </label>
                 <label className="check" style={{ alignItems: "center" }}>

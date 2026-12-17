@@ -1,5 +1,6 @@
 import { mayWrite } from "./issue-manager.ts";
-import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter } from "./quality-record.ts";
+import { APPROVER, isEnded, isQuality, listRecords, QUALITY, type Next, type QaRecord, type RecordFilter } from "./quality-record.ts";
+import { capasNaming, keptFor, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
 import { addCairoDays, addHours, addMonths, cairoDay, endOfCairoDay, nowIso } from "./time.ts";
 import { has, type User } from "./users.ts";
@@ -36,8 +37,6 @@ export const APPEAL_DAYS = 14;
 export const GRIEVANCE_DAYS = 60;
 export const DESTROY_MONTHS = 3;
 
-export const PARTS = { quality: "Quality", maker: "Toll Manufacturing", regulatory: "Regulatory Affairs", store: "The store", sales: "Sales and marketing", pv: "Pharmacovigilance" } as const;
-export type Part = keyof typeof PARTS;
 export const CUSTOMERS = { store: "Sato's store", distributor: "Distributor", pharmacy: "Pharmacy", hospital: "Hospital", field: "Field force samples" } as const;
 export type CustomerKind = keyof typeof CUSTOMERS;
 
@@ -113,7 +112,6 @@ export type Recall = {
   type: RecallType; source: keyof typeof SOURCES; source_ref: string; found_on: string; product: string; strength: string; form: string; pack: string; maker: string; letter_ref: string; letter_at: string | null; started_at: string | null; hazard: Hazard;
 };
 export type Batch = { id: number; batch: string; expiry: string; made_on: string; made: number | null; released: number | null };
-export type Member = { id: number; part: Part; user_id: number; name: string; active: number };
 export type Decision = { no: number; recall: 0 | 1; class: RecallClass | null; level: Level | null; tell_hours: number | null; done_days: number | null; reason: string; ceo: string; by_authority: 0 | 1; ref: string; at: string; by: string };
 export type Customer = { id: number; name: string; kind: CustomerKind; person: string | null; phone: string | null; email: string | null };
 export type Count = { id: number; customer_id: number; batch_id: number; sent: number; sent_on: string; recovered: number; held: number; used: number; note: string; by: string; at: string };
@@ -124,9 +122,6 @@ export function recallOf(db: Db, id: number): Recall {
   return { ...row, hazard: JSON.parse(row.hazard) as Hazard };
 }
 const batchesOf = (db: Db, id: number) => db.prepare("SELECT id, batch, expiry, made_on, made, released FROM rc_batches WHERE record_id = ? ORDER BY id").all(id) as Batch[];
-const teamOf = (db: Db, id: number) => db.prepare(
-  "SELECT t.id, t.part, t.user_id, u.name, u.status = 'active' AS active FROM rc_team t JOIN users u ON u.id = t.user_id WHERE t.record_id = ? AND t.removed_at IS NULL ORDER BY t.id",
-).all(id) as Member[];
 export const decisionsOf = (db: Db, id: number) => db.prepare(
   "SELECT d.no, d.recall, d.class, d.level, d.tell_hours, d.done_days, d.reason, d.ceo, d.by_authority, d.ref, d.at, u.name AS by FROM rc_decisions d JOIN users u ON u.id = d.by_id WHERE d.record_id = ? ORDER BY d.no",
 ).all(id) as Decision[];
@@ -145,11 +140,6 @@ const eventsOf = (db: Db, id: number) => db.prepare(
    FROM rc_events e JOIN users u ON u.id = e.by_id LEFT JOIN users s ON s.id = e.struck_by WHERE e.record_id = ? ORDER BY e.at, e.id`,
 ).all(id) as RecallEvent[];
 
-/** The CAPAs that name this recall as their source. A cancelled one puts nothing right. */
-const capasOf = (db: Db, number: string) => (db.prepare(
-  "SELECT q.number FROM ca_capas a JOIN qa_records q ON q.id = a.record_id WHERE a.source = 'recall' AND q.state <> 'cancelled' AND instr(upper(a.source_ref), upper(?)) > 0 ORDER BY q.id",
-).all(number) as { number: string }[]).map((r) => r.number);
-
 /** One batch, added up: what was released, where it went, and what cannot be accounted for. */
 export type Balance = { batch: Batch; sent: number; recovered: number; held: number; used: number; unknown: number; /** Released, and not found with anybody. Null until the packs released are written. */ untraced: number | null };
 const balanceOf = (batches: Batch[], counts: Count[]): Balance[] => batches.map((batch) => {
@@ -158,14 +148,6 @@ const balanceOf = (batches: Batch[], counts: Count[]): Balance[] => batches.map(
   const [sent, recovered, held, used] = [sum("sent"), sum("recovered"), sum("held"), sum("used")];
   return { batch, sent, recovered, held, used, unknown: sent - recovered - held - used, untraced: batch.released === null ? null : batch.released - sent };
 });
-
-/** One thing the recall still owes, or has done: by when, when it was done, and whether that was in time. */
-export type Duty = {
-  key: string; what: string; part: Part | "approver"; due: string | null;
-  /** The latest the guideline allows, when that is later. */
-  atMost: string | null;
-  done: string | null; late: boolean; tab: string;
-};
 
 export type RecallLine = QaRecord & {
   recall: Recall; batches: Batch[]; team: Member[]; decisions: Decision[]; decision: Decision | null; customers: Customer[]; counts: Count[]; balance: Balance[]; events: RecallEvent[]; capas: string[];
@@ -189,7 +171,7 @@ export function recallLine(db: Db, r: QaRecord, now = nowIso()): RecallLine {
   const step: RecallLine["step"] = (kind, customer = null) => standing.findLast((e) => e.kind === kind && e.customer_id === customer);
   const balance = balanceOf(batches, counts);
   const line: RecallLine = {
-    ...r, recall, batches, decisions, counts, events, balance, step, team: teamOf(db, r.id), decision: decisions.at(-1) ?? null, customers: customersOf(db, r.id), capas: capasOf(db, r.number),
+    ...r, recall, batches, decisions, counts, events, balance, step, team: teamOf(db, r.id), decision: decisions.at(-1) ?? null, customers: customersOf(db, r.id), capas: capasNaming(db, "recall", r.number).map((c) => c.number),
     start: recall.type === "falsified" ? recall.letter_at : recall.type === "mock" ? recall.started_at : decisions[0]?.recall ? decisions[0].at : null,
     appealOpen: (!!step("appeal") && !step("appeal_answer")) || (!!step("grievance") && !step("grievance_answer")),
     toDestroy: balance.reduce((n, b) => n + b.recovered + b.held, 0), duties: [], next: null, overdue: [], actions: [],
@@ -266,10 +248,6 @@ export function isMine(user: User, line: Pick<RecallLine, "team" | "owner_id">, 
   const { ids } = dutyWith(line, d);
   return ids.length ? ids.includes(user.id) : isQuality(user);
 }
-
-/** The coordinator and Quality write every step; a member of the team writes the steps of their own part. */
-export const mayRecord = (user: User, line: Pick<RecallLine, "owner_id" | "team">, ...parts: Part[]) =>
-  runs(user, line) || (mayWrite(user) && line.team.some((m) => m.user_id === user.id && (!parts.length || parts.includes(m.part))));
 
 function nextOf(line: RecallLine): Next | null {
   // What has a limit comes first, the nearest of them before the others.
@@ -361,12 +339,7 @@ function dutiesOf(line: RecallLine, now: string): Duty[] {
 }
 
 /** Until when its papers are kept: a year after its batches expire, and never under five years after it closes (QAS010, Records). */
-export function keptUntil(line: Pick<RecallLine, "closed_on" | "batches">): string | null {
-  if (!line.closed_on) return null;
-  // A pack expires at the end of its month, so the year is counted from the first day of the next one.
-  const expiry = line.batches.flatMap((b) => (b.expiry ? [addMonths(`${b.expiry.slice(3)}-${b.expiry.slice(0, 2)}-01`, 13)] : []));
-  return [addMonths(line.closed_on, 60), ...expiry].sort().at(-1) as string;
-}
+export const keptUntil = (line: Pick<RecallLine, "closed_on" | "batches">): string | null => keptFor(line.closed_on, line.batches.map((b) => b.expiry));
 
 // ── The Recall Log (RC-10) ──
 

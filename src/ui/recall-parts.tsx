@@ -1,24 +1,17 @@
-import type { ReactNode } from "react";
 import type { QaRecord } from "@/lib/quality-record";
-import { CLASS_MEANS, CLASSES, CUSTOMERS, dutyWith, LEVELS, LIMITS, PARTS, SOURCES, stepLabel, TYPES, type Recall, type RecallClass, type RecallEvent, type RecallLine, type RecallType } from "@/lib/recall";
+import { CLASS_MEANS, CLASSES, CUSTOMERS, LEVELS, LIMITS, SOURCES, TYPES, type Recall, type RecallClass, type RecallLine, type RecallType } from "@/lib/recall";
 import type { Db } from "@/lib/store/db";
-import { cairoDay, cairoMinute, nowIso, showDate, showTime } from "@/lib/time";
+import { cairoDay } from "@/lib/time";
 import type { Step } from "./bar";
 import { Pick } from "./issue-forms";
-import { Lines, options, RecordFields, Short } from "./quality-forms";
-import { Table, Tag } from "./ui";
+import { options, RecordFields, Short } from "./quality-forms";
+import { day, When } from "./step-parts";
+import { Table } from "./ui";
 
 /** What the screens and the papers of a recall share (RC-01 to RC-10). Server components: no script reaches the browser from here. */
 
-/** An instant without its zone, where the screen says once that every time is Cairo time. */
-export const clock = (iso: string | null | undefined) => showTime(iso).replace(/ Cairo time$/, "");
 export const number = (n: number | null | undefined) => (n === null || n === undefined ? "Not set" : n.toLocaleString("en"));
 export const productOf = (c: Pick<Recall, "product" | "strength" | "form" | "pack">) => [c.product, c.strength, c.form, c.pack].filter(Boolean).join(", ");
-
-/** The time something was really done. It is now, until somebody writes another. */
-export const When = ({ name = "at", label, hint, value }: { name?: string; label: string; hint?: string; value?: string | null }) => (
-  <Short name={name} type="datetime-local" label={label} hint={hint ?? "In Cairo time, when it really happened."} value={value === undefined ? cairoMinute(nowIso()) : value} required />
-);
 
 /** The class with how far it reaches. Only the Authority sets other hours and days than the guideline. */
 export function LimitFields({ authority, required }: { authority?: boolean; required?: boolean }) {
@@ -61,7 +54,7 @@ const DETAILS: Record<RecallType, { details: string; hint: string }> = {
 };
 
 /** RC-01: what a recall says about itself, when it is opened and until it is decided. */
-export function RecallFields({ store, type, now, recall, start }: { store: Db; type: RecallType; now?: QaRecord; recall?: Recall; start?: { title: string; details: string; source: string; sourceRef: string; foundOn: string } }) {
+export function RecallFields({ store, type, now, recall, start }: { store: Db; type: RecallType; now?: QaRecord; recall?: Recall; start?: { title: string; details: string; source: string; sourceRef: string; foundOn: string; product?: string; strength?: string; maker?: string } }) {
   const mock = type === "mock";
   const fixed = mock ? "exercise" : "";
   const today = cairoDay();
@@ -74,12 +67,12 @@ export function RecallFields({ store, type, now, recall, start }: { store: Db; t
     >
       <input type="hidden" name="type" value={type} />
       <div className="row">
-        <Short name="product" label="Product" value={recall?.product} required />
-        <Short name="strength" label="Strength" value={recall?.strength} />
+        <Short name="product" label="Product" value={recall?.product ?? start?.product} required />
+        <Short name="strength" label="Strength" value={recall?.strength ?? start?.strength} />
         <Short name="form" label="Form" hint="Such as film-coated tablets." value={recall?.form} />
         <Short name="pack" label="Pack" hint="Such as 20 tablets." value={recall?.pack} />
       </div>
-      <Short name="maker" label="Manufacturer" value={recall?.maker} />
+      <Short name="maker" label="Manufacturer" value={recall?.maker ?? start?.maker} />
       {mock ? (
         <>
           <input type="hidden" name="source" value={fixed} />
@@ -108,62 +101,6 @@ export function RecallFields({ store, type, now, recall, start }: { store: Db; t
   );
 }
 
-/** RC-03: every clock of the recall, each with who it waits for, its limit and the time it was really met. */
-export function Clock({ line }: { line: RecallLine }) {
-  return (
-    <>
-      <Table
-        rows={line.duties}
-        keyOf={(d) => d.key}
-        empty="Nothing is measured on this one."
-        columns={[
-          { label: "What is due", cell: (d) => <b>{d.what}</b> },
-          ...(line.duties.every((d) => d.done) ? [] : [{ label: "With", width: "22%", cell: (d: RecallLine["duties"][number]) => (d.done ? "" : dutyWith(line, d).who) }]),
-          {
-            label: "By",
-            width: "20%",
-            cell: (d) => (d.due ? <>{d.late && !d.done ? <b style={{ color: "var(--sig)" }}>{clock(d.due)}</b> : clock(d.due)}{d.atMost ? <div className="small muted">At most: {clock(d.atMost)}</div> : null}</> : <span className="muted">No fixed time</span>),
-          },
-          {
-            label: "Done",
-            width: "20%",
-            cell: (d) => (d.done ? <>{clock(d.done)}{d.due ? <div className="small" style={d.late ? { color: "var(--sig)" } : undefined}>{d.late ? "After its limit" : "In time"}</div> : null}</> : d.late ? <Tag kind="overdue">Overdue</Tag> : <Tag kind="open">To do</Tag>),
-          },
-        ]}
-      />
-      <p className="small muted">Every time is Cairo time.</p>
-    </>
-  );
-}
-
-/** The steps written, those struck out among them. */
-export function Written({ line, events, strike }: { line: RecallLine; events: RecallEvent[]; strike?: (e: RecallEvent) => ReactNode }) {
-  const who = new Map(line.customers.map((c) => [c.id, c.name]));
-  return (
-    <Table
-      rows={events}
-      keyOf={(e) => e.id}
-      empty="No step is written yet."
-      dim={(e) => !!e.struck_at}
-      columns={[
-        { label: "Taken", width: "19%", cell: (e) => clock(e.at) },
-        {
-          label: "Step",
-          cell: (e) => (
-            <>
-              <b style={e.struck_at ? { textDecoration: "line-through" } : undefined}>{stepLabel(e.kind)}</b>
-              {e.customer_id ? <div>{who.get(e.customer_id)}</div> : null}
-              {e.ref || e.detail || e.until_on ? <div className="small"><Lines>{[e.ref, e.detail, e.until_on ? `To be destroyed by ${showDate(e.until_on)}` : ""].filter(Boolean).join(". ")}</Lines></div> : null}
-              {e.struck_at ? <div className="small">Struck out by {e.struck_by}, {clock(e.struck_at)}: {e.struck_reason}</div> : strike?.(e)}
-            </>
-          ),
-        },
-        { label: "Written by", width: "24%", cell: (e) => e.by },
-      ]}
-    />
-  );
-}
-
 /** Each batch, added up over everyone who received it. */
 export function BalanceTable({ line }: { line: RecallLine }) {
   const n = (v: number | null, red = false) => (red && v ? <b style={{ color: "var(--sig)" }}>{number(v)}</b> : number(v));
@@ -185,8 +122,6 @@ export function BalanceTable({ line }: { line: RecallLine }) {
     />
   );
 }
-
-const day = (iso: string | null | undefined) => (iso ? showDate(cairoDay(iso)) : "");
 
 /** How far it has come, in a few points. */
 export function roadOf(line: RecallLine): Step[] {
@@ -210,5 +145,4 @@ export function roadOf(line: RecallLine): Step[] {
 }
 
 export const typeAndClass = (line: Pick<RecallLine, "recall" | "decision">) => `${TYPES[line.recall.type]}${line.decision?.class ? `, ${CLASSES[line.decision.class]}` : ""}`;
-export const partOptions = options(PARTS);
 export const customerOptions = options(CUSTOMERS);

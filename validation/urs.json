@@ -986,6 +986,111 @@
       ]
     },
     {
+      "id": "CP-01",
+      "group": "Complaints",
+      "text": "Anyone shall pass a complaint on to Quality, with the product, its batch and expiry, what was found and how to reach the person who complained, and shall follow it. Quality shall log it and name its owner. AEGIS shall give it the next number of its year, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
+      "source": "Owner's request, 17/12/2026; QAS009 (receive and pass on; log); GSDP section 9",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-62",
+        "R-69"
+      ]
+    },
+    {
+      "id": "CP-02",
+      "group": "Complaints",
+      "text": "Each step of a complaint shall be measured from its receipt: passed to Quality the same day, logged and classified within 1 working day and acknowledged within 2, investigated within 30 calendar days, and decided and answered within 5 working days each. What is late shall show at once.",
+      "source": "Owner's request, 17/12/2026; QAS009 (the procedure at a glance)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-62",
+        "R-64"
+      ]
+    },
+    {
+      "id": "CP-03",
+      "group": "Complaints",
+      "text": "A Quality Approver who does not own the complaint shall classify it as critical, moderate or low, with the reason, and shall say whether stock is held and whether the Authority is told. What is wrong shall set its kind: quality, distribution or suspected falsified. A suspected falsified product shall always be critical, and the Authority shall be told of every critical one. A class shall never be rewritten: a new one shall be added after it.",
+      "source": "Owner's request, 17/12/2026; QAS009 (classify by risk); EDA recall guideline, section 8.1",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-63"
+      ]
+    },
+    {
+      "id": "CP-04",
+      "group": "Complaints",
+      "text": "AEGIS shall ask for each notice in its time: Pharmacovigilance the same day for harm or a product that did not work; the Chief Executive Officer and the manufacturer the same day for a critical one; and the Authority within 2 working days for a critical one and 15 calendar days for any other. Each step shall keep the time it was taken and who wrote it, by the person whose part it is. A wrong step shall be struck out with a reason and shall stay in sight.",
+      "source": "Owner's request, 17/12/2026; QAS009 (tell those who must know); EDA recall guideline, section 8.3; QAS003 (contemporaneous)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-64"
+      ]
+    },
+    {
+      "id": "CP-05",
+      "group": "Complaints",
+      "text": "The investigation shall answer every part QAS009 asks, from the sample and the batch records to the root cause and the hazard to health, before it is finished, and shall then be locked. One that passes its 30 days shall need its reason and a new date, and shall stay late.",
+      "source": "Owner's request, 17/12/2026; QAS009 (investigate)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-65"
+      ]
+    },
+    {
+      "id": "CP-06",
+      "group": "Complaints",
+      "text": "A Quality Approver who does not own the complaint shall decide it on the finished investigation: justified or not, what happens to the held stock, and whether the batch is recalled. A product found to be falsified shall never be released. For a critical complaint that is justified, a recall shall be considered, with the name of the Chief Executive Officer. A recall decided here shall be opened within 24 hours and shall name the complaint. A decision shall never be rewritten, and shall be taken again only until the complainant is answered.",
+      "source": "Owner's request, 17/12/2026; QAS009 (decide and act); EDA recall guideline",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-66",
+        "R-67"
+      ]
+    },
+    {
+      "id": "CP-07",
+      "group": "Complaints",
+      "text": "Only a Quality Approver who does not own the complaint shall close it, when every step asked for is written, the complainant is answered, and the recall and the CAPA it needs are open. One that is no complaint, or was passed on twice, shall be withdrawn with its reason and keep its number, but never a critical one or one somebody outside was told of. A closed complaint shall stay in the log and shall not change, and shall show until when its papers are kept.",
+      "source": "Owner's request, 17/12/2026; QAS009 (reply and close; records)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-67"
+      ]
+    },
+    {
+      "id": "CP-08",
+      "group": "Complaints",
+      "text": "A justified complaint, and the same defect on the same product within 12 months, shall need a CAPA that names it, or the word of a Quality Approver that an open CAPA covers it. Quality shall review the log every month, and what the review showed shall be kept.",
+      "source": "Owner's request, 17/12/2026; QAS009 (decide and act; trends and review); GSDP section 9",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-42",
+        "R-68"
+      ]
+    },
+    {
+      "id": "CP-09",
+      "group": "Complaints",
+      "text": "A complaint shall be seen by the people it involves and by the roles that read every issue. The log shall show what each one waits for, from whom and by when; each step shall wait in that person's To Do; the Complaint Record and the Complaint Log shall print; and the figures of any period shall show how many kept to their limits.",
+      "source": "Owner's request, 17/12/2026; QAS009 (forms F01 and F02; trends and review); DC-09",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-34",
+        "R-43"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",

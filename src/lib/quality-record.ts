@@ -6,15 +6,16 @@ import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./t
 import { actorOf, assertCan, can, has, type User } from "./users.ts";
 
 /**
- * What a CAPA (QAS007), a change (QAS008) and a recall (QAS010) have in common: one numbered record, seen by the people it involves, with
- * a journal, its evidence, and actions that each have one owner and one due date. How a CAPA goes is in capa.ts, a
- * change in change-control.ts and a recall in recall.ts.
+ * What a CAPA (QAS007), a change (QAS008), a recall (QAS010) and a complaint (QAS009) have in common: one numbered record,
+ * seen by the people it involves, with a journal, its evidence, and actions that each have one owner and one due date. How
+ * a CAPA goes is in capa.ts, a change in change-control.ts, a recall in recall.ts and a complaint in complaint.ts.
  */
-export type Kind = "capa" | "change" | "recall";
+export type Kind = "capa" | "change" | "recall" | "complaint";
 export const KIND: Record<Kind, { one: string; prefix: string; path: string }> = {
   capa: { one: "CAPA", prefix: "CAPA", path: "/navigator/capa" },
   change: { one: "Change", prefix: "CC", path: "/navigator/change-control" },
   recall: { one: "Recall", prefix: "RCL", path: "/navigator/recall" },
+  complaint: { one: "Complaint", prefix: "CMP", path: "/navigator/complaints" },
 };
 
 /** Its screen, and the part of it that is open. */
@@ -24,6 +25,7 @@ export const STATES = {
   plan: "Plan being written", approval: "Waiting for approval", doing: "Actions under way", check: "Waiting for its check", close: "Ready to close", closed: "Closed", cancelled: "Cancelled",
   screen: "To be screened", classify: "To be classified", assess: "Impact being assessed", ready: "Ready to take effect", effect: "In effect", rejected: "Not accepted", withdrawn: "Withdrawn",
   hazard: "Hazard being assessed", recalling: "Recall under way", disposal: "Stock being disposed of", no_recall: "Decided: no recall",
+  received: "To be logged", investigate: "Being investigated", decide: "Waiting for the decision", reply: "Reply and last steps",
 } as const;
 export type State = keyof typeof STATES;
 const ENDED: State[] = ["closed", "cancelled", "rejected", "withdrawn", "no_recall"];
@@ -56,8 +58,9 @@ function seenBy(user: User): { sql: string; args: number[] } {
   return {
     sql: `(r.owner_id = ? OR r.opened_by = ? OR EXISTS (SELECT 1 FROM qa_actions a WHERE a.record_id = r.id AND a.owner_id = ? AND a.status <> 'draft')
       OR EXISTS (SELECT 1 FROM cc_areas a WHERE a.record_id = r.id AND a.assessor_id = ?) OR EXISTS (SELECT 1 FROM ca_plans a WHERE a.record_id = r.id AND a.checker_id = ?)
-      OR EXISTS (SELECT 1 FROM rc_team a WHERE a.record_id = r.id AND a.user_id = ? AND a.removed_at IS NULL))`,
-    args: [user.id, user.id, user.id, user.id, user.id, user.id],
+      OR EXISTS (SELECT 1 FROM rc_team a WHERE a.record_id = r.id AND a.user_id = ? AND a.removed_at IS NULL)
+      OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?))`,
+    args: [user.id, user.id, user.id, user.id, user.id, user.id, user.id],
   };
 }
 
@@ -104,15 +107,15 @@ export function listRecords(db: Db, user: User, kind: Kind, f: RecordFilter = {}
   if (q) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const columns = ["r.number", "r.title", "r.details", "r.touches", "r.own_ref", "d.name", "o.name"];
-    // A recall is looked for by its product, or by the batch number on the pack.
-    const inside = ["qa_actions x WHERE x.record_id = r.id AND x.text", "rc_recalls x WHERE x.record_id = r.id AND x.product", "rc_batches x WHERE x.record_id = r.id AND x.batch"];
+    // A recall and a complaint are looked for by their product, or by the batch number on the pack.
+    const inside = ["qa_actions x WHERE x.record_id = r.id AND x.text", "rc_recalls x WHERE x.record_id = r.id AND x.product", "rc_batches x WHERE x.record_id = r.id AND x.batch", "cp_complaints x WHERE x.record_id = r.id AND x.product", "cp_complaints x WHERE x.record_id = r.id AND x.batch"];
     where.push(`(${[...columns.map((c) => `${c} LIKE ? ESCAPE '\\'`), ...inside.map((s) => `EXISTS (SELECT 1 FROM ${s} LIKE ? ESCAPE '\\')`)].join(" OR ")})`);
     args.push(...[...columns, ...inside].map(() => like));
   }
   return db.prepare(`${SELECT} WHERE ${where.join(" AND ")} ORDER BY r.id DESC`).all(...args) as QaRecord[];
 }
 
-/** The CAPAs, changes and recalls that came from an issue, as far as this person may see them. */
+/** The CAPAs, changes, recalls and complaints that came from an issue, as far as this person may see them. */
 export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] {
   const seen = seenBy(user);
   return db.prepare(`${SELECT} WHERE r.issue_id = ? AND ${seen.sql} ORDER BY r.id`).all(issueId, ...seen.args) as QaRecord[];
@@ -120,7 +123,7 @@ export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] 
 
 // ── Opening one ──
 
-/** The next number of the year, CAPA-2026-001, or of a recall the next of its month, RCL-2026-12-01. A number in the log is never given twice (CA-01, CC-01, RC-01). */
+/** The next number of the year, CAPA-2026-001, or of a recall the next of its month, RCL-2026-12-01. A number in the log is never given twice (CA-01, CC-01, RC-01, CP-01). */
 export function nextNumber(db: Db, kind: Kind, today: string): string {
   const monthly = kind === "recall";
   const start = `${KIND[kind].prefix}-${today.slice(0, monthly ? 7 : 4)}-`;
@@ -248,8 +251,8 @@ export function openEvidence(db: Db, user: User, evidenceId: number): { sha256: 
 
 export const ACTION_KINDS = { correction: "Correction", corrective: "Corrective action", preventive: "Preventive action", before: "Before the change", after: "After the change" } as const;
 export type ActionKind = keyof typeof ACTION_KINDS;
-/** A recall has no actions of its own: its steps are in recall.ts, and what it shows has to be put right is a CAPA. */
-export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [] };
+/** A recall and a complaint have no actions of their own: they have steps, and what they show has to be put right is a CAPA. */
+export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [], complaint: [] };
 export const ACTION_STATES = { draft: "Planned", open: "Open", reported: "Reported done", verified: "Verified", withdrawn: "Withdrawn" } as const;
 export type ActionState = keyof typeof ACTION_STATES;
 
@@ -287,18 +290,22 @@ function actionFor(db: Db, user: User, actionId: number): { r: QaRecord; a: QaAc
 
 const revOf = (db: Db, r: QaRecord) => (r.kind === "capa" ? (db.prepare("SELECT rev FROM ca_capas WHERE record_id = ?").get(r.id) as { rev: number }).rev : 1);
 
-/** The priority of a CAPA, or the class of a change or a recall: what a second extension and a late action are reported by. */
+/** The priority of a CAPA, or the class of any other record: what a second extension and a late action are reported by. */
 export function weightOf(db: Db, r: Pick<QaRecord, "id" | "kind">): "critical" | "major" | "minor" | null {
   if (r.kind === "recall") {
     const last = db.prepare("SELECT class FROM rc_decisions WHERE record_id = ? ORDER BY no DESC LIMIT 1").get(r.id) as { class: "I" | "II" | "III" | null } | undefined;
     return last?.class ? ({ I: "critical", II: "major", III: "minor" } as const)[last.class] : null;
+  }
+  if (r.kind === "complaint") {
+    const last = db.prepare("SELECT class FROM cp_classes WHERE record_id = ? ORDER BY no DESC LIMIT 1").get(r.id) as { class: "critical" | "moderate" | "low" } | undefined;
+    return last ? ({ critical: "critical", moderate: "major", low: "minor" } as const)[last.class] : null;
   }
   const row = r.kind === "capa" ? db.prepare("SELECT priority AS w FROM ca_capas WHERE record_id = ?").get(r.id) : db.prepare("SELECT class AS w FROM cc_changes WHERE record_id = ?").get(r.id);
   return (row as { w: "critical" | "major" | "minor" | null }).w;
 }
 
 export type ActionInput = { kind: string; area?: string; text: string; proof: string; changeRef: string; ownerId: number; dueOn: string };
-const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] } };
+const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] }, complaint: { writing: [], approved: [] } };
 
 /** While the plan is written, its owner and Quality write its actions. Once it is approved, only a Quality Approver adds one, with a reason. */
 export function saveAction(db: Db, user: User, recordKind: Kind, recordId: number, actionId: number | null, input: ActionInput, reason = ""): number {

@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.11.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Complaints is a module of the Navigator (CP-01 to CP-09, SOP QAS009). Anyone passes on a complaint they heard and follows it; Quality logs it, and a Quality Approver who does not own it classifies it, decides it and closes it. Every step is measured from the receipt, the Authority, the manufacturer, Pharmacovigilance and the Chief Executive Officer are told in their time, and a defect that comes back within twelve months needs a CAPA. Quality reviews the log every month, and both forms print. A CAPA and a recall can start from a complaint, and To Do and Reports include complaints.",
+  },
+  {
     version: "1.10.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
