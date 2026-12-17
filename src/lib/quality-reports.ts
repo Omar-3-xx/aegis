@@ -1,3 +1,5 @@
+import { changesOf, countAudits, LEVELS, plans, ratingsOf } from "./audit-plan.ts";
+import { answerDue, findingName, findingState, FINDING_STATES, GRADES, listAudits, listFindings, monthName, TYPES as AUDIT_TYPES, type AuditLine, type Grade } from "./audit-record.ts";
 import { CAPA_PRIORITIES, CATEGORIES, listCapas, plansOf, SOURCES, type CapaLine } from "./capa.ts";
 import { CHANGE_TYPES, CLASSES, EMERGENCY_DAYS, listChanges, type ChangeLine } from "./change-control.ts";
 import { CLASSES as COMPLAINT_CLASSES, COMPLAINERS, DEFECTS, KINDS, listComplaints, RECALLING, type ComplaintLine, type StepKind } from "./complaint.ts";
@@ -11,9 +13,10 @@ import { addDays, addWorkingDays, cairoDay, showDate } from "./time.ts";
 import type { User } from "./users.ts";
 
 /**
- * CA-08, CC-09, CP-09 and RC-10: the four logs, the figures QAS007, QAS008 and QAS009 ask for every quarter, and how the
- * recalls kept to the limits of QAS010. Each is read from the records when it is run. The days a report covers are the days
- * the CAPA or the recall was opened, the change proposed, or the complaint received.
+ * CA-08, CC-09, CP-09, RC-10 and AU-10: the logs, the figures QAS007, QAS008 and QAS009 ask for every quarter, how the recalls
+ * kept to the limits of QAS010, and the findings and figures of the audits of QAS011. Each is read from the records when it is
+ * run. The days a report covers are the days the CAPA or the recall was opened, the change proposed, the complaint received,
+ * the audit held, or the finding written.
  */
 type Row = { cells: string[]; href?: string; late?: boolean };
 
@@ -209,5 +212,71 @@ export function recallFigures(db: Db, user: User, p: Period, today: string): Row
     ["Every pack accounted for", of(real.filter((r) => r.step("reconciled") && !gapsOf(r).length).length, real.filter((r) => r.step("reconciled")).length), "Recalls reconciled with nothing left to explain"],
     ["Mock recall traced within 24 hours", inTimeOf(mocks, "trace"), last ? `The last was ${last.number}, on ${showDate(last.on)}. The next is due by ${showDate(last.due)}` : "No mock recall is recorded yet"],
     ["Contacts checked this year", of(list.filter((c) => checkDue(c) > today).length, list.length), "Recall contacts called in the last 12 months"],
+  ].map((cells) => ({ cells }));
+}
+
+// ── Audits (AU-10) ──
+
+/** The day an audit counts on: its first day, or the month it is planned for while it has none. */
+const heldOn = ({ audit: a, opened_on }: AuditLine) => a.starts_on ?? (a.month && a.plan_year ? `${a.plan_year}-${String(a.month).padStart(2, "0")}-01` : opened_on);
+const audits = (db: Db, user: User, p: Period) => listAudits(db, user, { view: "all" }).filter((r) => (!p.from || heldOn(r) >= p.from) && (!p.to || heldOn(r) <= p.to)).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+const grades = (r: AuditLine) => (Object.keys(GRADES) as Grade[]).map((g) => [GRADES[g], r.standing.filter((f) => f.grade === g).length] as const).filter(([, n]) => n).map(([name, n]) => `${name}: ${n}`).join(". ");
+
+export const AUDIT_COLUMNS = ["Number", "Area", "Type", "Held", "Lead auditor", "Findings", "Stage", "Next step"];
+export function auditRows(db: Db, user: User, p: Period): Row[] {
+  return audits(db, user, p).map((r) => ({
+    href: recordHref(r), late: r.duties.some((d) => !d.done && d.late),
+    cells: [
+      r.number, r.audit.area, AUDIT_TYPES[r.audit.type], r.audit.starts_on ? showDate(r.audit.starts_on) : r.audit.month ? `${monthName(r.audit.month)} ${r.audit.plan_year}` : "", r.lead?.name ?? (r.audit.type === "inspection" ? "The Authority" : "Not chosen yet"),
+      r.step("closing") ? grades(r) || "None" : "", STATES[r.state], nextText(r.next),
+    ],
+  }));
+}
+
+/** The columns of the Audit Finding and CAPA Log on paper, QAS011-F03. */
+export const FINDING_COLUMNS = ["Finding", "What was found", "Grade", "CAPA", "Owner", "Due", "Done", "Checked", "State"];
+export function findingRows(db: Db, user: User, p: Period, today: string): Row[] {
+  return listFindings(db, user).filter(({ f }) => (!p.from || cairoDay(f.found_at) >= p.from) && (!p.to || cairoDay(f.found_at) <= p.to))
+    .sort((a, b) => a.r.number.localeCompare(b.r.number, "en", { numeric: true }) || a.f.no - b.f.no).map(({ r, f }) => {
+      const due = answerDue(r);
+      const dates = f.capas.map((c) => db.prepare("SELECT MAX(a.due_on) AS due, MAX(a.reported_on) AS done, SUM(a.status IN ('draft', 'open')) AS left, COUNT(*) AS n FROM qa_actions a JOIN qa_records q ON q.id = a.record_id WHERE q.number = ? AND a.status <> 'withdrawn'").get(c.number) as { due: string | null; done: string | null; left: number | null; n: number });
+      const acts = dates.filter((d) => d.n);
+      // Until its CAPA has actions, what is due is the answer.
+      const by = acts.map((d) => d.due ?? "").sort().at(-1) || due;
+      const done = acts.length ? (acts.every((d) => !d.left) ? acts.map((d) => d.done ?? "").sort().at(-1) || null : null) : f.answered_at && f.grade === "recommendation" ? cairoDay(f.answered_at) : null;
+      return {
+        href: recordHref(r, "findings"), late: !f.closed_at && !done && by !== null && by < today,
+        cells: [
+          findingName(r.number, f), `${r.audit.area}. ${f.text}`, GRADES[f.grade], f.capas.map((c) => c.number).join(", ") || (f.grade === "recommendation" ? "None is needed" : "Not yet"),
+          f.capas[0]?.owner ?? r.audit.auditee ?? "", showDate(by), showDate(done), f.closed_at ? `${f.closed_by}, ${showDate(cairoDay(f.closed_at))}` : "", FINDING_STATES[findingState(r, f)],
+        ],
+      };
+    });
+}
+
+/** What QAS011 puts in the summary of a year, for any days. */
+export function auditFigures(db: Db, user: User, p: Period): Row[] {
+  const rows = audits(db, user, p);
+  const changes = plans(db).flatMap((x) => changesOf(db, x.id)).filter((c) => (!p.from || cairoDay(c.at) >= p.from) && (!p.to || cairoDay(c.at) <= p.to)).length;
+  const n = countAudits(rows, changes);
+  const found = Object.values(n.findings).reduce((a, b) => a + b, 0);
+  const latest = plans(db).find((x) => x.approved_at);
+  const rated = latest ? ratingsOf(db, latest.id) : [];
+  return [
+    ["Planned audits done", of(n.done, n.planned), n.notDone.length ? `Their report is approved. Not yet: ${n.notDone.join(", ")}` : "Their report is approved"],
+    ["Changes to the plan", String(n.changes), n.withdrawn.length ? `Audits added, moved or taken out. Withdrawn: ${n.withdrawn.join(", ")}` : "Audits added, moved or taken out once a plan was approved"],
+    ["For-cause audits", String(n.forCause), "Called for by something that went wrong"],
+    ["Follow-up audits", String(n.followUps), "To check the findings of an earlier audit"],
+    ["Inspections by the Authority", String(n.inspections), "Their findings are followed in the same log"],
+    ...(Object.keys(GRADES) as Grade[]).map((g) => [g === "recommendation" ? "Recommendations" : `${GRADES[g]} findings`, String(n.findings[g]), "Written in these audits"]),
+    ["Findings closed", of(n.closed, found), "Closed on evidence that the action was done and works"],
+    ["CAPAs open", String(n.capas.open), `Opened for these findings. ${n.capas.closed} closed`],
+    ["Notice sent in time", of(...n.notice), "Ten working days before the first day"],
+    ["Report finished in time", of(...n.report), "Within ten working days of the closing meeting"],
+    ["Findings answered in time", of(...n.answers), "Within thirty days of the report, or by the day the Authority set"],
+    ["Audits with something late", String(n.overdue.length), n.overdue.join(", ") || "Nothing is past its limit today"],
+    ["Auditees who gave their view", String(n.feedback), "What went well in the audit itself, and what did not"],
+    ...(latest ? [["Areas by risk", String(rated.length), `In the plan of ${latest.year}. ${Object.entries(LEVELS).map(([k, name]) => `${name}: ${rated.filter((g) => g.level === k).length}`).join(". ")}`]] : []),
+    ...n.byArea.map((a) => [`Area: ${a.area}`, String(a.audits), `Audits and inspections. Findings: ${a.findings}. Still open: ${a.open}`]),
   ].map((cells) => ({ cells }));
 }

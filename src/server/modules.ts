@@ -1,3 +1,4 @@
+import { readsProgramme } from "@/lib/audit-record";
 import { canRaise } from "@/lib/issue-workflow";
 import { isQuality } from "@/lib/quality-record";
 import { reportsFor } from "@/lib/reports";
@@ -22,11 +23,12 @@ export type ModuleDef = {
 
 /** IM-03: the Issue Manager opens from My Additional Modules, inside the Navigator. It is not a tab of AEGIS. */
 export const ISSUES = "/navigator/issues";
-/** CA-08, CC-09, CP-09, RC-10: the four logs stand beside it. */
+/** CA-08, CC-09, CP-09, RC-10, AU-10: the other logs of Quality stand beside it. */
 export const CAPA = "/navigator/capa";
 export const CHANGES = "/navigator/change-control";
 export const COMPLAINTS = "/navigator/complaints";
 export const RECALLS = "/navigator/recall";
+export const AUDITS = "/navigator/audits";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
@@ -94,6 +96,16 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New Recall" }] : []),
         { href: RECALLS, label: "Recall Log" },
         ...(setUp ? [{ href: `${RECALLS}/contacts`, label: "Recall Contacts" }, { href: "/navigator/reports/recall-figures", label: "Figures" }] : []),
+      ],
+    },
+    {
+      name: "Internal Audit", alone: true, paths: [AUDITS], record: { prefix: `${AUDITS}/`, under: AUDITS, close: AUDITS },
+      menu: [
+        ...(isQuality(user) ? [{ href: `${AUDITS}/new`, label: "New Audit" }] : []),
+        { href: AUDITS, label: "Audit Log" },
+        ...(setUp ? [{ href: "/navigator/reports/audit-findings", label: "Findings" }] : []),
+        ...(readsProgramme(user) ? [{ href: `${AUDITS}/plan`, label: "Yearly Plan" }, { href: `${AUDITS}/auditors`, label: "Auditors and Areas" }] : []),
+        ...(setUp ? [{ href: "/navigator/reports/audit-figures", label: "Figures" }] : []),
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },

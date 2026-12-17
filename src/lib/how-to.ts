@@ -115,6 +115,14 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "audit", href: "/navigator/audits", en: "Answer an audit finding", ar: "الرد على ملاحظة تدقيق", for: canRaise,
+    steps: [
+      { en: "On Home, press the finding that waits for you.", ar: "من الصفحة الرئيسية اضغط الملاحظة التي تنتظرك." },
+      { en: "Write why it happened, and what else it may affect. You have thirty days from the report.", ar: "اكتب سبب حدوثها وما الذي قد تؤثر فيه أيضًا. أمامك ثلاثون يومًا من تاريخ التقرير." },
+      { en: "Press «Send the answer». Quality opens its CAPA and checks the evidence.", ar: "اضغط «Send the answer». تفتح الجودة إجراء CAPA لها وتتحقق من الدليل." },
+    ],
+  },
+  {
     id: "change", href: "/navigator/change-control/new", en: "Propose a change", ar: "اقتراح تغيير", for: canRaise,
     steps: [
       { en: "On Home, press «Propose a change».", ar: "من الصفحة الرئيسية اضغط «Propose a change»." },

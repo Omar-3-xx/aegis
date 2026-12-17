@@ -3,7 +3,7 @@ import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } 
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
-import { CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, FIGURE_COLUMNS, RECALL_COLUMNS, recallFigures, recallRows } from "./quality-reports.ts";
+import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, RECALL_COLUMNS, recallFigures, recallRows } from "./quality-reports.ts";
 import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
@@ -173,6 +173,18 @@ const REPORTS: Definition[] = [
   {
     id: "recall-figures", title: "Recall figures", about: "How many recalls there were, how many kept to the hours and days of their class, and how much came back.",
     columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => recallFigures(db, u, p, today),
+  },
+  {
+    id: "audit-log", title: "Audit Log", about: "Every audit and inspection: what was audited and when, who led it, what it found, where it stands and what comes next.",
+    columns: AUDIT_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => auditRows(db, u, p),
+  },
+  {
+    id: "audit-findings", title: "Audit Finding and CAPA Log", about: "QAS011-F03: one line for each finding of an audit or inspection, with its grade, its CAPA, its owner, its dates and its state.",
+    columns: FINDING_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, today, p) => findingRows(db, u, p, today),
+  },
+  {
+    id: "audit-figures", title: "Audit figures", about: "What QAS011 puts in the summary of the year: audits done against the plan, findings by grade and by area, and how the times were kept.",
+    columns: FIGURE_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => can(u, "readEveryIssue"), rows: (db, u, _, __, p) => auditFigures(db, u, p),
   },
   {
     id: "my-training", title: "My training record", about: "Everything given to you to read or attend, and what you signed.",

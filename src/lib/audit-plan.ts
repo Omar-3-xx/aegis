@@ -338,15 +338,18 @@ export type YearFigures = {
 /** Every audit and inspection that carries the number of a year. */
 export const auditsOfYear = (db: Db, year: number, now = nowIso()): AuditLine[] => (db.prepare("SELECT id FROM qa_records WHERE kind = 'audit' AND number LIKE ? ORDER BY number").all(`AUD-${year}-%`) as { id: number }[]).map((r) => lineOf(db, r.id, now));
 export function figuresOf(db: Db, year: number, now = nowIso()): YearFigures {
-  const all = auditsOfYear(db, year, now);
+  const plan = planOf(db, year);
+  return countAudits(auditsOfYear(db, year, now), plan ? changesOf(db, plan.id).length : 0);
+}
+/** What a set of audits adds up to: those of a year, or of the days a report covers. */
+export function countAudits(all: AuditLine[], changes: number): YearFigures {
   const real = all.filter((r) => r.state !== "withdrawn");
   const planned = real.filter((r) => r.audit.type === "planned");
   const found = real.flatMap((r) => r.standing);
   const capas = [...new Map(found.flatMap((f) => f.capas).map((c) => [c.number, c])).values()];
-  const plan = planOf(db, year);
   const typed = (type: string) => real.filter((r) => r.audit.type === type).length;
   return {
-    planned: planned.length, done: planned.filter((r) => r.step("approved")).length, notDone: planned.filter((r) => !r.step("approved")).map((r) => r.number), withdrawn: all.filter((r) => r.state === "withdrawn").map((r) => r.number), changes: plan ? changesOf(db, plan.id).length : 0,
+    planned: planned.length, done: planned.filter((r) => r.step("approved")).length, notDone: planned.filter((r) => !r.step("approved")).map((r) => r.number), withdrawn: all.filter((r) => r.state === "withdrawn").map((r) => r.number), changes,
     forCause: typed("for_cause"), followUps: typed("follow_up"), inspections: typed("inspection"),
     findings: Object.fromEntries((Object.keys(GRADES) as Grade[]).map((g) => [g, found.filter((f) => f.grade === g).length])) as Record<Grade, number>, closed: found.filter((f) => f.closed_at).length,
     byArea: [...new Set(real.map((r) => r.audit.area))].sort().map((area) => {
