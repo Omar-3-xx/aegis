@@ -6,16 +6,18 @@ import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./t
 import { actorOf, assertCan, can, has, type User } from "./users.ts";
 
 /**
- * What a CAPA (QAS007), a change (QAS008), a recall (QAS010) and a complaint (QAS009) have in common: one numbered record,
- * seen by the people it involves, with a journal, its evidence, and actions that each have one owner and one due date. How
- * a CAPA goes is in capa.ts, a change in change-control.ts, a recall in recall.ts and a complaint in complaint.ts.
+ * What a CAPA (QAS007), a change (QAS008), a recall (QAS010), a complaint (QAS009) and an audit (QAS011) have in common: one
+ * numbered record, seen by the people it involves, with a journal, its evidence, and actions that each have one owner and
+ * one due date. How a CAPA goes is in capa.ts, a change in change-control.ts, a recall in recall.ts, a complaint in
+ * complaint.ts and an audit in audit-record.ts.
  */
-export type Kind = "capa" | "change" | "recall" | "complaint";
+export type Kind = "capa" | "change" | "recall" | "complaint" | "audit";
 export const KIND: Record<Kind, { one: string; prefix: string; path: string }> = {
   capa: { one: "CAPA", prefix: "CAPA", path: "/navigator/capa" },
   change: { one: "Change", prefix: "CC", path: "/navigator/change-control" },
   recall: { one: "Recall", prefix: "RCL", path: "/navigator/recall" },
   complaint: { one: "Complaint", prefix: "CMP", path: "/navigator/complaints" },
+  audit: { one: "Audit", prefix: "AUD", path: "/navigator/audits" },
 };
 
 /** Its screen, and the part of it that is open. */
@@ -26,6 +28,7 @@ export const STATES = {
   screen: "To be screened", classify: "To be classified", assess: "Impact being assessed", ready: "Ready to take effect", effect: "In effect", rejected: "Not accepted", withdrawn: "Withdrawn",
   hazard: "Hazard being assessed", recalling: "Recall under way", disposal: "Stock being disposed of", no_recall: "Decided: no recall",
   received: "To be logged", investigate: "Being investigated", decide: "Waiting for the decision", reply: "Reply and last steps",
+  planned: "In a plan being written", prepare: "Being prepared", audit: "Audit under way", report: "Report being written", answer: "Findings being answered",
 } as const;
 export type State = keyof typeof STATES;
 const ENDED: State[] = ["closed", "cancelled", "rejected", "withdrawn", "no_recall"];
@@ -59,8 +62,9 @@ function seenBy(user: User): { sql: string; args: number[] } {
     sql: `(r.owner_id = ? OR r.opened_by = ? OR EXISTS (SELECT 1 FROM qa_actions a WHERE a.record_id = r.id AND a.owner_id = ? AND a.status <> 'draft')
       OR EXISTS (SELECT 1 FROM cc_areas a WHERE a.record_id = r.id AND a.assessor_id = ?) OR EXISTS (SELECT 1 FROM ca_plans a WHERE a.record_id = r.id AND a.checker_id = ?)
       OR EXISTS (SELECT 1 FROM rc_team a WHERE a.record_id = r.id AND a.user_id = ? AND a.removed_at IS NULL)
-      OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?))`,
-    args: [user.id, user.id, user.id, user.id, user.id, user.id, user.id],
+      OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?) OR EXISTS (SELECT 1 FROM au_audits a WHERE a.record_id = r.id AND a.auditee_id = ?)
+      OR EXISTS (SELECT 1 FROM au_team a JOIN au_auditors p ON p.id = a.auditor_id WHERE a.record_id = r.id AND p.user_id = ? AND a.removed_at IS NULL))`,
+    args: Array<number>(9).fill(user.id),
   };
 }
 
@@ -115,7 +119,7 @@ export function listRecords(db: Db, user: User, kind: Kind, f: RecordFilter = {}
   return db.prepare(`${SELECT} WHERE ${where.join(" AND ")} ORDER BY r.id DESC`).all(...args) as QaRecord[];
 }
 
-/** The CAPAs, changes, recalls and complaints that came from an issue, as far as this person may see them. */
+/** The CAPAs, changes, recalls, complaints and audits that came from an issue, as far as this person may see them. */
 export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] {
   const seen = seenBy(user);
   return db.prepare(`${SELECT} WHERE r.issue_id = ? AND ${seen.sql} ORDER BY r.id`).all(issueId, ...seen.args) as QaRecord[];
@@ -123,12 +127,12 @@ export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] 
 
 // ── Opening one ──
 
-/** The next number of the year, CAPA-2026-001, or of a recall the next of its month, RCL-2026-12-01. A number in the log is never given twice (CA-01, CC-01, RC-01, CP-01). */
+/** The next number of the year, CAPA-2026-001, of an audit AUD-2027-01, or of a recall the next of its month, RCL-2026-12-01. A number in the log is never given twice (CA-01, CC-01, RC-01, CP-01, AU-01). */
 export function nextNumber(db: Db, kind: Kind, today: string): string {
   const monthly = kind === "recall";
   const start = `${KIND[kind].prefix}-${today.slice(0, monthly ? 7 : 4)}-`;
   const last = db.prepare("SELECT MAX(CAST(substr(number, ?) AS INTEGER)) AS n FROM qa_records WHERE number LIKE ?").get(start.length + 1, `${start}%`) as { n: number | null };
-  return `${start}${String((last.n ?? 0) + 1).padStart(monthly ? 2 : 3, "0")}`;
+  return `${start}${String((last.n ?? 0) + 1).padStart(monthly || kind === "audit" ? 2 : 3, "0")}`;
 }
 
 /** A number a paper log already gave, kept as it is. */
@@ -251,8 +255,8 @@ export function openEvidence(db: Db, user: User, evidenceId: number): { sha256: 
 
 export const ACTION_KINDS = { correction: "Correction", corrective: "Corrective action", preventive: "Preventive action", before: "Before the change", after: "After the change" } as const;
 export type ActionKind = keyof typeof ACTION_KINDS;
-/** A recall and a complaint have no actions of their own: they have steps, and what they show has to be put right is a CAPA. */
-export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [], complaint: [] };
+/** A recall, a complaint and an audit have no actions of their own: they have steps, and what they show has to be put right is a CAPA. */
+export const KINDS_OF: Record<Kind, ActionKind[]> = { capa: ["correction", "corrective", "preventive"], change: ["before", "after"], recall: [], complaint: [], audit: [] };
 export const ACTION_STATES = { draft: "Planned", open: "Open", reported: "Reported done", verified: "Verified", withdrawn: "Withdrawn" } as const;
 export type ActionState = keyof typeof ACTION_STATES;
 
@@ -300,12 +304,16 @@ export function weightOf(db: Db, r: Pick<QaRecord, "id" | "kind">): "critical" |
     const last = db.prepare("SELECT class FROM cp_classes WHERE record_id = ? ORDER BY no DESC LIMIT 1").get(r.id) as { class: "critical" | "moderate" | "low" } | undefined;
     return last ? ({ critical: "critical", moderate: "major", low: "minor" } as const)[last.class] : null;
   }
+  if (r.kind === "audit") {
+    const grades = (db.prepare("SELECT DISTINCT grade FROM au_findings WHERE record_id = ? AND struck_at IS NULL").all(r.id) as { grade: string }[]).map((f) => f.grade);
+    return (["critical", "major", "minor"] as const).find((g) => grades.includes(g)) ?? null;
+  }
   const row = r.kind === "capa" ? db.prepare("SELECT priority AS w FROM ca_capas WHERE record_id = ?").get(r.id) : db.prepare("SELECT class AS w FROM cc_changes WHERE record_id = ?").get(r.id);
   return (row as { w: "critical" | "major" | "minor" | null }).w;
 }
 
 export type ActionInput = { kind: string; area?: string; text: string; proof: string; changeRef: string; ownerId: number; dueOn: string };
-const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] }, complaint: { writing: [], approved: [] } };
+const CHANGING: Record<Kind, { writing: State[]; approved: State[] }> = { capa: { writing: ["plan"], approved: ["doing"] }, change: { writing: ["assess"], approved: ["doing", "effect"] }, recall: { writing: [], approved: [] }, complaint: { writing: [], approved: [] }, audit: { writing: [], approved: [] } };
 
 /** While the plan is written, its owner and Quality write its actions. Once it is approved, only a Quality Approver adds one, with a reason. */
 export function saveAction(db: Db, user: User, recordKind: Kind, recordId: number, actionId: number | null, input: ActionInput, reason = ""): number {

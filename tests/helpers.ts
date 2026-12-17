@@ -5,7 +5,8 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER } from "../src/lib/store/issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
+import { AUDITS } from "../src/lib/store/audit-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
 import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
 import { COPIES } from "../src/lib/store/copy-schema.ts";
 import { RECALLS } from "../src/lib/store/recall-schema.ts";
@@ -16,16 +17,23 @@ import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 14: no internal audit (AU-01 to AU-12). */
+export function beforeSchema14(sql: string): string {
+  const out = sql.replace(AUDITS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_12);
+  if (out.includes("au_") || out.includes("'audit')")) throw new Error("beforeSchema14 left part of schema 14 behind.");
+  return out;
+}
+
 /** The schema as it was before 13: no numbered printed copies (PC-01 to PC-09). */
 export function beforeSchema13(sql: string): string {
-  const out = sql.replace(COPIES, "");
+  const out = beforeSchema14(sql).replace(COPIES, "");
   if (out.includes("pc_")) throw new Error("beforeSchema13 left part of schema 13 behind.");
   return out;
 }
 
 /** The schema as it was before 12: no complaints (CP-01 to CP-09). */
 export function beforeSchema12(sql: string): string {
-  const out = beforeSchema13(sql).replace(COMPLAINTS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_11);
+  const out = beforeSchema13(sql).replace(COMPLAINTS, "").replace(QUALITY_RECORDS_12, () => QUALITY_RECORDS_11);
   if (out.includes("cp_") || out.includes("'complaint')")) throw new Error("beforeSchema12 left part of schema 12 behind.");
   return out;
 }

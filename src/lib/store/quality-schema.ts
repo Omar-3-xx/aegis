@@ -8,14 +8,15 @@
  * effect before it is approved, and a closed record is never changed.
  *
  * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states, and schema 12 a
- * complaint (CP-01 to CP-09, complaint-schema.ts).
+ * complaint (CP-01 to CP-09, complaint-schema.ts). Schema 14 adds an audit (AU-01 to AU-12, audit-schema.ts).
  */
-type Since = 9 | 11 | 12;
+type Since = 9 | 11 | 12 | 14;
 const RECALL_STATES = "('hazard', 'recalling', 'disposal', 'close', 'closed', 'cancelled', 'no_recall')";
 const COMPLAINT_STATES = "('received', 'classify', 'investigate', 'decide', 'reply', 'close', 'closed', 'withdrawn')";
+const AUDIT_STATES = "('planned', 'prepare', 'audit', 'report', 'approval', 'answer', 'doing', 'close', 'closed', 'withdrawn')";
 const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""})),
+  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""}${since >= 14 ? ", 'audit'" : ""})),
   number TEXT NOT NULL UNIQUE COLLATE NOCASE,
   title TEXT NOT NULL CHECK (length(trim(title)) >= 3),
   details TEXT NOT NULL CHECK (length(trim(details)) >= 5),
@@ -36,7 +37,8 @@ const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
   CHECK ((kind = 'capa' AND state IN ('plan', 'approval', 'doing', 'check', 'close', 'closed', 'cancelled'))
     OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn'))${since >= 11 ? `
     OR (kind = 'recall' AND state IN ${RECALL_STATES})` : ""}${since >= 12 ? `
-    OR (kind = 'complaint' AND state IN ${COMPLAINT_STATES})` : ""})
+    OR (kind = 'complaint' AND state IN ${COMPLAINT_STATES})` : ""}${since >= 14 ? `
+    OR (kind = 'audit' AND state IN ${AUDIT_STATES})` : ""})
 );`;
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
 
@@ -316,10 +318,11 @@ BEGIN SELECT RAISE(ABORT, 'A change is never made before it is approved and read
 }
 
 const quality = (since: Since) => [recordsTable("qa_records", since), INDEXES, TABLES, rules(since >= 11)].join("\n");
-/** As they were made by schema 9 and by schema 11, for a store that comes from before. */
+/** As they were made by schemas 9, 11 and 12, for a store that comes from before. */
 export const QUALITY_RECORDS_9 = quality(9);
 export const QUALITY_RECORDS_11 = quality(11);
-export const QUALITY_RECORDS = quality(12);
+export const QUALITY_RECORDS_12 = quality(12);
+export const QUALITY_RECORDS = quality(14);
 
 const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
 const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER ${m[1]};`).join("\n");
@@ -338,6 +341,9 @@ ${after}`;
 /** The step from 10 to 11 for these tables. */
 export const QUALITY_WITH_RECALLS = rebuilt(11, rules(false), rules(true));
 /** The step from 11 to 12: the rules of a recall name the table of records too, so they are taken off and come back with the others. */
-export const qualityWithComplaints = (recallRules: string) => rebuilt(12, `${rules(true)}\n${recallRules}`, `${rules(true)}\n${recallRules}`);
+const again = (since: Since, ...others: string[]) => rebuilt(since, [rules(true), ...others].join("\n"), [rules(true), ...others].join("\n"));
+export const qualityWithComplaints = (recallRules: string) => again(12, recallRules);
+/** The step from 12 to 14: the same, with the rules of a complaint. */
+export const qualityWithAudits = (recallRules: string, complaintRules: string) => again(14, recallRules, complaintRules);
 
 export const QUALITY_TABLES = ["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"] as const;
