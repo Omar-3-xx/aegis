@@ -24,7 +24,7 @@ export default async function NewChange({ searchParams }: { searchParams: Promis
     <Section title="Propose a Change">
       <p>
         {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}
-        Nothing is changed before it is approved. When only a document changes, use <Link href="/navigator/changes">Document Changes</Link>. A departure that happens once is a deviation, in the <Link href="/navigator/issues/new">Issue Manager</Link>. Its number will be {nextNumber(store, "change", cairoDay())}.
+        Nothing is changed before it is approved. When only a document changes, use <Link href="/navigator/changes">Document Changes</Link>. A departure that happens once is a deviation: <Link href="/navigator/deviations/new">report it as a deviation</Link>. Its number will be {nextNumber(store, "change", cairoDay())}.
       </p>
       <ActionForm action={proposeAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}

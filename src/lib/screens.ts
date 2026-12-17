@@ -2,6 +2,23 @@ import { can, type User } from "./users.ts";
 
 export type ModuleLink = { href: string; label: string };
 
+/**
+ * NV-01: My Additional Modules in the Navigator: the logs of Quality, then every other screen the person may open. The
+ * Issue Manager is not one of them: every kind of record Quality follows has a log of its own (IM-03).
+ */
+export function additionalModules(user: User): ModuleLink[] {
+  return [
+    { href: "/navigator/capa", label: "CAPA" },
+    { href: "/navigator/change-control", label: "Change Control" },
+    { href: "/navigator/complaints", label: "Complaints" },
+    { href: "/navigator/recall", label: "Recall" },
+    { href: "/navigator/audits", label: "Internal Audit" },
+    { href: "/navigator/release", label: "Batch Release" },
+    { href: "/navigator/deviations", label: "Deviations" },
+    ...screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/"),
+  ];
+}
+
 /** Each person sees the screens their role opens. Every screen checks the role again on the server (AC-07). */
 export function screensFor(user: User): ModuleLink[] {
   const links = [

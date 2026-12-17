@@ -40,7 +40,7 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
 
 /**
  * GEN-06: the logs of Quality on its one page, each with what is open in it. The Issue Manager is not one of them: every
- * kind of record Quality follows has a log of its own, and the Issue Manager opens from the Navigator (IM-03).
+ * kind of record Quality follows has a log of its own (IM-03).
  */
 export function qualityLists(db: Db, user: User): { href: string; name: string; n: number }[] {
   const log = (href: string, name: string, kind: Parameters<typeof listRecords>[2]) => ({ href, name, n: listRecords(db, user, kind).length });
