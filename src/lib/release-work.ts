@@ -1,6 +1,7 @@
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
+import { blocksRelease } from "./deviation.ts";
 import { raiseFromRelease } from "./nonconformance-work.ts";
 import {
   addRecord, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordFor, runs, setState, tell, type QaRecord,
@@ -235,6 +236,8 @@ export function decideRelease(db: Db, user: User, id: number, input: DecideInput
   if ("stop" in as) throw new AegisError(as.stop);
   const decision = oneOf(input.decision, DECISIONS, "the decision");
   if (decision === "released" && !allClear(line.batch.checklist)) throw new AegisError("A batch is released only when every check is yes or not applicable. There is no conditional release.");
+  const deviations = decision === "released" ? blocksRelease(db, line.batch.product, line.batch.batch) : [];
+  if (deviations.length) throw new AegisError(`${deviations.join(", ")} touches this batch and is still open. The batch is released once the QA Manager decides on that deviation to release it.`);
   const why = lines(input.reason, "why", 5, 4000);
   const waiting = decision === "held" ? lines(input.waitingFor, "the information it waits for", 5, 1000) : "";
   const at = moment(input.at, "the decision", now, line.batch.checked_at);

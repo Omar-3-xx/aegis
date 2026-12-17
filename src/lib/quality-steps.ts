@@ -48,7 +48,7 @@ export function keptFor(closedOn: string | null, expiries: string[]): string | n
 }
 
 /** The CAPAs that name this record as their source. A cancelled one puts nothing right. */
-export const capasNaming = (db: Db, source: "recall" | "complaint", number: string) => db.prepare(
+export const capasNaming = (db: Db, source: "recall" | "complaint" | "deviation", number: string) => db.prepare(
   "SELECT q.number, q.opened_at FROM ca_capas a JOIN qa_records q ON q.id = a.record_id WHERE a.source = ? AND q.state <> 'cancelled' AND instr(upper(a.source_ref), upper(?)) > 0 ORDER BY q.id",
 ).all(source, number) as { number: string; opened_at: string }[];
 
@@ -86,10 +86,10 @@ export function leaveTeam(db: Db, user: User, id: number, memberId: number, reas
   });
 }
 
-/** Only a recall, a complaint, a release and a non-conformance report have a team. */
+/** Only a recall, a complaint, a release, a non-conformance report and a deviation have a team. */
 function teamRecord(db: Db, user: User, id: number) {
   const was = getRecord(db, id)?.kind;
-  const kind: Kind = was === "complaint" || was === "release" || was === "nonconformance" ? was : "recall";
+  const kind: Kind = was === "complaint" || was === "release" || was === "nonconformance" || was === "deviation" ? was : "recall";
   const r = openRecordFor(db, user, kind, id);
   if (!runs(user, r)) throw new AegisError(`Only ${OWNER[kind] ?? "its owner"}, or Quality, chooses the team.`);
   return { kind, r };

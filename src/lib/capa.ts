@@ -85,9 +85,10 @@ export function openCapa(db: Db, user: User, input: CapaInput, today: string): n
   if (alike.length && !input.different) {
     throw new AegisError(`This looks like ${alike.slice(0, 3).map((a) => `${a.number}, ${a.title}${a.closed_on ? ` (closed ${showDate(a.closed_on)})` : ""}`).join("; ")}. Open that one, or say that this is a different problem.`);
   }
-  // A deviation keeps its own number, so it is never written twice (QAS007, step 1).
+  // A deviation on paper keeps its own number, so it is never written twice (QAS007, step 1). A deviation in AEGIS already
+  // holds that number, so its CAPA takes the next of its own and names the deviation as its source.
   const ref = s.sourceRef.toUpperCase();
-  const given = input.number.trim() || (s.source === "deviation" && DEVIATION.test(ref) ? ref : "");
+  const given = input.number.trim() || (s.source === "deviation" && DEVIATION.test(ref) && !recordByNumber(db, ref) ? ref : "");
   const number = given ? keptNumber(db, given, /^(CAPA|DEV)-\d{4}-\d{3}$/, "CAPA-2026-001 or DEV-2026-001") : nextNumber(db, "capa", today);
   const due = addDays(s.foundOn, PLAN_DAYS);
   return tx(db, () => {

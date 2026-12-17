@@ -6,9 +6,10 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER } from "../src/lib/store/issue-schema.ts";
 import { AUDITS } from "../src/lib/store/audit-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORDS_14, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORDS_14, QUALITY_RECORDS_15, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
 import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
 import { COPIES } from "../src/lib/store/copy-schema.ts";
+import { DEVIATIONS } from "../src/lib/store/deviation-schema.ts";
 import { RECALLS } from "../src/lib/store/recall-schema.ts";
 import { RELEASES } from "../src/lib/store/release-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
@@ -18,9 +19,16 @@ import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 16: no deviations (DV-01 to DV-12). */
+export function beforeSchema16(sql: string): string {
+  const out = sql.replace(DEVIATIONS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_15);
+  if (out.includes("dv_") || out.includes("'deviation')")) throw new Error("beforeSchema16 left part of schema 16 behind.");
+  return out;
+}
+
 /** The schema as it was before 15: no batch release or non-conformance (RL-01 to RL-12). */
 export function beforeSchema15(sql: string): string {
-  const out = sql.replace(RELEASES, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_14);
+  const out = beforeSchema16(sql).replace(RELEASES, "").replace(QUALITY_RECORDS_15, () => QUALITY_RECORDS_14);
   if (out.includes("br_") || out.includes("nc_") || out.includes("'nonconformance'")) throw new Error("beforeSchema15 left part of schema 15 behind.");
   return out;
 }
