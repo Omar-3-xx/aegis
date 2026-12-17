@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
-import { openCapa } from "../src/lib/capa.ts";
+import { cancelCapa, openCapa } from "../src/lib/capa.ts";
 import {
   blocksRelease, CLASS_MEANS, deviationsOnBatch, dvLine, investigationMissing, keptUntil, lastReview, listDeviations, repeatsOf, reviewDue, trendOf, type DvLine,
 } from "../src/lib/deviation.ts";
@@ -18,7 +18,7 @@ import { runReport } from "../src/lib/reports.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { addHours, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
+import { addHours, cairoDay, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
 import type { User } from "../src/lib/users.ts";
 import { beforeSchema16, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -431,6 +431,238 @@ describe("DV-12 the Deviation Log, its trends and its review", () => {
     expect(todoFor(w.db, w.controller, "2027-01-14").some((t) => t.key === "dv-review:2027-01-14")).toBe(true);
     expect(todoFor(w.db, w.rep, "2027-01-14").some((t) => t.key.startsWith("dv-review"))).toBe(false);
     expect(dv(w, a).capas).toEqual([]);
+  });
+});
+
+describe("DV the store itself refuses what the screens refuse, one rule at a time", () => {
+  /** Runs a change and undoes it: null when the store took it, else the store's reason for refusing it. */
+  const tried = (w: World, run: () => void): string | null => {
+    w.db.exec("SAVEPOINT tried");
+    try { run(); return null; } catch (e) { return (e as Error).message; } finally { w.db.exec("ROLLBACK TO tried"); w.db.exec("RELEASE tried"); }
+  };
+  const addClass = (w: World, id: number, by: User, over: { no?: number; class?: string; falsified?: number; hours?: number } = {}) => w.db.prepare(
+    "INSERT INTO dv_classes (record_id, no, class, reason, impact, others, falsified, at, by_id, recorded_at) VALUES (?, ?, ?, 'A reason', 'An impact', 'None', ?, ?, ?, ?)",
+  ).run(id, over.no ?? 1, over.class ?? "minor", over.falsified ?? 0, h(over.hours ?? 2), by.id, h(over.hours ?? 2));
+  const addEvent = (w: World, id: number, kind: string, by: User, hours = 5) => w.db.prepare(
+    "INSERT INTO dv_events (record_id, kind, at, by_id, recorded_at, journal_id) VALUES (?, ?, ?, ?, ?, (SELECT MAX(id) FROM qa_journal))",
+  ).run(id, kind, h(hours), by.id, h(hours));
+  const addDecision = (w: World, id: number, batchId: number, by: User, no = 1, hours = 6) => w.db.prepare(
+    "INSERT INTO dv_decisions (record_id, batch_id, no, decision, reason, at, by_id, recorded_at) VALUES (?, ?, ?, 'release', 'Covered by stability', ?, ?, ?)",
+  ).run(id, batchId, no, h(hours), by.id, h(hours));
+  const addExtension = (w: World, id: number, by: User, from: string, onDay: string, at: string) => w.db.prepare(
+    "INSERT INTO dv_extensions (record_id, no, from_due, to_due, reason, on_day, at, by_id) VALUES (?, 1, ?, '2027-06-30', 'The study is long.', ?, ?, ?)",
+  ).run(id, from, onDay, at, by.id);
+  const strike = (w: World, id: number, kind: string) => w.db.prepare(
+    "UPDATE dv_events SET struck_at = ?, struck_by = ?, struck_reason = 'Written by mistake.' WHERE record_id = ? AND kind = ? AND struck_at IS NULL",
+  ).run(h(20), w.approver.id, id, kind);
+  const end = (w: World, id: number, state: string, by: User) => w.db.prepare(
+    "UPDATE qa_records SET state = ?, closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'As the record shows.' WHERE id = ?",
+  ).run(state, h(21), TODAY, by.id, id);
+  const makeApprover = (w: World, u: User) => w.db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'quality_approver', ?)").run(u.id, h(0));
+  const setLead = (w: World, id: number, u: User) => w.db.prepare("UPDATE dv_deviations SET lead_id = ? WHERE record_id = ?").run(u.id, id);
+
+  it("DV-03 a class comes from an approver who does not own it, with the lead named; falsified is critical; a repeat is never minor", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    expect(tried(w, () => addClass(w, id, w.approver))).toMatch(/investigation lead named/);
+    setLead(w, id, w.rep2);
+    expect(tried(w, () => addClass(w, id, w.approver))).toBeNull();
+    expect(tried(w, () => addClass(w, id, w.controller))).toMatch(/classified by a Quality Approver/);
+    makeApprover(w, w.controller);
+    expect(tried(w, () => addClass(w, id, w.controller))).toMatch(/does not own it/);
+    expect(tried(w, () => addClass(w, id, w.approver, { class: "major", falsified: 1 }))).toMatch(/CHECK/);
+    expect(tried(w, () => addClass(w, id, w.approver, { class: "critical", falsified: 1 }))).toBeNull();
+    // A repeat found by the investigation: the class it is finished on is never lowered to minor.
+    classed(w, id, { class: "major", leadId: null });
+    investigate(w, id, 3, { repeat: "DEV-2026-007" });
+    finish(w, id);
+    expect(tried(w, () => addClass(w, id, w.approver, { no: 2, class: "major", hours: 5 }))).toBeNull();
+    expect(tried(w, () => addClass(w, id, w.approver, { no: 2, class: "minor", hours: 5 }))).toMatch(/never as minor/);
+    // The lead stays once the investigation is finished.
+    expect(tried(w, () => setLead(w, id, w.dm))).toMatch(/named until the investigation is finished/);
+    const other = report(w);
+    classed(w, other);
+    expect(tried(w, () => setLead(w, other, w.dm))).toBeNull();
+  });
+
+  it("DV-04 a planned deviation is Sato's own, never on a registered detail, and is refused only before it is approved", async () => {
+    const w = await makeWorld();
+    const id = planned(w);
+    expect(tried(w, () => w.db.prepare("UPDATE dv_deviations SET registered = 1 WHERE record_id = ?").run(id))).toMatch(/CHECK/);
+    expect(tried(w, () => end(w, id, "rejected", w.approver))).toBeNull();
+    classed(w, id, { leadId: null });
+    expect(tried(w, () => end(w, id, "rejected", w.approver))).toMatch(/Only a planned deviation is refused/);
+  });
+
+  it("DV-05 a report finishes only on the answers its class asks for, and a manufacturer's own report", async () => {
+    const w = await makeWorld();
+    const id = report(w, { origin: "external", maker: "EGPI", extRef: "EGPI-DEV-88" });
+    classed(w, id, { class: "major" });
+    saveInvestigation(w.db, w.rep2, id, { cause: answers.cause, category: "equipment", correction: answers.correction }, h(3));
+    step(w, id, "maker_report", 3);
+    expect(tried(w, () => addEvent(w, id, "report", w.rep2))).toMatch(/every answer its class asks for/);
+    investigate(w, id);
+    expect(tried(w, () => addEvent(w, id, "report", w.rep2))).toBeNull();
+    strike(w, id, "maker_report");
+    expect(tried(w, () => addEvent(w, id, "report", w.rep2))).toMatch(/every answer its class asks for/);
+  });
+
+  it("DV-06 a step belongs to its class, and is never rewritten", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id);
+    for (const kind of ["interim", "recall", "ceo_told"]) expect(tried(w, () => addEvent(w, id, kind, w.approver, 3)), kind).toMatch(/does not belong/);
+    classed(w, id, { class: "critical", reason: "Stock left the store outside its condition." }, 3);
+    for (const kind of ["interim", "recall", "ceo_told"]) expect(tried(w, () => addEvent(w, id, kind, w.approver, 3)), kind).toBeNull();
+    step(w, id, "ceo_told", 4);
+    expect(tried(w, () => w.db.prepare("UPDATE dv_events SET struck_at = ?, struck_by = ?, struck_reason = 'Written by mistake.', detail = 'Told later.' WHERE record_id = ? AND kind = 'ceo_told'").run(h(5), w.approver.id, id))).toMatch(/never changed/);
+    expect(tried(w, () => strike(w, id, "ceo_told"))).toBeNull();
+  });
+
+  it("DV-07 a batch is decided by an approver who does not own it, after the investigation; the report it stands on stays", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id);
+    holdAll(w, id);
+    const [b] = dv(w, id, 2).batches;
+    expect(tried(w, () => addDecision(w, id, b.id, w.approver))).toMatch(/investigation is finished/);
+    investigate(w, id);
+    finish(w, id);
+    expect(tried(w, () => addDecision(w, id, b.id, w.approver))).toBeNull();
+    makeApprover(w, w.controller);
+    expect(tried(w, () => addDecision(w, id, b.id, w.controller))).toMatch(/does not own the deviation/);
+    // Only a Quality Approver decides: a no-CAPA word on a major one never stands.
+    step(w, id, "corrected", 5, w.rep2);
+    expect(tried(w, () => addEvent(w, id, "no_capa", w.approver))).toBeNull();
+    classed(w, id, { class: "major", reason: "A second store showed the same." }, 5);
+    expect(tried(w, () => addEvent(w, id, "no_capa", w.approver, 6))).toMatch(/does not belong/);
+    addDecision(w, id, b.id, w.approver);
+    expect(tried(w, () => strike(w, id, "report"))).toMatch(/decided on it/);
+    expect(tried(w, () => strike(w, id, "corrected"))).toBeNull();
+  });
+
+  it("DV-07 batch release itself refuses a batch an open deviation touches", async () => {
+    const w = await makeWorld();
+    const release = openRelease(w.db, w.rep, {
+      product: "Satocal", strength: "500 mg", form: "Film-coated tablets", pack: "3 x 10", maker: "EGPI", batch: "2612A", quantity: "1200", unit: "packs", madeOn: "11/2026", expiry: "11/2028",
+      arrivedAt: typed(0), deliveryRef: "DN 4471", ownerId: w.controller.id, number: "", ownRef: "",
+    }, h(0));
+    checkReceipt(w.db, w.rep, release, { answers: Object.fromEntries(RECEIPT_KEYS.map((k) => [k, { answer: "yes", note: "" }])), at: typed(1) }, h(1));
+    for (const kind of ["registration", "file_complete"]) releaseStep(w.db, w.controller, release, { kind, at: typed(2), ref: "", detail: "As the file shows.", document: kind === "file_complete" ? { title: "File", sha256: storePdf(w, "file") } : null }, h(2));
+    saveChecklist(w.db, w.controller, release, Object.fromEntries(CHECK_KEYS.map((k) => [k, { answer: "yes", evidence: "CoA 2612A, page 2", note: "" }])), h(3));
+    finishChecklist(w.db, w.controller, release, h(3));
+    const signed = () => w.db.prepare("INSERT INTO br_decisions (record_id, no, check_no, decision, reason, at, by_id, recorded_at) VALUES (?, 1, 1, 'released', 'Every check is in order.', ?, ?, ?)").run(release, h(4), w.approver.id, h(4));
+    expect(tried(w, signed)).toBeNull();
+    const id = report(w, { batches: [{ product: "SATOCAL", batch: "2612a", quantity: "", expiry: "" }] }, w.rep, 3);
+    expect(tried(w, signed)).toMatch(/open deviation touches this batch/);
+    classed(w, id, {}, 4);
+    holdAll(w, id, 4);
+    investigate(w, id, 4);
+    finish(w, id, 4);
+    decide(w, id, "hold", 5);
+    expect(tried(w, signed)).toMatch(/open deviation touches this batch/);
+  });
+
+  it("DV-08 a due date is extended by an approver who does not own it, before it passes, from the due date the screens show", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id, { class: "major" });
+    const due = dv(w, id, 2).dueOn!;
+    expect(due).toBe("2027-01-13");
+    expect(tried(w, () => addExtension(w, id, w.approver, due, TODAY, h(3)))).toBeNull();
+    expect(tried(w, () => addExtension(w, id, w.rep2, due, TODAY, h(3)))).toMatch(/extended by a Quality Approver/);
+    makeApprover(w, w.controller);
+    expect(tried(w, () => addExtension(w, id, w.controller, due, TODAY, h(3)))).toMatch(/does not own the deviation/);
+    const late = addHours(endOfCairoDay(due), 1);
+    expect(tried(w, () => addExtension(w, id, w.approver, due, cairoDay(late), late))).toMatch(/CHECK/);
+    expect(() => extendDue(w.db, w.approver, id, { toDue: "2027-07-14", reason: "The stability study is long." }, h(3))).toThrow(/six months at most/);
+    extendDue(w.db, w.approver, id, { toDue: "2027-07-13", reason: "The stability study is long." }, h(3));
+  });
+
+  it("DV-09 the store closes a deviation only when every condition stands, and a closed one takes nothing more", async () => {
+    const w = await makeWorld();
+    const id = report(w, { registered: "yes" });
+    classed(w, id, { class: "critical", safety: true, authority: true, reason: "Stock left the store outside its condition." });
+    holdAll(w, id);
+    investigate(w, id);
+    step(w, id, "ceo_told", 3);
+    step(w, id, "interim", 3);
+    finish(w, id);
+    for (const [kind, hours, by] of [["corrected", 5, w.rep2], ["recall", 6, w.approver], ["qppv_told", 5, w.controller], ["authority", 6, w.controller], ["ra_consulted", 6, w.controller]] as const) step(w, id, kind, hours, by);
+    const capa = openCapa(w.db, w.controller, {
+      title: "Power cuts reset the store's air conditioner", details: "Found by another deviation.", touches: "", department: "QA", site: "", ownRef: "", ownerId: w.controller.id, issueId: null,
+      source: "deviation", sourceRef: "DEV-2026-099", foundOn: TODAY, priority: "major", priorityReason: "A critical deviation.", number: "", psmfNote: false, different: true,
+    }, TODAY);
+    coverByCapa(w.db, w.approver, id, getRecord(w.db, capa)!.number, "The same cause, already being dealt with.", h(7));
+    decide(w, id, "release", 7);
+    step(w, id, "checked", 8);
+    expect(dv(w, id, 8).state).toBe("close");
+    const close = (by: User = w.approver) => end(w, id, "closed", by);
+    expect(tried(w, close)).toBeNull();
+    for (const kind of ["checked", "corrected", "ceo_told", "interim", "recall", "qppv_told", "authority", "ra_consulted", "covered"]) {
+      expect(tried(w, () => { strike(w, id, kind); close(); }), kind).toMatch(/second person of Quality checked it/);
+    }
+    expect(tried(w, () => { w.db.prepare("INSERT INTO dv_batches (record_id, product, batch, added_at, added_by) VALUES (?, 'Satocal', '2612B', ?, ?)").run(id, h(8), w.controller.id); close(); })).toMatch(/second person of Quality checked it/);
+    expect(tried(w, () => { makeApprover(w, w.controller); close(w.controller); })).toMatch(/second person of Quality checked it/);
+    close();
+    expect(() => addEvent(w, id, "corrected", w.rep2, 22)).toThrow(/closed record is never changed/);
+    // A planned deviation closes once it is carried out.
+    const p = planned(w);
+    classed(w, p, { leadId: null }, 2);
+    step(w, p, "carried_out", 60);
+    step(w, p, "checked", 62);
+    expect(tried(w, () => end(w, p, "closed", w.approver))).toBeNull();
+    expect(tried(w, () => { strike(w, p, "carried_out"); end(w, p, "closed", w.approver); })).toMatch(/second person of Quality checked it/);
+  });
+
+  it("DV-07 a batch whose records may have been falsified is never released on the deviation", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id, { class: "critical", falsified: true, reason: "The logger file was edited." });
+    holdAll(w, id);
+    investigate(w, id);
+    finish(w, id);
+    const [b] = dv(w, id, 5).batches;
+    expect(() => decideBatch(w.db, w.approver, id, b.id, { decision: "release", reason: "The data look fine.", at: typed(6) }, h(6))).toThrow(/never released on this deviation/);
+    decideBatch(w.db, w.approver, id, b.id, { decision: "destroy", reason: "Its quality cannot be shown.", at: typed(6) }, h(6));
+  });
+
+  it("DV-10 a report raised in error is withdrawn only by an approver who does not own it", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    expect(tried(w, () => end(w, id, "withdrawn", w.approver))).toBeNull();
+    makeApprover(w, w.controller);
+    expect(tried(w, () => end(w, id, "withdrawn", w.controller))).toMatch(/raised in error/);
+  });
+});
+
+describe("DV the limits the screens measure", () => {
+  it("DV-01 a deviation in pharmacovigilance reaches Quality within a working day, any other the same day", async () => {
+    const w = await makeWorld();
+    const pv = report(w, { origin: "pv", extRef: "PV-2026-0412" });
+    expect(dv(w, pv).duties.find((d) => d.key === "reported")).toMatchObject({ due: endOfCairoDay("2026-12-15") });
+    const own = report(w);
+    expect(dv(w, own).duties.find((d) => d.key === "reported")).toMatchObject({ due: endOfCairoDay(TODAY) });
+  });
+
+  it("DV-05 the deviations an investigation reads for a repeat are those of the twelve months before, in the same department and cause", async () => {
+    const w = await makeWorld();
+    const earlier = report(w, { foundAt: cairoMinute("2025-12-20T08:00:00.000Z"), title: "The store ran warm" });
+    const older = report(w, { foundAt: cairoMinute("2025-11-20T08:00:00.000Z"), title: "The store ran warm before" });
+    const now = report(w);
+    for (const id of [earlier, older, now]) { classed(w, id); investigate(w, id); }
+    expect(repeatsOf(w.db, dv(w, now, 3))).toEqual([getRecord(w.db, earlier)!.number]);
+  });
+
+  it("DV-09 only an open CAPA covers a deviation", async () => {
+    const w = await makeWorld();
+    const id = corrected(w);
+    const capa = openCapa(w.db, w.controller, {
+      title: "Power cuts reset the store's air conditioner", details: "Found by another deviation.", touches: "", department: "QA", site: "", ownRef: "", ownerId: w.controller.id, issueId: null,
+      source: "deviation", sourceRef: "DEV-2026-099", foundOn: TODAY, priority: "minor", priorityReason: "A minor deviation.", number: "", psmfNote: false, different: true,
+    }, TODAY);
+    cancelCapa(w.db, w.approver, capa, "Raised twice by mistake.", TODAY);
+    expect(() => coverByCapa(w.db, w.approver, id, getRecord(w.db, capa)!.number, "The same cause.", h(6))).toThrow(/Only an open CAPA covers/);
   });
 });
 
