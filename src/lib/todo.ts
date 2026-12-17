@@ -6,8 +6,10 @@ import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
 import { APPROVER, isOpenAction, isQuality, listRecords, QUALITY, recordHref, STATES, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
+import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
+import { checkDue, checksDue } from "./recall-contacts.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addWorkingDays, cairoDay, isDay, nowIso, showDate } from "./time.ts";
+import { addDays, addWorkingDays, cairoDay, endOfCairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
 import { turnOf, waitingRetraining } from "./training-attempts.ts";
 import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
@@ -26,7 +28,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Recalls" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -40,6 +42,8 @@ export type TodoItem = {
 };
 
 const DAYS_NEW = 14;
+/** The yearly mock recall comes into the list this many days before it is due. */
+const MOCK_DAYS = 30;
 
 type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; has_file: number; created_at: string; code: string; title: string; type: DocType };
 
@@ -104,6 +108,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
+  recallsToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -204,6 +209,46 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
   }
 }
 
+/** What became of a record, told to those who opened it or ran it, unless they ended it themselves. */
+function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "title" | "href">, today: string, add: Add) {
+  if ((r.owner_id !== user.id && r.opened_by !== user.id) || r.closed_by === user.id || (r.closed_on as string) < addDays(today, -DAYS_NEW)) return;
+  add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${STATES[r.state]} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at as string, clearable: true });
+}
+
+/** RC-03, RC-09: everything a recall waits for is in the list of the person whose part it is; and Quality is told when a contact or the yearly exercise is due. */
+function recallsToDo(db: Db, user: User, today: string, add: Add) {
+  const readsOnly = has(user, "inspector");
+  const quality = isQuality(user) && !readsOnly;
+  const rows = listRecalls(db, user, { view: "all" }, today === cairoDay() ? nowIso() : endOfCairoDay(today));
+  for (const r of rows) {
+    const base = { module: "Recalls" as const, title: `${r.number} ${r.title}`, href: recordHref(r) };
+    if (r.closed_at) {
+      tellEnded(user, r, base, today, add);
+      continue;
+    }
+    if (readsOnly) continue;
+    const since = r.start ?? r.opened_at;
+    for (const d of r.duties) {
+      if (d.done) continue;
+      const due = d.due ? cairoDay(d.due) : null;
+      // The statement of every day and the report of every week come into the list on their day.
+      if ((d.key === "daily" || d.key === "weekly") && due !== null && due > today) continue;
+      const item = { ...base, href: recordHref(r, d.tab), due, since };
+      if (isMine(user, r, d)) add({ ...item, key: `rc:${r.id}:${d.key}`, group: "incoming", detail: d.what, urgent: d.late });
+      else if (r.owner_id === user.id) add({ ...item, key: `rc-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${dutyWith(r, d).who}: ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`, urgent: d.late });
+    }
+    if (quality && !r.owner_active) add({ ...base, key: `rc-owner:${r.id}`, group: "incoming", detail: `${r.owner}, its coordinator, has left. Pass it to another person`, due: null, since, urgent: true });
+  }
+  if (!quality) return;
+  for (const c of checksDue(db, today)) {
+    add({ key: `rc-contact:${c.id}`, group: "incoming", module: "Recalls", title: c.name, detail: `Call ${c.person} on ${c.phone}: its recall contact is checked once a year`, href: "/navigator/recall/contacts", due: checkDue(c), since: `${checkDue(c)}T00:00:00.000Z` });
+  }
+  const mock = lastMock(db);
+  if (mock && addDays(mock.due, -MOCK_DAYS) <= today && !rows.some((r) => r.recall.type === "mock" && !r.closed_at)) {
+    add({ key: `rc-mock:${mock.due}`, group: "incoming", module: "Recalls", title: "The yearly mock recall", detail: `The last was ${mock.number}, on ${showDate(mock.on)}. Start the next one`, href: "/navigator/recall/new?type=mock", due: mock.due, since: `${addDays(mock.due, -MOCK_DAYS)}T00:00:00.000Z` });
+  }
+}
+
 /** CA-08, CC-09: the step each CAPA and change waits for, in the list of the person it waits for; and what became of the ones they opened. */
 function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
@@ -212,9 +257,7 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
   for (const r of listRecords(db, user, kind, { view: "all" })) {
     const base = { module: kind === "capa" ? ("CAPA" as const) : ("Changes" as const), title: `${r.number} ${r.title}`, href: recordHref(r) };
     if (r.closed_at) {
-      if ((r.owner_id === user.id || r.opened_by === user.id) && r.closed_by !== user.id && (r.closed_on as string) >= addDays(today, -DAYS_NEW)) {
-        add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${STATES[r.state]} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at, clearable: true });
-      }
+      tellEnded(user, r, base, today, add);
       continue;
     }
     if (readsOnly) continue;

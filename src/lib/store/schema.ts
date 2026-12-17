@@ -1,5 +1,6 @@
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { QUALITY_RECORDS } from "./quality-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS } from "./quality-schema.ts";
+import { RECALLS } from "./recall-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
@@ -7,7 +8,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export const ROLES = [
   "system_admin",
@@ -583,6 +584,8 @@ ${ISSUE_MANAGER}
 ${QUALITY_RECORDS}
 
 ${TRAINING_TESTS}
+
+${RECALLS}
 `;
 
 /**
@@ -637,7 +640,13 @@ ${EFFECTIVE_COPY_AFTER_APPROVAL}
   // 8: IM-01 to IM-11, the Issue Manager. New tables only; nothing that was there before is touched.
   8: ISSUE_MANAGER,
   // 9: CA-01 to CA-08 and CC-01 to CC-09, CAPA and change control. New tables only; nothing that was there before is touched.
-  9: QUALITY_RECORDS,
+  9: QUALITY_RECORDS_9,
   // 10: TR-14 to TR-19, training tests and certificates. New tables only; nothing that was there before is touched.
   10: TRAINING_TESTS,
+  // 11: RC-01 to RC-10, recalls. The table of quality records is rebuilt to let a recall be one, with every row and every
+  // trigger kept; the eight tables of a recall are new.
+  11: `
+${QUALITY_WITH_RECALLS}
+${RECALLS}
+`,
 };

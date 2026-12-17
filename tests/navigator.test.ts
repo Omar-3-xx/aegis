@@ -21,7 +21,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addReminder, clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
+import { auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const EVERYONE = { roles: [], jobTitles: [] };
 const WHY = "Asked for by Quality.";
@@ -408,7 +408,7 @@ describe("NV-08 reports", () => {
     const ids = (u: World["rep"]) => reportsFor(w.db, u).map((r) => r.id);
     expect(ids(w.rep)).toEqual(["my-training"]);
     expect(ids(w.dm)).toEqual(["overdue", "my-training"]);
-    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "my-training"]);
+    expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "recall-log", "recall-figures", "my-training"]);
     expect(ids(w.admin)).not.toContain("read");
     expect(runReport(w.db, w.rep, "register")).toBeNull();
     expect(() => exportReport(w.db, w.rep, "register")).toThrow(/role does not allow/);
@@ -485,8 +485,7 @@ describe("NV-01 an older store", () => {
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(db.prepare("SELECT code FROM departments").all()).toEqual([{ code: "QA" }]);
-    const shape = (d: typeof db) => d.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
-    expect(shape(db)).toEqual(shape(openDb(":memory:")));
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     db.close();
   });
 });

@@ -21,7 +21,7 @@ import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { todoFor, waitingCount } from "../src/lib/todo.ts";
 import { actorOf, disableUser, getUser, grantRole, type User } from "../src/lib/users.ts";
-import { beforeSchema8, effectiveDocument, lastAudit, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema8, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const WHY = "Asked for by Quality.";
 const NOT_YOURS = /not in your Issue Manager/;
@@ -216,8 +216,7 @@ describe("IM-03 the record of an issue", () => {
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(db.prepare("SELECT code FROM departments").all()).toEqual([{ code: "QA" }]);
-    const shape = (d: typeof db) => d.prepare("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
-    expect(shape(db)).toEqual(shape(openDb(":memory:")));
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     db.close();
   });
 });

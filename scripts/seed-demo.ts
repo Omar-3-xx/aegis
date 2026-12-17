@@ -22,11 +22,16 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { clearIssue, completeAction, actionsOf, raiseIssue, returnAction } from "../src/lib/issue-workflow.ts";
 import { editIssue, getQualityIssue, setAreas, writeEntry, type QualityIssue } from "../src/lib/issue-manager.ts";
 import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
-import { actionsOfRecord, askExtension, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
+import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
+import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
+import { HAZARD_KEYS } from "../src/lib/recall.ts";
+import {
+  addCustomers, closeRecall, decideRecall, joinTeam, openRecall, reconcile, recordStep, saveBatch, saveCount, saveHazard, type RecallInput, type StepInput,
+} from "../src/lib/recall-work.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
-import { addDays, cairoDay } from "../src/lib/time.ts";
+import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, nowIso } from "../src/lib/time.ts";
 import { addReminder } from "../src/lib/todo.ts";
 import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
 import { markAttempt, recordRetraining, startAttempt } from "../src/lib/training-attempts.ts";
@@ -388,6 +393,87 @@ proposeChange(db, who("DEMO-007"), {
   ...changeStart, title: "Order samples once a month instead of every week", details: "One order a month for each district, with a list by product.", touches: "Sample orders", department: "QA", ownerId: district.id,
   type: "process", todayIs: "Each representative orders samples every week.", reason: "Most weekly orders are for one or two boxes.",
 } satisfies ChangeInput, addDays(today, -1));
+
+// ── Recalls: one under way, one being assessed, one finished and last year's exercise ──
+const clockNow = nowIso();
+const daysAgo = (n: number) => addCairoDays(clockNow, -n);
+for (const [name, kind, person, phone, ago] of [
+  ["Demonstration Store", "store", "Adham Sami", "000 100 0001", 120], ["Nile Demonstration Distribution", "distributor", "Wael Hamed", "000 100 0002", 120], ["Delta Demonstration Distribution", "distributor", "Ghada Nour", "000 100 0003", 371],
+  ["Demonstration Hospital", "hospital", "Dr Amal Reda", "000 100 0004", 120], ["Demonstration Pharmaceuticals", "maker", "Sherif Lotfy", "000 100 0005", 120], ["Sato Pharma", "sato", "Hossam Ibrahim", "000 100 0006", 120],
+] as const) saveRecallContact(db, nadia, null, { name, kind, person, phone, email: "", note: "" }, "", daysAgo(ago));
+const allFour = { contacts: contacts(db).filter((c) => c.kind !== "maker" && c.kind !== "sato").map((c) => c.id), name: "", kind: "" };
+const recallStart = {
+  site: "", ownRef: "", issueId: null, number: "", class: "", level: "", tellHours: "", doneDays: "", sourceRef: "", form: "film-coated tablets", pack: "20 tablets", maker: "Demonstration Pharmaceuticals", letterRef: "", letterAt: "", startedAt: "", touches: "", department: "QA", ownerId: nadia.id,
+};
+const stepOf = (record: number, by: User, kind: string, at: string, more: Partial<StepInput> = {}) =>
+  recordStep(db, by, record, { kind, customers: [], at: cairoMinute(at), ref: "", detail: "", untilOn: "", document: null, ...more }, at);
+/** Who received it: the store, the hospital, then the two distributors. */
+const received = (record: number) => (db.prepare("SELECT id, name, kind FROM rc_customers WHERE record_id = ?").all(record) as { id: number; name: string; kind: string }[]).sort((a, b) => b.kind.localeCompare(a.kind) || a.id - b.id);
+const batchOf = (record: number) => (db.prepare("SELECT id FROM rc_batches WHERE record_id = ?").get(record) as { id: number }).id;
+const counted = (record: number, at: string, rows: [number, number, number, number, number][]) => rows.forEach(([i, sent, recovered, held, used]) =>
+  saveCount(db, nadia, record, { customer: received(record)[i].id, batch: batchOf(record), sent: String(sent), sentOn: addDays(cairoDay(at), -60), recovered: String(recovered), held: String(held), used: String(used), note: "" }, at));
+const teamOf = (record: number, at: string) => {
+  for (const [part, person] of [["pv", laila], ["regulatory", youssef], ["store", district], ["sales", who("DEMO-007")]] as const) joinTeam(db, nadia, record, part, person.id, at);
+};
+const HAZARD_ANSWERS = [
+  "Some tablets are paler than the standard. The strength was tested and is within its limits.", "Yes, when two packs are compared.", "It meets every test except the description.", "Two complaints from pharmacies. No report of harm.",
+  "Sent three weeks ago to four customers. About half is still with them.", "The batches before and after it were checked, and are right.", "Another strength of the same product is on the market.",
+];
+
+const exerciseAt = addHours(daysAgo(340), -3);
+const exercise = openRecall(db, nadia, { ...recallStart, type: "mock", source: "exercise", foundOn: cairoDay(exerciseAt), title: "Yearly mock recall", details: "Trace one batch from its release to everyone who received it, by phone.", product: "Demonstration product A", strength: "500 mg", startedAt: cairoMinute(exerciseAt) } satisfies RecallInput, exerciseAt);
+saveBatch(db, nadia, exercise, null, { batch: "DEMO-11", expiry: "06/2028", madeOn: "", made: "5000", released: "4980" }, exerciseAt);
+addCustomers(db, nadia, exercise, allFour, exerciseAt);
+received(exercise).forEach((c, i) => stepOf(exercise, nadia, "reached", addHours(exerciseAt, i + 1), { customers: [c.id] }));
+counted(exercise, addHours(exerciseAt, 5), [[0, 980, 0, 980, 0], [1, 300, 0, 40, 260], [2, 1500, 0, 120, 1380], [3, 2200, 0, 300, 1900]]);
+stepOf(exercise, nadia, "mock_done", addHours(exerciseAt, 6));
+closeRecall(db, hossam, exercise, "Every contact answered on the first call, and every pack was found within 6 hours.", addHours(exerciseAt, 30));
+
+const letterAt = addHours(daysAgo(100), -2);
+const letter = openRecall(db, nadia, {
+  ...recallStart, type: "statutory", source: "authority", foundOn: cairoDay(letterAt), title: "Carton printed with the wrong storage temperature", details: "The carton says to store below 30 degrees. The registered leaflet says below 25 degrees.", product: "Demonstration product B", strength: "250 mg",
+  class: "III", letterRef: "Demonstration letter 118", letterAt: cairoMinute(letterAt),
+} satisfies RecallInput, letterAt);
+teamOf(letter, letterAt);
+saveBatch(db, nadia, letter, null, { batch: "DEMO-17", expiry: "01/2027", madeOn: "", made: "2600", released: "2500" }, letterAt);
+addCustomers(db, nadia, letter, allFour, letterAt);
+const [two, five] = [addHours(letterAt, 2), addHours(letterAt, 5)];
+stepOf(letter, district, "stopped", two, { customers: received(letter).filter((c) => c.kind === "store" || c.kind === "distributor").map((c) => c.id) });
+stepOf(letter, nadia, "told", five, { customers: received(letter).map((c) => c.id) });
+for (const kind of ["maker_told", "pv_told", "promotion"]) stepOf(letter, nadia, kind, five);
+counted(letter, addCairoDays(letterAt, 12), [[0, 700, 700, 0, 0], [1, 200, 150, 0, 50], [2, 600, 420, 0, 180], [3, 1000, 610, 0, 390]]);
+reconcile(db, hossam, letter, "", addCairoDays(letterAt, 13));
+stepOf(letter, nadia, "investigation", addCairoDays(letterAt, 15), { detail: "An old drawing of the carton was sent to the printer. No other batch used it." });
+stepOf(letter, youssef, "final", addCairoDays(letterAt, 16), { ref: "Demonstration report 41" });
+stepOf(letter, district, "disposal_request", addCairoDays(letterAt, 17), { ref: "Demonstration request 12" });
+stepOf(letter, youssef, "disposal_answer", addCairoDays(letterAt, 30), { detail: "Approved, before one auditor of the Authority." });
+stepOf(letter, district, "destroyed", addCairoDays(letterAt, 41), { detail: "1,880 packs, burned at the demonstration site before the auditor.", document: proof });
+openCapa(db, nadia, {
+  ...capaStart, title: "Old carton drawing sent to the printer", details: "The printer was given a drawing that was no longer in force.", touches: "Cartons of Demonstration product B", department: "QA", ownerId: nadia.id, source: "recall", sourceRef: getRecord(db, letter)!.number, foundOn: addDays(today, -85), priority: "major", priorityReason: "A whole batch was recalled.",
+} satisfies CapaInput, addDays(today, -84));
+closeRecall(db, hossam, letter, "Every pack is accounted for, and the returned stock was destroyed. The drawing is now sent by Document Control only.", addCairoDays(letterAt, 45));
+
+const openedAt = addHours(clockNow, -30);
+const pale = openRecall(db, nadia, {
+  ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Two pharmacies", foundOn: cairoDay(openedAt), title: "Paler tablets in one batch", details: "Two pharmacies reported tablets paler than usual in batch DEMO-24.", product: "Demonstration product A", strength: "500 mg",
+} satisfies RecallInput, openedAt);
+teamOf(pale, openedAt);
+saveBatch(db, nadia, pale, null, { batch: "DEMO-24", expiry: "09/2028", madeOn: "", made: "6000", released: "5940" }, openedAt);
+addCustomers(db, nadia, pale, allFour, openedAt);
+saveHazard(db, laila, pale, Object.fromEntries(HAZARD_KEYS.map((k, i) => [k, HAZARD_ANSWERS[i]])), addHours(openedAt, 1));
+const decidedAt = addHours(openedAt, 3);
+decideRecall(db, hossam, pale, { recall: "yes", class: "II", level: "", reason: "The colour may hide a fault in the film coat, and patients can see it.", ceo: "Demonstration Chief Executive Officer", at: cairoMinute(decidedAt) }, decidedAt);
+const [store, , , nile] = received(pale);
+stepOf(pale, district, "stopped", addHours(decidedAt, 1), { customers: [store.id, nile.id] });
+stepOf(pale, youssef, "authority", addHours(decidedAt, 1), { ref: "Demonstration request 19" });
+stepOf(pale, nadia, "told", addHours(decidedAt, 4), { customers: [store.id, nile.id] });
+stepOf(pale, nadia, "pv_told", addHours(decidedAt, 1));
+stepOf(pale, nadia, "replied", addHours(decidedAt, 20), { customers: [nile.id], detail: "Holds 700 packs, kept apart." });
+counted(pale, addHours(decidedAt, 21), [[0, 1900, 1900, 0, 0], [3, 2400, 0, 700, 1500]]);
+
+openRecall(db, nadia, {
+  ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Issue 2", issueId: late, foundOn: addDays(today, -2), title: "Torn seals on outer cartons", details: "Two of six cartons arrived with a torn outer seal. The boxes inside were closed.", product: "Demonstration product A", strength: "500 mg",
+} satisfies RecallInput, addHours(clockNow, -1));
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {
