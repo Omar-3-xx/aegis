@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.15.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Batch release and non-conformance reports are a module of the Navigator (RL-01 to RL-12, SOP QAS012). Every batch that arrives is entered and numbered at once and stays in quarantine. The store checks the delivery the same day, Regulatory Affairs confirms what it is checked against, and the batch file is chased until it is complete. Quality completes the nine checks of the Batch Release Checklist, and the QA Manager, or the QA delegate named in writing, releases it, rejects it or holds it until named information arrives; there is no conditional release, and the person who checked the receipt never decides. A released batch goes into saleable stock on the signed certificate, and a delegate's release is reviewed by the QA Manager. Anybody can put released stock on hold at once, and the QA Manager is shown every hold until it is lifted or reported. Whoever finds stock that fails a requirement sets it apart and reports it the same working day; a rejected batch gets its report by itself. Each report is assessed, investigated in proportion to its risk, given its disposition within thirty days, carried out with its evidence, reconciled and closed, with a CAPA where the cause needs one. The register, the statement of non-conforming stock and the monthly figures are in Reports, the two forms print, and Home and To Do include both.",
+  },
+  {
     version: "1.14.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
