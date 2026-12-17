@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { COMPLAINT_TABLES } from "./complaint-schema.ts";
+import { COPY_TABLES } from "./copy-schema.ts";
 import { ISSUE_TABLES } from "./issue-schema.ts";
 import { QUALITY_TABLES } from "./quality-schema.ts";
 import { RECALL_TABLES } from "./recall-schema.ts";
@@ -94,5 +95,5 @@ export const RECORD_TABLES = [
   "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
   "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases", "sop_texts", "training_plans",
   "plan_items", "nav_folders", "nav_folder_access", "nav_links", "nav_quick_links", "nav_favourites", "saved_searches", "reminders",
-  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES,
+  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES, ...COPY_TABLES,
 ] as const;

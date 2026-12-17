@@ -51,6 +51,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         { href: "/documents", label: "Documents" },
         ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/in-progress", label: "In Progress" }, { href: "/navigator/reports/review-due", label: "Review Due" }] : []),
         { href: "/navigator/changes", label: "Document Changes" },
+        { href: "/documents/copies", label: "Printed Copies" },
         ...(controller ? [{ href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
       ],
     },

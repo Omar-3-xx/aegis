@@ -48,6 +48,24 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "copy", href: "/documents/copies", en: "Give a printed copy of an SOP", ar: "تسليم نسخة مطبوعة مرقّمة من تعليمة", for: controller,
+    steps: [
+      { en: "Open the SOP and press «Print a numbered copy».", ar: "افتح التعليمة واضغط «Print a numbered copy»." },
+      { en: "Choose who keeps it and where, and press «Give it the next number».", ar: "اختر من يحتفظ بها ومكانها، ثم اضغط «Give it the next number»." },
+      { en: "Press «Print the copy», then «Open the stamped paper», and print it. The blue stamp and the number are on every page.", ar: "اضغط «Print the copy» ثم «Open the stamped paper» واطبعها. الختم الأزرق ورقم النسخة على كل صفحة." },
+      { en: "Give the paper to the person. They sign for it on their Home.", ar: "سلّم الورق للشخص، فيوقّع باستلامه من صفحته الرئيسية." },
+    ],
+  },
+  {
+    id: "old-copies", href: "/documents/copies?view=collect", en: "Change the printed copies when a new issue starts", ar: "استبدال النسخ المطبوعة عند بدء إصدار جديد", for: controller,
+    steps: [
+      { en: "When a new issue starts, it is on your Home. Press «Print».", ar: "عند بدء إصدار جديد تجده في صفحتك الرئيسية. اضغط «Print»." },
+      { en: "Press the button that gives every place its copy, then print them all together.", ar: "اضغط الزر الذي يعطي كل مكان نسخته، ثم اطبعها كلها معًا." },
+      { en: "Give each person the new copy and take the old one back. Press «Record that they are back».", ar: "سلّم كل شخص النسخة الجديدة واستلم القديمة، ثم اضغط «Record that they are back»." },
+      { en: "Shred the old copies and press «Record that they are destroyed».", ar: "أتلف النسخ القديمة بالتقطيع، ثم اضغط «Record that they are destroyed»." },
+    ],
+  },
+  {
     id: "review", href: "/", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
     steps: [
       { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review»." },
@@ -68,6 +86,14 @@ export const HOW_TO: HowTo[] = [
     steps: [
       { en: "On Home, type its code, its title or words inside it, and press «Find».", ar: "في الصفحة الرئيسية اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find»." },
       { en: "Press its code, then «Open the document».", ar: "اضغط على الكود، ثم «Open the document»." },
+    ],
+  },
+  {
+    id: "my-copy", href: "/documents/copies", en: "Sign for a printed copy you keep", ar: "استلام نسخة مطبوعة تحتفظ بها", for: staff,
+    steps: [
+      { en: "When the paper is in your hands, press «Sign for it» on your Home and enter your own password.", ar: "عندما يصبح الورق في يدك اضغط «Sign for it» في صفحتك الرئيسية وأدخل كلمة المرور الخاصة بك." },
+      { en: "Before you work from any printed copy, scan its code with your phone. Green means it is the issue in use.", ar: "قبل العمل بأي نسخة مطبوعة امسح الكود بهاتفك. الأخضر يعني أنها الإصدار الساري." },
+      { en: "When a new issue starts, hand the old copy back to Document Control. Never photocopy it.", ar: "عند بدء إصدار جديد سلّم النسخة القديمة إلى ضبط الوثائق. لا تصوّرها أبدًا." },
     ],
   },
   {

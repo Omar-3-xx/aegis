@@ -10,10 +10,11 @@ import { basename, join, resolve } from "node:path";
 import pdfLib from "pdf-lib";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import {
-  attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordReview, reviewsOf, runEffectiveSwitch, sendForReview,
+  attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, runEffectiveSwitch, sendForReview,
   type DocType, type Retention,
 } from "../src/lib/documents.ts";
 import { setBroadcast } from "../src/lib/broadcasts.ts";
+import { destroyCopies, issueCopy, issueSamePlaces, loseCopy, receiveCopy, recordCopyPrint, returnCopies } from "../src/lib/copy-work.ts";
 import { approvePlan, closeCapa, openCapa, recordCheck, savePlan, submitPlan, type CapaInput, type PlanInput } from "../src/lib/capa.ts";
 import { assess, assessmentsOf, classifyChange, decideChange, proposeChange, screenChange, submitChange, type ChangeInput } from "../src/lib/change-control.ts";
 import { readFileTexts } from "../src/lib/doc-search.ts";
@@ -540,6 +541,48 @@ openRecall(db, nadia, {
   ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Issue 2", issueId: late, foundOn: addDays(today, -2), title: "Torn seals on outer cartons", details: "Two of six cartons arrived with a torn outer seal. The boxes inside were closed.", product: "Demonstration product A", strength: "500 mg",
 } satisfies RecallInput, addHours(clockNow, -1));
 
+// ── Numbered printed copies: an SOP whose new issue took effect three days ago, so its old copies are coming back ──
+const keeping = ["Keeping of Samples by the Field Force", "To keep product samples safe and within their storage conditions from the store to the doctor.", "Every person who carries samples."] as const;
+const sas001 = await effective({
+  type: "SOP", dept: "SA", title: keeping[0], owner: "Sales Manager", retention: "standard", author: district,
+  text: body(keeping[1], keeping[2], "Samples are kept in a closed bag, away from heat and sun. The representative counts them every week."),
+}, [youssef], "2026-11-17", "2026-11-24");
+runEffectiveSwitch(db, "2026-11-24");
+const issueInUse = (code: string) => (db.prepare("SELECT i.id FROM issues i JOIN documents d ON d.id = i.document_id WHERE d.code = ? AND i.status = 'effective'").get(code) as { id: number }).id;
+const salma = who("DEMO-007");
+const signFor = (copy: number, hrId: string, at: string) => receiveCopy(db, who(hrId), copy, passwords.get(hrId)!, at);
+const givenAt = "2026-11-24T08:00:00.000Z";
+const oldCopies = ([["QA", "Quality office, shelf 2", nadia], ["SA", "Field office, Nasr City", district], ["RA", "Registration office", youssef], ["SA", "Samples store", salma]] as const).map(([department, place, holder]) => {
+  const c = issueCopy(db, nadia, issueInUse(sas001), { department, place, holderId: holder.id }, givenAt);
+  recordCopyPrint(db, nadia, c.id, "", givenAt);
+  return c.id;
+});
+for (const [i, hrId] of ["DEMO-003", "DEMO-009", "DEMO-006", "DEMO-007"].entries()) await signFor(oldCopies[i], hrId, addHours(givenAt, 3 + i));
+
+const [newSigned, newFrom] = [addDays(today, -8), addDays(today, -3)];
+const sas2 = openRevision(db, nadia, sas001, district.id, "Samples that need the cold chain are carried in a cooled bag.");
+const cooled = body(keeping[1], keeping[2], "Samples are kept in a closed bag, away from heat and sun. Samples that need the cold chain are carried in a cooled bag with its thermometer. The representative counts them every week.");
+attachDraftFile(db, nadia, sas2.id, await pdf(sas001, "02", keeping[0], cooled));
+sendForReview(db, nadia, sas2.id, [youssef.id], addDays(newSigned, -10));
+recordReview(db, youssef, reviewsOf(db, sas2.id)[0].id, "no_comments", "");
+recordApproval(db, nadia, sas2.id, { approverId: hossam.id, approvedOn: newSigned, effectiveDate: newFrom, scanHash: await pdf(sas001, "02", keeping[0], cooled, hossam.name) }, newSigned);
+runEffectiveSwitch(db, newFrom);
+const changedAt = daysAgo(2);
+const newCopies = issueSamePlaces(db, nadia, issueInUse(sas001), changedAt).given.map((c) => c.id);
+for (const c of newCopies.slice(0, 3)) recordCopyPrint(db, nadia, c, "", addHours(changedAt, 1));
+await signFor(newCopies[0], "DEMO-003", addHours(changedAt, 2));
+await signFor(newCopies[2], "DEMO-006", addHours(changedAt, 4));
+returnCopies(db, hossam, [oldCopies[0]], cairoDay(addHours(changedAt, 2)), "", addHours(changedAt, 2));
+returnCopies(db, nadia, [oldCopies[2]], cairoDay(addHours(changedAt, 4)), "", addHours(changedAt, 4));
+destroyCopies(db, nadia, [oldCopies[2]], cairoDay(addHours(changedAt, 5)), "Shredded", addHours(changedAt, 5));
+loseCopy(db, nadia, oldCopies[3], cairoDay(addHours(changedAt, 6)), "Not in the samples store, and Salma has not seen it since the move.", addHours(changedAt, 6));
+// Two copies of issues that have not changed: one reviewed since with no change, one still to print.
+const trainingCopy = issueCopy(db, nadia, issueInUse(qas002), { department: "HR", place: "Training room", holderId: dina.id }, daysAgo(12));
+recordCopyPrint(db, nadia, trainingCopy.id, "", daysAgo(12));
+await signFor(trainingCopy.id, "DEMO-011", daysAgo(11));
+recordPeriodicReview(db, hossam, issueInUse(qas002), "no_change", "Read again after the first month of use. Nothing to change.", addDays(today, -1));
+issueCopy(db, nadia, issueInUse(pvs001), { department: "PV", place: "Safety desk", holderId: laila.id }, addHours(clockNow, -2));
+
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {
   generatedAt: new Date().toISOString(),
@@ -556,4 +599,4 @@ writeFileSync(feedPath, JSON.stringify(feed, null, 2));
 
 lines.push("", `Staff-list file for "Read the staff list now": ${feedPath} (set AEGIS_STAFF_FEED_FILE to it).`);
 writeFileSync(join(dir, "demo-accounts.txt"), `${lines.join("\n")}\n`);
-console.log(`Demonstration store ready in ${dir}: ${SPECS.length} people, 5 documents. Accounts: ${join(dir, "demo-accounts.txt")}`);
+console.log(`Demonstration store ready in ${dir}: ${SPECS.length} people, 6 documents. Accounts: ${join(dir, "demo-accounts.txt")}`);

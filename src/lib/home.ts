@@ -55,6 +55,7 @@ export type HomeLists = {
 const VERBS: Record<string, string> = {
   review: "Review", draft: "Write", send: "Send", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
   "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review",
+  "pc-sign": "Sign for it", "pc-print": "Print", "pc-new": "Print", "pc-collect": "Collect", "pc-destroy": "Record it", "pc-stamp": "Stamp",
 };
 
 /** What the button of an item says. A step with no word of its own is opened. */

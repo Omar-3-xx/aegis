@@ -1,4 +1,5 @@
 import { AegisError, audit, csvCell } from "./audit.ts";
+import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } from "./copies.ts";
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
@@ -75,6 +76,14 @@ const REPORTS: Definition[] = [
         cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), showDate(r.next_review_date), String(daysBetween(today, r.next_review_date))],
       }));
     },
+  },
+  {
+    id: "printed-copies", title: "Printed copies", about: "Every numbered copy given: where it is, who keeps it, when it was signed for and handed back, and where it stands.",
+    columns: COPY_COLUMNS, byDepartment: true, allowed: (_, u) => seesCopies(u), rows: (db, _, dept, today) => copyRows(db, dept, today),
+  },
+  {
+    id: "copies-destroyed", title: "Printed copies destroyed", about: "QAS001-F04: every printed copy destroyed, with its issue, the day it became obsolete, how it was destroyed and by whom.",
+    columns: DESTROYED_COLUMNS, byDepartment: false, byPeriod: true, allowed: (_, u) => seesCopies(u), rows: (db, _, __, ___, p) => destroyedRows(db, p),
   },
   {
     id: "read", title: "Read and understood", about: "For each Effective document: how many people were given it to read, and how many have signed.",

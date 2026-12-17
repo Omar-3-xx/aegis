@@ -588,6 +588,42 @@
     "CP-09": {
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
+    },
+    "PC-01": {
+      "method": "test",
+      "meets": "One form gives a copy, and one button gives a copy to every place that kept the last issue (src/lib/copy-work.ts). The database gives the next number only, refuses any issue but the Effective one, and refuses a change to what a copy is."
+    },
+    "PC-02": {
+      "method": "test",
+      "meets": "Each page is set a little smaller, so that the stamp stands beside it and covers nothing (src/lib/copy-stamp.ts). The register counts every print, and its history keeps who printed it and why."
+    },
+    "PC-03": {
+      "method": "test",
+      "meets": "The signature asks for the person's password again, and a wrong one is recorded. The database takes no signature but that of the person who keeps the copy."
+    },
+    "PC-04": {
+      "method": "test",
+      "meets": "AEGIS works out where a copy stands from its issue each time it is shown, so an old copy is called back on the day itself. The code opens one page: green for the issue in use, red for anything else."
+    },
+    "PC-05": {
+      "method": "test",
+      "meets": "The database refuses a copy taken back by the person who kept it, and the destruction of one that never came back. The destruction report is read from the same history."
+    },
+    "PC-06": {
+      "method": "test",
+      "meets": "A lost copy stays in the register and waits in the Quality Approver's To Do. The scan of a lost copy says that it was reported lost. The copy given next takes the place of the old one, not of the mistake."
+    },
+    "PC-07": {
+      "method": "test",
+      "meets": "A copy that changes hands waits for the signature of its new keeper. To Do names every copy kept by somebody whose account is closed."
+    },
+    "PC-08": {
+      "method": "test",
+      "meets": "AEGIS compares the review each paper shows with the last review of the issue, and asks Document Control for the stamp until it is recorded."
+    },
+    "PC-09": {
+      "method": "test",
+      "meets": "The register, the lists, the reports and To Do read the same records (src/lib/copies.ts). The database refuses any change to the history, and the deletion of a copy."
     }
   }
 }

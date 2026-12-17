@@ -33,6 +33,17 @@ export default async function Help() {
           ]}
         />
       </Section>
+      <Section title="Printed Copies">
+        <Facts
+          items={[
+            ["What it is", "A printed copy of the issue in use, with a number, a place and one person who keeps it. Its blue stamp and its number are on the front of every page. Any other print says For Information, and nobody works from it."],
+            ["The code on the paper", "Scan it with a phone before you work from the paper. Green means that it is the issue in use. Red means: do not work from it, hand it to Document Control."],
+            ["When you keep a copy", "Sign for it on your Home once the paper is in your hands. When a new issue starts, hand the old one back. Never photocopy it, and tell Document Control at once if you cannot find it."],
+            ["A new issue", "Every copy of the old one is to be collected from that moment. Document Control gives each place its new copy, takes the old one back and destroys it."],
+            ["The forms", "QAS001-F02 and QAS001-F04 are written from the register: who got each copy and signed for it, and what was destroyed, when and how."],
+          ]}
+        />
+      </Section>
       <Section title="The Issue Manager">
         <Facts
           items={[

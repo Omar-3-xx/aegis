@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.13.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Numbered printed copies (PC-01 to PC-09, SOP QAS001, 7.3). Document Control gives a copy of the issue in use its number, its place and the person who keeps it, and prints it with the blue Controlled Copy stamp and a code on every page. The person signs for it with their own password. When a new issue starts, every place gets its new copy with one button, and the old copies are collected within the time Quality sets (P-09), then destroyed. Scanning the code on a copy says whether it is still the issue in use. A copy that is lost, changes hands or is reviewed with no change is recorded. The Distribution and Withdrawal List (QAS001-F02) prints for any issue, and two reports show where every copy stands and which were destroyed (QAS001-F04).",
+  },
+  {
     version: "1.12.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

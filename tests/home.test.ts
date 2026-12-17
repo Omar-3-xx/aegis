@@ -97,9 +97,9 @@ describe("GEN-06 How to", () => {
   it("GEN-06 AC-07 a person is shown the tasks of their role", async () => {
     const w = await makeWorld();
     const ids = (u: World["rep"]) => howToFor(u).map((h) => h.id);
-    expect(ids(w.rep)).toEqual(["read", "find", "problem", "complaint", "change"]);
-    expect(ids(w.reviewer)).toEqual(["review", "read", "find", "problem", "complaint", "change"]);
+    expect(ids(w.rep)).toEqual(["read", "find", "my-copy", "problem", "complaint", "change"]);
+    expect(ids(w.reviewer)).toEqual(["review", "read", "find", "my-copy", "problem", "complaint", "change"]);
     expect(ids(w.controller)).toEqual(HOW_TO.map((h) => h.id));
-    expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "find", "complaint", "change"]);
+    expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "find", "my-copy", "complaint", "change"]);
   });
 });

@@ -1789,3 +1789,60 @@ details.fold[open] > summary::before {
 .fold > summary {
   font-variant-numeric: lining-nums;
 }
+
+/* ── Numbered printed copies (PC-01 to PC-09) ── */
+/* What a scanned copy says first: may I work from it. */
+.verdict {
+  display: grid;
+  gap: 2px;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ok);
+  border-left-width: 8px;
+  color: var(--ok);
+  background: var(--white);
+}
+.verdict b {
+  font-size: 18px;
+  line-height: 1.3;
+}
+.verdict span {
+  color: var(--grey);
+  font-size: 14px;
+}
+.verdict.bad {
+  border-color: var(--sig);
+  color: var(--sig);
+}
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-bottom: 14px;
+}
+.views a {
+  padding: 6px 0 5px;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.views a[aria-current="page"] {
+  border-bottom-color: var(--sig);
+  font-weight: 600;
+}
+.views span {
+  font-family: var(--tech);
+  color: var(--grey);
+}
+.tag.wrap {
+  white-space: normal;
+}
+.tag.wrap::before {
+  flex: none;
+}
+/* A line signed by hand on a printed list. */
+.ink-line {
+  display: block;
+  min-height: 34px;
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: 4px;
+}

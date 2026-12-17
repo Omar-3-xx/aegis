@@ -1,5 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, type DocType } from "./documents.ts";
+import { copyTasks } from "./copies.ts";
 import { stageOf, travelsWith } from "./pack.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
@@ -110,6 +111,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     }
   }
 
+  for (const t of copyTasks(db, user, today)) add({ ...t, module: "Documents" });
   testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);

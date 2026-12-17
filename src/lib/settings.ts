@@ -17,6 +17,7 @@ export const PARAMETERS = {
   "P-06": { key: "refresher_day", label: "Annual refresher date", unit: "MM-DD", value: "07-01" },
   "P-07": { key: "pass_mark", label: "Assessment pass mark", unit: "%", value: 80, min: 50, max: 100 },
   "P-08": { key: "staff_hold_percent", label: "Staff-link safety hold", unit: "% of active users", value: 10, min: 1, max: 100 },
+  "P-09": { key: "copy_return_days", label: "Old printed copies handed back", unit: "working days", value: 5, min: 1, max: 30 },
 } as const;
 
 export type ParamId = keyof typeof PARAMETERS;
