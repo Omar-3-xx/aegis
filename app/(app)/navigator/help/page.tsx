@@ -18,7 +18,7 @@ export default async function Help() {
             ["Quick Links", "Folders you use often. Add one from the folder's menu."],
             ["Favourites", "Documents you use often. Press the star on the document, or use its menu."],
             ["Recently Viewed", "The last 20 documents you opened. Emptying the list does not touch the audit trail."],
-            ["My Additional Modules", "The other screens of AEGIS that your role opens. The Issue Manager, CAPA, Change Control, Complaints, Recall, Internal Audit and Batch Release open on their own, and are also under Quality in the main menu."],
+            ["My Additional Modules", "The other screens of AEGIS that your role opens. CAPA, Change Control, Complaints, Recall, Internal Audit, Batch Release and Deviations open on their own, and are also under Quality in the main menu. The Issue Manager opens only from here."],
           ]}
         />
       </Section>

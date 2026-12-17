@@ -31,7 +31,7 @@ export function menuFor(user: User): { main: MenuLink[]; more: MenuLink[] } {
     { href: "/", label: "Home" },
     { href: "/documents", label: "Documents" },
     { href: "/training", label: "Training" },
-    { href: "/quality", label: "Quality", owns: ["/navigator/issues", "/navigator/complaints", "/navigator/capa", "/navigator/change-control", "/navigator/recall", "/navigator/audits", "/navigator/release", "/navigator/nonconformance", "/navigator/deviations"] },
+    { href: "/quality", label: "Quality", owns: ["/navigator/complaints", "/navigator/capa", "/navigator/change-control", "/navigator/recall", "/navigator/audits", "/navigator/release", "/navigator/nonconformance", "/navigator/deviations"] },
   ];
   const rest = screensFor(user).filter((s) => !main.some((m) => m.href === s.href));
   return { main, more: [{ href: "/how-to", label: "How to" }, ...rest.map((s) => (s.href === "/navigator" ? { ...s, label: "Document Navigator" } : s))] };
