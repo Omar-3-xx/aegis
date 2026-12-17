@@ -5,7 +5,7 @@ import { mayWrite } from "@/lib/issue-manager";
 import { workers } from "@/lib/issue-setup";
 import { visibleDocuments } from "@/lib/navigator";
 import {
-  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, KINDS_OF, recordHref, runs, STATES, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
+  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, KINDS_OF, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
 } from "@/lib/quality-record";
 import { departments } from "@/lib/settings";
 import type { Db } from "@/lib/store/db";
@@ -27,7 +27,7 @@ const plain = (iso: string) => showTime(iso).replace(/ Cairo time$/, "");
 export const people = (store: Db): Option[] => workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }));
 export const options = (names: Record<string, string>): Option[] => Object.entries(names).map(([value, label]) => ({ value, label }));
 const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancelled", rejected: "cancelled", withdrawn: "cancelled", no_recall: "cancelled" };
-export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{STATES[r.state]}</Tag>;
+export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> & { kind?: QaRecord["kind"] } }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{stateName(r)}</Tag>;
 
 /** Words somebody wrote, with the lines as they wrote them. */
 export const Lines = ({ children }: { children: ReactNode }) => <span style={{ whiteSpace: "pre-line" }}>{children}</span>;
@@ -135,7 +135,7 @@ export function RecordHead({ r, tabs, tab, next }: { r: QaRecord; tabs: readonly
       ) : (
         <p className="note ink">
           <b>
-            {STATES[r.state]} by {r.closer}, {showDate(r.closed_on)}:
+            {stateName(r)} by {r.closer}, {showDate(r.closed_on)}:
           </b>{" "}
           <Lines>{r.conclusion}</Lines>
         </p>

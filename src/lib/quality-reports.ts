@@ -7,16 +7,18 @@ import type { Period } from "./issue-reports.ts";
 import { ACTION_STATES, actionName, extensionsOf, recordHref, STATES, type Next } from "./quality-record.ts";
 import { CLASSES as RECALL_CLASSES, gapsOf, listRecalls, lastMock, STOP_HOURS, TYPES, type RecallLine } from "./recall.ts";
 import { checkDue, contacts } from "./recall-contacts.ts";
+import { DISPOSITIONS, listReports, PLACES, STAGES, type NcLine } from "./nonconformance.ts";
+import { DECISIONS, listReleases, type ReleaseLine } from "./release.ts";
 import type { Duty } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addWorkingDays, cairoDay, showDate } from "./time.ts";
+import { addDays, addWorkingDays, cairoDay, daysBetween, showDate } from "./time.ts";
 import type { User } from "./users.ts";
 
 /**
- * CA-08, CC-09, CP-09, RC-10 and AU-10: the logs, the figures QAS007, QAS008 and QAS009 ask for every quarter, how the recalls
+ * CA-08, CC-09, CP-09, RC-10, AU-10 and RL-12: the logs, the figures QAS007, QAS008 and QAS009 ask for every quarter, how the recalls
  * kept to the limits of QAS010, and the findings and figures of the audits of QAS011. Each is read from the records when it is
  * run. The days a report covers are the days the CAPA or the recall was opened, the change proposed, the complaint received,
- * the audit held, or the finding written.
+ * the audit held, the finding written, the batch received, or the non-conformance found.
  */
 type Row = { cells: string[]; href?: string; late?: boolean };
 
@@ -279,4 +281,82 @@ export function auditFigures(db: Db, user: User, p: Period): Row[] {
     ...(latest ? [["Areas by risk", String(rated.length), `In the plan of ${latest.year}. ${Object.entries(LEVELS).map(([k, name]) => `${name}: ${rated.filter((g) => g.level === k).length}`).join(". ")}`]] : []),
     ...n.byArea.map((a) => [`Area: ${a.area}`, String(a.audits), `Audits and inspections. Findings: ${a.findings}. Still open: ${a.open}`]),
   ].map((cells) => ({ cells }));
+}
+
+// ── Batch release and non-conformance (RL-12) ──
+
+const releases = (db: Db, user: User, p: Period) => listReleases(db, user, { view: "all" }).filter((r) => {
+  const on = cairoDay(r.batch.arrived_at);
+  return (!p.from || on >= p.from) && (!p.to || on <= p.to);
+}).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+const reports = (db: Db, user: User, p: Period) => listReports(db, user, { view: "all" }).filter((r) => {
+  const on = cairoDay(r.report.found_at);
+  return (!p.from || on >= p.from) && (!p.to || on <= p.to);
+}).sort((a, b) => a.number.localeCompare(b.number, "en", { numeric: true }));
+
+/** The release register: every batch received, what was decided and by whom, and where it is now. */
+export const RELEASE_COLUMNS = ["Number", "Product and batch", "Manufacturer", "Arrived", "Quantity", "Decision", "Signed by", "In stock", "Stage", "Next step"];
+export function releaseRows(db: Db, user: User, p: Period): Row[] {
+  return releases(db, user, p).map((r) => {
+    const { batch: b, decision: d } = r;
+    return {
+      href: recordHref(r), late: r.duties.some((x) => !x.done && x.late),
+      cells: [
+        r.number, [[b.product, b.strength].filter(Boolean).join(" "), `Batch ${b.batch}`, `Expiry ${b.expiry}`].join(". "), b.maker, showDate(cairoDay(b.arrived_at)), `${b.quantity.toLocaleString("en")} ${b.unit}`,
+        d ? DECISIONS[d.decision] : "Not yet", d ? `${d.by}${d.delegate ? ", QA delegate" : ""}, ${showDate(cairoDay(d.at))}` : "", b.stocked_at ? `${(b.stocked_qty ?? 0).toLocaleString("en")} ${b.unit}, ${showDate(cairoDay(b.stocked_at))}` : "",
+        r.hold ? "On hold" : STATES[r.state], nextText(r.next),
+      ],
+    };
+  });
+}
+
+/** QAS012, step 8: the statement of non-conforming stock, one line for each batch set apart, with where it stands. */
+export const NC_STOCK_COLUMNS = ["Report", "Product", "Batch", "Quantity", "Expiry", "Where it is", "Found", "Disposition", "Stage"];
+export function nonconformingStockRows(db: Db, user: User, p: Period): Row[] {
+  return reports(db, user, p).flatMap((r) => r.stock.map((l) => ({
+    href: recordHref(r), late: r.duties.some((x) => !x.done && x.late),
+    cells: [
+      r.number, [r.report.product, r.report.strength].filter(Boolean).join(" "), l.batch, `${l.quantity.toLocaleString("en")} ${l.unit}`, l.expiry, PLACES[r.report.placed], `${showDate(cairoDay(r.report.found_at))}. ${STAGES[r.report.stage]}`,
+      r.disposition ? `${DISPOSITIONS[r.disposition.disposition].label}${r.step("done") ? ", carried out" : ""}` : "Not decided", STATES[r.state],
+    ],
+  })));
+}
+
+/** What Quality reports on releases and non-conformance (QAS012, step 10): decisions, times, sources and what comes back. */
+export function releaseFigures(db: Db, user: User, p: Period): Row[] {
+  const rows = releases(db, user, p).filter((r) => r.state !== "withdrawn");
+  const ncs = reports(db, user, p).filter((r) => r.state !== "withdrawn");
+  const days = rows.flatMap((r) => {
+    const d = r.decisions.find((x) => x.decision !== "held");
+    return d ? [daysBetween(cairoDay(r.batch.arrived_at), cairoDay(d.at))] : [];
+  }).sort((a, b) => a - b);
+  const dayCount = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  const middle = days.length ? days[Math.floor((days.length - 1) / 2)] : null;
+  const count = <T,>(list: T[], test: (r: T) => unknown) => String(list.filter(test).length);
+  const out: Row[] = [
+    ["Received", String(rows.length), "Batches received in these days"],
+    ...(Object.keys(DECISIONS) as (keyof typeof DECISIONS)[]).map((k) => [DECISIONS[k], count(rows, (r: ReleaseLine) => r.decisions.some((d) => d.decision === k)), k === "held" ? "Held at least once" : "Of those"]),
+    ["Released by the QA delegate", count(rows, (r: ReleaseLine) => r.decision?.decision === "released" && r.decision.delegate), "Each reviewed by the QA Manager"],
+    ["From arrival to the decision", middle === null ? "None yet" : dayCount(middle), days.length > 1 ? `Half of the ${days.length} batches took no longer; the longest took ${dayCount(days.at(-1) ?? 0)}` : days.length ? "One batch so far" : "Calendar days, for each batch released or rejected"],
+    ["Receipt checked in time", inTimeOf(rows, "receipt"), "The same day it arrived"],
+    ["Checklist in time", inTimeOf(rows, "checklist"), "Within 3 working days of the complete batch file"],
+    ["Decided in time", inTimeOf(rows, "decide"), "Within 2 working days of the checklist"],
+    ["Non-conformance reports", String(ncs.length), "Found in these days"],
+    ...(Object.keys(STAGES) as (keyof typeof STAGES)[]).map((k) => [STAGES[k], count(ncs, (r: NcLine) => r.report.stage === k), "Of those, found here"]),
+    ["Disposition in time", inTimeOf(ncs, "dispose"), "Within 30 days of the report"],
+    ["Closed", count(ncs, (r: NcLine) => r.state === "closed"), "Of those reports, closed today"],
+  ].map((cells) => ({ cells }));
+  const group = (title: string, list: { name: string; release: boolean }[]) => {
+    const names = new Map<string, { name: string; n: number; released: number }>();
+    for (const x of list) {
+      const key = x.name.toLowerCase();
+      if (!key) continue;
+      const was = names.get(key) ?? { name: x.name, n: 0, released: 0 };
+      names.set(key, { ...was, n: was.n + 1, released: was.released + (x.release ? 1 : 0) });
+    }
+    for (const g of [...names.values()].sort((a, b) => b.n - a.n)) out.push({ cells: [`${title}: ${g.name}`, String(g.n), g.released ? `${g.released} of them at release` : "Non-conformance reports"] });
+  };
+  group("Product", ncs.map((r) => ({ name: r.report.product, release: r.report.stage === "release" })));
+  group("Manufacturer", ncs.map((r) => ({ name: r.report.maker, release: r.report.stage === "release" })));
+  return out;
 }

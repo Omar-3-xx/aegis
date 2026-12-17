@@ -8,7 +8,7 @@ import { screensFor } from "@/lib/screens";
 import { todoFor, waitingCount } from "@/lib/todo";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { AUDITS, CAPA, CHANGES, COMPLAINTS, ISSUES, modulesFor, RECALLS } from "@/server/modules";
+import { AUDITS, CAPA, CHANGES, COMPLAINTS, ISSUES, modulesFor, RECALLS, RELEASES } from "@/server/modules";
 import { Icon } from "@/ui/icons";
 import { Shell, Sidebar } from "@/ui/shell";
 import "./navigator.css";
@@ -23,7 +23,7 @@ export default async function NavigatorLayout({ children }: { children: ReactNod
   const docs = visibleDocuments(store, user);
   const tree = navigatorTree(store, user, docs);
   const todo = todoFor(store, user);
-  const screens = [{ href: ISSUES, label: "Issue Manager" }, { href: CAPA, label: "CAPA" }, { href: CHANGES, label: "Change Control" }, { href: COMPLAINTS, label: "Complaints" }, { href: RECALLS, label: "Recall" }, { href: AUDITS, label: "Internal Audit" }, ...screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/")];
+  const screens = [{ href: ISSUES, label: "Issue Manager" }, { href: CAPA, label: "CAPA" }, { href: CHANGES, label: "Change Control" }, { href: COMPLAINTS, label: "Complaints" }, { href: RECALLS, label: "Recall" }, { href: AUDITS, label: "Internal Audit" }, { href: RELEASES, label: "Batch Release" }, ...screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/")];
   return (
     <div className="nv">
       <Shell
