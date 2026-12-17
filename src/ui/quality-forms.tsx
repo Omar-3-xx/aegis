@@ -21,7 +21,7 @@ import { JournalList } from "./journal";
 import { RefreshButton } from "./refresh";
 import { Table, Tag } from "./ui";
 
-/** What the screens of CAPA, change control and recalls share. Server components: no script reaches the browser from here. */
+/** What the screens of CAPA, change control, recalls and complaints share. Server components: no script reaches the browser from here. */
 
 const plain = (iso: string) => showTime(iso).replace(/ Cairo time$/, "");
 export const people = (store: Db): Option[] => workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }));
@@ -221,7 +221,7 @@ export function EvidencePart({ store, user, r, actions }: { store: Db; user: Use
       </Section>
       {mayWrite(user) && !isEnded(r) ? (
         <Section title="Attach">
-          <p>{r.kind === "recall" ? "The certificate of the destruction is attached with its step, under Steps." : "The evidence of an action is attached by its owner, when it is reported done, under Actions."}</p>
+          <p>{r.kind === "complaint" ? "Photographs of the pack, letters and reports. What shows a step done is attached with the step, under Steps." : r.kind === "recall" ? "The certificate of the destruction is attached with its step, under Steps." : "The evidence of an action is attached by its owner, when it is reported done, under Actions."}</p>
           <ActionForm action={attachEvidenceAction.bind(null, r.kind, r.id)}>
             <AttachFields />
             <Send>Attach it</Send>
@@ -270,6 +270,7 @@ const KIND_HINT = {
   capa: "A correction puts right what was found. A corrective action removes its cause. A preventive action stops it somewhere else. Retraining alone is never enough.",
   change: "What has to be ready before the change is made, or what is done after it.",
   recall: "",
+  complaint: "",
 } as const;
 
 function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?: QaAction; dueHint?: string }) {

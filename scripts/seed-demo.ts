@@ -21,12 +21,15 @@ import { answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { clearIssue, completeAction, actionsOf, raiseIssue, returnAction } from "../src/lib/issue-workflow.ts";
 import { editIssue, getQualityIssue, setAreas, writeEntry, type QualityIssue } from "../src/lib/issue-manager.ts";
+import { classify, closeComplaint, decideComplaint, finishReport, openComplaint, recordStep as complaintStep, reviewLog, saveFindings, type ComplaintInput } from "../src/lib/complaint-work.ts";
+import { FINDING_KEYS } from "../src/lib/complaint.ts";
 import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
 import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
 import { HAZARD_KEYS } from "../src/lib/recall.ts";
+import { joinTeam } from "../src/lib/quality-steps.ts";
 import {
-  addCustomers, closeRecall, decideRecall, joinTeam, openRecall, reconcile, recordStep, saveBatch, saveCount, saveHazard, type RecallInput, type StepInput,
+  addCustomers, closeRecall, decideRecall, openRecall, reconcile, recordStep, saveBatch, saveCount, saveHazard, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
 import { prepareStore } from "../src/lib/setup.ts";
@@ -453,9 +456,71 @@ openCapa(db, nadia, {
 } satisfies CapaInput, addDays(today, -84));
 closeRecall(db, hossam, letter, "Every pack is accounted for, and the returned stock was destroyed. The drawing is now sent by Document Control only.", addCairoDays(letterAt, 45));
 
+// ── Complaints: one closed, one to be answered, one being investigated with a recall, and one just passed on ──
+const complaintStart = {
+  ownRef: "", issueId: null, ownerId: nadia.id, number: "", channel: "phone", fromKind: "pharmacy", fromName: "Demonstration Pharmacy", fromContact: "000 100 0010", strength: "500 mg", batch: "DEMO-24", expiry: "09/2028", maker: "Demonstration Pharmaceuticals", found: "On opening the pack, at the pharmacy", safety: "none",
+  safetyDetail: "", sample: "here", urgent: false, receiverId: 0, passedAt: "",
+};
+const told = (record: number, by: User, kind: string, at: string, more: { ref?: string; detail?: string } = {}) =>
+  complaintStep(db, by, record, { kind, at: cairoMinute(at), ref: "", detail: "", untilOn: "", document: null, ...more }, at);
+const investigated = (record: number, at: string, answers: string[]) => {
+  saveFindings(db, nadia, record, Object.fromEntries(FINDING_KEYS.map((k, i) => [k, answers[i]])), at);
+  finishReport(db, nadia, record, { at: cairoMinute(at), document: null }, at);
+};
+
+const brokenAt = addHours(daysAgo(75), -2);
+const broken = openComplaint(db, nadia, { ...complaintStart, title: "Broken tablets in the blister", details: "Four tablets of one blister were broken in half. The other blisters of the pack were sound.", product: "Demonstration product B", strength: "250 mg", batch: "DEMO-18", expiry: "03/2028", receivedAt: cairoMinute(brokenAt) } satisfies ComplaintInput, brokenAt);
+joinTeam(db, nadia, broken, "regulatory", youssef.id, brokenAt);
+told(broken, nadia, "ack", addHours(brokenAt, 1), { detail: "By phone. An answer was promised within the month." });
+classify(db, hossam, broken, { defect: "broken", class: "moderate", reason: "A patient may take half of the dose.", hold: "no", authority: "yes", authorityWhy: "", at: cairoMinute(addHours(brokenAt, 3)) }, addHours(brokenAt, 3));
+told(broken, nadia, "history", addHours(brokenAt, 4), { detail: "Released without a deviation. No earlier complaint." });
+told(broken, nadia, "sample_received", addHours(brokenAt, 20), { detail: "One blister, sealed in a bag and kept in the retained samples room." });
+told(broken, nadia, "maker_told", addHours(brokenAt, 21));
+told(broken, youssef, "authority", addCairoDays(brokenAt, 4), { ref: "Demonstration report 43" });
+investigated(broken, addCairoDays(brokenAt, 19), [
+  "The blister, by the manufacturer's quality control.", "The retained sample has no broken tablet.", "The batch record, the hardness tests and the blister line log.", "No other batch was packed in that shift.", "None in the twelve months before.",
+  "The feeder of the blister line was set too low for ten minutes. The line log shows it.", "Low: a broken tablet is seen before it is taken.", "It confirms the complaint.",
+]);
+told(broken, youssef, "authority_final", addCairoDays(brokenAt, 20), { ref: "Demonstration report 44" });
+decideComplaint(db, hossam, broken, { justified: "yes", reason: "The line log shows the fault, and the sample shows its result.", stock: "none", recall: "not_needed", ceo: "", at: cairoMinute(addCairoDays(brokenAt, 21)) }, addCairoDays(brokenAt, 21));
+openCapa(db, nadia, {
+  ...capaStart, title: "Feeder of the blister line set too low", details: "The feeder was set too low for ten minutes, and some tablets broke.", touches: "The blister line of the manufacturer", department: "QA", ownerId: nadia.id, source: "complaint", sourceRef: getRecord(db, broken)!.number, foundOn: addDays(today, -56), priority: "major", priorityReason: "Broken tablets reached the market.",
+} satisfies CapaInput, addDays(today, -54));
+told(broken, nadia, "replied", addCairoDays(brokenAt, 23), { detail: "By letter: the fault was found, and the line now stops by itself when the feeder is too low." });
+told(broken, nadia, "shared", addCairoDays(brokenAt, 24), { detail: "With the manufacturer, by e-mail." });
+told(broken, nadia, "sample_ended", addCairoDays(brokenAt, 25), { detail: "Returned to the manufacturer, with its receipt." });
+closeComplaint(db, hossam, broken, "The fault was found and is being corrected at the manufacturer. The pharmacy was answered.", addCairoDays(brokenAt, 26));
+reviewLog(db, nadia, "One complaint, closed in time. Nothing came back.", daysAgo(35));
+
+const warmAt = daysAgo(16);
+const warm = openComplaint(db, nadia, { ...complaintStart, title: "Cartons delivered warm", details: "Three cartons arrived after a day on a truck that was not cooled. The pharmacy did not sell them.", product: "Demonstration product A", sample: "none", channel: "message", found: "On delivery, at the pharmacy", receivedAt: cairoMinute(warmAt) } satisfies ComplaintInput, warmAt);
+joinTeam(db, nadia, warm, "store", district.id, warmAt);
+told(warm, nadia, "ack", addHours(warmAt, 2), { detail: "By message. An answer was promised within the month." });
+classify(db, hossam, warm, { defect: "storage", class: "moderate", reason: "The product was outside its storage conditions for a day.", hold: "yes", authority: "no", authorityWhy: "No pack was sold, and the three cartons are held.", at: cairoMinute(addHours(warmAt, 3)) }, addHours(warmAt, 3));
+told(warm, district, "held", addHours(warmAt, 4), { detail: "Three cartons, 180 packs, in the quarantine area. The distributor was asked to stop the route." });
+told(warm, nadia, "history", addHours(warmAt, 5), { detail: "Released without a deviation. The other deliveries of the batch were in their conditions." });
+investigated(warm, daysAgo(3), [
+  "The three cartons and the temperature log of the truck.", "None was taken: the packs are sound, and only the conditions are in question.", "The delivery note, the temperature log and the cleaning log of the truck.", "Two other deliveries of that truck carried nothing of ours.", "None about storage.",
+  "The cooling of the truck was broken and it was sent all the same. The distributor has no check before loading.", "Low: nothing was sold.", "It confirms the complaint.",
+]);
+decideComplaint(db, hossam, warm, { justified: "yes", reason: "The log of the truck shows 31 degrees for nine hours.", stock: "destroy", recall: "considered", ceo: "Demonstration Chief Executive Officer", at: cairoMinute(daysAgo(2)) }, daysAgo(2));
+
 const openedAt = addHours(clockNow, -30);
+const paleAt = addHours(openedAt, -2);
+const palePacks = openComplaint(db, nadia, { ...complaintStart, title: "Tablets paler than usual", details: "Two pharmacies say that the tablets are paler than the ones they had before.", product: "Demonstration product A", receivedAt: cairoMinute(paleAt) } satisfies ComplaintInput, paleAt);
+joinTeam(db, nadia, palePacks, "regulatory", youssef.id, paleAt);
+classify(db, hossam, palePacks, { defect: "look", class: "moderate", reason: "The colour may hide a fault in the film coat.", hold: "yes", authority: "yes", authorityWhy: "", at: cairoMinute(addHours(paleAt, 1)) }, addHours(paleAt, 1));
+told(palePacks, nadia, "held", addHours(paleAt, 2), { detail: "The stock of the store and of both distributors. The recall counts it." });
+told(palePacks, nadia, "maker_told", addHours(paleAt, 3));
+told(palePacks, nadia, "sample_received", addHours(paleAt, 5), { detail: "Two opened packs, sealed in a bag and kept in the retained samples room." });
+saveFindings(db, nadia, palePacks, { examined: "Two opened packs, by Quality Assurance.", records: "The batch record and its tests: the strength is within its limits." }, addHours(paleAt, 6));
+openComplaint(db, who("DEMO-007"), {
+  ...complaintStart, title: "A patient says the tablets did not work", details: "A pharmacist told me that a patient took the tablets for five days and felt no change.", product: "Demonstration product A", sample: "coming", channel: "person", found: "At the pharmacy, when the patient came back", safety: "no_effect", safetyDetail: "No change after five days. The patient went back to the doctor.",
+  receivedAt: cairoMinute(addHours(clockNow, -1)),
+} satisfies ComplaintInput, clockNow);
+
 const pale = openRecall(db, nadia, {
-  ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Two pharmacies", foundOn: cairoDay(openedAt), title: "Paler tablets in one batch", details: "Two pharmacies reported tablets paler than usual in batch DEMO-24.", product: "Demonstration product A", strength: "500 mg",
+  ...recallStart, type: "voluntary", source: "complaint", sourceRef: getRecord(db, palePacks)!.number, foundOn: cairoDay(openedAt), title: "Paler tablets in one batch", details: "Two pharmacies reported tablets paler than usual in batch DEMO-24.", product: "Demonstration product A", strength: "500 mg",
 } satisfies RecallInput, openedAt);
 teamOf(pale, openedAt);
 saveBatch(db, nadia, pale, null, { batch: "DEMO-24", expiry: "09/2028", madeOn: "", made: "6000", released: "5940" }, openedAt);

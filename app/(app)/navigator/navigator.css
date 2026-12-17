@@ -1470,7 +1470,7 @@ span.caret.none:not(.name *) {
   }
 }
 
-/* RC-10: the forms of a recall. What is written by hand has a line to write on, on the screen as on paper. */
+/* RC-10, CP-09: the forms of a recall and of a complaint. What is written by hand has a line to write on, on the screen as on paper. */
 .blank {
   display: block;
   min-height: 1.6em;

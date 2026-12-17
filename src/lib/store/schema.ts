@@ -1,6 +1,7 @@
+import { COMPLAINTS } from "./complaint-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS } from "./quality-schema.ts";
-import { RECALLS } from "./recall-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithComplaints } from "./quality-schema.ts";
+import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
@@ -8,7 +9,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export const ROLES = [
   "system_admin",
@@ -586,6 +587,8 @@ ${QUALITY_RECORDS}
 ${TRAINING_TESTS}
 
 ${RECALLS}
+
+${COMPLAINTS}
 `;
 
 /**
@@ -648,5 +651,11 @@ ${EFFECTIVE_COPY_AFTER_APPROVAL}
   11: `
 ${QUALITY_WITH_RECALLS}
 ${RECALLS}
+`,
+  // 12: CP-01 to CP-09, complaints. The table of quality records is rebuilt again in the same way, to let a complaint be
+  // one; the four tables of a complaint are new.
+  12: `
+${qualityWithComplaints(RECALL_RULES)}
+${COMPLAINTS}
 `,
 };

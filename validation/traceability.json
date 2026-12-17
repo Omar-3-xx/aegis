@@ -552,6 +552,42 @@
     "RC-10": {
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
+    },
+    "CP-01": {
+      "method": "test",
+      "meets": "One form takes it from anybody, and only Quality logs it (src/lib/complaint-work.ts). Once it is decided, the database refuses any change to the facts."
+    },
+    "CP-02": {
+      "method": "test",
+      "meets": "Every limit is worked out from the time of receipt and the steps written so far (src/lib/complaint.ts). Friday and Saturday are not counted as working days; a public holiday is, so a limit is never later than it should be."
+    },
+    "CP-03": {
+      "method": "test",
+      "meets": "The kind follows the defect chosen. The database refuses a class by the owner, or a falsified product below critical, and any change to a class."
+    },
+    "CP-04": {
+      "method": "test",
+      "meets": "The class and the facts say which notices are asked for, and each waits for the person whose part it is. The database refuses any change to a step except striking it out once, with a reason."
+    },
+    "CP-05": {
+      "method": "test",
+      "meets": "One list says which parts are still to write, and the same list is on the screen. Once it is finished, the database refuses any change to it. A new date never moves the first limit."
+    },
+    "CP-06": {
+      "method": "test",
+      "meets": "Refused by the rule and again by the database. The duty to open the recall ends only when a recall in the log names the complaint."
+    },
+    "CP-07": {
+      "method": "test",
+      "meets": "One list of what is missing decides it, and the same list is on the screen. The database closes none that is not decided, answered and investigated, and locks a closed one."
+    },
+    "CP-08": {
+      "method": "test",
+      "meets": "AEGIS compares each complaint with those of the twelve months before it. The review writes what was open, late and repeated into the audit trail, and To Do asks for the next one."
+    },
+    "CP-09": {
+      "method": "test",
+      "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
     }
   }
 }

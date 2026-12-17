@@ -80,6 +80,15 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "complaint", href: "/navigator/complaints/new", en: "Report a complaint", ar: "الإبلاغ عن شكوى", for: canRaise,
+    steps: [
+      { en: "On Home, press «Report a complaint».", ar: "من الصفحة الرئيسية اضغط «Report a complaint»." },
+      { en: "Give the product, the batch number if you know it, and the problem in their words.", ar: "اكتب اسم المنتج ورقم التشغيلة إن عرفته، والمشكلة كما قالوها." },
+      { en: "Say whether anybody was harmed. If so, tell Pharmacovigilance today as well.", ar: "حدّد هل تضرر أحد. إن حدث ضرر فأبلغ إدارة اليقظة الدوائية اليوم أيضًا." },
+      { en: "Press «Pass it to Quality». You can follow it under «Quality».", ar: "اضغط «Pass it to Quality». يمكنك متابعتها من «Quality»." },
+    ],
+  },
+  {
     id: "change", href: "/navigator/change-control/new", en: "Propose a change", ar: "اقتراح تغيير", for: canRaise,
     steps: [
       { en: "On Home, press «Propose a change».", ar: "من الصفحة الرئيسية اضغط «Propose a change»." },

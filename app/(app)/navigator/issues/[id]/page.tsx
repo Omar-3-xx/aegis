@@ -139,13 +139,13 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
     );
   }
 
-  /** CA-01, CC-01, RC-01: the CAPAs, changes and recalls that came from this issue, and the way to start one. */
+  /** CA-01, CC-01, CP-01, RC-01: the CAPAs, changes, complaints and recalls that came from this issue, and the way to start one. */
   function Followed() {
     const records = recordsOfIssue(store, user, i.id);
     const may = canRaise(user);
     if (!records.length && !may) return null;
     return (
-      <Section title="CAPA, Changes and Recalls" count={records.length || undefined}>
+      <Section title="CAPA, Changes, Complaints and Recalls" count={records.length || undefined}>
         {records.length ? (
           <Table
             rows={records}
@@ -169,9 +169,14 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
               Propose a change from it
             </Link>
             {isQuality(user) ? (
-              <Link className="btn ghost" href={`${KIND.recall.path}/new?issue=${i.id}`}>
-                Open a recall from it
-              </Link>
+              <>
+                <Link className="btn ghost" href={`${KIND.complaint.path}/new?issue=${i.id}`}>
+                  Open a complaint from it
+                </Link>
+                <Link className="btn ghost" href={`${KIND.recall.path}/new?issue=${i.id}`}>
+                  Open a recall from it
+                </Link>
+              </>
             ) : null}
           </div>
         ) : null}

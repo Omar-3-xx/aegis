@@ -7,12 +7,15 @@
  * never reused, an action is verified on evidence by someone else, an approved plan is locked, a change never takes
  * effect before it is approved, and a closed record is never changed.
  *
- * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states.
+ * Schema 11 lets a recall (RC-01 to RC-10, recall-schema.ts) be such a record too, with its own states, and schema 12 a
+ * complaint (CP-01 to CP-09, complaint-schema.ts).
  */
+type Since = 9 | 11 | 12;
 const RECALL_STATES = "('hazard', 'recalling', 'disposal', 'close', 'closed', 'cancelled', 'no_recall')";
-const recordsTable = (name: string, recalls: boolean) => `CREATE TABLE ${name} (
+const COMPLAINT_STATES = "('received', 'classify', 'investigate', 'decide', 'reply', 'close', 'closed', 'withdrawn')";
+const recordsTable = (name: string, since: Since) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${recalls ? ", 'recall'" : ""})),
+  kind TEXT NOT NULL CHECK (kind IN ('capa', 'change'${since >= 11 ? ", 'recall'" : ""}${since >= 12 ? ", 'complaint'" : ""})),
   number TEXT NOT NULL UNIQUE COLLATE NOCASE,
   title TEXT NOT NULL CHECK (length(trim(title)) >= 3),
   details TEXT NOT NULL CHECK (length(trim(details)) >= 5),
@@ -31,8 +34,9 @@ const recordsTable = (name: string, recalls: boolean) => `CREATE TABLE ${name} (
   closed_by INTEGER REFERENCES users(id),
   conclusion TEXT,
   CHECK ((kind = 'capa' AND state IN ('plan', 'approval', 'doing', 'check', 'close', 'closed', 'cancelled'))
-    OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn'))${recalls ? `
-    OR (kind = 'recall' AND state IN ${RECALL_STATES})` : ""})
+    OR (kind = 'change' AND state IN ('screen', 'classify', 'assess', 'approval', 'doing', 'ready', 'effect', 'close', 'closed', 'rejected', 'withdrawn'))${since >= 11 ? `
+    OR (kind = 'recall' AND state IN ${RECALL_STATES})` : ""}${since >= 12 ? `
+    OR (kind = 'complaint' AND state IN ${COMPLAINT_STATES})` : ""})
 );`;
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
 
@@ -311,24 +315,29 @@ WHEN NEW.in_effect_on IS NOT NULL AND OLD.in_effect_on IS NULL AND NEW.ready_on 
 BEGIN SELECT RAISE(ABORT, 'A change is never made before it is approved and ready.'); END;`;
 }
 
-const quality = (recalls: boolean) => [recordsTable("qa_records", recalls), INDEXES, TABLES, rules(recalls)].join("\n");
-/** As it was made by schema 9, for a store that comes from before it. */
-export const QUALITY_RECORDS_9 = quality(false);
-export const QUALITY_RECORDS = quality(true);
+const quality = (since: Since) => [recordsTable("qa_records", since), INDEXES, TABLES, rules(since >= 11)].join("\n");
+/** As they were made by schema 9 and by schema 11, for a store that comes from before. */
+export const QUALITY_RECORDS_9 = quality(9);
+export const QUALITY_RECORDS_11 = quality(11);
+export const QUALITY_RECORDS = quality(12);
 
 const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
-const namesIn = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => m[1]);
+const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER ${m[1]};`).join("\n");
 /**
- * The step from 10 to 11 for these tables. SQLite cannot widen a CHECK in place, so the table of records is rebuilt (its
- * own 12-step procedure, with foreign keys off and checked before it commits): every row is copied with its id, and
- * every trigger comes back, at least as strict as before.
+ * One more kind of quality record. SQLite cannot widen a CHECK in place, so the table of records is rebuilt (its own
+ * 12-step procedure, with foreign keys off and checked before it commits): every row is copied with its id, and every
+ * trigger that names the table comes back, at least as strict as before.
  */
-export const QUALITY_WITH_RECALLS = `${namesIn(rules(false)).map((t) => `DROP TRIGGER ${t};`).join("\n")}
-${recordsTable("qa_records_new", true)}
+const rebuilt = (since: Since, before: string, after: string) => `${dropAll(before)}
+${recordsTable("qa_records_new", since)}
 INSERT INTO qa_records_new (${COLUMNS}) SELECT ${COLUMNS} FROM qa_records;
 DROP TABLE qa_records;
 ALTER TABLE qa_records_new RENAME TO qa_records;
 ${INDEXES}
-${rules(true)}`;
+${after}`;
+/** The step from 10 to 11 for these tables. */
+export const QUALITY_WITH_RECALLS = rebuilt(11, rules(false), rules(true));
+/** The step from 11 to 12: the rules of a recall name the table of records too, so they are taken off and come back with the others. */
+export const qualityWithComplaints = (recallRules: string) => rebuilt(12, `${rules(true)}\n${recallRules}`, `${rules(true)}\n${recallRules}`);
 
 export const QUALITY_TABLES = ["qa_records", "ca_capas", "ca_plans", "cc_changes", "cc_areas", "qa_actions", "qa_extensions", "qa_journal", "qa_documents"] as const;

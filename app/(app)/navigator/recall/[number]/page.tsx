@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
 import {
-  CLASSES, closeMissing, countsOf, CUSTOMERS, decisionMissing, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, mayRecord, PAPERS, papersOf, PARTS, recallLine, reconcileMissing, SOURCES, stepLabel, STEPS, stepsOf, type Batch, type Customer, type Part,
+  CLASSES, closeMissing, countsOf, CUSTOMERS, decisionMissing, dutyWith, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, PAPERS, papersOf, recallLine, reconcileMissing, SOURCES, stepLabel, STEPS, stepsOf, type Batch, type Customer,
   type RecallEvent, type StepKind,
 } from "@/lib/recall";
+import { mayRecord, PARTS, type Part } from "@/lib/quality-steps";
 import { contacts } from "@/lib/recall-contacts";
 import { wasTold } from "@/lib/recall-work";
 import { cairoDay, nowIso, showDate, showTime } from "@/lib/time";
@@ -17,12 +18,13 @@ import { CAPA, RECALLS } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, people, RecordHead, Send, Short } from "@/ui/quality-forms";
-import { BalanceTable, ClassTable, Clock, clock, customerOptions, LimitFields, number, partOptions, productOf, RecallFields, roadOf, typeAndClass, When, Written } from "@/ui/recall-parts";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { BalanceTable, ClassTable, customerOptions, LimitFields, number, productOf, RecallFields, roadOf, typeAndClass } from "@/ui/recall-parts";
 import { RefreshButton } from "@/ui/refresh";
+import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
-  batchAction, cancelRecallAction, closeRecallAction, countAction, customersAction, decideRecallAction, editRecallAction, hazardAction, joinAction, leaveAction, letterAction, reconcileAction, stepAction, strikeAction,
+  batchAction, cancelRecallAction, closeRecallAction, countAction, customersAction, decideRecallAction, editRecallAction, hazardAction, letterAction, reconcileAction, stepAction, strikeAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
@@ -84,7 +86,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
       <>
         <Section title={typeAndClass(r)} tools={<RefreshButton />}>
           {stopped ? null : <Road steps={roadOf(r)} />}
-          {r.duties.length ? <Clock line={r} /> : <p className="muted">{stopped ? "It ended before anything was due." : "Nothing is due yet."}</p>}
+          {r.duties.length ? <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} /> : <p className="muted">{stopped ? "It ended before anything was due." : "Nothing is due yet."}</p>}
           <div className="acts noprint" style={{ marginTop: 14 }}>
             {papersOf(r).map((p) => (
               <Link key={p} className="btn ghost" href={`${recordHref(r)}/paper?form=${p}`}>
@@ -154,7 +156,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
           ) : null}
         </Section>
         <Batches />
-        <Team />
+        <TeamPart store={store} r={r} parts={Object.keys(PARTS) as Part[]} work={work} about="Each person does the steps of their part, and finds them in To Do. A part with nobody is with Quality." />
         {c.type === "voluntary" ? <Hazard /> : null}
         {real ? <Decided /> : null}
       </>
@@ -211,51 +213,6 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
             <ActionForm action={batchAction.bind(null, r.id, null)}>
               <BatchFields />
               <Send>Add the batch</Send>
-            </ActionForm>
-          </details>
-        ) : null}
-      </Section>
-    );
-  }
-
-  function Team() {
-    return (
-      <Section title="The Team" count={r.team.length || undefined}>
-        <p>Each person does the steps of their part, and finds them in To Do. A part with nobody is with Quality.</p>
-        <Table
-          rows={r.team}
-          keyOf={(m) => m.id}
-          empty="Nobody is in the team yet."
-          columns={[
-            { label: "Part", width: "32%", cell: (m) => <b>{PARTS[m.part]}</b> },
-            {
-              label: "Person",
-              cell: (m) => (
-                <>
-                  {m.active ? m.name : `${m.name} (no active account)`}
-                  {work ? (
-                    <details className="panel noprint">
-                      <summary>Take out of the team</summary>
-                      <ActionForm action={leaveAction.bind(null, r.id, m.id)}>
-                        <Reason />
-                        <Send small warn>Take them out</Send>
-                      </ActionForm>
-                    </details>
-                  ) : null}
-                </>
-              ),
-            },
-          ]}
-        />
-        {work ? (
-          <details className="panel noprint" open={!r.team.length} style={{ marginTop: 12 }}>
-            <summary>Add a person</summary>
-            <ActionForm action={joinAction.bind(null, r.id)}>
-              <div className="row">
-                <Pick name="part" label="Part" value={null} options={partOptions} required />
-                <Pick name="person" label="Person" value={null} options={people(store)} required />
-              </div>
-              <Send>Add to the team</Send>
             </ActionForm>
           </details>
         ) : null}
@@ -434,18 +391,11 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
 
   function History({ events }: { events: RecallEvent[] }) {
     if (!events.length) return null;
-    const strike = (e: RecallEvent) => ((e.kind === "reconciled" ? approver : work) ? (
-      <details className="panel noprint">
-        <summary>Strike it out</summary>
-        <ActionForm action={strikeAction.bind(null, r.id, e.id)}>
-          <Reason hint="For a step written by mistake. It stays in sight, struck out. Then write it again." />
-          <Send small warn>Strike it out</Send>
-        </ActionForm>
-      </details>
-    ) : null);
+    const who = new Map(r.customers.map((x) => [x.id, x.name]));
+    const strike = (e: RecallEvent) => ((e.kind === "reconciled" ? approver : work) ? <StrikeForm action={strikeAction.bind(null, r.id, e.id)} /> : null);
     return (
       <Section title="Steps Written" count={events.filter((e) => !e.struck_at).length}>
-        <Written line={r} events={events} strike={strike} />
+        <Written events={events} label={(e) => stepLabel(e.kind)} whom={(e) => (e.customer_id ? <div>{who.get(e.customer_id)}</div> : null)} until="To be destroyed by" strike={strike} />
       </Section>
     );
   }

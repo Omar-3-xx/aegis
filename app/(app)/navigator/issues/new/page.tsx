@@ -35,6 +35,9 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
             { label: "Handled by", width: "22%", cell: (t) => t.handler_name },
           ]}
         />
+        <p>
+          A patient, a doctor or a pharmacy is not satisfied with a product? <Link href="/navigator/complaints/new">Report a complaint</Link>
+        </p>
         <p className="small muted">An adverse event is never raised here. Tell Pharmacovigilance the same working day.</p>
       </Section>
     );

@@ -5,7 +5,8 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER } from "../src/lib/store/issue-schema.ts";
-import { QUALITY_RECORDS, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
+import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
+import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
 import { RECALLS } from "../src/lib/store/recall-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
@@ -14,9 +15,16 @@ import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 12: no complaints (CP-01 to CP-09). */
+export function beforeSchema12(sql: string): string {
+  const out = sql.replace(COMPLAINTS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_11);
+  if (out.includes("cp_") || out.includes("'complaint')")) throw new Error("beforeSchema12 left part of schema 12 behind.");
+  return out;
+}
+
 /** The schema as it was before 11: no recalls (RC-01 to RC-10), and a quality record is a CAPA or a change only. */
 export function beforeSchema11(sql: string): string {
-  const out = sql.replace(RECALLS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_9);
+  const out = beforeSchema12(sql).replace(RECALLS, "").replace(QUALITY_RECORDS_11, () => QUALITY_RECORDS_9);
   if (out.includes("rc_") || out.includes("no_recall")) throw new Error("beforeSchema11 left part of schema 11 behind.");
   return out;
 }

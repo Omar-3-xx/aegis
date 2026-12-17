@@ -14,7 +14,7 @@ export const canReport = (db: Db, user: User): boolean => issueTypes(db).some((t
 /** GEN-06: what a person may start, on Home and on Quality. A button is offered only when it leads somewhere. */
 export function startsFor(db: Db, user: User): { documents: Start[]; quality: Start[] } {
   const report: Start[] = canReport(db, user)
-    ? [{ href: "/navigator/issues/new", name: "Report a problem", about: "A deviation, a complaint, a finding" }]
+    ? [{ href: "/navigator/issues/new", name: "Report a problem", about: "A deviation, a finding" }]
     : can(user, "manageIssues")
       ? [{ href: "/navigator/issues/admin", name: "Set up problem reports", about: "The kinds of problem, and who handles each" }]
       : [];
@@ -22,7 +22,12 @@ export function startsFor(db: Db, user: User): { documents: Start[]; quality: St
     documents: can(user, "manageDocuments") ? [{ href: "/documents/new", name: "Write a new SOP", about: "Or a form, a policy or a manual" }] : [],
     quality: [
       ...report,
-      ...(canRaise(user) ? [{ href: "/navigator/change-control/new", name: "Propose a change", about: "Before anything is done differently" }] : []),
+      ...(canRaise(user)
+        ? [
+            { href: "/navigator/complaints/new", name: "Report a complaint", about: "A patient, a doctor or a pharmacy is not satisfied" },
+            { href: "/navigator/change-control/new", name: "Propose a change", about: "Before anything is done differently" },
+          ]
+        : []),
       ...(isQuality(user)
         ? [
             { href: "/navigator/capa/new", name: "Open a CAPA", about: "Find the cause and correct it" },
@@ -49,7 +54,7 @@ export type HomeLists = {
 
 const VERBS: Record<string, string> = {
   review: "Review", draft: "Write", send: "Send", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
-  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide",
+  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review",
 };
 
 /** What the button of an item says. A step with no word of its own is opened. */

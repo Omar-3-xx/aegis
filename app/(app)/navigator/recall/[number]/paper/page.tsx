@@ -3,15 +3,17 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { actionsOfRecord, evidenceOf, recordByNumber, recordHref, seenRecord } from "@/lib/quality-record";
 import {
-  CLASS_MEANS, CLASSES, closeMissing, countsOf, CUSTOMERS, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, PAPERS, papersOf, PARTS, recallLine, SOURCES, TYPES, type PaperForm,
+  CLASS_MEANS, CLASSES, closeMissing, countsOf, CUSTOMERS, dutyWith, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, PAPERS, papersOf, recallLine, SOURCES, stepLabel, TYPES, type PaperForm,
 } from "@/lib/recall";
+import { PARTS } from "@/lib/quality-steps";
 import { contacts } from "@/lib/recall-contacts";
-import { cairoDay, showDate, showTime } from "@/lib/time";
+import { showDate, showTime } from "@/lib/time";
 import { db, requireUser } from "@/server/context";
 import { Section, TitleBlock } from "@/ui/bar";
 import { PrintButton } from "@/ui/client";
 import { Lines } from "@/ui/quality-forms";
-import { BalanceTable, Clock, clock, number, productOf, Written } from "@/ui/recall-parts";
+import { BalanceTable, number, productOf } from "@/ui/recall-parts";
+import { Blank, Clock, clock, Sign, Written } from "@/ui/step-parts";
 import { Facts, PrintHead, Table } from "@/ui/ui";
 import { recordRecallPrint } from "../../actions";
 
@@ -102,10 +104,10 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
           </Section>
         )}
         <Section title="Limits and When They Were Met">
-          <Clock line={r} />
+          <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
         </Section>
         <Section title="Notices, Recovery and Investigation">
-          <Written line={r} events={r.events} />
+          <Written events={r.events} label={(e) => stepLabel(e.kind)} whom={(e) => (e.customer_id ? <div>{r.customers.find((x) => x.id === e.customer_id)?.name}</div> : null)} until="To be destroyed by" />
         </Section>
         {c.type === "falsified" ? null : (
           <Section title="Quantities">
@@ -297,16 +299,3 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
     return r.counts.filter((x) => x.customer_id === id).reduce((n, x) => n + x[key], 0);
   }
 }
-
-/** A line to write on by hand. */
-const Blank = () => <span className="blank">&nbsp;</span>;
-const Sign = ({ of }: { of: string[] }) => (
-  <div className="sign">
-    {of.map((what) => (
-      <div key={what}>
-        <Blank />
-        <span>{what}</span>
-      </div>
-    ))}
-  </div>
-);
