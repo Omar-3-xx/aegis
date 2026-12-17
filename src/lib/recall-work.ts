@@ -339,7 +339,7 @@ export function saveCount(db: Db, user: User, id: number, input: CountInput, now
   const n = (v: string, what: string, min = 0) => wholeNumber(v.trim() || "0", what, min, 100_000_000);
   const sent = n(input.sent, "The packs sent", 1);
   const [recovered, held, used] = [n(input.recovered, "The packs recovered"), n(input.held, "The packs still held"), n(input.used, "The packs sold or used")];
-  if (recovered + held + used > sent) throw new AegisError(`Recovered, still held and used come to ${(recovered + held + used).toLocaleString("en")}, more than the ${sent.toLocaleString("en")} packs sent.`);
+  if (recovered + held + used > sent) throw new AegisError(`Recovered, still held, and sold or used come to ${(recovered + held + used).toLocaleString("en")}, more than the ${sent.toLocaleString("en")} packs sent.`);
   if (line.recall.type === "mock" && recovered) throw new AegisError("A mock recall takes no stock back.");
   const others = line.counts.filter((c) => c.batch_id === batch.id && c.customer_id !== customer.id).reduce((s, c) => s + c.sent, 0);
   if (batch.released !== null && others + sent > batch.released) throw new AegisError(`Only ${batch.released.toLocaleString("en")} packs of ${batch.batch} were released, and ${others.toLocaleString("en")} are already counted elsewhere.`);

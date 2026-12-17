@@ -220,10 +220,10 @@ export function reconcileMissing(line: Pick<RecallLine, "batches" | "customers" 
 }
 
 const packs = (n: number) => `${n.toLocaleString("en")} ${n === 1 ? "pack" : "packs"}`;
-/** What a balance leaves open, and somebody has to explain. */
-export const gapsOf = (line: Pick<RecallLine, "balance">) => line.balance.flatMap((b) => [
+/** What a balance leaves open, and somebody has to explain. An exercise leaves the stock where it is. */
+export const gapsOf = (line: Pick<RecallLine, "balance" | "recall">) => line.balance.flatMap((b) => [
   ...(b.unknown ? [`Batch ${b.batch.batch}: ${packs(b.unknown)}, nobody knows where`] : []),
-  ...(b.held ? [`Batch ${b.batch.batch}: ${packs(b.held)} still held by customers`] : []),
+  ...(b.held && line.recall.type !== "mock" ? [`Batch ${b.batch.batch}: ${packs(b.held)} still held by customers`] : []),
   ...(b.untraced ? [`Batch ${b.batch.batch}: ${packs(b.untraced)} released, and not counted with anybody`] : []),
 ]);
 

@@ -121,9 +121,9 @@ export function recallFigures(db: Db, user: User, p: Period, today: string): Row
   const real = rows.filter((r) => (r.recall.type === "voluntary" || r.recall.type === "statutory") && r.start && r.state !== "cancelled");
   const mocks = rows.filter((r) => r.recall.type === "mock" && r.state !== "cancelled");
   const alerts = rows.filter((r) => r.recall.type === "falsified" && r.state !== "cancelled");
-  /** Of those where it was done, how many did it within its limit. */
+  /** Of those where it was done, or its limit has passed, how many did it in time. One that waits and is late counts as missed. */
   const inTime = (list: RecallLine[], key: string) => {
-    const done = list.flatMap((r) => r.duties.filter((d) => d.key === key && d.done));
+    const done = list.flatMap((r) => r.duties.filter((d) => d.key === key && (d.done || d.late)));
     return of(done.filter((d) => !d.late).length, done.length);
   };
   const sum = (key: "sent" | "recovered") => real.reduce((n, r) => n + r.balance.reduce((m, b) => m + b[key], 0), 0);
@@ -134,9 +134,9 @@ export function recallFigures(db: Db, user: User, p: Period, today: string): Row
     ["Opened", String(rows.length), Object.entries(TYPES).map(([k, name]) => [name, rows.filter((r) => r.recall.type === k).length] as const).filter(([, n]) => n).map(([name, n]) => `${name}: ${n}`).join(". ") || "Recalls, alerts and exercises opened in these days"],
     ...Object.entries(RECALL_CLASSES).map(([k, name]) => [name, String(real.filter((r) => r.decision?.class === k).length), "Recalls of this class"]),
     ["Decided: no recall", String(rows.filter((r) => r.state === "no_recall").length), "Assessed, and the batch was not recalled"],
-    [`Supply stopped within ${STOP_HOURS} hours`, inTime(real, "stopped"), "Recalls where the store and every distributor were told"],
-    ["Customers told within their limit", inTime([...real, ...alerts], "told"), "Recalls and alerts where every customer was told"],
-    ["Finished within their limit", inTime(real, "reconciled"), "Recalls whose quantities were approved within the days of their class"],
+    [`Supply stopped within ${STOP_HOURS} hours`, inTime(real, "stopped"), "Of the recalls where the store and every distributor were told, or the time has passed"],
+    ["Customers told within their limit", inTime([...real, ...alerts], "told"), "Of the recalls and alerts where every customer was told, or the time has passed"],
+    ["Finished within their limit", inTime(real, "reconciled"), "Of the recalls whose quantities were approved, or whose days have passed"],
     ["Packs recovered", sent ? `${Math.round((recovered / sent) * 100)}%` : "None yet", sent ? `${recovered.toLocaleString("en")} of ${sent.toLocaleString("en")} packs sent` : "Of the packs sent"],
     ["Every pack accounted for", of(real.filter((r) => r.step("reconciled") && !gapsOf(r).length).length, real.filter((r) => r.step("reconciled")).length), "Recalls reconciled with nothing left to explain"],
     ["Mock recall traced within 24 hours", inTime(mocks, "trace"), last ? `The last was ${last.number}, on ${showDate(last.on)}. The next is due by ${showDate(last.due)}` : "No mock recall is recorded yet"],

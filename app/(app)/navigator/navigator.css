@@ -1448,3 +1448,56 @@ span.caret.none:not(.name *) {
     border-bottom: 1px solid var(--ink);
   }
 }
+
+/* RC-10: the forms of a recall. What is written by hand has a line to write on, on the screen as on paper. */
+.blank {
+  display: block;
+  min-height: 1.6em;
+  border-bottom: 1px solid var(--ink);
+}
+.sign {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px 26px;
+  margin: 18px 0 4px;
+  break-inside: avoid;
+}
+.sign .blank {
+  min-height: 38px;
+}
+.sign span:last-child {
+  display: block;
+  margin-top: 5px;
+  color: var(--grey);
+  font-size: 13px;
+}
+.qa-form ol.do {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+.qa-form ol.do li {
+  margin: 7px 0;
+  padding-left: 4px;
+}
+.slip {
+  margin-top: 26px;
+  border-top: 1px dashed var(--ink);
+  break-inside: avoid;
+}
+.slip .cut {
+  margin: 6px 0 14px;
+  color: var(--grey);
+  font-size: 13px;
+  text-align: center;
+}
+.slip .sec {
+  margin-top: 0;
+}
+.slip .t tbody td {
+  height: 34px;
+}
+
+/* Under a section heading, an empty list has the heading’s own rule and needs no second one. */
+.nv .sh + .empty {
+  border-top: 0;
+}

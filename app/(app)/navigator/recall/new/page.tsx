@@ -40,9 +40,9 @@ export default async function NewRecall({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </nav>
-      <Section title={`New ${TYPES[type]}`}>
+      <Section title={`New ${TYPES[type].replace(/ [a-z]/g, (c) => c.toUpperCase())}`}>
         <p>
-          {ABOUT[type]} {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}Its number will be {nextNumber(store, "recall", cairoDay())}.
+          {ABOUT[type]} {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}Its number will be <span style={{ whiteSpace: "nowrap" }}>{nextNumber(store, "recall", cairoDay())}</span>.
         </p>
         <ActionForm key={type} action={openRecallAction}>
           {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}

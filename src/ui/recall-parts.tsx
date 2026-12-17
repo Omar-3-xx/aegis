@@ -118,7 +118,7 @@ export function Clock({ line }: { line: RecallLine }) {
         empty="Nothing is measured on this one."
         columns={[
           { label: "What is due", cell: (d) => <b>{d.what}</b> },
-          { label: "With", width: "22%", cell: (d) => (d.done ? "" : dutyWith(line, d).who) },
+          ...(line.duties.every((d) => d.done) ? [] : [{ label: "With", width: "22%", cell: (d: RecallLine["duties"][number]) => (d.done ? "" : dutyWith(line, d).who) }]),
           {
             label: "By",
             width: "20%",
@@ -178,7 +178,7 @@ export function BalanceTable({ line }: { line: RecallLine }) {
         { label: "Released", width: "12%", cell: (b) => n(b.batch.released) },
         { label: "Sent", width: "11%", cell: (b) => n(b.sent) },
         { label: "Recovered", width: "13%", cell: (b) => n(b.recovered) },
-        { label: "Still held", width: "12%", cell: (b) => n(b.held, true) },
+        { label: "Still held", width: "12%", cell: (b) => n(b.held, line.recall.type !== "mock") },
         { label: "Sold or used", width: "13%", cell: (b) => n(b.used) },
         { label: "Not known", width: "12%", cell: (b) => <>{n(b.unknown, true)}{b.untraced ? <div className="small" style={{ color: "var(--sig)" }}>{number(b.untraced)} not traced</div> : null}</> },
       ]}

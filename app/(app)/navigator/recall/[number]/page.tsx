@@ -402,7 +402,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
           <details className="panel noprint" open={!r.customers.length} style={{ marginTop: 14 }}>
             <summary>Add who received it</summary>
             <ActionForm action={customersAction.bind(null, r.id)}>
-              {known.length ? <Checks name="contact" label="From the recall contacts" list={known.map((k) => ({ value: k.id, label: `${k.name}, ${CUSTOMERS[k.kind as keyof typeof CUSTOMERS].toLowerCase()}` }))} /> : null}
+              {known.length ? <Checks name="contact" label="From the recall contacts" list={known.map((k) => ({ value: k.id, label: `${k.name} (${CUSTOMERS[k.kind as keyof typeof CUSTOMERS]})` }))} /> : null}
               <div className="row">
                 <Short name="name" label={known.length ? "Or another, by name" : "Name"} />
                 <Pick name="kind" label="What it is" value="distributor" options={customerOptions} />
@@ -494,7 +494,8 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
           />
         </Section>
         {writes ? (
-          <div id="count" className="noprint">
+          <>
+            <span id="count" />
             <Section title={again ? `Count Again: ${name.get(again.customer_id)}` : "Write a Count"}>
               <p>Write the totals so far, not only what came in today. The earlier counts are kept.</p>
               <ActionForm key={again?.id ?? 0} action={countAction.bind(null, r.id)}>
@@ -513,7 +514,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
                 <Send beside={again ? <Link href={recordHref(r, "quantities")}>Write another instead</Link> : undefined}>Record the count</Send>
               </ActionForm>
             </Section>
-          </div>
+          </>
         ) : null}
         {real && r.state === "recalling" ? (
           <Section title="Approve the Reconciliation">

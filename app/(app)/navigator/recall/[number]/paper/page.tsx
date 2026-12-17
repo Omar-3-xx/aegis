@@ -36,7 +36,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
   const batches = r.batches.map((b) => `${b.batch}${b.expiry ? `, expiry ${b.expiry}` : ""}`).join("; ");
 
   return (
-    <div className="paper">
+    <div className="qa-form">
       <PrintHead title={`${name}, ${r.number}`} by={user.name} />
       <div className="acts noprint" style={{ marginBottom: 14 }}>
         <PrintButton record={recordRecallPrint.bind(null, r.id, form, customer?.name ?? "")} />
@@ -51,6 +51,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
         ]}
       />
       {form === "record" ? <Record /> : form === "notice" ? <Notice /> : form === "reconciliation" ? <Reconciliation /> : <Mock />}
+      {form === "notice" ? null : <Sign of={["Coordinator: name, signature and date", "QA Manager: name, signature and date"]} />}
       <p className="small muted" style={{ marginTop: 18 }}>Every time is Cairo time. {form === "notice" ? "" : "Paper period: the signed paper original is the official record."}</p>
     </div>
   );
@@ -66,7 +67,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
     const kept = keptUntil(r);
     return (
       <>
-        <Section title={`${name}: A. The Facts`}>
+        <Section title={`${name}: the Facts`}>
           <Facts
             items={[
               ["Title", r.title],
@@ -81,12 +82,12 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
           />
         </Section>
         {c.type === "voluntary" ? (
-          <Section title="B. The Hazard">
+          <Section title="The Hazard">
             <Facts items={HAZARD_KEYS.map((k) => [HAZARD[k], c.hazard[k] ? <Lines key={k}>{c.hazard[k]}</Lines> : ""])} />
           </Section>
         ) : null}
         {c.type === "falsified" ? null : (
-          <Section title="B. The Decision">
+          <Section title="The Decision">
             <Table
               rows={r.decisions}
               keyOf={(d) => d.no}
@@ -103,7 +104,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
         <Section title="Limits and When They Were Met">
           <Clock line={r} />
         </Section>
-        <Section title="C. Notices, Recovery and Investigation">
+        <Section title="Notices, Recovery and Investigation">
           <Written line={r} events={r.events} />
         </Section>
         {c.type === "falsified" ? null : (
@@ -111,7 +112,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
             <BalanceTable line={r} />
           </Section>
         )}
-        <Section title="D. Disposal and Closure">
+        <Section title="Disposal and Closure">
           <Facts
             items={[
               ...(c.type === "falsified" ? [] : [["Stock destroyed", r.step("destroyed") ? `${showTime(r.step("destroyed")!.at)}. ${r.step("destroyed")!.detail}` : r.step("reconciled") && !r.toDestroy ? "Nothing came back to destroy" : "Not yet"] as [string, ReactNode]]),
@@ -155,12 +156,10 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
             <li>{falsified ? "Keep the packs for the inspectors. Do not return or destroy them." : <>Return every pack to Sato Pharma{finish ? <>, in time for us to finish by <b>{clock(finish)}</b></> : null}. Do not destroy any yourself.</>}</li>
           </ol>
           <Facts items={[["Call us at any hour", desk.length ? <Lines key="c">{desk.map((k) => `${k.person}, ${k.phone}${k.email ? `, ${k.email}` : ""}`).join("\n")}</Lines> : <b key="n" style={{ color: "var(--sig)" }}>No number of Sato is in the recall contacts yet. Add one before this goes out.</b>]]} />
-          <div className="sign">
-            <div><Blank /><span>QA Manager, Sato Pharma: name and signature</span></div>
-            <div><Blank /><span>Date and time</span></div>
-          </div>
+          <Sign of={["QA Manager, Sato Pharma: name and signature", "Date and time"]} />
         </Section>
         <div className="slip">
+          <p className="cut">Keep the notice, and send this part back</p>
           <Section title="Reply Slip" count={r.number}>
             <p>We received this notice. We stopped supplying the {falsified ? "product" : "batch"} and keep our stock apart.</p>
             <table className="t">
@@ -172,11 +171,7 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
                 ))}
               </tbody>
             </table>
-            <div className="sign">
-              <div><Blank /><span>Company: {customer?.name ?? "name"}</span></div>
-              <div><Blank /><span>Name and signature</span></div>
-              <div><Blank /><span>Date and time</span></div>
-            </div>
+            <Sign of={[customer ? `Stamp of ${customer.name}` : "Company, with its stamp", "Name and signature", "Date and time"]} />
           </Section>
         </div>
       </>
@@ -303,4 +298,15 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
   }
 }
 
-const Blank = () => <span className="blank" aria-label="To be written by hand">&nbsp;</span>;
+/** A line to write on by hand. */
+const Blank = () => <span className="blank">&nbsp;</span>;
+const Sign = ({ of }: { of: string[] }) => (
+  <div className="sign">
+    {of.map((what) => (
+      <div key={what}>
+        <Blank />
+        <span>{what}</span>
+      </div>
+    ))}
+  </div>
+);

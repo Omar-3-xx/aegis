@@ -9,7 +9,7 @@ import { checkContact, checkDue, checksDue, contacts, retireContact, saveContact
 import {
   addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, joinTeam, leaveTeam, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep, type CountInput, type DecideInput, type RecallInput, type StepInput,
 } from "../src/lib/recall-work.ts";
-import { closeMissing, countsOf, HAZARD_KEYS, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type Part, type RecallLine, type StepKind } from "../src/lib/recall.ts";
+import { closeMissing, countsOf, gapsOf, HAZARD_KEYS, keptUntil, lastMock, LIMITS, listRecalls, recallLine, type CustomerKind, type Part, type RecallLine, type StepKind } from "../src/lib/recall.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, fromCairo } from "../src/lib/time.ts";
@@ -292,6 +292,7 @@ describe("RC-05 the quantities", () => {
     count(w, x.id, x.hosp, x.batch, [1000, 200, 0, 800]);
     expect(() => reconcile(w.db, w.controller, x.id, "The distributor lost 100.", h(90))).toThrow(/role does not allow/);
     expect(() => reconcile(w.db, w.approver, x.id, "", h(90))).toThrow(/100 packs, nobody knows where/);
+    expect(gapsOf(line(w, x.id))).toEqual(["Batch 2611A: 100 packs, nobody knows where", "Batch 2611A: 500 packs still held by customers"]);
     expect(duty(w, x.id, "reconciled", 90)).toMatchObject({ part: "approver" });
     reconcile(w.db, w.approver, x.id, "The distributor lost 100.", h(90));
     expect(state(w, x.id)).toBe("disposal");
@@ -427,6 +428,8 @@ describe("RC-08 the mock recall", () => {
     const c = add(w, id, "United Distribution", "distributor");
     expect(() => count(w, id, c, line(w, id).batches[0].id, [100, 10, 0, 0], 2)).toThrow(/takes no stock back/);
     count(w, id, c, line(w, id).batches[0].id, [100, 0, 60, 40], 2);
+    // An exercise leaves the stock where it is: packs found at a customer are traced, not missing.
+    expect(gapsOf(line(w, id, 2))).toEqual([]);
     expect(duty(w, id, "trace", 25)).toMatchObject({ due: h(24), late: true });
     step(w, id, "reached", 3, { customers: [c] });
     step(w, id, "mock_done", 23, { detail: "One phone number was old." });
@@ -627,6 +630,8 @@ describe("RC-10 the reports of the recalls", () => {
     const late = decided(w);
     step(w, late.id, "told", 80, { customers: late.all });
     expect(figure("Customers told within their limit")[1]).toBe("1 of 2");
+    // One still not done after its limit is counted as missed, not left out.
+    expect(figure("Supply stopped within 24 hours")[1]).toBe("1 of 2");
     expect(runReport(w.db, w.controller, "recall-figures", "", TODAY, { from: addDays(TODAY, 1), to: "" })!.rows[0].cells[1]).toBe("0");
     expect(runReport(w.db, w.rep, "recall-log")).toBeNull();
     expect(exportReport(w.db, w.controller, "recall-log", "", TODAY).csv).toContain(getRecord(w.db, x.id)!.number);
