@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { copiesHeldBy, seesCopies } from "@/lib/copies";
 import { parseQuery, searchDocuments } from "@/lib/doc-search";
 import { codeWithVersion, myDocuments, register, STATUS_LABELS } from "@/lib/documents";
 import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
@@ -123,8 +124,14 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           />
         </Section>
 
-        <p>
+        <p className="acts">
           <Link href="/navigator">Browse every document by department</Link>
+          {seesCopies(user) || copiesHeldBy(store, user.id).length ? (
+            <>
+              <span className="muted">·</span>
+              <Link href="/documents/copies">{seesCopies(user) ? "Numbered printed copies" : "The printed copies you keep"}</Link>
+            </>
+          ) : null}
         </p>
       </div>
 

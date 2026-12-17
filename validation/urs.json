@@ -473,6 +473,107 @@
       ]
     },
     {
+      "id": "PC-01",
+      "group": "Numbered printed copies",
+      "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (distribution); QAS001-F02",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-71"
+      ]
+    },
+    {
+      "id": "PC-02",
+      "group": "Numbered printed copies",
+      "text": "Every page of a printed copy shall carry the blue Controlled Copy stamp, its number, its issue, the person who keeps it and a code to scan, and shall leave the words of the issue as they are. Each print shall be recorded before the paper opens, and another print shall need a reason. The paper shall open only for the person who recorded the print, and only for ten minutes.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (stamps and copy numbers)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-23",
+        "R-71"
+      ]
+    },
+    {
+      "id": "PC-03",
+      "group": "Numbered printed copies",
+      "text": "The person who keeps a copy shall sign that they received it with their own password, once the paper is printed. Nobody shall sign for another person.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (receipt); QAS001-F02; QAS003 (attributable)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-72"
+      ]
+    },
+    {
+      "id": "PC-04",
+      "group": "Numbered printed copies",
+      "text": "From the day a new issue starts, or the document is cancelled, every printed copy of the old one shall be collected within the time Quality sets (P-09). The person who keeps it and Document Control shall see it in To Do, and a late one shall show as late. A person who scans the code on a copy shall be told at once whether they may work from it.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (withdrawal of old issues)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-70"
+      ]
+    },
+    {
+      "id": "PC-05",
+      "group": "Numbered printed copies",
+      "text": "Quality shall record each copy that is handed back, with its day, and never the person who kept it. A copy of the issue in use shall come back only with a reason. Only a copy that came back shall be destroyed, with the day and how it was done, and the destruction record shall list it.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (withdrawal and destruction); QAS001-F02 and F04",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-70",
+        "R-72"
+      ]
+    },
+    {
+      "id": "PC-06",
+      "group": "Numbered printed copies",
+      "text": "A copy that cannot be found shall be reported lost with the reason, the Quality Approver shall be told, and it may still come back. A number given by mistake shall be set aside with a reason, only while nothing is printed, and shall not be given again.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3; QAS003 (complete)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-73"
+      ]
+    },
+    {
+      "id": "PC-07",
+      "group": "Numbered printed copies",
+      "text": "A copy shall pass from one person to another with a reason, and the new person shall sign for it. When the person who keeps a copy leaves, Document Control shall be asked to give it to another.",
+      "source": "Owner's request, 17/12/2026; QAS001, 7.3 (receipt)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-73"
+      ]
+    },
+    {
+      "id": "PC-08",
+      "group": "Numbered printed copies",
+      "text": "After a periodic review with no change, the copies in use shall be stamped Reviewed and recorded. A copy printed after the review shall carry the review already.",
+      "source": "Owner's request, 17/12/2026; QAS001 (periodic review)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": []
+    },
+    {
+      "id": "PC-09",
+      "group": "Numbered printed copies",
+      "text": "One register shall show where every printed copy stands, what happened to it, who did it and when. Quality, the Inspector and the System Administrators shall see every copy, and any other person only the ones they keep. The Distribution and Withdrawal List shall print for any issue, and its history shall never be changed or deleted.",
+      "source": "Owner's request, 17/12/2026; QAS001-F02; QAS003 (complete, enduring)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-33",
+        "R-73"
+      ]
+    },
+    {
       "id": "NV-01",
       "group": "Document Navigator",
       "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and addresses.",
@@ -1606,6 +1707,12 @@
       "name": "Staff-link safety hold",
       "sop": "Not in an SOP",
       "proposal": "10% of active users"
+    },
+    {
+      "id": "P-09",
+      "name": "Old printed copies handed back",
+      "sop": "No time is given (QAS001, 7.3)",
+      "proposal": "5 working days"
     }
   ]
 }

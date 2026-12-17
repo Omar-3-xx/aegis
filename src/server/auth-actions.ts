@@ -24,7 +24,9 @@ export async function signInAction(_: ActState, form: FormData): Promise<ActStat
     const result = await signIn(store, text(form, "login"), text(form, "password"));
     if (!result.ok) return { ok: false, message: result.message, at: Date.now() };
     (await cookies()).set(SESSION_COOKIE, createSession(store, result.user.id, "full"), cookieBase());
-    redirect("/");
+    // PC-04: a person who scanned a printed copy goes on to it. Only its number is taken, never an address.
+    const copy = text(form, "copy");
+    redirect(/^[1-9]\d{0,8}$/.test(copy) ? `/documents/copies/${copy}` : "/");
   } catch (error) {
     return refusal(error);
   }

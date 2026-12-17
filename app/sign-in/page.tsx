@@ -5,14 +5,16 @@ import { Gate } from "@/ui/gate";
 
 export const metadata = { title: "Sign in" };
 
-export default async function SignIn({ searchParams }: { searchParams: Promise<{ ready?: string }> }) {
-  const { ready } = await searchParams;
+export default async function SignIn({ searchParams }: { searchParams: Promise<{ ready?: string; copy?: string }> }) {
+  const { ready, copy } = await searchParams;
   return (
     <Gate>
       <p className="gate-word">AEGIS</p>
       <p className="gate-sub">Sato Quality Management System</p>
       {ready ? <p className="msg">Your password is set. Sign in with it now.</p> : null}
+      {copy ? <p className="msg" style={{ marginBottom: 18 }}>Sign in to see whether this printed copy is still in use.</p> : null}
       <ActionForm action={signInAction}>
+        {copy ? <input type="hidden" name="copy" value={copy} /> : null}
         <label className="fld">
           <span>HR id or work e-mail</span>
           <input name="login" autoComplete="username" required autoFocus />

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
+import { copiesOf, inView } from "@/lib/copies";
 import {
   appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, openIssue, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
@@ -14,6 +15,7 @@ import { cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
+import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
@@ -59,6 +61,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const status = doc.cancelled ? "cancelled" : eff ? "effective" : open?.status ?? "draft";
   const history = can(user, "readAudit") ? searchAudit(store, { ref: doc.code, limit: 200 }).filter((a) => a.entity_ref === doc.code || a.entity_ref.startsWith(`${doc.code}/`)).slice(0, 40) : [];
   const dist = readAll && eff ? distribution(store, eff.id) : [];
+  const copies = readAll ? copiesOf(store, doc.id).filter((c) => !inView(c, "ended")) : [];
   const shown = eff ?? open;
   const displayCode = shown ? codeWithVersion(doc, shown.issue_no) : doc.code;
   const parentOnItsWay = travelsWith(store, doc);
@@ -272,6 +275,21 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               { label: "Read and understood", width: "16rem", cell: (d) => (d.status === "done" ? <span className="small">{showTime(d.done_at)}</span> : <Tag kind={d.due_on < today ? "overdue" : "open"}>{`Due ${showDate(d.due_on)}`}</Tag>) },
             ]}
           />
+        </Section>
+      ) : null}
+
+      {readAll && (eff || copies.length) ? (
+        <Section title="Printed copies" count={copies.length || undefined}>
+          {copies.length ? (
+            <CopyTable store={store} rows={copies} empty="" issue />
+          ) : (
+            <p className="muted">No numbered copy is out. Staff read the document in AEGIS.</p>
+          )}
+          <p className="acts" style={{ marginTop: 12 }}>
+            <Link className="btn ghost" href={`/documents/${doc.code}/copies`}>
+              {controller && !copies.length ? "Print a numbered copy" : "Open the printed copies"}
+            </Link>
+          </p>
         </Section>
       ) : null}
 
