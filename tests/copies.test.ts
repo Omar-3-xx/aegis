@@ -141,7 +141,7 @@ describe("PC-01 a numbered copy", () => {
   it("PC-01 the database keeps the number, the issue and the place of a copy, and deletes none", async () => {
     const { w, issue } = await ready();
     const c = give(w, issue.id, "Stores", w.rep);
-    for (const set of ["copy_no = 7", "place = 'Office'", "department = 'HR'", "issued_at = 'x'", "replaces_id = 1"]) expect(() => w.db.prepare(`UPDATE pc_copies SET ${set} WHERE id = ?`).run(c.id), set).toThrow(/never change/);
+    for (const set of ["id = 99", "issue_id = issue_id + 1", "issued_by = issued_by + 1", "copy_no = 7", "place = 'Office'", "department = 'HR'", "issued_at = 'x'", "replaces_id = 1"]) expect(() => w.db.prepare(`UPDATE pc_copies SET ${set} WHERE id = ?`).run(c.id), set).toThrow(/never change/);
     expect(() => w.db.prepare("DELETE FROM pc_copies").run()).toThrow(/never deleted/);
     expect(() => w.db.prepare("DELETE FROM pc_events").run()).toThrow(/never deleted/);
     expect(() => w.db.prepare("UPDATE pc_events SET note = 'x'").run()).toThrow(/never rewritten/);
