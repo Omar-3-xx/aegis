@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.11.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Creating an SOP is shorter. One screen asks for its title, its department, the date of the signed request and the titles of its forms; AEGIS fills in the rest. The document page shows four steps (Write, Review, Sign, Effective) and the one thing to do now, with everything else under Details and history. AEGIS makes the SOP's PDF by itself when it is sent for review, with the reviewers' names on it, and again when the text is corrected during the review. An SOP and its new forms are sent, reviewed, signed and approved together, on one signed original (DC-21).",
+  },
+  {
     version: "1.10.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

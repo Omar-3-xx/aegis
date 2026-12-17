@@ -1,15 +1,17 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/audit";
+import { AegisError, audit } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, returnToDraft, sendForReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
-import { approvedPaperText, makeEffectiveCopy } from "@/lib/sop-text";
-import { dataDir } from "@/lib/store/db";
+import { addForm, assertReady, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, titlesOf } from "@/lib/pack";
+import { approvedPaperText, canWriteSop, makeEffectiveCopy, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
+import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
-import { actorOf } from "@/lib/users";
+import { actorOf, type User } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { sopPaperHtml } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, id, text, upload, type ActState } from "@/server/act";
@@ -19,9 +21,9 @@ import { keepUpload } from "@/server/files";
 const page = (code: string) => [`/documents/${code}`, "/documents", "/"];
 
 export async function createDocumentAction(_: ActState, form: FormData): Promise<ActState> {
-  let code = "";
+  let next = "";
   const state = await act("/documents", (store, user) => {
-    const made = createDocument(store, user, {
+    const made = createWithForms(store, user, {
       type: text(form, "type") as DocType,
       department: text(form, "department"),
       parentCode: text(form, "parent") || undefined,
@@ -29,13 +31,14 @@ export async function createDocumentAction(_: ActState, form: FormData): Promise
       processOwner: text(form, "owner"),
       retention: text(form, "retention") as Retention,
       authorId: id(form, "author"),
-      requestRef: text(form, "request"),
+      requestRef: requestSigned(text(form, "requested")),
       changeSummary: text(form, "summary"),
-    });
-    code = made.document.code;
-    return `${code} created as issue 01, Draft.`;
+    }, titlesOf(text(form, "forms")));
+    // The next thing to do is open at once: an SOP opens on its writing page, anything else on its own page.
+    next = `/documents/${made.document.code}${made.document.type === "SOP" && canWriteSop(store, user, made.issue.id) ? "/write" : ""}`;
+    return `${made.document.code} created as issue 01, Draft.`;
   });
-  if (state?.ok) redirect(`/documents/${code}`);
+  if (state?.ok) redirect(next);
   return state;
 }
 
@@ -46,10 +49,21 @@ export async function attachAction(code: string, issueId: number, _: ActState, f
   });
 }
 
+/** DC-21: the PDFs of an SOP's forms, chosen together and attached with one button. A form left empty stays as it is. */
+export async function attachFormsAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const chosen = packOf(store, getIssue(store, issueId)!.document_id).map((p) => ({ ...p, file: upload(form, `form-${p.issue.id}`) })).filter((p) => p.file);
+    if (!chosen.length) throw new AegisError("Choose the PDF of at least one form.");
+    for (const p of chosen) attachDraftFile(store, user, p.issue.id, await keepUpload(store, p.file, "pdf"));
+    return `Attached: ${chosen.map((p) => p.doc.code).join(", ")}.`;
+  });
+}
+
 /** DC-20: correct the issue's line in the change history while it is Draft or In Review. */
 export async function changeSummaryAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act([...page(code), `/documents/${code}/write`], (store, user) => {
+  return act([...page(code), `/documents/${code}/write`], async (store, user) => {
     correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"));
+    await refreshPaper(store, user, issueId);
     return "The change summary is corrected. The old wording stays in the audit trail.";
   });
 }
@@ -62,32 +76,53 @@ export async function attachWordAction(code: string, issueId: number, _: ActStat
   });
 }
 
+/**
+ * DC-19 and DC-21: one button sends the SOP and its forms. The PDF of an SOP written in AEGIS is made here, once, with
+ * the reviewers' names already on it: no one has to make it, or make it again before it is signed.
+ */
 export async function sendForReviewAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const reviewers = [...new Set(form.getAll("reviewer").map(Number))];
+    assertReady(store, user, issueId, reviewers);
+    if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf, reviewers);
+    const forms = sendPack(store, user, issueId, reviewers);
+    return `Sent for review${forms.length ? `, with ${countOf(forms.length, "form or appendix", "forms and appendices")}` : ""}. Each reviewer sees it on their home screen.`;
+  });
+}
+
+/** Once an issue is in review its paper is what gets signed, so any correction makes the paper again at once. */
+async function refreshPaper(store: Db, user: User, issueId: number) {
+  const issue = getIssue(store, issueId)!;
+  if (issue.status === "in_review" && draftSource(store, issue) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf);
+}
+
+/** DC-21: a form of a Draft, from its title alone. */
+export async function addFormAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), (store, user) => {
-    sendForReview(store, user, issueId, form.getAll("reviewer").map(Number));
-    return "Sent for review. Each reviewer sees it on their home screen.";
+    const made = addForm(store, user, issueId, text(form, "formTitle"));
+    return `${made.code} ${made.title} is added.`;
   });
 }
 
 export async function reviewAction(code: string, reviewId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), (store, user) => {
     const outcome = text(form, "outcome") === "comments" ? "comments" : "no_comments";
-    recordReview(store, user, reviewId, outcome, text(form, "comments"));
+    recordPackReview(store, user, reviewId, outcome, text(form, "comments"));
     return "Your review is recorded.";
   });
 }
 
 export async function returnAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), (store, user) => {
-    returnToDraft(store, user, issueId, text(form, "reason"));
-    return "Returned to Draft.";
+    returnPack(store, user, issueId, text(form, "reason"));
+    return "Open for changes again.";
   });
 }
 
 export async function approvalAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), async (store, user) => {
     const scanHash = await keepUpload(store, upload(form, "scan"), "pdf-or-image");
-    recordApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
+    recordPackApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
     const done = "Approval recorded. Training is assigned and the issue becomes Effective on its effective date.";
     const issue = getIssue(store, issueId);
     if (!issue || !approvedPaperText(store, issue)) return done;
@@ -96,13 +131,13 @@ export async function approvalAction(code: string, issueId: number, _: ActState,
       await effectiveCopy(store, user, issueId);
       return `${done} The Effective copy of the paper is made: it is the copy people open.`;
     } catch (e) {
-      return `${done} The Effective copy could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from this page.`;
+      return `${done} The Effective copy could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from this page, under Details and history.`;
     }
   });
 }
 
-const effectiveCopy = (store: Parameters<typeof makeEffectiveCopy>[0], user: Parameters<typeof makeEffectiveCopy>[1], issueId: number) =>
-  makeEffectiveCopy(store, user, issueId, dataDir(), (facts, t, savedAt) => sopPaperHtml(facts, t, showTime(savedAt)), printPdf);
+const paper = (facts: SopFacts, t: SopText, savedAt: string) => sopPaperHtml(facts, t, showTime(savedAt));
+const effectiveCopy = (store: Db, user: User, issueId: number) => makeEffectiveCopy(store, user, issueId, dataDir(), paper, printPdf);
 
 /** DC-19: adds the Effective copy of an approved paper that was uploaded, not written in AEGIS. */
 export async function attachEffectiveAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {

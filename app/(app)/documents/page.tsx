@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { codeWithVersion, myDocuments, register, searchEffective, STATUS_LABELS } from "@/lib/documents";
+import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
 import { departments } from "@/lib/settings";
 import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -16,6 +17,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const store = db();
   const { q = "", status = "", dept = "" } = await searchParams;
   const mine = myDocuments(store, user);
+  const moving = onTheirWay(store, user);
   const found = q.trim() ? searchEffective(store, q) : [];
   const all = can(user, "readAllIssues");
   const names = new Map(departments(store).map((d) => [d.code, d.name]));
@@ -46,6 +48,21 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="noprint">
+        {moving.length ? (
+          <Section title="On their way" count={moving.length}>
+            <Table
+              rows={moving}
+              keyOf={(m) => m.issue.id}
+              empty=""
+              columns={[
+                { label: "Code", width: "11rem", cell: (m) => <Link className="id" href={`/documents/${m.doc.code}`}>{codeWithVersion(m.doc, m.issue.issue_no)}</Link> },
+                { label: "Title", cell: (m) => m.doc.title },
+                { label: "Next", width: "16rem", cell: (m) => STAGE_LABELS[m.stage] },
+              ]}
+            />
+          </Section>
+        ) : null}
+
         <Section title="For your job" count={mine.length}>
           <Table
             rows={mine}

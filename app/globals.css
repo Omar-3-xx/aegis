@@ -1400,3 +1400,123 @@ ul.sq li::before {
     display: block;
   }
 }
+
+/* The document page: four steps, one thing to do, and the rest folded away. */
+.next {
+  border: 1px solid var(--ink);
+  background: var(--white);
+  margin: 18px 0 26px;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--hair);
+}
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 12px;
+  border-left: 1px solid var(--hair-soft);
+  border-bottom: 3px solid transparent;
+  font-family: var(--tech);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--grey);
+}
+.steps li:first-child {
+  border-left: 0;
+}
+.steps li.done {
+  color: var(--ok);
+  border-bottom-color: var(--ok);
+}
+.steps li.now {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--sig);
+}
+.steps li.now .no {
+  color: var(--sig);
+}
+.next-body {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+}
+.next-body > *,
+.next-body p {
+  margin: 0;
+}
+.next-do {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.sop-add {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.form-pdf {
+  border-top: 1px solid var(--hair-soft);
+  padding-top: 10px;
+}
+.sop-add > .msg {
+  grid-column: 1 / -1;
+}
+.sop-add {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 12px;
+}
+.sop-sec.closed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+}
+details.more {
+  margin-top: 30px;
+  border-top: 1px solid var(--ink);
+}
+details.more > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 0;
+  font-family: var(--serif);
+  font-size: 20px;
+}
+details.more > summary::-webkit-details-marker {
+  display: none;
+}
+details.more > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 22px;
+  font-family: var(--tech);
+  color: var(--sig);
+}
+details.more[open] > summary::before {
+  content: "\2013";
+}
+@media (max-width: 560px) {
+  .steps li {
+    flex-direction: column;
+    gap: 0;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .next-body {
+    padding: 14px;
+  }
+  .sop-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

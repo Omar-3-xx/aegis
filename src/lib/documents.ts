@@ -167,7 +167,7 @@ export function createDocument(db: Db, controller: User, input: NewDocument): { 
     const documentId = Number(result.lastInsertRowid);
     const issue = db.prepare(
       `INSERT INTO issues (document_id, issue_no, status, author_id, change_summary, created_at) VALUES (?, 1, 'draft', ?, ?, ?)`,
-    ).run(documentId, author.id, input.changeSummary?.trim() || "New document.", at);
+    ).run(documentId, author.id, input.changeSummary?.trim() || "First issue.", at);
     audit(db, actorOf(controller), {
       action: "Document created", entity: "document", ref: code,
       summary: `${code} ${title} created as issue 01, Draft (request ${input.requestRef.trim()}).`,
@@ -551,11 +551,15 @@ export function overdueReviews(db: Db, today = cairoDay()) {
   ).all(today) as { id: number; due_on: string; reviewer_name: string; code: string; issue_no: number }[];
 }
 
+/** DC-21: a form under review with its SOP is not listed apart: the SOP's review answers for both. */
 export function myReviews(db: Db, userId: number) {
   return db.prepare(
     `SELECT r.id, r.due_on, d.code, d.title, d.type, i.id AS issue_id, i.issue_no FROM reviews r
      JOIN issues i ON i.id = r.issue_id JOIN documents d ON d.id = i.document_id
-     WHERE r.reviewer_id = ? AND r.responded_at IS NULL AND i.status = 'in_review' ORDER BY r.due_on`,
+     WHERE r.reviewer_id = ? AND r.responded_at IS NULL AND i.status = 'in_review'
+       AND NOT EXISTS (SELECT 1 FROM reviews pr JOIN issues pi ON pi.id = pr.issue_id
+         WHERE pi.document_id = d.parent_id AND pi.status = 'in_review' AND pr.reviewer_id = r.reviewer_id AND pr.responded_at IS NULL)
+     ORDER BY r.due_on`,
   ).all(userId) as { id: number; due_on: string; code: string; title: string; type: DocType; issue_id: number; issue_no: number }[];
 }
 

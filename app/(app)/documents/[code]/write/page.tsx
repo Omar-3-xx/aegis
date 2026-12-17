@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDocument, openIssue, pad, STATUS_LABELS } from "@/lib/documents";
-import { canWriteSop, latestSopText, missingParts, sopFacts, sopTextVersions, startingText } from "@/lib/sop-text";
+import { canWriteSop, latestSopText, sopFacts, sopTextVersions, startingText } from "@/lib/sop-text";
 import { showTime } from "@/lib/time";
+import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { SopWriter } from "@/ui/sop-writer";
 import { PageHead, Tag } from "@/ui/ui";
-import { makeSopPaperAction, saveSopAction } from "./actions";
+import { addFormWhileWritingAction, finishSopAction, saveSopAction } from "./actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   return { title: `Write ${decodeURIComponent((await params).code)}` };
@@ -34,7 +35,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
         eyebrow={`Write the SOP · ${facts.department}`}
         code={doc.code}
         title={doc.title}
-        lead="Fill in each section of the SOP template. AEGIS fills in the code, the issue, the department, who prepares, reviews and approves it, its forms and its change history, then lays it out as the controlled paper. The only thing written by hand is the signature."
+        lead="Write the sections. AEGIS does the cover, the codes, the names and the layout."
       >
         <p style={{ marginTop: 10 }}>
           <Tag kind={issue.status}>{`Issue ${pad(issue.issue_no, 2)} · ${STATUS_LABELS[issue.status]}`}</Tag>
@@ -56,10 +57,11 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
 
       <SopWriter
         initial={text}
-        missingAtStart={saved ? missingParts(saved.text) : []}
         forms={facts.forms}
         save={saveSopAction.bind(null, doc.code, issue.id)}
-        make={makeSopPaperAction.bind(null, doc.code, issue.id)}
+        finish={finishSopAction.bind(null, doc.code, issue.id)}
+        addForm={can(user, "manageDocuments") && issue.status === "draft" ? addFormWhileWritingAction.bind(null, doc.code, issue.id) : null}
+        inReview={issue.status === "in_review"}
       />
     </>
   );

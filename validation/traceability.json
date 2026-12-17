@@ -178,6 +178,10 @@
       "method": "test",
       "meets": "Documents, an issue in Draft or In Review: Correct the change summary (correctChangeSummary in src/lib/documents.ts), Document Control or the author only, with a reason, audited with the old and the new wording; after approval the schema lock refuses it (issues_locked_after_approval)."
     },
+    "DC-21": {
+      "method": "test",
+      "meets": "Documents, New document and the document page: src/lib/pack.ts runs each step of src/lib/documents.ts on the document and on its open forms and appendices in one transaction (createWithForms, sendPack, recordPackReview, returnPack, recordPackApproval). Sending is refused while a form has no PDF or the text is unfinished; approval is refused when a form was added after the review began or the text was changed after its paper was made. Each document keeps its own audit records, and the approval of the pack is recorded with the documents it covered."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."

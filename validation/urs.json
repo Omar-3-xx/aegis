@@ -451,6 +451,17 @@
       ]
     },
     {
+      "id": "DC-21",
+      "group": "Document control",
+      "text": "An SOP, policy or manual and the new forms and appendices it introduces shall be created, sent for review, reviewed and approved together. The document shall not be sent for review while one of them has no file. One signed original shall cover them: its scan, its signer and its dates shall be recorded on each one. Each shall keep its own code, issue, file and audit records, and either all of them shall move to the next state or none.",
+      "source": "Quality request, 16/12/2026; QAS001, Forms List and Change History",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "NV-01",
       "group": "Document Navigator",
       "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and places.",
