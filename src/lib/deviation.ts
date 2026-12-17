@@ -209,7 +209,7 @@ export function stageOf(line: DvLine): State {
 export function investigationMissing(line: Pick<DvLine, "dev" | "class">): string[] {
   const i = line.dev.investigation;
   const keys = [...ALWAYS, ...(line.class?.class === "minor" ? [] : DEEPER), ...(i.category === "people" ? ["why" as const] : [])];
-  const out = INVESTIGATION_KEYS.filter((k) => keys.includes(k) && !i[k]?.trim()).map((k) => INVESTIGATION[k]);
+  const out: string[] = INVESTIGATION_KEYS.filter((k) => keys.includes(k) && !i[k]?.trim()).map((k) => INVESTIGATION[k]);
   if (i.repeat?.trim() && line.class?.class === "minor") out.push("A repeat deviation is raised one class: raise it to major first");
   return out;
 }
