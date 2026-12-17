@@ -272,6 +272,8 @@ const KIND_HINT = {
   recall: "",
   complaint: "",
   audit: "",
+  release: "",
+  nonconformance: "",
 } as const;
 
 function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?: QaAction; dueHint?: string }) {

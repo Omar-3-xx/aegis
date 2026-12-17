@@ -318,11 +318,12 @@ export function liftHold(db: Db, user: User, id: number, reason: string, now = n
   assertCan(user, "approveQuality");
   const r = recordFor(db, user, "release", id);
   const line = releaseLine(db, r, now);
-  if (!line.hold) throw new AegisError("It is not on hold.");
+  const hold = line.hold;
+  if (!hold) throw new AegisError("It is not on hold.");
   const why = lines(reason, "why its quality is no longer in doubt", 5, 2000);
   tx(db, () => {
-    db.prepare("UPDATE br_holds SET lifted_at = ?, lifted_by = ?, lift_reason = ? WHERE id = ?").run(now, user.id, why, line.hold?.id);
-    say(db, user, r, "Hold lifted", why, { before: { held: line.hold?.reason }, reason: why }, now);
+    db.prepare("UPDATE br_holds SET lifted_at = ?, lifted_by = ?, lift_reason = ? WHERE id = ?").run(now, user.id, why, hold.id);
+    say(db, user, r, "Hold lifted", why, { before: { held: hold.reason }, reason: why }, now);
   });
 }
 
