@@ -53,6 +53,17 @@
       ]
     },
     {
+      "id": "GEN-06",
+      "group": "General and operating model",
+      "text": "Home shall show each person one list of what waits for them, the late and the soonest first, each with the step it needs and one button that opens it, and shall start the work their role does most. The main menu shall show four everyday screens, with every other screen the person may open in one list beside them. Short steps for the everyday tasks of the person's role shall be shown in English and in Arabic.",
+      "source": "User need; Human Resources request, 17/12/2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-32"
+      ]
+    },
+    {
       "id": "AC-01",
       "group": "Access control and segregation of duties",
       "text": "Each user shall have one personal account. Shared or generic accounts shall not be possible.",
@@ -464,7 +475,7 @@
     {
       "id": "NV-01",
       "group": "Document Navigator",
-      "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and places.",
+      "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and addresses.",
       "source": "Human Resources request, 15/12/2026; QAS001 (use of current version)",
       "criticality": "High",
       "depth": "Full",

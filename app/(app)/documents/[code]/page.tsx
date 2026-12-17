@@ -158,16 +158,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
 
       {eff ? (
         <Section title="The working version">
-          <Facts
-            items={[
-              ["Issue", pad(eff.issue_no, 2)],
-              ["Issue date", showDate(eff.issue_date)],
-              ["Effective from", showDate(eff.effective_date)],
-              ["Next review", showDate(eff.next_review_date)],
-              ["Approved by", eff.approver_id ? `${nameOf(eff.approver_id)}, ${ROLE_LABELS.quality_approver}, on ${showDate(eff.approved_on)}` : ""],
-            ]}
-          />
-          <p className="acts" style={{ marginTop: 14 }}>
+          <p className="acts" style={{ marginBottom: 14 }}>
             {eff.file_sha256 ? (
               <a className="btn" href={`/files/${eff.id}/file`} target="_blank" rel="noopener">
                 Open the document
@@ -189,6 +180,15 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               </a>
             ) : null}
           </p>
+          <Facts
+            items={[
+              ["Issue", pad(eff.issue_no, 2)],
+              ["Issue date", showDate(eff.issue_date)],
+              ["Effective from", showDate(eff.effective_date)],
+              ["Next review", showDate(eff.next_review_date)],
+              ["Approved by", eff.approver_id ? `${nameOf(eff.approver_id)}, ${ROLE_LABELS.quality_approver}, on ${showDate(eff.approved_on)}` : ""],
+            ]}
+          />
           <p className="small muted">
             {eff.effective_sha256 ? "This is the Effective copy of the approved paper; the approved draft stays exactly as it was signed. " : ""}
             Your copy is stamped For Information with your name and the time. The signed paper original is the official record.
@@ -277,7 +277,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
 
       {!open ? changes : null}
 
-      <details className="more">
+      <details className="fold">
         <summary>Details and history</summary>
         <Section title="The record">
           <Facts

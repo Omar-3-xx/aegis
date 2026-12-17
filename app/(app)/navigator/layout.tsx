@@ -26,26 +26,28 @@ export default async function NavigatorLayout({ children }: { children: ReactNod
   const screens = [{ href: ISSUES, label: "Issue Manager" }, { href: CAPA, label: "CAPA" }, { href: CHANGES, label: "Change Control" }, { href: RECALLS, label: "Recall" }, ...screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/")];
   return (
     <div className="nv">
-      <div className="nv-top">
-        <div className="nv-top-in">
-          <p className="nv-title">
-            <Link href="/navigator">
-              Document <em>Navigator</em>
-            </Link>
-          </p>
-          <form className="quick" role="search" action="/navigator/search">
-            <input type="search" name="q" maxLength={200} placeholder="A code, or words inside a document" aria-label="Find a document" />
-            <button type="submit" aria-label="Find" title="Find">
-              <Icon name="search" size={16} />
-            </button>
-          </form>
-        </div>
-      </div>
       <Shell
         modules={modulesFor(store, user, todo)}
         screens={screens}
         waiting={waitingCount(todo)}
         sideOpen={(await cookies()).get("aegis_side")?.value !== "0"}
+        top={
+          <div className="nv-top">
+            <div className="nv-top-in">
+              <p className="nv-title">
+                <Link href="/navigator">
+                  Document <em>Navigator</em>
+                </Link>
+              </p>
+              <form className="quick" role="search" action="/navigator/search">
+                <input type="search" name="q" maxLength={200} placeholder="A code, or words inside a document" aria-label="Find a document" />
+                <button type="submit" aria-label="Find" title="Find">
+                  <Icon name="search" size={16} />
+                </button>
+              </form>
+            </div>
+          </div>
+        }
         sidebar={
           <Sidebar
             tree={tree}

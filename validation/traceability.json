@@ -25,6 +25,10 @@
       "meets": "Every screen checked at desktop width and at 375 px with no sideways scrolling.",
       "evidence": "Screenshots, desktop and phone"
     },
+    "GEN-06": {
+      "method": "test",
+      "meets": "Home: src/lib/home.ts orders the To Do list of NV-05 and names the step of each item. The menu: menuFor in src/lib/screens.ts; every screen still checks the role on the server (AC-07). How to: src/lib/how-to.ts, shown by role."
+    },
     "AC-01": {
       "method": "test",
       "meets": "One account per HR id and per e-mail; no generic accounts (People)."

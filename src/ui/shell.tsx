@@ -35,8 +35,8 @@ const STRIP: ModuleLink[] = [
   { href: "/navigator/help", label: "Help" },
 ];
 
-export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }: {
-  modules: ModuleDef[]; screens: ModuleLink[]; waiting: number; sideOpen: boolean; sidebar: ReactNode; children: ReactNode;
+export function Shell({ modules, screens, waiting, sideOpen, top, sidebar, children }: {
+  modules: ModuleDef[]; screens: ModuleLink[]; waiting: number; sideOpen: boolean; top: ReactNode; sidebar: ReactNode; children: ReactNode;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -64,8 +64,21 @@ export function Shell({ modules, screens, waiting, sideOpen, sidebar, children }
     setSide(!side);
   }
 
+  // GEN-06: a part of Quality is the record and its own menu, nothing else.
+  if (here?.alone) {
+    return (
+      <div className="shell alone">
+        <div className="deck">
+          <ModuleMenu module={here} path={path} query={query} />
+          <div className="screen">{children}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`shell${side ? "" : " noside"}${drawer ? " drawer" : ""}`}>
+      {top}
       <nav className="strip" aria-label="Navigator">
         <div className="strip-pick">
           <select aria-label="Go to" value={screens.find((m) => path.startsWith(m.href))?.href ?? "/navigator"} onChange={(e) => router.push(e.target.value)}>
@@ -112,8 +125,9 @@ function matches(link: ModuleLink, path: string, query: URLSearchParams): number
 /** The second column of the original: the module's name, its menu, and the record that is open with a cross to close it. */
 function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: string; query: URLSearchParams }) {
   // The link of this very screen, or of the list it belongs to (one report of the Issue Manager's Reports).
-  const best = m.menu.map((l) => ({ l, n: matches(l, path, query) })).filter((x) => x.n >= 0).sort((a, b) => b.n - a.n)[0]?.l
-    ?? m.menu.find((l) => l.href !== m.record?.under && !l.href.includes("?") && path.startsWith(`${l.href}/`));
+  const folded = m.setUp ?? [];
+  const best = [...m.menu, ...folded].map((l) => ({ l, n: matches(l, path, query) })).filter((x) => x.n >= 0).sort((a, b) => b.n - a.n)[0]?.l
+    ?? [...m.menu, ...folded].find((l) => l.href !== m.record?.under && !l.href.includes("?") && path.startsWith(`${l.href}/`));
   const at = m.record && path.startsWith(m.record.prefix) ? decodeURIComponent(path.slice(m.record.prefix.length).split("/")[0]) : "";
   const record = !best && m.record && at && (!m.record.label || /^\d+$/.test(at)) ? m.record : null;
   const name = record?.label ? `${record.label} ${at}` : at;
@@ -137,6 +151,20 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
           </li>
         ))}
       </ul>
+      {folded.length ? (
+        <details className="setup" open={folded.includes(best!)}>
+          <summary>Set up</summary>
+          <ul>
+            {folded.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} aria-current={best === l ? "page" : undefined}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </nav>
   );
 }

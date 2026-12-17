@@ -17,15 +17,15 @@ export default async function IssueAdmin() {
   return (
     <>
       {edits && canLoadStart(store) ? (
-        <Section title="Proposed Start">
+        <Section title="Set Up Problem Reports">
           <p>
-            Two issue types (Deviation and Complaint), their questions, two workflows and the lists below, ready to change. They are a proposal until QAS006 and QAS009 are Effective. A CAPA has a log of its own, under CAPA.
+            Choose one person and press the button. Everyone can then report a deviation or a complaint. Quality can change every part of it afterwards: it is a proposal until QAS006 and QAS009 are Effective.
           </p>
-          <ActionForm action={startSetAction} confirm="Load the proposed start?">
-            <Pick name="handler" label="Who handles the first issues" value={null} options={workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }))} required hint="Each type can have its own handler afterwards." />
+          <ActionForm action={startSetAction} confirm="Set up problem reports now?">
+            <Pick name="handler" label="Who receives the reports" value={null} options={workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }))} required hint="Each type can have its own handler afterwards." />
             <div className="acts">
               <button className="btn" type="submit">
-                Load the proposed start
+                Set it up
               </button>
             </div>
           </ActionForm>

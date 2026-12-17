@@ -16,7 +16,7 @@ import {
 } from "../../app/(app)/navigator/quality-actions";
 import { Section } from "./bar";
 import { ActionForm } from "./client";
-import { AttachFields, Pick, Reason, type Option } from "./issue-forms";
+import { AttachFields, Optional, Pick, Reason, type Option } from "./issue-forms";
 import { JournalList } from "./journal";
 import { RefreshButton } from "./refresh";
 import { Table, Tag } from "./ui";
@@ -153,15 +153,17 @@ export function RecordFields({ store, now, start, words, children }: {
       <Short name="title" label="Title" value={now?.title ?? start?.title} required />
       <Long name="details" label={words.details} hint={words.detailsHint} value={now?.details ?? start?.details} max={5000} required />
       {children}
-      <Long name="touches" label="What it touches" hint="Products, batches, processes, places, systems and documents." value={now?.touches} rows={2} max={2000} />
       <div className="row">
         <Pick name="department" label="Department" value={now?.department ?? null} options={departments(store).map((d) => ({ value: d.code, label: d.name }))} required />
-        <Short name="site" label="Site" hint="Only when it is not the company as a whole." value={now?.site} />
-      </div>
-      <div className="row">
         {now ? null : <Pick name="owner" label={words.owner} hint={words.ownerHint} value={null} options={people(store)} required />}
-        <Short name="ownRef" label={words.ownRef} hint={words.ownRefHint} value={now?.own_ref} />
       </div>
+      <Optional open={!!now}>
+        <Long name="touches" label="What it touches" hint="Products, batches, processes, places, systems and documents." value={now?.touches} rows={2} max={2000} />
+        <div className="row">
+          <Short name="site" label="Site" hint="Only when it is not the company as a whole." value={now?.site} />
+          <Short name="ownRef" label={words.ownRef} hint={words.ownRefHint} value={now?.own_ref} />
+        </div>
+      </Optional>
     </>
   );
 }

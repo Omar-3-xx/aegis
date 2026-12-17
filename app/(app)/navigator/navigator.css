@@ -1233,6 +1233,24 @@ span.caret.none:not(.name *) {
   font-size: 14px;
 }
 
+/* GEN-06: a part of Quality without the Navigator around it: its own short menu and the screen, on the bar's two edges. */
+.alone .deck {
+  max-width: var(--measure);
+  margin: 0 auto;
+}
+.alone .modmenu {
+  padding-left: 20px;
+}
+.setup > summary {
+  cursor: pointer;
+  padding: 9px 8px;
+  font-size: 13.5px;
+  color: var(--grey);
+}
+.setup > ul {
+  padding-top: 0;
+}
+
 @media (max-width: 1150px) {
   .nv {
     --side: 260px;
@@ -1358,6 +1376,9 @@ span.caret.none:not(.name *) {
   }
   .modmenu {
     padding: 12px 14px 0;
+  }
+  .alone .modmenu {
+    padding-left: 14px;
   }
   .modmenu h2 {
     padding-bottom: 6px;

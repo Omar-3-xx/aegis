@@ -18,3 +18,21 @@ export function screensFor(user: User): ModuleLink[] {
   links.push({ href: "/backup", label: "Backup" }); // BR-06: everyone backs up; the server decides what the copy holds
   return links;
 }
+
+/** A link of the main menu. It is also marked as the open one on the addresses it owns. */
+export type MenuLink = ModuleLink & { owns?: string[] };
+
+/**
+ * GEN-06: the main menu is four words and More. The four are what people do most days; every other screen a person may
+ * open keeps its name and its address, under More.
+ */
+export function menuFor(user: User): { main: MenuLink[]; more: MenuLink[] } {
+  const main: MenuLink[] = [
+    { href: "/", label: "Home" },
+    { href: "/documents", label: "Documents" },
+    { href: "/training", label: "Training" },
+    { href: "/quality", label: "Quality", owns: ["/navigator/issues", "/navigator/capa", "/navigator/change-control", "/navigator/recall"] },
+  ];
+  const rest = screensFor(user).filter((s) => !main.some((m) => m.href === s.href));
+  return { main, more: [{ href: "/how-to", label: "How to" }, ...rest.map((s) => (s.href === "/navigator" ? { ...s, label: "Document Navigator" } : s))] };
+}

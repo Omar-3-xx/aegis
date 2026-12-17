@@ -157,7 +157,7 @@ export async function reopenAction(no: number, _: ActState, form: FormData): Pro
 export async function startSetAction(_: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
     loadStart(store, user, id(form, "handler"));
-    return "The proposed start is loaded. Read each type and workflow, and change what Quality decides otherwise.";
+    return "Problem reports are set up: everyone can report one now. Read each type and workflow, and change what Quality decides otherwise.";
   });
 }
 

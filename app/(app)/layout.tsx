@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { screensFor } from "@/lib/screens";
+import { menuFor } from "@/lib/screens";
 import { APP_VERSION } from "@/lib/version";
 import { ROLE_LABELS } from "@/lib/users";
 import { signOutAction } from "@/server/auth-actions";
@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <nav className="nav" aria-label="Main">
           <div className="nav-in">
-            <NavLinks links={screensFor(user)} />
+            <NavLinks {...menuFor(user)} />
           </div>
         </nav>
       </header>

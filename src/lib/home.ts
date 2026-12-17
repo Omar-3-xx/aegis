@@ -1,0 +1,70 @@
+import { issueTypes } from "./issue-setup.ts";
+import { canRaise, canRaiseType } from "./issue-workflow.ts";
+import { isQuality } from "./quality-record.ts";
+import type { Db } from "./store/db.ts";
+import { cairoDay } from "./time.ts";
+import { todoFor, type TodoItem } from "./todo.ts";
+import { can, type User } from "./users.ts";
+
+export type Start = { href: string; name: string; about: string };
+
+/** A problem can be reported once Quality has set up a kind of problem this person may raise (IM-01). */
+export const canReport = (db: Db, user: User): boolean => issueTypes(db).some((t) => canRaiseType(user, t));
+
+/** GEN-06: what a person may start, on Home and on Quality. A button is offered only when it leads somewhere. */
+export function startsFor(db: Db, user: User): { documents: Start[]; quality: Start[] } {
+  const report: Start[] = canReport(db, user)
+    ? [{ href: "/navigator/issues/new", name: "Report a problem", about: "A deviation, a complaint, a finding" }]
+    : can(user, "manageIssues")
+      ? [{ href: "/navigator/issues/admin", name: "Set up problem reports", about: "The kinds of problem, and who handles each" }]
+      : [];
+  return {
+    documents: can(user, "manageDocuments") ? [{ href: "/documents/new", name: "Write a new SOP", about: "Or a form, a policy or a manual" }] : [],
+    quality: [
+      ...report,
+      ...(canRaise(user) ? [{ href: "/navigator/change-control/new", name: "Propose a change", about: "Before anything is done differently" }] : []),
+      ...(isQuality(user)
+        ? [
+            { href: "/navigator/capa/new", name: "Open a CAPA", about: "Find the cause and correct it" },
+            { href: "/navigator/recall/new", name: "Start a recall", about: "Take a batch back from the market" },
+          ]
+        : []),
+    ],
+  };
+}
+
+/**
+ * GEN-06: Home is the whole job on one screen. It reads the same list as the To Do of the Navigator (NV-05), so the
+ * two can never disagree, and gives each item the one word that says what its button does.
+ */
+export type Task = TodoItem & { verb: string };
+export type HomeLists = {
+  /** What this person can do now, the late and the soonest first. */
+  now: Task[];
+  /** What they wait for from others. */
+  waiting: TodoItem[];
+  /** What AEGIS tells them, until they clear it. */
+  news: TodoItem[];
+};
+
+const VERBS: Record<string, string> = {
+  review: "Review", draft: "Write", send: "Send", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
+  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide",
+};
+
+/** What the button of an item says. A step with no word of its own is opened. */
+export function verbOf(item: Pick<TodoItem, "key" | "detail">): string {
+  const kind = item.key.split(":")[0];
+  if (kind === "training") return /^Read/.test(item.detail) ? "Read and sign" : /test$/.test(item.detail) ? "Take the test" : /^Test passed/.test(item.detail) ? "Sign" : "Open";
+  return VERBS[kind] ?? "Open";
+}
+
+export function homeFor(db: Db, user: User, today = cairoDay()): HomeLists {
+  const all = todoFor(db, user, today);
+  const soonest = (a: TodoItem, b: TodoItem) => Number(b.urgent) - Number(a.urgent) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.since.localeCompare(b.since);
+  return {
+    now: all.filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today)).sort(soonest).map((i) => ({ ...i, verb: verbOf(i) })),
+    waiting: all.filter((i) => i.group === "outgoing").sort(soonest),
+    news: all.filter((i) => i.group === "notifications").sort((a, b) => b.since.localeCompare(a.since)),
+  };
+}
