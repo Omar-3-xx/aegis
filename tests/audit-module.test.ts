@@ -334,6 +334,7 @@ describe("AU-04 opening an audit, and who leads it", () => {
     expect(() => withdrawAudit(w.db, w.controller, id, "The cause was found.", h(1))).toThrow("Quality Approver");
     withdrawAudit(w.db, w.approver, id, "The cause was found.", h(1));
     expect(getRecord(w.db, id)).toMatchObject({ state: "withdrawn", number: "AUD-2026-01" });
+    expect(line(w, id).duties, "nothing is asked of anybody after it").toEqual([]);
     expect(numberOf(w, start(w))).toBe("AUD-2026-02");
     const going = begun(w);
     expect(() => withdrawAudit(w.db, w.approver, going, "Not needed any more.", h(48))).toThrow("goes on to its end");

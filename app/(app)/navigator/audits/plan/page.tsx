@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  areas, auditedBy, auditsOfPlan, changesOf, EVERY_SAID, figuresOf, lastAuditOf, LEVELS, openFindingsOf, planMissing, planOf, plans, ratingsOf, summaryOf, type Area, type Level, type Plan, type Rating,
+  areas, auditedBy, auditsOfPlan, changesOf, EVERY_SAID, figuresOf, lastAuditOf, LEVELS, openFindingsOf, planMissing, planOf, plans, ratingsOf, summaryOf, uncovered, type Area, type Level, type Plan, type Rating,
 } from "@/lib/audit-plan";
 import { monthName, PLAN_PAPER, readsProgramme } from "@/lib/audit-record";
 import { isQuality, recordHref } from "@/lib/quality-record";
@@ -69,6 +69,8 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
     const audits = auditsOfPlan(store, plan.id);
     const held = audits.filter((r) => r.state !== "withdrawn").length;
     const missing = plan.approved_at ? [] : planMissing(store, plan, today);
+    // An audit that is withdrawn after the approval may leave its area with none.
+    const left = plan.approved_at ? uncovered(store, plan).map((g) => g.area) : [];
     const changes = changesOf(store, plan.id);
     const summary = summaryOf(store, year);
     const pv = list.some((x) => x.pv);
@@ -81,6 +83,7 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
         <Section title={`Yearly Audit Plan ${year}`} count={plan.approved_at ? "Approved" : "Being written"} tools={<RefreshButton />}>
           <TitleBlock cells={[["Year", year], ["Audits", held], ["Approved by", plan.approved_at ? plan.approver : "Not yet"], ["Signed by the CEO", plan.ceo_on ? <>{plan.ceo}, {showDate(plan.ceo_on)}</> : "Not yet"]]} />
           <Missing title="Before it is approved, it still needs" items={missing} />
+          <Missing title={`Due in ${year}, with no audit left in the plan`} items={left} />
           <div className="acts noprint" style={{ marginTop: 14 }}>
             <Link className="btn ghost" href={`${AUDITS}/plan/paper?year=${year}`}>{PLAN_PAPER.name}, {PLAN_PAPER.code}</Link>
             <Link className="btn ghost" href={`${AUDITS}/auditors`}>Auditors and areas</Link>
@@ -218,7 +221,7 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
             <Short name="lastOn" type="date" label="Last audit" hint={last ? `${last.number} in AEGIS.` : "Left empty when it was never audited."} value={on} />
           </div>
           <Long name="why" label="Why it has this risk" hint="What a failure would do, what changed, and what went wrong there." value={g?.why ?? before?.why} rows={2} max={2000} required />
-          <Short name="openFindings" label="Findings still open" hint="Left empty when there are none." value={g?.open_findings ?? openFindingsOf(store, x.id)} max={2000} />
+          <Short name="openFindings" label="Findings still open" hint="Left empty when there are none." value={g?.open_findings || openFindingsOf(store, x.id)} max={2000} />
           <Send small>Save its risk</Send>
         </ActionForm>
       </details>

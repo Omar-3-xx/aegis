@@ -304,7 +304,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
         </Section>
         {seen.length ? (
           <Section title="Steps Written" count={seen.filter((e) => !e.struck_at).length}>
-            <Written events={seen} label={(e) => stepLabel(e.kind, a.type)} whom={(e) => about(e)} until="The answer is due" strike={strike} />
+            <Written events={seen} label={(e) => stepLabel(e.kind, a.type) + (e.kind === "approved" && e.ref ? ", and accepted as Chief Executive Officer by" : "")} whom={(e) => about(e)} until="The answer is due" strike={strike} />
           </Section>
         ) : null}
       </>
@@ -523,7 +523,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     }
     return (
       <Section title="Closure">
-        {r.state === "close" ? null : <Missing title={missing.length ? `Before it is closed, ${countOf(missing.length, "thing")} to finish` : "It is not at its end yet"} items={missing} />}
+        {r.state === "close" ? null : <Missing title={missing.length ? "To do now, before it can be closed" : "It is not at its end yet"} items={missing} />}
         {r.state !== "close" ? null : approver ? (
           <ActionForm action={closeAuditAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
             <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />

@@ -162,6 +162,8 @@ export function auditLine(db: Db, r: QaRecord, now = nowIso()): AuditLine {
     step: (kind, findingId) => live.findLast((e) => e.kind === kind && (!findingId || e.finding_id === findingId)), followUps: followUpsOf(db, r.id), duties: [], next: null, overdue: [], actions: [],
   };
   line.duties = dutiesOf(line, r.closed_at ?? now);
+  // What was not done when it was withdrawn is asked of nobody.
+  if (r.state === "withdrawn") line.duties = line.duties.filter((d) => d.done);
   if (!isEnded(r)) {
     // The stage follows what is written. The approval of the plan or a CAPA closed elsewhere may be the last thing it waited for.
     line.state = stageOf(line);

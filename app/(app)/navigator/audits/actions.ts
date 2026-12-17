@@ -79,7 +79,7 @@ export async function findingAction(record: number, finding: number | null, _: A
       return "The finding is corrected. The journal keeps what it said before.";
     }
     addFinding(store, user, record, { ...input, at: text(form, "at") });
-    return input.grade === "critical" ? "The finding is written. The QA Manager and the Chief Executive Officer are told today." : "The finding is written.";
+    return input.grade === "critical" ? "The finding is written. Tell the QA Manager and the Chief Executive Officer today, then write it under Steps." : "The finding is written.";
   });
 }
 
