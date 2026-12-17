@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.14.0",
+    releasedOn: "2026-12-17",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Internal audit is a module of the Navigator (AU-01 to AU-12, SOP QAS011). Quality keeps the approved auditors and what is audited, gives each area its risk, and writes the Yearly Audit Plan, which a Quality Approver approves with the signature of the Chief Executive Officer. An audit goes from its preparation and notice to the opening meeting, the findings, the report, the answers, the CAPA of each finding and the close, every step measured against its time. Nobody audits their own work, and a critical finding is told the same day. An inspection by the Authority is kept in the same log, with each question asked and document handed over. Quality reviews the log every month and writes the summary of each year, and the three forms print. To Do and Reports include audits. The timelines of issues, documents, CAPA, changes and complaints no longer draw an empty box around a step.",
+  },
+  {
     version: "1.13.0",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
