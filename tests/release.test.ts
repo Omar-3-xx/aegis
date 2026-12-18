@@ -330,6 +330,8 @@ describe("RL-08 holds of released stock", () => {
     const ncr = report(w, { releaseNumber: getRecord(w.db, id)!.number, failed: "Stored at 31 °C for six hours." }, w.rep, h(9));
     expect(line(w, id, 9).hold).toBeNull();
     expect(holdsStanding(w.db)).toEqual([]);
+    // The report took the hold, and the stock stays set apart until that report releases it (RL-08, RL-11).
+    expect(line(w, id, 9).setApart).toEqual([getRecord(w.db, ncr)!.number]);
     expect(line(w, id, 9).holds.map((x) => [x.lifted_by, x.ncr])).toEqual([["Youssef Kamal", null], [null, getRecord(w.db, ncr)!.number]]);
     // The record was closed, so what happened to its stock is in the audit trail.
     expect(w.db.prepare("SELECT action FROM audit_events WHERE entity = 'release' ORDER BY seq DESC LIMIT 3").all().map((x) => (x as { action: string }).action)).toEqual(["Released stock put on hold", "Hold lifted", "Released stock put on hold"]);
@@ -568,3 +570,48 @@ describe("RL step 14 to 15", () => {
 function coverOrNot(w: World, id: number) {
   ncDo(w, id, "no_capa", 5, w.approver, { detail: "The product never came through Sato's supply chain." });
 }
+
+describe("RL-08 RL-11 what the audit of 18 December 2026 found", () => {
+  const tried = (w: World, run: () => void): string | null => {
+    w.db.exec("SAVEPOINT tried");
+    try {
+      run();
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      w.db.exec("ROLLBACK TO tried; RELEASE tried");
+    }
+  };
+  const stockInStore = (w: World, id: number, hours: number) => w.db.prepare("UPDATE br_releases SET stocked_at = ?, stocked_by = ?, stocked_qty = 1200, stock_ref = 'Stock card 88' WHERE record_id = ?").run(h(hours), w.rep.id, id);
+
+  it("RL-08 RL-11 stock a non-conformance report took on hold stays out of saleable stock while the report keeps it apart (A3)", async () => {
+    const w = await makeWorld();
+    const id = released(w);
+    putHold(w.db, w.rep, id, { reason: "A storage temperature excursion.", sourceRef: "" }, h(5));
+    const ncr = report(w, { releaseNumber: getRecord(w.db, id)!.number, failed: "Stored at 31 °C for six hours." }, w.rep, h(6));
+    const number = getRecord(w.db, ncr)!.number;
+    expect(line(w, id, 6)).toMatchObject({ hold: null, setApart: [number] });
+    expect(() => intoStock(w.db, w.rep, id, { quantity: "1200", ref: "", at: typed(7) }, h(7))).toThrow(`${number} has this stock set apart`);
+    expect(tried(w, () => stockInStore(w, id, 7))).toMatch(/non-conformance report has this stock set apart/);
+    // Withdrawn, the report no longer keeps it out.
+    withdrawReport(w.db, w.approver, ncr, "Raised on the wrong batch.", h(8));
+    expect(line(w, id, 8).setApart).toEqual([]);
+    intoStock(w.db, w.rep, id, { quantity: "1200", ref: "Stock card 88", at: typed(9) }, h(9));
+  });
+
+  it("RL-05 RL-11 a batch the QA Manager rejected is never released through its non-conformance report (A4)", async () => {
+    const w = await makeWorld();
+    const id = enter(w);
+    received(w, id);
+    fileComplete(w, id);
+    checked(w, id, 3, { ...all(), coa: { answer: "no", evidence: "CoA 2612A", note: "Dissolution 71% against a limit of 75%." } });
+    decide(w, id, "rejected", 4, w.approver, { reason: "Dissolution is out of its limit." });
+    const ncr = line(w, id, 4).reports[0].id;
+    assess(w, ncr, 5);
+    investigated(w, ncr, 6);
+    expect(() => disposed(w, ncr, "release", 7)).toThrow(/rejected BR-2026-001, so this report never releases its stock/);
+    expect(tried(w, () => w.db.prepare("INSERT INTO nc_dispositions (record_id, no, disposition, reason, at, by_id, recorded_at) VALUES (?, 1, 'release', 'It is fine after all.', ?, ?, ?)").run(ncr, h(7), w.approver.id, h(7)))).toMatch(/rejected this batch, so its report never releases it/);
+    disposed(w, ncr, "destroy", 7);
+  });
+});

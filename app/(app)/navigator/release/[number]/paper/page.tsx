@@ -35,7 +35,7 @@ export default async function ReleasePaper({ params }: { params: Promise<{ numbe
         <PrintButton record={recordReleasePrint.bind(null, r.id)} />
         <Link href={recordHref(r)}>Back to the batch</Link>
       </div>
-      <TitleBlock cells={[["Form", PAPER.code], ["Release", r.number], ["Batch", b.batch], ["Status", r.hold ? "On hold" : stateName(r)]]} />
+      <TitleBlock cells={[["Form", PAPER.code], ["Release", r.number], ["Batch", b.batch], ["Status", r.hold ? "On hold" : r.setApart.length ? "Set apart" : stateName(r)]]} />
 
       <Section title="The Batch">
         <Facts

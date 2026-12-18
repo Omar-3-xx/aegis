@@ -2,6 +2,7 @@ import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts
 import { getQualityIssue, mayWrite, note as issueNote, readyDocument, seenIssue, type DocumentInput, type ReadyDocument } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { tx, type Db } from "./store/db.ts";
+import type { HandPart } from "./store/hands-schema.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
 import { actorOf, assertCan, can, has, type User } from "./users.ts";
 
@@ -52,10 +53,13 @@ export type QaRecord = {
   id: number; kind: Kind; number: string; title: string; details: string; touches: string; department: string; department_name: string; site: string; own_ref: string; state: State;
   owner_id: number; owner: string; owner_active: number; opened_by: number; opener: string; opened_at: string; opened_on: string; issue_id: number | null;
   closed_at: string | null; closed_on: string | null; closed_by: number | null; closer: string | null; conclusion: string | null;
+  /** Everybody who ever owned it, led its investigation, audited it or wrote its plan, as "user id:part" joined by commas (AC-08). */
+  hands: string | null;
 };
 
 const SELECT = `SELECT r.id, r.kind, r.number, r.title, r.details, r.touches, r.department, d.name AS department_name, r.site, r.own_ref, r.state, r.owner_id, o.name AS owner, o.status = 'active' AS owner_active,
-  r.opened_by, p.name AS opener, r.opened_at, r.opened_on, r.issue_id, r.closed_at, r.closed_on, r.closed_by, c.name AS closer, r.conclusion
+  r.opened_by, p.name AS opener, r.opened_at, r.opened_on, r.issue_id, r.closed_at, r.closed_on, r.closed_by, c.name AS closer, r.conclusion,
+  (SELECT group_concat(h.user_id || ':' || h.part) FROM qa_hands h WHERE h.record_id = r.id) AS hands
   FROM qa_records r JOIN departments d ON d.code = r.department JOIN users o ON o.id = r.owner_id JOIN users p ON p.id = r.opened_by LEFT JOIN users c ON c.id = r.closed_by`;
 
 export function getRecord(db: Db, id: number): QaRecord | null {
@@ -550,4 +554,24 @@ export const isApprover = (user: User, r: Pick<QaRecord, "owner_id">) => has(use
 export function approverOf(user: User, r: QaRecord, what: string) {
   assertCan(user, "approveQuality");
   if (r.owner_id === user.id) throw new AegisError(`You own ${r.number}. Another Quality Approver ${what}.`);
+  const part = hadHand(r, user.id);
+  if (part) throw new AegisError(`${HAD[part](r.number)} Another Quality Approver ${what}.`);
+}
+const HAD: Record<HandPart, (number: string) => string> = {
+  auditor: () => "You audited it.",
+  lead: (n) => `You led the investigation of ${n}.`,
+  plan: (n) => `You wrote the plan of ${n}.`,
+  owner: (n) => `You owned ${n} before.`,
+};
+/**
+ * The part this person ever had in the record, if any: audited it, led its investigation, wrote its plan or owned it, in
+ * that order when there were several (AC-08). Whoever had a hand in it never approves it.
+ */
+export function hadHand(r: Pick<QaRecord, "hands">, userId: number): HandPart | null {
+  const parts = (r.hands ?? "").split(",").filter((h) => h.startsWith(`${userId}:`)).map((h) => h.slice(h.indexOf(":") + 1));
+  return (Object.keys(HAD) as HandPart[]).find((p) => parts.includes(p)) ?? null;
+}
+/** Keeps that this person wrote a part of the record that a Quality Approver will approve. Written once, never removed. */
+export function addHand(db: Db, recordId: number, userId: number, part: HandPart, at: string) {
+  db.prepare("INSERT OR IGNORE INTO qa_hands (record_id, user_id, part, at) VALUES (?, ?, ?, ?)").run(recordId, userId, part, at);
 }

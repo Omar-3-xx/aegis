@@ -2,7 +2,7 @@ import { AegisError, requireReason } from "./audit.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, worker } from "./issue-setup.ts";
 import {
-  actionsOfRecord, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, setState, tell,
+  actionsOfRecord, addHand, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, setState, tell,
   tellIssue, waitsFor, withdrawAll, APPROVER, QUALITY, type Next, type QaAction, type QaRecord, type RecordFilter, type RecordInput,
 } from "./quality-record.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -140,6 +140,8 @@ export function savePlan(db: Db, user: User, id: number, input: PlanInput) {
   const where = text(input.elsewhereWhere, "where else it could happen");
   const cause = text(input.cause, "the root cause");
   tx(db, () => {
+    // AC-08, CA-04: whoever writes the plan never approves it.
+    addHand(db, id, user.id, "plan", nowIso());
     const { rev } = capaOf(db, id);
     db.prepare(
       `UPDATE ca_plans SET method = ?, evidence = ?, cause = ?, category = ?, why_possible = ?, elsewhere = ?, elsewhere_where = ?, touches_pv = ?, touches_registration = ?, touches_maker = ?, measure = ?, effective_when = ?, checker_id = ?

@@ -2,7 +2,8 @@ import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { DEVIATIONS } from "./deviation-schema.ts";
+import { DEVIATION_RULES, DEVIATIONS } from "./deviation-schema.ts";
+import { HANDS, HANDS_17, replaceTriggers } from "./hands-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
 import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
@@ -13,7 +14,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 export const ROLES = [
   "system_admin",
@@ -601,6 +602,8 @@ ${AUDITS}
 ${RELEASES}
 
 ${DEVIATIONS}
+
+${HANDS}
 `;
 
 /**
@@ -689,5 +692,16 @@ ${RELEASES}
   16: `
 ${qualityWithDeviations(RECALL_RULES, COMPLAINT_RULES, AUDIT_RULES, RELEASE_RULES)}
 ${DEVIATIONS}
+`,
+  // 17: the audit of 18 December 2026. Who ever owned, led, audited or wrote the plan of a quality record is kept, so that
+  // none of them approves it (qa_hands, filled from today's owners, leads and auditors), down to the approval of a CAPA
+  // plan and of an audit report. Six triggers of batch release and deviations are replaced by stricter ones, and three are
+  // added: a batch stays out of saleable stock while a deviation or a non-conformance report keeps it out, a rejected
+  // batch is never released through its report, and a deviation never closes on a batch still on hold, or on "No CAPA"
+  // once it is no longer minor. No record is touched.
+  17: `
+${HANDS_17}
+${replaceTriggers(RELEASE_RULES, ["br_releases_stocked_no_report", "nc_reports_assessed", "nc_dispositions_by_quality", "nc_dispositions_not_rejected"])}
+${replaceTriggers(DEVIATION_RULES, ["dv_events_report_stands", "dv_decisions_by_quality", "br_decisions_no_open_deviation", "br_releases_stocked_no_deviation", "qa_records_deviation_done"])}
 `,
 };

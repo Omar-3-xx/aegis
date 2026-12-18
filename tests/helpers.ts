@@ -10,6 +10,7 @@ import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORD
 import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
 import { COPIES } from "../src/lib/store/copy-schema.ts";
 import { DEVIATIONS } from "../src/lib/store/deviation-schema.ts";
+import { HANDS } from "../src/lib/store/hands-schema.ts";
 import { RECALLS } from "../src/lib/store/recall-schema.ts";
 import { RELEASES } from "../src/lib/store/release-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
@@ -19,9 +20,16 @@ import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 17: nobody's hand in a quality record was kept (AC-08). */
+export function beforeSchema17(sql: string): string {
+  const out = sql.replace(HANDS, "");
+  if (out.includes("qa_hands_no_delete") || out.includes("CREATE TABLE qa_hands")) throw new Error("beforeSchema17 left part of schema 17 behind.");
+  return out;
+}
+
 /** The schema as it was before 16: no deviations (DV-01 to DV-12). */
 export function beforeSchema16(sql: string): string {
-  const out = sql.replace(DEVIATIONS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_15);
+  const out = beforeSchema17(sql).replace(DEVIATIONS, "").replace(QUALITY_RECORDS, () => QUALITY_RECORDS_15);
   if (out.includes("dv_") || out.includes("'deviation')")) throw new Error("beforeSchema16 left part of schema 16 behind.");
   return out;
 }

@@ -276,6 +276,10 @@ export function dispose(db: Db, user: User, id: number, input: { disposition: st
   const d = oneOf(input.disposition, DISPOSITIONS, "what happens to the stock");
   if (line.report.stage === "falsified" && d !== "authority") throw new AegisError("A suspected falsified product goes to the Authority, and never returns to the market.");
   if (d === "release" && !["receipt", "release", "return"].includes(line.report.stage)) throw new AegisError("Stock is released only while it is still under quarantine, or when it is a returned pack.");
+  // RL-05, RL-11: a batch the QA Manager rejected is never released through its report.
+  if (d === "release" && line.report.release_id && db.prepare("SELECT 1 FROM br_decisions WHERE record_id = ? AND decision = 'rejected'").get(line.report.release_id)) {
+    throw new AegisError(`The QA Manager rejected ${line.report.release}, so this report never releases its stock.`);
+  }
   const why = lines(input.reason, "why", 5, 4000);
   const at = moment(input.at, "the disposition", now, line.step("report")?.at);
   const was = line.disposition;

@@ -1,7 +1,7 @@
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { areaFor, auditorFor, monthFor, planOf, writeChange, type Area } from "./audit-plan.ts";
 import {
-  auditLine, capaReady, closeMissing, findingStops, GRADES, isInspection, listAudits, listed, mayAnswer, mayApprove, mayAudit, monthName, noticeMissing, notIndependent, openingMissing, reportMissing, reviewOf, settleAudit, shortName, stepLabel, stepOpen, STEPS, tooLight, TYPES,
+  auditLine, capaReady, closeMissing, findingStops, GRADES, isInspection, listAudits, listed, mayAnswer, mayApprove, mayAudit, mayFind, monthName, noticeMissing, notIndependent, openingMissing, reportMissing, reviewOf, settleAudit, shortName, stepLabel, stepOpen, STEPS, tooLight, TYPES,
   type Audit, type AuditLine, type AuditType, type EventKind, type Finding, type StepKind, type TeamLine,
 } from "./audit-record.ts";
 import { readyDocument, type DocumentInput } from "./issue-manager.ts";
@@ -23,6 +23,12 @@ function open(db: Db, user: User, id: number, now: string): { r: QaRecord; line:
 function auditing(db: Db, user: User, id: number, now: string) {
   const o = open(db, user, id, now);
   if (!mayAudit(user, o.line)) throw new AegisError("An audit is written by its auditors and Quality.");
+  return o;
+}
+/** The same, for whoever writes what was found and the report: the team, or an owner who could audit that work (AU-04). */
+function finding(db: Db, user: User, id: number, now: string) {
+  const o = open(db, user, id, now);
+  if (!mayFind(db, user, o.line)) throw new AegisError("What was found is written by its auditors, and by its owner or Quality only when they have no part in the work audited.");
   return o;
 }
 /** What was reported is fixed. It is returned to be corrected, and only until it is approved. */
@@ -292,7 +298,7 @@ const standing = (line: AuditLine, id: number): Finding => {
 };
 
 export function addFinding(db: Db, user: User, id: number, input: FindingInput & { at: string }, now = nowIso()): number {
-  const { line } = auditing(db, user, id, now);
+  const { line } = finding(db, user, id, now);
   const opening = line.step("opening");
   if (!opening) throw new AegisError("Nothing is found before the audit begins.");
   notReported(line);
@@ -309,7 +315,7 @@ export function addFinding(db: Db, user: User, id: number, input: FindingInput &
 }
 
 export function editFinding(db: Db, user: User, id: number, findingId: number, input: FindingInput, reason: string, now = nowIso()) {
-  const { line } = auditing(db, user, id, now);
+  const { line } = finding(db, user, id, now);
   notReported(line);
   const old = standing(line, findingId);
   const f = checkFinding(input);
@@ -325,7 +331,7 @@ export function editFinding(db: Db, user: User, id: number, findingId: number, i
 
 /** It keeps its number, and stays in sight with the reason. */
 export function strikeFinding(db: Db, user: User, id: number, findingId: number, reason: string, now = nowIso()) {
-  const { line } = auditing(db, user, id, now);
+  const { line } = finding(db, user, id, now);
   notReported(line);
   const f = standing(line, findingId);
   const why = requireReason(reason);
@@ -339,7 +345,7 @@ export function strikeFinding(db: Db, user: User, id: number, findingId: number,
 // ── The report: Part B (AU-07) ──
 
 export function saveReport(db: Db, user: User, id: number, input: { sampled: string; outcome: string }, now = nowIso()) {
-  const { line } = auditing(db, user, id, now);
+  const { line } = finding(db, user, id, now);
   if (!line.step("opening")) throw new AegisError("The report is written once the audit has begun.");
   notReported(line);
   const part = (v: string, what: string) => (v.trim() ? lines(v, what, 5, 10_000) : "");
@@ -354,7 +360,7 @@ export function saveReport(db: Db, user: User, id: number, input: { sampled: str
 
 /** The auditors finish it, and it is locked. Of an inspection, the Authority's own report has come, with the day its answer is due. */
 export function finishReport(db: Db, user: User, id: number, input: { at: string; ref: string; untilOn: string; document: DocumentInput | null }, now = nowIso()) {
-  const { line } = auditing(db, user, id, now);
+  const { line } = finding(db, user, id, now);
   const closing = line.step("closing");
   if (!closing) throw new AegisError("The report is finished after the closing meeting.");
   notReported(line);
@@ -464,7 +470,7 @@ export function coverByCapa(db: Db, user: User, id: number, findingId: number, n
 // ── The end: Part D (AU-09) ──
 
 /** Who may check the evidence of a finding: an auditor or Quality, and never the person who answered it, nor the head of what was audited. */
-export const mayCheck = (user: User, line: AuditLine, f: Pick<Finding, "answered_id">) => mayAudit(user, line) && f.answered_id !== user.id && line.audit.auditee_id !== user.id;
+export const mayCheck = (db: Db, user: User, line: AuditLine, f: Pick<Finding, "answered_id">) => mayFind(db, user, line) && f.answered_id !== user.id && line.audit.auditee_id !== user.id;
 
 export function closeFinding(db: Db, user: User, id: number, findingId: number, input: { note: string; document: DocumentInput | null }, now = nowIso()) {
   const { line } = auditing(db, user, id, now);
@@ -472,7 +478,7 @@ export function closeFinding(db: Db, user: User, id: number, findingId: number, 
   if (f.closed_at) throw new AegisError(`${shortName(f)} is already closed.`);
   const stop = findingStops(line, f);
   if (stop) throw new AegisError(stop);
-  if (!mayCheck(user, line, f)) throw new AegisError("You answered it, or head what was audited. Somebody else checks the evidence.");
+  if (!mayCheck(db, user, line, f)) throw new AegisError("You answered it, or head what was audited. Somebody else checks the evidence.");
   const note = lines(input.note, "the evidence that was checked, and what it shows", 5, 4000);
   const doc = input.document ? readyDocument(db, user, input.document) : null;
   tx(db, () => {

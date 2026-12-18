@@ -235,6 +235,9 @@ export function classify(db: Db, user: User, id: number, input: ClassInput, now 
   const impact = lines(input.impact, "its possible impact on product quality, patient safety and data", 5, 4000);
   const others = lines(input.others, "whether other batches, products or processes could be affected", 2, 4000);
   const flags = { falsified: input.falsified ? 1 : 0, safety: input.safety ? 1 : 0, authority: input.authority ? 1 : 0 };
+  // DV-05: an investigation finished while it was minor is opened again when the class is raised, for the answers the higher
+  // class asks for; so is the check that it was complete.
+  const reopen = last?.class === "minor" && c !== "minor" && !line.dev.planned ? [line.step("report"), line.step("checked")].filter((e) => !!e) : [];
   const said = [input.falsified && "a record may have been falsified", input.safety && "patient safety may be touched: the QPPV is told", input.authority && "the Authority is to be told"].filter(Boolean).join("; ");
   tx(db, () => {
     if (lead) setLead(db, user, id, line, lead, "", now);
@@ -245,6 +248,11 @@ export function classify(db: Db, user: User, id: number, input: ClassInput, now 
     tell(db, actorOf(user), id, title, `${reason}${said ? ` (${said}.)` : ""}`, {
       before: last ? { class: CLASSES[last.class] } : undefined, after: { class: CLASSES[c], impact, others, ...flags }, reason,
     }, now);
+    if (reopen.length) {
+      const why = `The class was raised to ${CLASSES[c].toLowerCase()}, so the investigation is finished again on the answers that class asks for.`;
+      for (const e of reopen) db.prepare("UPDATE dv_events SET struck_at = ?, struck_by = ?, struck_reason = ? WHERE id = ?").run(now, user.id, why, e.id);
+      tell(db, actorOf(user), id, "Investigation opened again", why, { before: { steps: reopen.map((e) => stepLabel(e.kind)) }, reason: why }, now);
+    }
     settle(db, id, now);
   });
 }

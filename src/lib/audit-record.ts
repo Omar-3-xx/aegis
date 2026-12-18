@@ -266,6 +266,17 @@ export function notIndependent(db: Db, userId: number | null, a: { area_departme
 const inTeam = (user: User, line: Pick<AuditLine, "team">) => line.team.some((t) => t.user_id === user.id);
 /** The owner, Quality and the auditors of the team write an audit. */
 export const mayAudit = (user: User, line: Pick<AuditLine, "owner_id" | "team">) => runs(user, line) || (mayWrite(user) && inTeam(user, line));
+/**
+ * Who writes what was found, the report and the check of the evidence (AU-04): the auditors of the team, or the owner
+ * and Quality, who write what the auditors found, as long as they have no part in the work audited. On an audit of
+ * Quality's own work, Quality's people never touch its findings. What an inspector of the Authority found is written by
+ * the owner and Quality, as before.
+ */
+export function mayFind(db: Db, user: User, line: Pick<AuditLine, "owner_id" | "team" | "audit">): boolean {
+  if (!mayWrite(user)) return false;
+  if (isInspection(line)) return runs(user, line);
+  return inTeam(user, line) || (runs(user, line) && !notIndependent(db, user.id, line.audit));
+}
 /** A Quality Approver who neither owns it nor audited. */
 export const mayApprove = (user: User, line: Pick<AuditLine, "owner_id" | "team">) => has(user, "quality_approver") && line.owner_id !== user.id && !inTeam(user, line);
 /** The head of what was audited answers. While paper is the record, Quality may write the answer that came on paper. */
