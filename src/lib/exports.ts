@@ -2,7 +2,7 @@ import { AegisError, audit, recordEvent, searchAudit, type AuditQuery } from "./
 import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, registerFor, STATUS_LABELS } from "./documents.ts";
 import { readFile } from "./files.ts";
 import type { Db } from "./store/db.ts";
-import { cairoDay, nowIso, showDate, showTime } from "./time.ts";
+import { cairoDay, datesIn, nowIso, showDate, showTime } from "./time.ts";
 import { canSeeRecordOf, showCompleted, trainingOf, type TrainingRow } from "./training.ts";
 import { attemptsOf, certificateOf, retrainingAfter } from "./training-attempts.ts";
 import { accessReport, actorOf, assertCan, userByHrId, type User } from "./users.ts";
@@ -104,7 +104,7 @@ export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()):
       columns: [{ label: "Document or training", width: 34 }, { label: "Due", width: 12 }, { label: "Status", width: 11 }, { label: "Confirmed", width: 18 }, { label: "Result", width: 25 }],
       rows: rows.map((r) => [
         r.title, showDate(r.due_on), TRAINING_STATUS[r.status] ?? r.status, showCompleted(r),
-        [...testLines(db, r), r.statement ?? "", r.reason ?? ""].filter(Boolean).join("\n"),
+        [...testLines(db, r), datesIn(r.statement ?? ""), r.reason ?? ""].filter(Boolean).join("\n"),
       ]),
     };
   } else {

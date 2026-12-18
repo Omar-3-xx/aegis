@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.25.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A date written inside a stored training statement reads as a date (GEN-03). Training held outside AEGIS is kept with the sentence 'Held outside AEGIS on 2026-07-15.', and the training screen, the training record and its Word copy showed that date as written. They now show 'Held outside AEGIS on 15 Jul 2026.', as the audit trail already shows the dates in its sentences. The record itself is unchanged: only the way it is shown.",
+  },
+  {
     version: "1.24.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

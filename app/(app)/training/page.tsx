@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { outbox, overdue, showCompleted, trainingOf, isManagerOfAnyone } from "@/lib/training";
-import { cairoDay, showDate, showTime } from "@/lib/time";
+import { cairoDay, datesIn, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { PageHead, Section, Table, Tag } from "@/ui/ui";
@@ -147,7 +147,7 @@ export default async function Training() {
           empty="Nothing completed yet."
           dim={(t) => t.status === "superseded"}
           columns={[
-            { label: "Training", cell: (t) => (<>{t.title}{t.statement ? <div className="small muted">{t.statement}</div> : null}</>) },
+            { label: "Training", cell: (t) => (<>{t.title}{t.statement ? <div className="small muted">{datesIn(t.statement)}</div> : null}</>) },
             { label: "Status", width: "9rem", cell: (t) => <Tag kind={t.status}>{t.status === "superseded" ? "Superseded" : "Done"}</Tag> },
             { label: "When", width: "14rem", cell: (t) => <span className="small">{showCompleted(t)}</span> },
             {

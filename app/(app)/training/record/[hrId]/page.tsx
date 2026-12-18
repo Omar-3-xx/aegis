@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { num } from "@/lib/settings";
-import { cairoDay, showDate } from "@/lib/time";
+import { cairoDay, datesIn, showDate } from "@/lib/time";
 import { canSeeRecordOf, showCompleted, trainingOf } from "@/lib/training";
 import { attemptsOf, certificateOf, retrainingAfter } from "@/lib/training-attempts";
 import { getTest, mayReadAnswers, needFor } from "@/lib/training-tests";
@@ -111,7 +111,7 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
               cell: (r) => (
                 <>
                   {r.title}
-                  {r.statement ? <div className="small muted">{r.statement}</div> : null}
+                  {r.statement ? <div className="small muted">{datesIn(r.statement)}</div> : null}
                   {r.reason ? <div className="small muted">Reason: {r.reason}</div> : null}
                   {testLines(r)}
                   {r.score !== null && !testOf(r).attempts.length ? <div className="small">Assessment {r.score}%: {r.passed ? "passed" : "not passed"}</div> : null}

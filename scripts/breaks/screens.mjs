@@ -1,10 +1,13 @@
-// The screens run by tests/screens.test.ts (1.24.0), each broken on purpose.
+// The screens run by tests/screens.test.ts (1.24.0, 1.25.0), each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
   ["In Progress shown only to those who read issues in progress", "src/server/modules.ts", `...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress"`, `...(true ? [{ href: "/navigator/reports/in-progress"`, "tests/screens.test.ts", "In Progress link"],
   ["Training screen shows a day held as a date", "app/(app)/training/page.tsx", `cell: (t) => <span className="small">{showCompleted(t)}</span>`, `cell: (t) => <span className="small">{showTime(t.done_at!)}</span>`, "tests/screens.test.ts", "day held as a date"],
   ["Training record shows a day held as a date", "app/(app)/training/record/[hrId]/page.tsx", `cell: (r) => <span className="small">{showCompleted(r)}</span>`, `cell: (r) => <span className="small">{String(r.done_at)}</span>`, "tests/screens.test.ts", "day held as a date"],
+  ["Training screen shows a date inside a stored statement as a date", "app/(app)/training/page.tsx", `{datesIn(t.statement)}`, `{t.statement}`, "tests/screens.test.ts", "stored training statement"],
+  ["Training record shows a date inside a stored statement as a date", "app/(app)/training/record/[hrId]/page.tsx", `{datesIn(r.statement)}`, `{r.statement}`, "tests/screens.test.ts", "stored training statement"],
+  ["Word copy of a training record shows a date inside a stored statement as a date", "src/lib/exports.ts", `datesIn(r.statement ?? "")`, `r.statement ?? ""`, "tests/screens.test.ts", "stored training statement"],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {
