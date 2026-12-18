@@ -1,6 +1,6 @@
 "use server";
 
-import { AegisError, audit } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import { getCopy } from "@/lib/copies";
 import {
   destroyCopies, handCopy, issueCopy, issueSamePlaces, loseCopy, receiveCopy, recordCopyPrint, recordCopyPrints, returnCopies, stampReviewed, voidCopy,
@@ -104,5 +104,5 @@ export async function voidCopyAction(copy: number, _: ActState, form: FormData):
 export async function recordCopiesPrint(code: string, what: string) {
   const user = await currentUser();
   if (!user) return;
-  audit(db(), actorOf(user), { action: "List printed", entity: "document", ref: code, summary: `${user.name} printed ${what} of ${code}.` });
+  recordEvent(db(), actorOf(user), { action: "List printed", entity: "document", ref: code, summary: `${user.name} printed ${what} of ${code}.` });
 }

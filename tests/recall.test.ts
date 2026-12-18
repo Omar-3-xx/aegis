@@ -17,7 +17,7 @@ import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, 
 import { exportReport, runReport } from "../src/lib/reports.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import type { User } from "../src/lib/users.ts";
-import { beforeSchema11, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema11, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
 const T0 = "2026-12-14T08:00:00.000Z";
@@ -679,5 +679,25 @@ describe("RC-10 the reports of the recalls", () => {
     expect(runReport(w.db, w.controller, "recall-figures", "", TODAY, { from: addDays(TODAY, 1), to: "" })!.rows[0].cells[1]).toBe("0");
     expect(runReport(w.db, w.rep, "recall-log")).toBeNull();
     expect(exportReport(w.db, w.controller, "recall-log", "", TODAY).csv).toContain(getRecord(w.db, x.id)!.number);
+  });
+});
+
+describe("RC-01 AT-04 a batch corrected (the audit of 18 December 2026, B6)", () => {
+  it("RC-01 AT-04 a correction to what a batch made and released asks why, and the journal keeps the reason with the before and after", async () => {
+    const w = await makeWorld();
+    const id = start(w);
+    const facts = { batch: "2611A", expiry: "06/2028", madeOn: "2026-06-01", made: "10000", released: "9900" };
+    saveBatch(w.db, w.controller, id, null, facts, T0);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Batch 2611A added", reason: null });
+    const b = line(w, id).batches[0];
+    expect(() => saveBatch(w.db, w.controller, id, b.id, { ...facts, released: "9000" }, h(1))).toThrow(/give a reason/);
+    expect(() => saveBatch(w.db, w.controller, id, b.id, { ...facts, released: "9000", reason: "  " }, h(1))).toThrow(/give a reason/);
+    expect(line(w, id).batches[0].released).toBe(9900);
+    saveBatch(w.db, w.controller, id, b.id, { ...facts, released: "9000", reason: "The store counted 900 packs that never left." }, h(1));
+    expect(line(w, id).batches[0].released).toBe(9000);
+    const a = lastAudit(w.db);
+    expect(a).toMatchObject({ action: "Batch 2611A corrected", reason: "The store counted 900 packs that never left." });
+    expect(JSON.parse(a.before_json as string)).toMatchObject({ released: 9900 });
+    expect(JSON.parse(a.after_json as string)).toMatchObject({ released: 9000 });
   });
 });

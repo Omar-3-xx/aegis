@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/audit";
+import { recordEvent } from "@/lib/audit";
 import { FINDING_KEYS, PAPER } from "@/lib/complaint";
 import {
   classify, closeComplaint, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint,
@@ -119,5 +119,5 @@ export async function recordComplaintPrint(record: number) {
   const user = await currentUser();
   if (!user) return;
   const r = recordFor(db(), user, "complaint", record);
-  audit(db(), actorOf(user), { action: "Complaint form printed", entity: "complaint", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
+  recordEvent(db(), actorOf(user), { action: "Complaint form printed", entity: "complaint", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
 }

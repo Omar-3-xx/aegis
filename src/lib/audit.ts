@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Db } from "./store/db.ts";
+import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 
 /**
@@ -54,7 +54,18 @@ export function hashOf(prev: string, row: Omit<AuditRow, "hash" | "prev_hash">):
   return createHash("sha256").update(`${prev}\n${content}`).digest("hex");
 }
 
+/**
+ * A record of something that changed no data (a refused sign-in or signature, an export, a file opened). It is still
+ * written in a transaction of its own, so the guard in audit() holds for every record.
+ */
+export function recordEvent(db: Db, actor: Actor, input: AuditInput, at: string = nowIso()): AuditRow {
+  return tx(db, () => audit(db, actor, input, at));
+}
+
 export function audit(db: Db, actor: Actor, input: AuditInput, at: string = nowIso()): AuditRow {
+  // AT-01, Part 11 11.10(e): a change and its audit record are saved together or not at all, so the record is only
+  // ever written inside the transaction of its change (tx in store/db.ts).
+  if (!db.isTransaction) throw new Error(`The audit record "${input.action}" was written outside the transaction of its change.`);
   const last = db.prepare("SELECT seq, hash FROM audit_events ORDER BY seq DESC LIMIT 1").get() as
     | { seq: number; hash: string }
     | undefined;
@@ -115,6 +126,26 @@ export function verifyChain(db: Db, anchor?: { seq: number; hash: string }): Cha
   return { ok: true, count: rows.length, head: prev, headSeq: rows.length };
 }
 
+/** A chain head recorded somewhere else: in a backup's manifest, or in the copy kept away from the host. */
+export type ChainAnchor = { seq: number; hash: string; from: string };
+
+/**
+ * B2 and B3 of the audit of 18 December 2026: the chain, then each head recorded elsewhere. On its own the chain finds a
+ * record changed, removed or added in the middle; it cannot see records cut off its end, or a chain recomputed from a
+ * changed record onwards. A head kept in a backup or away from the host is still there, and the live chain must reach it.
+ */
+export function verifyChainAgainst(db: Db, anchors: ChainAnchor[]): ChainResult {
+  const chain = verifyChain(db);
+  if (!chain.ok) return chain;
+  const hashAt = db.prepare("SELECT hash FROM audit_events WHERE seq = ?");
+  for (const a of anchors) {
+    const row = hashAt.get(a.seq) as { hash: string } | undefined;
+    if (!row) return { ok: false, count: chain.count, brokenAt: a.seq, problem: `Records from ${a.seq} onwards are missing, but ${a.from} holds them.` };
+    if (row.hash !== a.hash) return { ok: false, count: chain.count, brokenAt: a.seq, problem: `Record ${a.seq} is not the record ${a.from} holds: the chain was rebuilt.` };
+  }
+  return chain;
+}
+
 export type AuditQuery = { person?: string; entity?: string; ref?: string; action?: string; from?: string; to?: string; limit?: number };
 
 /** Search for the periodic audit-trail review (AT-06). Dates are Cairo calendar days, inclusive. */
@@ -164,8 +195,10 @@ export function recordAuditReview(db: Db, actor: Actor & { id: number }, from: s
   const text = outcome.trim();
   if (text.length < 5) throw new AegisError("Please record the outcome of the review.");
   const at = nowIso();
-  db.prepare("INSERT INTO audit_reviews (reviewer_id, period_from, period_to, outcome, reviewed_at) VALUES (?, ?, ?, ?, ?)").run(actor.id, from, to, text, at);
-  audit(db, actor, { action: "Audit trail reviewed", entity: "audit", ref: `${from} to ${to}`, summary: `Audit trail reviewed for ${from} to ${to}.`, after: { outcome: text } }, at);
+  tx(db, () => {
+    db.prepare("INSERT INTO audit_reviews (reviewer_id, period_from, period_to, outcome, reviewed_at) VALUES (?, ?, ?, ?, ?)").run(actor.id, from, to, text, at);
+    audit(db, actor, { action: "Audit trail reviewed", entity: "audit", ref: `${from} to ${to}`, summary: `Audit trail reviewed for ${from} to ${to}.`, after: { outcome: text } }, at);
+  });
 }
 
 /** A refusal a person can read. Anything else is an internal error and is never shown in detail (NF-05). */

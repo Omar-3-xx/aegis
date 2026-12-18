@@ -1,6 +1,6 @@
 "use server";
 
-import { AegisError, audit, requireReason } from "@/lib/audit";
+import { AegisError, requireReason, recordEvent } from "@/lib/audit";
 import {
   actorOf, assertCan, changeJobTitle, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser,
   type Role,
@@ -80,6 +80,6 @@ export async function enableAction(userId: number, _: ActState, form: FormData):
 export async function recordAccessReportPrint() {
   const user = await currentUser();
   if (!user) return;
-  audit(db(), actorOf(user), { action: "List printed", entity: "report", ref: "user access report", summary: `${user.name} printed the user access report.` });
+  recordEvent(db(), actorOf(user), { action: "List printed", entity: "report", ref: "user access report", summary: `${user.name} printed the user access report.` });
 }
 

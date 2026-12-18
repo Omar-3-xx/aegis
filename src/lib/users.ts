@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { checkPasswordRules, hashPassword, verifyPassword } from "./auth/password.ts";
 import { matchStep, newSecret } from "./auth/totp.ts";
 import { ROLES } from "./store/schema.ts";
@@ -133,16 +133,19 @@ export function createUser(db: Db, actor: Actor, person: NewPerson, reason: stri
   if (db.prepare("SELECT 1 FROM users WHERE hr_id = ?").get(hrId)) throw new AegisError("This person already has an account. Accounts are never shared or duplicated.");
   const email = person.email?.trim() || null;
   if (email && db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) throw new AegisError("That e-mail address already belongs to another account.");
-  const result = db.prepare(
-    `INSERT INTO users (hr_id, name, email, job_title, department, manager_hr_id, status, joined_on, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-  ).run(hrId, name, email, person.jobTitle.trim(), person.department?.trim() || null, person.managerHrId?.trim() || null, person.joinedOn ?? null, at);
-  const id = Number(result.lastInsertRowid);
-  db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'employee', ?)").run(id, at);
-  audit(db, actor, {
-    action: "Account created", entity: "user", ref: name, summary: `Account created for ${name} (${person.jobTitle}).`,
-    after: { name, jobTitle: person.jobTitle, department: person.department ?? null, roles: ["employee"] }, reason: why,
-  }, at);
+  const id = tx(db, () => {
+    const result = db.prepare(
+      `INSERT INTO users (hr_id, name, email, job_title, department, manager_hr_id, status, joined_on, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+    ).run(hrId, name, email, person.jobTitle.trim(), person.department?.trim() || null, person.managerHrId?.trim() || null, person.joinedOn ?? null, at);
+    const id = Number(result.lastInsertRowid);
+    db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'employee', ?)").run(id, at);
+    audit(db, actor, {
+      action: "Account created", entity: "user", ref: name, summary: `Account created for ${name} (${person.jobTitle}).`,
+      after: { name, jobTitle: person.jobTitle, department: person.department ?? null, roles: ["employee"] }, reason: why,
+    }, at);
+    return id;
+  });
   return getUser(db, id) as User;
 }
 
@@ -232,12 +235,14 @@ export function disableUser(db: Db, actor: Actor, userId: number, leftOn: string
   if (target.roles.includes("system_admin") && actor !== SYSTEM && adminCount(db, userId) < 2) {
     throw new AegisError("AEGIS must keep at least two System Administrators. Give the role to someone else first.");
   }
-  db.prepare("UPDATE users SET status = 'disabled', left_on = ? WHERE id = ?").run(leftOn, userId);
-  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
-  audit(db, actor, {
-    action: "Account disabled", entity: "user", ref: target.name, summary: `Account of ${target.name} disabled${leftOn ? ` (left ${leftOn})` : ""}.`,
-    before: { status: "active" }, after: { status: "disabled", leftOn }, reason,
-  }, at);
+  tx(db, () => {
+    db.prepare("UPDATE users SET status = 'disabled', left_on = ? WHERE id = ?").run(leftOn, userId);
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    audit(db, actor, {
+      action: "Account disabled", entity: "user", ref: target.name, summary: `Account of ${target.name} disabled${leftOn ? ` (left ${leftOn})` : ""}.`,
+      before: { status: "active" }, after: { status: "disabled", leftOn }, reason,
+    }, at);
+  });
 }
 
 export function enableUser(db: Db, admin: User, userId: number, reason: string) {
@@ -320,7 +325,7 @@ const SETUP_REFUSAL = "That HR id and set-up code do not match, or the code has 
 function refuseSetupCode(db: Db, hrId: string, user: User | null, why: string, now: number): never {
   const ref = user ? user.name : hrId.trim().slice(0, 60) || "(blank)";
   const summary = user ? `Set-up code refused for ${user.name}: ${why}` : `Set-up code refused: ${why}`;
-  audit(db, SYSTEM, { action: "Set-up code refused", entity: user ? "user" : "security", ref, summary }, nowIso(now));
+  recordEvent(db, SYSTEM, { action: "Set-up code refused", entity: user ? "user" : "security", ref, summary }, nowIso(now));
   throw new AegisError(SETUP_REFUSAL);
 }
 
@@ -421,15 +426,15 @@ export async function signIn(db: Db, login: string, password: string, now = Date
   const at = nowIso(now);
   const user = row ? getUser(db, row.id) : null;
   if (!user) {
-    audit(db, SYSTEM, { action: "Failed sign-in", entity: "security", ref: key.slice(0, 60) || "(blank)", summary: "Sign-in refused: unknown account." }, at);
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "security", ref: key.slice(0, 60) || "(blank)", summary: "Sign-in refused: unknown account." }, at);
     return { ok: false, message: GENERIC_REFUSAL };
   }
   if (user.status !== "active") {
-    audit(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is disabled.` }, at);
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is disabled.` }, at);
     return { ok: false, message: "This account is disabled." };
   }
   if (user.locked) {
-    audit(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked.` }, at);
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked.` }, at);
     return { ok: false, message: "This account is locked. Ask a System Administrator to unlock it." };
   }
   if (!good) {

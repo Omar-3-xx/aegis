@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason } from "./audit.ts";
 import { copiesOf, copyName, copyNo, eventsOf, getCopy, lastEvent, needsReviewStamp, placesBefore, STANDS, whyNotIssue, whyNotPrint, type CopyEvent, type CopyEventKind, type CopyRow } from "./copies.ts";
 import { getIssue } from "./documents.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -128,7 +128,7 @@ export async function receiveCopy(db: Db, user: User, id: number, password: stri
   if (c.stand === "to_print") throw new AegisError("Document Control has not printed this copy yet.");
   if (c.stand !== "to_sign") throw new AegisError(`${stands(c)}, so it is not signed for.`);
   if (!(await confirmIdentity(db, user, password))) {
-    audit(db, actorOf(user), { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when signing for a printed copy.` }, at);
+    recordEvent(db, actorOf(user), { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when signing for a printed copy.` }, at);
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   tx(db, () => {

@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
 import { actorOf, assertCan, confirmIdentity, getUser, type User } from "./users.ts";
@@ -299,7 +299,7 @@ export async function approvePlan(db: Db, approver: User, planId: number, passwo
   const missing = items.filter((i) => !i.trainer || !i.method || !i.planned_month);
   if (missing.length) throw new AegisError(`Give the trainer, method and planned month of item ${missing.map((i) => pad2(i.no)).join(", ")} first.`);
   if (!(await confirmIdentity(db, approver, password))) {
-    audit(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when approving the ${planLabel(plan)}.` }, nowIso(now));
+    recordEvent(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when approving the ${planLabel(plan)}.` }, nowIso(now));
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   const at = nowIso(now);
@@ -379,7 +379,7 @@ export async function closePlan(db: Db, approver: User, planId: number, password
   if (plan.status !== "approved") throw new AegisError(plan.status === "draft" ? "A draft plan is approved before it is closed." : "This plan is already closed.");
   if (note.trim().length < 3) throw new AegisError("Please write a note on how the plan was carried out.");
   if (!(await confirmIdentity(db, approver, password))) {
-    audit(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when closing the ${planLabel(plan)}.` }, nowIso(now));
+    recordEvent(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when closing the ${planLabel(plan)}.` }, nowIso(now));
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   const items = planItems(db, plan.id);

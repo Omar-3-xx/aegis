@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.18.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The audit trail and the records are guarded where the audit of AEGIS of 18 December 2026 found gaps (AT-01, AT-03, AT-04, DC-06, Part 11 11.10(e)). Every change is now saved in one step with its audit record, and the audit trail refuses a record written outside that step, so a change can no longer stay while its record is lost: a changed setting, a new department, an account created or disabled, an audit-trail review and a released staff list among them. The nightly check of the audit chain now runs before the backup and must reach the last record of every backup kept, so records cut off its end are found. Before each copy is taken away from the host, AEGIS checks that its chain still reaches the copy kept there, so a chain rebuilt on the host is found. Every record locked for good, such as an approved CAPA plan, a release decision or a closed record, is sealed with a fingerprint each night and compared with it every night after, so a record changed in the database file is found, recorded and told to the System Administrators. An answered review is locked by the database. A correction to a recall batch now asks for the reason.",
+  },
+  {
     version: "1.17.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

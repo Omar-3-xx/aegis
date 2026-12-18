@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/audit";
+import { recordEvent } from "@/lib/audit";
 import { monthOfReports, listReports } from "@/lib/nonconformance";
 import { recordFor } from "@/lib/quality-record";
 import { CHECK_KEYS, PAPER, RECEIPT_KEYS } from "@/lib/release";
@@ -134,5 +134,5 @@ export async function recordReleasePrint(record: number) {
   const user = await currentUser();
   if (!user) return;
   const r = recordFor(db(), user, "release", record);
-  audit(db(), actorOf(user), { action: "Batch release printed", entity: "release", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
+  recordEvent(db(), actorOf(user), { action: "Batch release printed", entity: "release", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
 }

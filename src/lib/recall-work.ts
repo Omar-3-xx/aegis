@@ -117,7 +117,8 @@ export function editRecall(db: Db, user: User, id: number, input: RecallInput, r
 
 // ── Its batches and who received it (RC-01, RC-04) ──
 
-export type BatchInput = { batch: string; expiry: string; madeOn: string; made: string; released: string };
+/** reason is asked only when a batch already written is corrected (AT-04): the reconciliation stands on its quantities. */
+export type BatchInput = { batch: string; expiry: string; madeOn: string; made: string; released: string; reason?: string };
 const packsOf = (v: string, what: string) => (v.trim() ? wholeNumber(v, what, 0, 100_000_000) : null);
 
 export function saveBatch(db: Db, user: User, id: number, batchId: number | null, input: BatchInput, now = nowIso()) {
@@ -135,12 +136,13 @@ export function saveBatch(db: Db, user: User, id: number, batchId: number | null
   if (made !== null && released !== null && released > made) throw new AegisError("More packs cannot be released than were made.");
   const sent = line.balance.find((b) => b.batch.id === batchId)?.sent ?? 0;
   if (sent && (released === null || released < sent)) throw new AegisError(`${sent.toLocaleString("en")} packs of it are already counted as sent, so at least as many were released.`);
+  const why = old ? requireReason(input.reason ?? "") : null;
   tx(db, () => {
     if (old) db.prepare("UPDATE rc_batches SET expiry = ?, made_on = ?, made = ?, released = ? WHERE id = ?").run(expiry, input.madeOn, made, released, old.id);
     else db.prepare("INSERT INTO rc_batches (record_id, batch, expiry, made_on, made, released) VALUES (?, ?, ?, ?, ?, ?)").run(id, batch, expiry, input.madeOn, made, released);
     const said = [expiry && `Expiry ${expiry}`, made !== null && `${made.toLocaleString("en")} made`, released !== null && `${released.toLocaleString("en")} released`].filter(Boolean).join(", ");
-    tell(db, actorOf(user), id, old ? `Batch ${batch} corrected` : `Batch ${batch} added`, said ? `${said}.` : "", {
-      before: old ? { expiry: old.expiry, madeOn: old.made_on, made: old.made, released: old.released } : undefined, after: { batch, expiry, madeOn: input.madeOn, made, released },
+    tell(db, actorOf(user), id, old ? `Batch ${batch} corrected` : `Batch ${batch} added`, [said && `${said}.`, why].filter(Boolean).join(" "), {
+      before: old ? { expiry: old.expiry, madeOn: old.made_on, made: old.made, released: old.released } : undefined, after: { batch, expiry, madeOn: input.madeOn, made, released }, reason: why,
     }, now);
   });
 }

@@ -7,6 +7,7 @@ import { HANDS, HANDS_17, replaceTriggers } from "./hands-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
 import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
+import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
 /**
@@ -14,7 +15,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export const ROLES = [
   "system_admin",
@@ -604,6 +605,8 @@ ${RELEASES}
 ${DEVIATIONS}
 
 ${HANDS}
+
+${SEALS}
 `;
 
 /**
@@ -703,5 +706,10 @@ ${DEVIATIONS}
 ${HANDS_17}
 ${replaceTriggers(RELEASE_RULES, ["br_releases_stocked_no_report", "nc_reports_assessed", "nc_dispositions_by_quality", "nc_dispositions_not_rejected"])}
 ${replaceTriggers(DEVIATION_RULES, ["dv_events_report_stands", "dv_decisions_by_quality", "br_decisions_no_open_deviation", "br_releases_stocked_no_deviation", "qa_records_deviation_done"])}
+`,
+  // 18: the audit of 18 December 2026, B4 and B5. The seals of locked records are a new table, filled by the nightly run
+  // from its first night; an answered review is locked. No record is touched.
+  18: `
+${SEALS}
 `,
 };

@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import type { TrainingRow } from "./training.ts";
@@ -197,7 +197,7 @@ export async function approveTest(db: Db, approver: User, testId: number, passwo
   const at = nowIso(now);
   const test = inState(db, testId, "ready");
   if (!signed) {
-    audit(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when approving ${testName(test)}.` }, at);
+    recordEvent(db, actorOf(approver), { action: "Signature refused", entity: "user", ref: approver.name, summary: `${approver.name} entered a wrong password when approving ${testName(test)}.` }, at);
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   const statement = `I have read every question and its right answer, and I approve ${testName(test)}.`;

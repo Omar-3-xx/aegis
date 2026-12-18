@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { getParam, num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
@@ -130,8 +130,10 @@ export function assignForIssue(db: Db, issueId: number, due: string) {
     `SELECT DISTINCT u.id FROM users u JOIN matrix m ON m.job_title = u.job_title WHERE u.status = 'active' AND m.document_id = ?`,
   ).all(row.document_id) as { id: number }[];
   const at = nowIso();
-  for (const p of people) if (!hasOpenOrDone(db, p.id, issueId)) assign(db, p.id, "issue", docLabel(row.code, row.type, row.issue_no, row.title), due, row.document_id, issueId, at);
-  if (people.length) audit(db, SYSTEM, { action: "Training assigned", entity: "document", ref: row.code, summary: `${docLabel(row.code, row.type, row.issue_no, row.title)} assigned to ${countOf(people.length, "person", "people")}, due ${due}.` }, at);
+  tx(db, () => {
+    for (const p of people) if (!hasOpenOrDone(db, p.id, issueId)) assign(db, p.id, "issue", docLabel(row.code, row.type, row.issue_no, row.title), due, row.document_id, issueId, at);
+    if (people.length) audit(db, SYSTEM, { action: "Training assigned", entity: "document", ref: row.code, summary: `${docLabel(row.code, row.type, row.issue_no, row.title)} assigned to ${countOf(people.length, "person", "people")}, due ${due}.` }, at);
+  });
 }
 
 /** When an issue becomes Obsolete, unfinished training on it is superseded by the new issue's. */
@@ -146,11 +148,13 @@ export function onJoiner(db: Db, userId: number, today = cairoDay()) {
   const due = addDays(joined, num(db, "P-05"));
   const at = nowIso();
   const stillNew = due >= today;
-  if (stillNew) assign(db, user.id, "induction", "Induction, including pharmacovigilance awareness", due, null, null, at);
-  const docs = effectiveDocsFor(db, user.job_title);
-  const docDue = stillNew ? due : addDays(today, num(db, "P-05"));
-  for (const d of docs) if (!hasOpenOrDone(db, user.id, d.issue_id)) assign(db, user.id, "joiner", docLabel(d.code, d.type, d.issue_no, d.title), docDue, d.document_id, d.issue_id, at);
-  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} joined: ${stillNew ? "induction and " : ""}${countOf(docs.length, "document")} assigned.` }, at);
+  tx(db, () => {
+    if (stillNew) assign(db, user.id, "induction", "Induction, including pharmacovigilance awareness", due, null, null, at);
+    const docs = effectiveDocsFor(db, user.job_title);
+    const docDue = stillNew ? due : addDays(today, num(db, "P-05"));
+    for (const d of docs) if (!hasOpenOrDone(db, user.id, d.issue_id)) assign(db, user.id, "joiner", docLabel(d.code, d.type, d.issue_no, d.title), docDue, d.document_id, d.issue_id, at);
+    audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} joined: ${stillNew ? "induction and " : ""}${countOf(docs.length, "document")} assigned.` }, at);
+  });
 }
 
 /** TR-04: a mover gets every document the new title needs that they have not confirmed at its current issue. */
@@ -159,12 +163,14 @@ export function onMover(db: Db, userId: number, today = cairoDay()) {
   const due = addDays(today, num(db, "P-05"));
   const at = nowIso();
   let count = 0;
-  for (const d of effectiveDocsFor(db, user.job_title)) {
-    if (hasOpenOrDone(db, user.id, d.issue_id)) continue;
-    assign(db, user.id, "mover", docLabel(d.code, d.type, d.issue_no, d.title), due, d.document_id, d.issue_id, at);
-    count += 1;
-  }
-  audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} moved to ${user.job_title}: ${countOf(count, "document")} assigned.` }, at);
+  tx(db, () => {
+    for (const d of effectiveDocsFor(db, user.job_title)) {
+      if (hasOpenOrDone(db, user.id, d.issue_id)) continue;
+      assign(db, user.id, "mover", docLabel(d.code, d.type, d.issue_no, d.title), due, d.document_id, d.issue_id, at);
+      count += 1;
+    }
+    audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} moved to ${user.job_title}: ${countOf(count, "document")} assigned.` }, at);
+  });
 }
 
 /** TR-05: on the refresher date (P-06) everyone is assigned every document in their matrix, once a year. */
@@ -208,7 +214,7 @@ export async function confirmRead(db: Db, user: User, trainingId: number, passwo
   const knows = requirePassed(db, row);
   if (row.passed === 0) throw new AegisError("The assessment was not passed. Please speak to Quality.");
   if (!(await confirmIdentity(db, user, password))) {
-    audit(db, { id: user.id, name: user.name }, { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when confirming a read.` }, nowIso(now));
+    recordEvent(db, { id: user.id, name: user.name }, { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when confirming a read.` }, nowIso(now));
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   const issue = db.prepare("SELECT i.issue_no, i.status, d.code, d.type FROM issues i JOIN documents d ON d.id = i.document_id WHERE i.id = ?").get(row.issue_id) as { issue_no: number; status: string; code: string; type: string };
@@ -322,16 +328,18 @@ export function prepareOverdueNotices(db: Db, today = cairoDay()): number {
   for (const r of rows) byManager.set(r.manager_hr_id!.toLowerCase(), [...(byManager.get(r.manager_hr_id!.toLowerCase()) ?? []), r]);
   let made = 0;
   const at = nowIso();
-  for (const [hr, items] of byManager) {
-    const manager = db.prepare("SELECT id, name FROM users WHERE hr_id = ? COLLATE NOCASE AND status = 'active'").get(hr) as { id: number; name: string } | undefined;
-    if (!manager) continue;
-    const subject = `Overdue SOP training in your team, ${today}`;
-    if (db.prepare("SELECT 1 FROM outbox WHERE to_user_id = ? AND subject = ?").get(manager.id, subject)) continue;
-    const body = items.map((i) => `${i.name}: ${i.title}, due ${i.due_on}`).join("\n");
-    db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(manager.id, subject, body, at);
-    made += 1;
-  }
-  if (made) audit(db, SYSTEM, { action: "Overdue notices prepared", entity: "training", ref: today, summary: `${made} overdue notices prepared for line managers (not sent).` }, at);
+  tx(db, () => {
+    for (const [hr, items] of byManager) {
+      const manager = db.prepare("SELECT id, name FROM users WHERE hr_id = ? COLLATE NOCASE AND status = 'active'").get(hr) as { id: number; name: string } | undefined;
+      if (!manager) continue;
+      const subject = `Overdue SOP training in your team, ${today}`;
+      if (db.prepare("SELECT 1 FROM outbox WHERE to_user_id = ? AND subject = ?").get(manager.id, subject)) continue;
+      const body = items.map((i) => `${i.name}: ${i.title}, due ${i.due_on}`).join("\n");
+      db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(manager.id, subject, body, at);
+      made += 1;
+    }
+    if (made) audit(db, SYSTEM, { action: "Overdue notices prepared", entity: "training", ref: today, summary: `${made} overdue notices prepared for line managers (not sent).` }, at);
+  });
   return made;
 }
 

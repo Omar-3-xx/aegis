@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { getQualityIssue, mayWrite, note as issueNote, readyDocument, seenIssue, type DocumentInput, type ReadyDocument } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -271,7 +271,7 @@ export function openEvidence(db: Db, user: User, evidenceId: number): { sha256: 
     | { record_id: number; title: string; sha256: string; name: string; mime: string; kind: Kind; number: string }
     | undefined;
   if (!row || !seenRecord(db, user, row.kind, row.record_id)) return null;
-  audit(db, actorOf(user), { action: "Evidence opened", entity: row.kind, ref: row.number, summary: `${user.name} opened "${row.title}" of ${row.number}.` });
+  recordEvent(db, actorOf(user), { action: "Evidence opened", entity: row.kind, ref: row.number, summary: `${user.name} opened "${row.title}" of ${row.number}.` });
   return { sha256: row.sha256, name: row.name, mime: row.mime };
 }
 

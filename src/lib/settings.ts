@@ -1,5 +1,5 @@
 import { AegisError, audit, requireReason, type Actor } from "./audit.ts";
-import type { Db } from "./store/db.ts";
+import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
 
@@ -50,8 +50,10 @@ export function setParam(db: Db, quality: User, id: ParamId, raw: string, reason
     value = raw;
   }
   const before = getParam(db, id);
-  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(def.key, value);
-  audit(db, actor, { action: "Parameter changed", entity: "parameter", ref: id, summary: `${id} ${def.label} changed from ${before} to ${value}.`, before: { value: before }, after: { value }, reason: why }, nowIso());
+  tx(db, () => {
+    db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(def.key, value);
+    audit(db, actor, { action: "Parameter changed", entity: "parameter", ref: id, summary: `${id} ${def.label} changed from ${before} to ${value}.`, before: { value: before }, after: { value }, reason: why }, nowIso());
+  });
 }
 
 /** Department codes, the controlled list from QAS001 (DC-04). */
@@ -63,10 +65,12 @@ export const QAS001_DEPARTMENTS: [string, string][] = [
 
 export function seedDepartments(db: Db, actor: Actor) {
   const at = nowIso();
-  for (const [code, name] of QAS001_DEPARTMENTS) {
-    const done = db.prepare("INSERT OR IGNORE INTO departments (code, name, created_at) VALUES (?, ?, ?)").run(code, name, at);
-    if (done.changes) audit(db, actor, { action: "Department added", entity: "department", ref: code, summary: `Department ${name} (${code}) added from QAS001.`, after: { code, name } }, at);
-  }
+  tx(db, () => {
+    for (const [code, name] of QAS001_DEPARTMENTS) {
+      const done = db.prepare("INSERT OR IGNORE INTO departments (code, name, created_at) VALUES (?, ?, ?)").run(code, name, at);
+      if (done.changes) audit(db, actor, { action: "Department added", entity: "department", ref: code, summary: `Department ${name} (${code}) added from QAS001.`, after: { code, name } }, at);
+    }
+  });
 }
 
 /** DC-04: Quality adds a department (for example Warehouse, IT or Medical) with a recorded reason. */
@@ -80,8 +84,10 @@ export function addDepartment(db: Db, quality: User, code: string, name: string,
   if (n.length < 2) throw new AegisError("Please give the department's name.");
   if (db.prepare("SELECT 1 FROM departments WHERE code = ? OR name = ?").get(c, n)) throw new AegisError("That department code or name is already in use.");
   const at = nowIso();
-  db.prepare("INSERT INTO departments (code, name, created_at) VALUES (?, ?, ?)").run(c, n, at);
-  audit(db, actor, { action: "Department added", entity: "department", ref: c, summary: `Department ${n} (${c}) added.`, after: { code: c, name: n }, reason: why }, at);
+  tx(db, () => {
+    db.prepare("INSERT INTO departments (code, name, created_at) VALUES (?, ?, ?)").run(c, n, at);
+    audit(db, actor, { action: "Department added", entity: "department", ref: c, summary: `Department ${n} (${c}) added.`, after: { code: c, name: n }, reason: why }, at);
+  });
 }
 
 export function departments(db: Db): { code: string; name: string }[] {

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AegisError, audit } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import { attachDocument, editIssue, issueName, seenIssue, setAreas, setFavouriteIssue, setPrivacy, writeEntry } from "@/lib/issue-manager";
 import {
   addField, addListItem, addPath, addStep, fieldsOf, issueType, loadStart, removeStep, saveActionType, saveCompany, saveContact, saveIssueType, setRetired, type ListKind, type Retirable,
@@ -84,7 +84,7 @@ export async function favouriteIssueAction(no: number, on: boolean, _: ActState,
 export async function recordIssuePrint(no: number) {
   const user = await currentUser();
   if (!user || !seenIssue(db(), user, no)) return;
-  audit(db(), actorOf(user), { action: "Issue printed", entity: "quality issue", ref: issueName(no), summary: `${user.name} printed the summary of ${issueName(no)}.` });
+  recordEvent(db(), actorOf(user), { action: "Issue printed", entity: "quality issue", ref: issueName(no), summary: `${user.name} printed the summary of ${issueName(no)}.` });
 }
 
 // ── Its workflow and its end ──

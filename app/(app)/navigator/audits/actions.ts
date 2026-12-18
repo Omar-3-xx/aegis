@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AegisError, audit } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import { addAuditor, addProcesses, approvePlan, moveAudit, planOf, rateArea, removeAuditor, retireArea, saveArea, savePlanText, saveTraining, startPlan, writeSummary } from "@/lib/audit-plan";
 import { PAPER, PLAN_PAPER, readsProgramme } from "@/lib/audit-record";
 import {
@@ -254,11 +254,11 @@ export async function recordAuditPrint(record: number) {
   const user = await currentUser();
   if (!user) return;
   const r = recordFor(db(), user, "audit", record);
-  audit(db(), actorOf(user), { action: "Audit form printed", entity: "audit", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
+  recordEvent(db(), actorOf(user), { action: "Audit form printed", entity: "audit", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
 }
 
 export async function recordPlanPrint(year: number) {
   const user = await currentUser();
   if (!user || !readsProgramme(user) || !planOf(db(), year)) return;
-  audit(db(), actorOf(user), { action: "Yearly Audit Plan printed", entity: "audit-plan", ref: String(year), summary: `${user.name} printed the ${PLAN_PAPER.name} of ${year}.` });
+  recordEvent(db(), actorOf(user), { action: "Yearly Audit Plan printed", entity: "audit-plan", ref: String(year), summary: `${user.name} printed the ${PLAN_PAPER.name} of ${year}.` });
 }
