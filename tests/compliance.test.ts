@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { register } from "../instrumentation.ts";
-import { complianceMatrix, evidenceProblems, REQUIREMENT_ID } from "../src/lib/compliance.ts";
+import { complianceMatrix, evidenceProblems, REQUIREMENT_ID, type EvidenceRun, type Results } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
@@ -98,12 +98,12 @@ describe("compliance matrix", () => {
   });
 
   describe("CM-01 the saved test evidence", () => {
-    const report = (tests: [string, string][], aegis?: object) => ({
+    const report = (tests: [string, string][], aegis?: EvidenceRun): Results & { testResults: NonNullable<Results["testResults"]> } => ({
       success: tests.every(([, s]) => s === "passed"),
       ...(aegis ? { aegis } : {}),
       testResults: [{ name: "/home/runner/work/aegis/tests/capa.test.ts", assertionResults: tests.map(([fullName, status]) => ({ fullName, title: fullName, status })) }],
     });
-    const run = { release: "1.20.0", commit: "abc1234def5678", uncommitted: false, code: "f1" };
+    const run: EvidenceRun = { release: "1.20.0", commit: "abc1234def5678", uncommitted: false, code: "f1" };
     const ran = report([["CA-01 one", "passed"], ["CA-02 two", "passed"]]);
     const now = { release: "1.20.0", code: "f1", freeze: false };
 
