@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, returnAction, reviewAction, sendForReviewAction } from "../../app/(app)/documents/actions";
-import { codeWithVersion, effectiveIssue, formsOf, openIssue, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
+import { codeWithVersion, effectiveIssue, formsOf, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
 import { draftSource, latestRound, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
 import { num } from "@/lib/settings";
 import { canWriteSop, latestSopText } from "@/lib/sop-text";
@@ -372,7 +372,8 @@ function AttachPdf({ code, issue }: { code: string; issue: IssueRow }) {
 
 /** The forms of a document: where each one stands, and one line to add another while the document is a Draft. */
 export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc: DocumentRow; open: IssueRow | null }) {
-  const forms = formsOf(store, doc.id);
+  // DC-09: a form still in preparation is listed only to those who may open it.
+  const forms = formsOf(store, doc.id).filter((f) => opensDocument(store, user, f.id));
   const canAdd = !!open && open.status === "draft" && can(user, "manageDocuments") && (doc.type === "SOP" || doc.type === "Policy" || doc.type === "Manual");
   if (!forms.length && !canAdd) return null;
   return (

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, pad, RETENTION_LABELS,
+  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
@@ -49,14 +49,15 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const seeOpen = !!open && canSeeIssue(user, open, reviewer);
   // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
   const seen = issuesSeenBy(store, user, doc.id);
-  if (!eff && !seeOpen && !(readAll && seen.length)) notFound();
+  if (!opensDocument(store, user, doc.id)) notFound();
 
   const people = listUsers(store);
   const nameOf = (id: number | null) => people.find((p) => p.id === id)?.name ?? "";
   const active = people.filter((p) => p.status === "active");
   const deptName = departments(store).find((d) => d.code === doc.department)?.name ?? doc.department;
   const parent = doc.parent_id ? getDocumentById(store, doc.parent_id) : null;
-  const appendices = appendicesOf(store, doc.id);
+  // DC-09: an appendix still in preparation is listed only to those who may open it.
+  const appendices = appendicesOf(store, doc.id).filter((a) => opensDocument(store, user, a.id));
   const issues = readAll ? seen : [];
   const reviews = open && seeOpen ? reviewsOf(store, open.id) : [];
   const today = cairoDay();

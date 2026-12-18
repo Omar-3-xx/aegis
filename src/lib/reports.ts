@@ -1,6 +1,6 @@
 import { AegisError, audit, recordEvent, csvCell } from "./audit.ts";
 import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } from "./copies.ts";
-import { codeWithVersion, dueForReview, register, registerFor, STATUS_LABELS, type DocType } from "./documents.ts";
+import { codeWithVersion, dueForReview, opensDocument, register, registerFor, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
 import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, DEVIATION_COLUMNS, deviationFigures, deviationRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
@@ -120,10 +120,12 @@ const REPORTS: Definition[] = [
     id: "folders", title: "Folders and who sees them", about: "Document Control's own folders, the documents linked into each, and who each is limited to.",
     columns: ["Folder", "Seen by", "Documents linked"], byDepartment: false,
     allowed: (_, u) => can(u, "readAllIssues"),
-    rows: (db) => (db.prepare("SELECT id FROM nav_folders WHERE removed = 0").all() as { id: number }[]).map(({ id }) => ({
+    // DC-09, AC-07: a linked document is named only to those who may open it; the Inspector never sees a draft's code.
+    rows: (db, u) => (db.prepare("SELECT id FROM nav_folders WHERE removed = 0").all() as { id: number }[]).map(({ id }) => ({
       href: `/navigator?folder=own:${id}`,
       cells: [folderPath(db, id), accessText(folderAccess(db, id)),
-        (db.prepare("SELECT d.code FROM nav_links l JOIN documents d ON d.id = l.document_id WHERE l.folder_id = ? AND d.cancelled = 0 ORDER BY d.code").all(id) as { code: string }[]).map((r) => r.code).join(", ")],
+        (db.prepare("SELECT d.id, d.code FROM nav_links l JOIN documents d ON d.id = l.document_id WHERE l.folder_id = ? AND d.cancelled = 0 ORDER BY d.code").all(id) as { id: number; code: string }[])
+          .filter((r) => opensDocument(db, u, r.id)).map((r) => r.code).join(", ")],
     })).sort((a, b) => a.cells[0].localeCompare(b.cells[0])),
   },
   {

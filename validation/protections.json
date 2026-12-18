@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.21.0",
-  "commit": "63228481233c65fcdc3ac35c25bd4c63cd3033e7",
-  "ranAt": "2026-12-18T20:16:18.481Z",
-  "total": 113,
-  "proven": 113,
+  "release": "1.22.0",
+  "commit": "71bd1eecab6fda863cf2cd7978f6f1a779f3e50e",
+  "ranAt": "2026-12-18T21:29:40.883Z",
+  "total": 116,
+  "proven": 116,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -142,7 +142,7 @@
         {
           "protection": "9 Navigator of the Inspector",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 34 skipped (35)"
+          "tests": "1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 Inspector reads Obsolete",
@@ -152,32 +152,32 @@
         {
           "protection": "9 master list",
           "result": "its test failed, as it must",
-          "tests": "no document in preparation: 1 failed | 34 skipped (35)"
+          "tests": "no document in preparation: 1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 master list",
           "result": "its test failed, as it must",
-          "tests": "no issue in progress named: 1 failed | 34 skipped (35)"
+          "tests": "no issue in progress named: 1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 issue history of the Inspector",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 34 skipped (35)"
+          "tests": "1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 in-progress report refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 34 skipped (35)"
+          "tests": "1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 register report through registerFor",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 34 skipped (35)"
+          "tests": "1 failed | 35 skipped (36)"
         },
         {
           "protection": "9 coming changes hidden",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 34 skipped (35)"
+          "tests": "1 failed | 35 skipped (36)"
         }
       ]
     },
@@ -308,6 +308,26 @@
           "protection": "BR-04 unreadable copy said so",
           "result": "its test failed, as it must",
           "tests": "1 failed | 1 passed | 12 skipped (14)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/documents.mjs",
+      "breaks": [
+        {
+          "protection": "Folders report names only what the person may open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 35 skipped (36)"
+        },
+        {
+          "protection": "An issue in progress opens only for those who may see it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 35 skipped (36)"
+        },
+        {
+          "protection": "An Effective document is named to everyone",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 35 skipped (36)"
         }
       ]
     },

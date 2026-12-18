@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.22.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A form or an appendix still in preparation is named only to those who may open it (DC-09, AC-07). The page of a document listed every one of its forms and appendices, drafts included, to everyone who could open the document, and the report of Document Control's folders named the codes of documents in preparation to the Inspector. Both now show only the documents the person may open: one with an Effective issue, one whose issue in progress they may see, or, for the roles that read every issue, one with an issue they may see. The document page decides whether it opens by the same rule.",
+  },
+  {
     version: "1.21.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
