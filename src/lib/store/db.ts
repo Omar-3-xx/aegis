@@ -5,6 +5,7 @@ import { AUDIT_TABLES } from "./audit-schema.ts";
 import { COMPLAINT_TABLES } from "./complaint-schema.ts";
 import { COPY_TABLES } from "./copy-schema.ts";
 import { DEVIATION_TABLES } from "./deviation-schema.ts";
+import { HAND_TABLES } from "./hands-schema.ts";
 import { ISSUE_TABLES } from "./issue-schema.ts";
 import { QUALITY_TABLES } from "./quality-schema.ts";
 import { RECALL_TABLES } from "./recall-schema.ts";
@@ -98,5 +99,5 @@ export const RECORD_TABLES = [
   "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
   "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases", "sop_texts", "training_plans",
   "plan_items", "nav_folders", "nav_folder_access", "nav_links", "nav_quick_links", "nav_favourites", "saved_searches", "reminders",
-  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES, ...COPY_TABLES, ...AUDIT_TABLES, ...RELEASE_TABLES, ...DEVIATION_TABLES,
+  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES, ...COPY_TABLES, ...AUDIT_TABLES, ...RELEASE_TABLES, ...DEVIATION_TABLES, ...HAND_TABLES,
 ] as const;

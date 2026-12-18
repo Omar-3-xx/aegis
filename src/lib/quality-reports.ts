@@ -363,7 +363,7 @@ export function releaseRows(db: Db, user: User, p: Period): Row[] {
       cells: [
         r.number, [[b.product, b.strength].filter(Boolean).join(" "), `Batch ${b.batch}`, `Expiry ${b.expiry}`].join(". "), b.maker, showDate(cairoDay(b.arrived_at)), `${b.quantity.toLocaleString("en")} ${b.unit}`,
         d ? DECISIONS[d.decision] : "Not yet", d ? `${d.by}${d.delegate ? ", QA delegate" : ""}, ${showDate(cairoDay(d.at))}` : "", b.stocked_at ? `${(b.stocked_qty ?? 0).toLocaleString("en")} ${b.unit}, ${showDate(cairoDay(b.stocked_at))}` : "",
-        r.hold ? "On hold" : STATES[r.state], nextText(r.next),
+        r.hold ? "On hold" : r.setApart.length ? "Set apart" : STATES[r.state], nextText(r.next),
       ],
     };
   });

@@ -16,7 +16,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, addHours, cairoDay, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import type { User } from "../src/lib/users.ts";
+import { grantRole, type User } from "../src/lib/users.ts";
 import { beforeSchema12, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
@@ -280,8 +280,10 @@ describe("CP-03 its class", () => {
     expect(() => put(id, w.controller.id)).toThrow(/classified by a Quality Approver/);
     expect(() => put(id, w.approver.id, "low", 1, "falsified")).toThrow(/CHECK/);
     expect(() => put(id, w.approver.id, "critical", 0)).toThrow(/CHECK/);
-    changeOwner(w.db, w.controller, "complaint", id, w.approver.id, "He runs it now.");
-    expect(() => put(id, w.approver.id)).toThrow(/classified by a Quality Approver/);
+    // A second Quality Approver who runs it never classifies it, and keeps that hand once it goes back (AC-08).
+    grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", "Named a Quality Approver.");
+    changeOwner(w.db, w.controller, "complaint", id, w.reviewer.id, "She runs it now.");
+    expect(() => put(id, w.reviewer.id)).toThrow(/classified by a Quality Approver/);
     changeOwner(w.db, w.controller, "complaint", id, w.dm.id, "Back to its owner.");
     sorted(w, id);
     expect(() => w.db.prepare("UPDATE cp_classes SET class = 'low' WHERE record_id = ?").run(id)).toThrow(/never changed/);

@@ -10,6 +10,8 @@
  * and stays in sight. The rules that protect the record are triggers, as everywhere in AEGIS. One of them reaches into
  * batch release: a batch an open deviation touches is never released until the QA Manager decides to release it.
  */
+import { handIn } from "./hands-schema.ts";
+
 export const DEVIATION_TABLES = ["dv_deviations", "dv_classes", "dv_batches", "dv_decisions", "dv_extensions", "dv_events"] as const;
 
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
@@ -20,6 +22,14 @@ const lastDecision = (batch: string) => `(SELECT d.decision FROM dv_decisions d 
 const of = (record: string, column: string) => `(SELECT ${column} FROM dv_deviations WHERE record_id = ${record})`;
 const said = (record: string, key: string) => `length(trim(COALESCE(json_extract(${of(record, "investigation")}, '$.${key}'), '')))`;
 const ownerOf = (record: string) => `(SELECT owner_id FROM qa_records WHERE id = ${record})`;
+/** Whether the last class is minor, which is the only class "No CAPA needed" stands for. */
+const minorNow = (record: string) => `${lastClass(record, "class")} = 'minor'`;
+/**
+ * A deviation that still stands in the way of a batch: it is not withdrawn or refused, and its last decision on that
+ * batch is not to release it. A closed deviation counts too: a batch it decided to destroy or return is never released.
+ */
+export const deviationStops = (product: string, batch: string) => `EXISTS (SELECT 1 FROM dv_batches b JOIN qa_records q ON q.id = b.record_id
+  WHERE q.state NOT IN ('rejected', 'withdrawn') AND b.product = ${product} AND b.batch = ${batch} AND ${lastDecision("b.id")} IS NOT 'release')`;
 /** The same columns before and after, whatever else moved. */
 const moved = (...columns: string[]) => columns.map((c) => `NEW.${c} IS NOT OLD.${c}`).join(" OR ");
 /**
@@ -182,11 +192,11 @@ BEGIN SELECT RAISE(ABORT, 'A batch is never moved off its deviation, its hold is
 -- DV-07: each batch is decided by a Quality Approver who does not own the deviation, once its investigation is finished
 -- (or a planned one carried out), and only after it was held or said to be elsewhere.
 CREATE TRIGGER dv_decisions_by_quality BEFORE INSERT ON dv_decisions
-WHEN NEW.by_id = ${ownerOf("NEW.record_id")} OR NOT ${approver("NEW.by_id")}
+WHEN NEW.by_id = ${ownerOf("NEW.record_id")} OR ${handIn("NEW.by_id", "NEW.record_id")} OR NOT ${approver("NEW.by_id")}
   OR NOT EXISTS (SELECT 1 FROM dv_batches b WHERE b.id = NEW.batch_id AND b.record_id = NEW.record_id AND b.hold IS NOT NULL)
   OR NEW.no IS NOT (SELECT COUNT(*) + 1 FROM dv_decisions d WHERE d.batch_id = NEW.batch_id)
   OR NOT (${step("NEW.record_id", "report")} OR ${step("NEW.record_id", "carried_out")})
-BEGIN SELECT RAISE(ABORT, 'A batch is decided by a Quality Approver who does not own the deviation, once it is held and the investigation is finished.'); END;
+BEGIN SELECT RAISE(ABORT, 'A batch is decided by a Quality Approver who does not own the deviation and never owned or led it, once it is held and the investigation is finished.'); END;
 -- DV-08: a due date is extended by a Quality Approver, in writing, before it passes: always from the day then due.
 CREATE TRIGGER dv_extensions_before_due BEFORE INSERT ON dv_extensions
 WHEN NOT ${approver("NEW.by_id")} OR NEW.by_id = ${ownerOf("NEW.record_id")} OR NOT EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = NEW.record_id)
@@ -197,8 +207,10 @@ BEGIN SELECT RAISE(ABORT, 'A due date is extended by a Quality Approver who does
 CREATE TRIGGER dv_events_locked BEFORE UPDATE ON dv_events
 WHEN OLD.struck_at IS NOT NULL OR NEW.struck_at IS NULL OR NEW.struck_by IS NULL OR length(trim(COALESCE(NEW.struck_reason, ''))) < 5 OR ${moved("record_id", "kind", "at", "ref", "detail", "by_id", "recorded_at", "journal_id")}
 BEGIN SELECT RAISE(ABORT, 'A step is never changed. It is struck out with a reason, and written again.'); END;
+-- DV-05: an investigation finished on a minor class is opened again when the class is raised, even after a batch was decided.
 CREATE TRIGGER dv_events_report_stands BEFORE UPDATE OF struck_at ON dv_events
 WHEN OLD.kind IN ('report', 'carried_out') AND EXISTS (SELECT 1 FROM dv_decisions d WHERE d.record_id = OLD.record_id)
+  AND NOT (OLD.kind = 'report' AND EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = OLD.record_id AND c.class <> 'minor' AND c.recorded_at >= OLD.recorded_at))
 BEGIN SELECT RAISE(ABORT, 'The batches were decided on it, so it stays.'); END;
 -- DV-05, DV-06: the investigation is finished on the answers its class asks for. "Human error" never stands alone, a
 -- repeat deviation is never minor, and an external one waits for the manufacturer's own report.
@@ -220,24 +232,28 @@ WHEN (NEW.kind IN ('ceo_told', 'qppv_told', 'interim', 'recall', 'authority', 'r
   OR (NEW.kind = 'no_capa' AND (${lastClass("NEW.record_id", "class")} <> 'minor' OR NOT ${approver("NEW.by_id")}))
   OR (NEW.kind IN ('covered', 'recall') AND NOT ${approver("NEW.by_id")})
 BEGIN SELECT RAISE(ABORT, 'That step does not belong to this deviation at this stage.'); END;
--- DV-07: a batch an open deviation touches is never released until the QA Manager decides to release it (QAS006, step 4).
+-- DV-07: a batch a deviation touches is never released, nor moved into saleable stock, until the QA Manager decides to
+-- release it (QAS006, step 4). A deviation that closed on "destroy" or "return" keeps the batch out for good.
 CREATE TRIGGER br_decisions_no_open_deviation BEFORE INSERT ON br_decisions
-WHEN NEW.decision = 'released' AND EXISTS (SELECT 1 FROM dv_batches b JOIN qa_records q ON q.id = b.record_id JOIN br_releases x ON x.record_id = NEW.record_id
-  WHERE q.state NOT IN ('closed', 'rejected', 'withdrawn') AND b.product = x.product AND b.batch = x.batch AND ${lastDecision("b.id")} IS NOT 'release')
-BEGIN SELECT RAISE(ABORT, 'An open deviation touches this batch, and the QA Manager has not decided to release it.'); END;
+WHEN NEW.decision = 'released' AND ${deviationStops("(SELECT product FROM br_releases WHERE record_id = NEW.record_id)", "(SELECT batch FROM br_releases WHERE record_id = NEW.record_id)")}
+BEGIN SELECT RAISE(ABORT, 'An open deviation touches this batch, or one whose last decision on it was not to release it.'); END;
+CREATE TRIGGER br_releases_stocked_no_deviation BEFORE UPDATE OF stocked_at ON br_releases
+WHEN NEW.stocked_at IS NOT NULL AND OLD.stocked_at IS NULL AND ${deviationStops("NEW.product", "NEW.batch")}
+BEGIN SELECT RAISE(ABORT, 'An open deviation touches this batch, or one whose last decision on it was not to release it.'); END;
 -- DV-09: what must be true before a deviation closes, whatever the screen says.
 CREATE TRIGGER qa_records_deviation_done BEFORE UPDATE OF state ON qa_records
 WHEN NEW.kind = 'deviation' AND NEW.state = 'closed' AND (${lastClass("NEW.id", "class")} IS NULL
   OR (${of("NEW.id", "planned")} = 0 AND (NOT ${step("NEW.id", "report")} OR NOT ${step("NEW.id", "corrected")}
-    OR (NOT ${step("NEW.id", "covered")} AND NOT ${step("NEW.id", "no_capa")} AND NOT EXISTS (SELECT 1 FROM ca_capas a JOIN qa_records q ON q.id = a.record_id WHERE a.source = 'deviation' AND q.state <> 'cancelled' AND instr(upper(a.source_ref), upper(NEW.number)) > 0))))
+    OR (NOT ${step("NEW.id", "covered")} AND NOT (${step("NEW.id", "no_capa")} AND ${minorNow("NEW.id")}) AND NOT EXISTS (SELECT 1 FROM ca_capas a JOIN qa_records q ON q.id = a.record_id WHERE a.source = 'deviation' AND q.state <> 'cancelled' AND instr(upper(a.source_ref), upper(NEW.number)) > 0))))
   OR (${of("NEW.id", "planned")} = 1 AND NOT ${step("NEW.id", "carried_out")})
-  OR EXISTS (SELECT 1 FROM dv_batches b WHERE b.record_id = NEW.id AND (b.hold IS NULL OR ${lastDecision("b.id")} IS NULL))
+  OR EXISTS (SELECT 1 FROM dv_batches b WHERE b.record_id = NEW.id AND (b.hold IS NULL OR ${lastDecision("b.id")} IS NULL OR ${lastDecision("b.id")} = 'hold'))
+  OR ${handIn("NEW.closed_by", "NEW.id")}
   OR (${lastClass("NEW.id", "class")} = 'critical' AND (NOT ${step("NEW.id", "ceo_told")} OR NOT ${step("NEW.id", "recall")} OR (${of("NEW.id", "planned")} = 0 AND NOT ${step("NEW.id", "interim")})))
   OR (EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = NEW.id AND c.safety = 1) AND NOT ${step("NEW.id", "qppv_told")})
   OR (EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = NEW.id AND c.authority = 1) AND NOT ${step("NEW.id", "authority")})
   OR (${of("NEW.id", "registered")} = 1 AND NOT ${step("NEW.id", "ra_consulted")})
   OR NOT EXISTS (SELECT 1 FROM dv_events e WHERE e.record_id = NEW.id AND e.kind = 'checked' AND e.struck_at IS NULL AND e.by_id IS NOT NEW.closed_by))
-BEGIN SELECT RAISE(ABORT, 'A deviation closes when every batch is decided, its investigation and correction are done, its CAPA is settled, those who must know were told, and a second person of Quality checked it.'); END;
+BEGIN SELECT RAISE(ABORT, 'A deviation closes, by a Quality Approver who never owned or led it, when every batch is decided and none is still on hold, its investigation and correction are done, its CAPA is settled, those who must know were told, and a second person of Quality checked it.'); END;
 -- DV-01, DV-10: a report raised in error is closed as not a deviation, by a Quality Approver who does not own it, before
 -- anything was decided on it. A planned deviation that is not approved ends before it is classified.
 CREATE TRIGGER qa_records_deviation_withdrawn BEFORE UPDATE OF state ON qa_records

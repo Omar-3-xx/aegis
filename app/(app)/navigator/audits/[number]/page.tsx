@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  auditLine, capaReady, closeMissing, findingState, findingStops, FINDING_STATES, GRADES, isInspection, keptUntil, mayAnswer, mayApprove, mayAudit, monthName, openingMissing, PAPER, readsFindings, readsPrepared, reportMissing, shortName, stepLabel, stepOpen, STEPS, TYPES,
+  auditLine, capaReady, closeMissing, findingState, findingStops, FINDING_STATES, GRADES, isInspection, keptUntil, mayAnswer, mayApprove, mayAudit, mayFind, monthName, openingMissing, PAPER, readsFindings, readsPrepared, reportMissing, shortName, stepLabel, stepOpen, STEPS, TYPES,
   type AuditEvent, type Finding, type StepKind,
 } from "@/lib/audit-record";
 import { INDEPENDENT, mayCheck, needsCeo } from "@/lib/audit-work";
@@ -58,6 +58,8 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
   const inspection = isInspection(r);
   const ended = isEnded(r);
   const work = mayAudit(user, r) && !ended;
+  // AU-04: what was found and the report are written by the team, or an owner who has no part in the work audited.
+  const finds = mayFind(store, user, r) && !ended;
   const owns = runs(user, r) && !ended;
   const approver = mayApprove(user, r) && !ended;
   const opening = r.step("opening");
@@ -318,7 +320,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
   // ── AU-06, AU-08, AU-09: the findings, their answers and their evidence ──
 
   function Findings() {
-    const writes = work && !!opening && !report;
+    const writes = finds && !!opening && !report;
     if (!told) return <Section title="Findings">{later("What was found")}</Section>;
     return (
       <>
@@ -421,7 +423,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
             </ActionForm>
           </details>
         ) : null}
-        {f.closed_at || !f.answered_at || ended ? null : stop ? <p className="muted" style={{ marginTop: 12 }}>It cannot be closed yet. {stop}</p> : mayCheck(user, r, f) ? (
+        {f.closed_at || !f.answered_at || ended ? null : stop ? <p className="muted" style={{ marginTop: 12 }}>It cannot be closed yet. {stop}</p> : mayCheck(store, user, r, f) ? (
           <div className="noprint" style={{ marginTop: 14 }}>
             <ActionForm action={closeFindingAction.bind(null, r.id, f.id)} confirm={`Close ${name}?`}>
               <Long name="note" label="The evidence you checked, and what it shows" hint={advice ? undefined : "That the action was done, and that it works."} rows={3} required />
@@ -437,7 +439,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
   // ── AU-07: the report ──
 
   function Report() {
-    const writes = work && !!opening && !report;
+    const writes = finds && !!opening && !report;
     const missing = reportMissing(r);
     const ceo = needsCeo(a);
     if (!told) return <Section title="Report">{later("The report")}</Section>;

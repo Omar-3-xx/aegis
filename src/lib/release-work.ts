@@ -237,7 +237,7 @@ export function decideRelease(db: Db, user: User, id: number, input: DecideInput
   const decision = oneOf(input.decision, DECISIONS, "the decision");
   if (decision === "released" && !allClear(line.batch.checklist)) throw new AegisError("A batch is released only when every check is yes or not applicable. There is no conditional release.");
   const deviations = decision === "released" ? blocksRelease(db, line.batch.product, line.batch.batch) : [];
-  if (deviations.length) throw new AegisError(`${deviations.join(", ")} touches this batch and is still open. The batch is released once the QA Manager decides on that deviation to release it.`);
+  if (deviations.length) throw new AegisError(`${deviations.join(", ")} touches this batch, and the QA Manager has not decided to release it. The batch is released once that is decided.`);
   const why = lines(input.reason, "why", 5, 4000);
   const waiting = decision === "held" ? lines(input.waitingFor, "the information it waits for", 5, 1000) : "";
   const at = moment(input.at, "the decision", now, line.batch.checked_at);
@@ -273,6 +273,11 @@ export function intoStock(db: Db, user: User, id: number, input: StockInput, now
   if (line.decision?.decision !== "released") throw new AegisError("A batch goes into saleable stock only after its release is signed.");
   if (line.batch.stocked_at) throw new AegisError("It is already in saleable stock.");
   if (line.hold) throw new AegisError("The batch is on hold. It waits for Quality's decision.");
+  // DV-07: a deviation that touches the batch keeps it out until the QA Manager decides to release it, even after the release.
+  const deviations = blocksRelease(db, line.batch.product, line.batch.batch);
+  if (deviations.length) throw new AegisError(`${deviations.join(", ")} touches this batch, and the QA Manager has not decided to release it. It goes into stock once that is decided.`);
+  // RL-08, RL-11: so does a non-conformance report on it, until that report releases the stock.
+  if (line.setApart.length) throw new AegisError(`${line.setApart.join(", ")} has this stock set apart. It goes into stock once that report releases it.`);
   const quantity = Number(input.quantity);
   if (!Number.isInteger(quantity) || quantity < 1) throw new AegisError("Please give the quantity moved, in whole units.");
   if (quantity > line.batch.quantity) throw new AegisError(`Only ${count(line.batch.quantity)} ${line.batch.unit} were received.`);

@@ -203,6 +203,21 @@ describe("CA-04 the approval", () => {
     expect(actionsOfRecord(w.db, id).map((a) => a.status)).toEqual(["open"]);
   });
 
+  it("CA-04 AC-08 whoever wrote the plan never approves it, on the screen or in the store (C1)", async () => {
+    const w = await makeWorld();
+    const id = capa(w);
+    // Quality writes the plan for its owner, so Quality's writer is not the one who approves it.
+    savePlan(w.db, w.approver, id, plan(w));
+    saveAction(w.db, w.dm, "capa", id, null, action(w));
+    submitPlan(w.db, w.dm, id, TODAY);
+    const yes = { priority: "major", priorityReason: "Product quality may be touched.", consulted: "", longReason: "" };
+    expect(() => approvePlan(w.db, w.approver, id, yes, TODAY)).toThrow(/You wrote the plan of CAPA-2026-001/);
+    expect(() => w.db.prepare("UPDATE ca_plans SET approved_on = ?, approved_by = ? WHERE record_id = ?").run(TODAY, w.approver.id, id)).toThrow(/never owned the CAPA or wrote its plan/);
+    grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", WHY);
+    approvePlan(w.db, w.fresh(w.reviewer), id, yes, TODAY);
+    expect(state(w, id)).toBe("doing");
+  });
+
   it("CA-04 the priority sets how long an action may take: 30, 90 or 180 days, and longer only with a written reason", async () => {
     const w = await makeWorld();
     for (const [priority, days, title] of [["critical", 30, "Label without a batch"], ["major", 90, "Visitor book empty"], ["minor", 180, "Badge printer broken"]] as const) {

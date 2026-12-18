@@ -11,16 +11,16 @@ import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
   withdrawDeviation, type ClassInput, type DeviationInput,
 } from "../src/lib/deviation-work.ts";
-import { checkReceipt, decideRelease, finishChecklist, openRelease, recordStep as releaseStep, saveChecklist } from "../src/lib/release-work.ts";
+import { checkReceipt, decideRelease, finishChecklist, intoStock, openRelease, recordStep as releaseStep, saveChecklist } from "../src/lib/release-work.ts";
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
-import { getRecord, journalOfRecord, seenRecord } from "../src/lib/quality-record.ts";
+import { changeOwner, getRecord, journalOfRecord, seenRecord } from "../src/lib/quality-record.ts";
 import { runReport } from "../src/lib/reports.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addHours, cairoDay, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
-import type { User } from "../src/lib/users.ts";
-import { beforeSchema16, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { getUser, type User } from "../src/lib/users.ts";
+import { beforeSchema16, beforeSchema17, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
 const T0 = "2026-12-14T08:00:00.000Z";
@@ -300,7 +300,7 @@ describe("DV-07 the batches decided, and batch release", () => {
     saveChecklist(w.db, w.controller, release, Object.fromEntries(CHECK_KEYS.map((k) => [k, { answer: "yes", evidence: "CoA 2612A, page 2", note: "" }])), h(3));
     finishChecklist(w.db, w.controller, release, h(3));
     const id = report(w, { batches: [{ product: "SATOCAL", batch: "2612a", quantity: "", expiry: "" }] }, w.rep, 3);
-    expect(deviationsOnBatch(w.db, "Satocal", "2612A")).toEqual([{ id, number: "DEV-2026-001", decision: null }]);
+    expect(deviationsOnBatch(w.db, "Satocal", "2612A")).toEqual([{ id, number: "DEV-2026-001", state: "classify", decision: null }]);
     expect(blocksRelease(w.db, "Satocal", "2612A")).toEqual(["DEV-2026-001"]);
     expect(() => decideRelease(w.db, w.approver, release, { decision: "released", reason: "Every check is in order.", waitingFor: "", at: typed(4) }, h(4))).toThrow(/DEV-2026-001/);
     classed(w, id, {}, 4);
@@ -368,6 +368,9 @@ describe("DV-09 the close", () => {
     const other = corrected(w);
     classed(w, other, { class: "major", reason: "It touches two stores." }, 6);
     expect(() => step(w, other, "no_capa", 6, w.approver, { detail: "None needed." })).toThrow(/does not belong/);
+    // Raised from minor, its investigation is opened again (DV-05), and is finished again before its CAPA is settled.
+    expect(() => coverByCapa(w.db, w.approver, other, "CAPA-2026-009", "The same cause.", h(6))).toThrow(/investigation is finished/);
+    finish(w, other, 6);
     expect(() => coverByCapa(w.db, w.approver, other, "CAPA-2026-009", "The same cause.", h(6))).toThrow(/number of a CAPA/);
   });
 });
@@ -536,6 +539,9 @@ describe("DV the store itself refuses what the screens refuse, one rule at a tim
     expect(tried(w, () => addEvent(w, id, "no_capa", w.approver))).toBeNull();
     classed(w, id, { class: "major", reason: "A second store showed the same." }, 5);
     expect(tried(w, () => addEvent(w, id, "no_capa", w.approver, 6))).toMatch(/does not belong/);
+    // Raised from minor, the investigation is opened again, and a batch is decided again only once it is finished again (DV-05).
+    expect(tried(w, () => addDecision(w, id, b.id, w.approver))).toMatch(/investigation is finished/);
+    finish(w, id, 6);
     addDecision(w, id, b.id, w.approver);
     expect(tried(w, () => strike(w, id, "report"))).toMatch(/decided on it/);
     expect(tried(w, () => strike(w, id, "corrected"))).toBeNull();
@@ -683,15 +689,155 @@ describe("DV-11 the step from schema 15 to 16", () => {
     const rows = (d: typeof old) => ["qa_records", "qa_journal"].map((t) => d.prepare(`SELECT * FROM ${t} ORDER BY 1`).all());
     const was = rows(old);
     old.close();
-    expect(SCHEMA_VERSION).toBe(16);
-    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(16);
+    expect(SCHEMA_VERSION).toBe(17);
+    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(17);
     const db = openDb(path);
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 16 });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 17 });
     expect(rows(db)).toEqual(was);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'dv_*' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
     expect(tables).toEqual(["dv_batches", "dv_classes", "dv_decisions", "dv_deviations", "dv_events", "dv_extensions"]);
     expect(() => db.prepare("UPDATE qa_records SET number = 'NCR-2026-009' WHERE id = 8").run()).toThrow(/never change/);
     db.close();
+  });
+
+  it("AC-08 a store of schema 16 keeps who owned and led its records from the start, and ends as a new one begins", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "aegis-schema16-")), "aegis.db");
+    const sqlite = process.getBuiltinModule("node:sqlite");
+    const old = new sqlite.DatabaseSync(path);
+    old.exec(beforeSchema17(SCHEMA));
+    old.exec("PRAGMA user_version = 16");
+    old.prepare("INSERT INTO departments (code, name, created_at) VALUES ('QA', 'Quality Assurance', ?)").run(TODAY);
+    for (const [hr, name] of [["T-01", "Mona Adel"], ["T-02", "Rania Fathy"]]) old.prepare("INSERT INTO users (hr_id, name, job_title, status, created_at) VALUES (?, ?, 'Quality', 'active', ?)").run(hr, name, TODAY);
+    old.prepare("INSERT INTO qa_records (id, kind, number, title, details, department, state, owner_id, opened_by, opened_at, opened_on) VALUES (9, 'deviation', 'DEV-2026-001', 'A title', 'Some details', 'QA', 'investigate', 1, 1, ?, ?)").run(T0, TODAY);
+    old.prepare("INSERT INTO dv_deviations (record_id, planned, origin, type, found_at, happened_on, finder, against, immediate, registered, lead_id) VALUES (9, 0, 'internal', 'procedure', ?, ?, 'Ahmed Samir', 'QAS015', 'Stock checked.', 0, 2)").run(T0, TODAY);
+    const rows = (d: typeof old) => ["qa_records", "dv_deviations"].map((t) => d.prepare(`SELECT * FROM ${t} ORDER BY 1`).all());
+    const was = rows(old);
+    old.close();
+    const db = openDb(path);
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 17 });
+    expect(rows(db)).toEqual(was);
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
+    expect(db.prepare("SELECT record_id, user_id, part FROM qa_hands ORDER BY user_id").all()).toEqual([{ record_id: 9, user_id: 1, part: "owner" }, { record_id: 9, user_id: 2, part: "lead" }]);
+    // From now on, each new owner is kept too, and none is ever forgotten.
+    db.prepare("UPDATE qa_records SET owner_id = 2 WHERE id = 9").run();
+    expect(db.prepare("SELECT part FROM qa_hands WHERE user_id = 2 ORDER BY part").all()).toEqual([{ part: "lead" }, { part: "owner" }]);
+    expect(() => db.prepare("DELETE FROM qa_hands").run()).toThrow(/never forgotten/);
+    db.close();
+  });
+});
+
+describe("DV-05 DV-07 DV-09 AC-08 what the audit of 18 December 2026 found", () => {
+  /** Satocal 2612A, received, checked and released by the QA Manager at hour 4: it waits for the store. */
+  function releasedBatch(w: World) {
+    const release = openRelease(w.db, w.rep, {
+      product: "Satocal", strength: "500 mg", form: "Film-coated tablets", pack: "3 x 10", maker: "EGPI", batch: "2612A", quantity: "1200", unit: "packs", madeOn: "11/2026", expiry: "11/2028",
+      arrivedAt: typed(0), deliveryRef: "DN 4471", ownerId: w.controller.id, number: "", ownRef: "",
+    }, h(0));
+    checkReceipt(w.db, w.rep, release, { answers: Object.fromEntries(RECEIPT_KEYS.map((k) => [k, { answer: "yes", note: "" }])), at: typed(1) }, h(1));
+    for (const kind of ["registration", "file_complete"]) releaseStep(w.db, w.controller, release, { kind, at: typed(2), ref: "", detail: "As the file shows.", document: kind === "file_complete" ? { title: "File", sha256: storePdf(w, "file") } : null }, h(2));
+    saveChecklist(w.db, w.controller, release, Object.fromEntries(CHECK_KEYS.map((k) => [k, { answer: "yes", evidence: "CoA 2612A, page 2", note: "" }])), h(3));
+    finishChecklist(w.db, w.controller, release, h(3));
+    decideRelease(w.db, w.approver, release, { decision: "released", reason: "Every check is in order.", waitingFor: "", at: typed(4) }, h(4));
+    return release;
+  }
+  const stock = (w: World, release: number, hours: number) => intoStock(w.db, w.rep, release, { quantity: "1200", ref: "Stock card 88", at: typed(hours) }, h(hours));
+  const stockInStore = (w: World, release: number, hours: number) => w.db.prepare("UPDATE br_releases SET stocked_at = ?, stocked_by = ?, stocked_qty = 1200, stock_ref = 'Stock card 88' WHERE record_id = ?").run(h(hours), w.rep.id, release);
+  const tried = (w: World, run: () => void): string | null => {
+    w.db.exec("SAVEPOINT tried");
+    try {
+      run();
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    } finally {
+      w.db.exec("ROLLBACK TO tried; RELEASE tried");
+    }
+  };
+
+  it("DV-07 a deviation found after a batch was released keeps it out of saleable stock until the deviation releases it (A1)", async () => {
+    const w = await makeWorld();
+    const release = releasedBatch(w);
+    const id = report(w, { batches: [{ product: "SATOCAL", batch: "2612a", quantity: "", expiry: "" }] }, w.rep, 5);
+    expect(() => stock(w, release, 6)).toThrow(/DEV-2026-001 touches this batch/);
+    expect(tried(w, () => stockInStore(w, release, 6))).toMatch(/open deviation touches this batch/);
+    classed(w, id, {}, 6);
+    holdAll(w, id, 6);
+    investigate(w, id, 6);
+    finish(w, id, 6);
+    decide(w, id, "release", 7);
+    stock(w, release, 8);
+    expect(verifyChain(w.db).ok).toBe(true);
+  });
+
+  it("DV-07 DV-09 a batch kept on hold keeps its deviation open, and one it destroyed stays out for good (A5)", async () => {
+    const w = await makeWorld();
+    const id = corrected(w);
+    step(w, id, "no_capa", 6, w.approver, { detail: "A one-off power cut; the timer is now locked." });
+    decide(w, id, "hold", 6);
+    expect(keys(w, id, 7)).toEqual([`decide:${dv(w, id).batches[0].id}`]);
+    expect(() => step(w, id, "checked", 7)).toThrow(/once everything else is done/);
+    expect(() => closeDeviation(w.db, w.approver, id, "All done.", h(8))).toThrow(/kept on hold/);
+    // In the store, with the check written by hand: the hold alone keeps it open.
+    const forced = () => {
+      w.db.prepare("INSERT INTO dv_events (record_id, kind, at, by_id, recorded_at, journal_id) VALUES (?, 'checked', ?, ?, ?, (SELECT MAX(id) FROM qa_journal))").run(id, h(8), w.controller.id, h(8));
+      w.db.prepare("UPDATE qa_records SET state = 'closed', closed_by = ?, closed_at = ?, closed_on = ?, conclusion = 'The stock is destroyed.' WHERE id = ?").run(w.approver.id, h(8), TODAY, id);
+    };
+    expect(tried(w, forced)).toMatch(/none is still on hold/);
+    decide(w, id, "destroy", 8);
+    expect(tried(w, forced)).toBeNull();
+    step(w, id, "checked", 8);
+    closeDeviation(w.db, w.approver, id, "The stock is destroyed; the timer is locked.", h(9));
+    expect(getRecord(w.db, id)!.state).toBe("closed");
+    expect(blocksRelease(w.db, "Satocal", "2612A")).toEqual(["DEV-2026-001"]);
+  });
+
+  it("DV-04 the interim report of a critical deviation is written until it closes, even once the investigation is finished (A6)", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id, { class: "critical", safety: true, authority: true, reason: "Stock left the store outside its condition." });
+    holdAll(w, id, 2);
+    investigate(w, id, 3);
+    finish(w, id, 4);
+    expect(dv(w, id, 5).duties.find((d) => d.key === "interim")).toMatchObject({ done: null });
+    step(w, id, "interim", 5, w.rep2);
+    expect(dv(w, id, 5).duties.find((d) => d.key === "interim")?.done).toBeTruthy();
+  });
+
+  it("DV-05 DV-09 a class raised from minor opens the investigation again, and its 'no CAPA' stops counting (A7)", async () => {
+    const w = await makeWorld();
+    const id = corrected(w);
+    step(w, id, "no_capa", 6, w.approver, { detail: "A one-off power cut; the timer is now locked." });
+    expect(dv(w, id, 6).capaSettled).toBe(true);
+    classed(w, id, { class: "major", reason: "A second store showed the same." }, 7);
+    const line = dv(w, id, 7);
+    expect(line.capaSettled).toBe(false);
+    expect(line.step("report")).toBeUndefined();
+    expect(keys(w, id, 7)).toContain("report");
+    expect(journalOfRecord(w.db, id).map((j) => j.comment)).toContain("Investigation opened again");
+    finish(w, id, 8);
+    expect(keys(w, id, 8)).toContain("capa");
+    expect(() => closeDeviation(w.db, w.approver, id, "All done.", h(8))).toThrow(/Still missing/);
+  });
+
+  it("AC-08 whoever led the investigation, or owned the deviation before, never decides its batches or closes it (C1)", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id);
+    holdAll(w, id);
+    investigate(w, id);
+    finish(w, id);
+    const [b] = dv(w, id, 4).batches;
+    // The lead becomes a Quality Approver: still never the one who decides.
+    w.db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'quality_approver', ?)").run(w.rep2.id, h(0));
+    const lead = getUser(w.db, w.rep2.id)!;
+    expect(() => decideBatch(w.db, lead, id, b.id, { decision: "release", reason: "Covered by stability.", at: typed(5) }, h(5))).toThrow(/You led the investigation of DEV-2026-001/);
+    expect(tried(w, () => w.db.prepare("INSERT INTO dv_decisions (record_id, batch_id, no, decision, reason, at, by_id, recorded_at) VALUES (?, ?, 1, 'release', 'Covered by stability', ?, ?, ?)").run(id, b.id, h(5), w.rep2.id, h(5)))).toMatch(/never owned or led it/);
+    // Passed to the QA Manager and back: the QA Manager owned it, so another approver decides.
+    changeOwner(w.db, w.controller, "deviation", id, w.approver.id, "The QA Manager takes it over.");
+    changeOwner(w.db, w.approver, "deviation", id, w.controller.id, "Back to Document Control.");
+    expect(() => decideBatch(w.db, w.approver, id, b.id, { decision: "release", reason: "Covered by stability.", at: typed(5) }, h(5))).toThrow(/You owned DEV-2026-001 before/);
+    expect(tried(w, () => w.db.prepare("INSERT INTO dv_decisions (record_id, batch_id, no, decision, reason, at, by_id, recorded_at) VALUES (?, ?, 1, 'release', 'Covered by stability', ?, ?, ?)").run(id, b.id, h(5), w.approver.id, h(5)))).toMatch(/never owned or led it/);
+    expect(() => w.db.prepare("DELETE FROM qa_hands WHERE record_id = ?").run(id)).toThrow(/never forgotten/);
   });
 });

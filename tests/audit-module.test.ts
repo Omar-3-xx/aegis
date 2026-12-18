@@ -21,7 +21,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addHours, cairoDay, cairoMinute, showDate, workingDaysBefore } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import type { User } from "../src/lib/users.ts";
+import { getUser, grantRole, type User } from "../src/lib/users.ts";
 import { beforeSchema14, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
@@ -501,8 +501,14 @@ describe("AU-07 the report", () => {
 
   it("AU-07 an audit of Quality itself is accepted by the Chief Executive Officer too", async () => {
     const w = await makeProgramme();
-    const id = held(w, ["minor"], { areaId: area(w, "Deviations"), auditeeId: w.controller.id });
-    report(w, id);
+    const id = begun(w, { areaId: area(w, "Deviations"), auditeeId: w.controller.id });
+    // Quality has a part in its own work, so the auditors of the team write what was found (AU-04, AU-06).
+    const lead = w.dm;
+    expect(() => finding(w, id, "minor")).toThrow("written by its auditors");
+    addFinding(w.db, lead, id, { grade: "minor", text: "A minor gap in the records.", evidence: "Record 12 of 3 December.", requirement: "QAS006", disagreed: "", at: typed(50) }, h(50));
+    step(w, id, "closing", 54);
+    saveReport(w.db, lead, id, { sampled: "Ten deviations of 2026.", outcome: "Deviations are handled as QAS006 says, with the gap below." }, h(56));
+    finishReport(w.db, lead, id, { at: typed(56), ref: "", untilOn: "2027-01-20", document: null }, h(56));
     expect(() => approveReport(w.db, w.approver, id, { ceo: "" }, h(57))).toThrow("Chief Executive Officer");
     approveReport(w.db, w.approver, id, { ceo: "Amr Adel" }, h(57));
     expect(line(w, id).step("approved")?.ref).toBe("Amr Adel");
@@ -600,7 +606,7 @@ describe("AU-09 checking the evidence, and the end", () => {
     expect(() => w.db.prepare("UPDATE au_findings SET closed_at = ?, closed_by = ?, closed_note = 'All is well.' WHERE id = ?").run(h(61), w.dm.id, f)).toThrow("when its CAPA is closed");
     endCapa(w, c);
     expect(keys(w, id, 91)).toEqual(["check:F01"]);
-    expect(mayCheck(w.controller, line(w, id), line(w, id).standing[0])).toBe(false);
+    expect(mayCheck(w.db, w.controller, line(w, id), line(w, id).standing[0])).toBe(false);
     expect(() => closeFinding(w.db, w.controller, id, f, note, h(91))).toThrow("You answered it");
     expect(() => closeFinding(w.db, w.dm, id, f, { note: "", document: null }, h(91))).toThrow("the evidence");
     closeFinding(w.db, w.dm, id, f, note, h(91));
@@ -1144,10 +1150,10 @@ describe("AU-06 to AU-09 what the findings, the report and the end refuse", () =
     const f = finding(w, id, "minor");
     expect(() => editFinding(w.db, w.controller, id, f, same, "Nothing new at all.", h(51))).toThrow("Nothing was changed");
     expect(() => editFinding(w.db, w.controller, id, 999, same, "A better text.", h(51))).toThrow("not in the record");
-    expect(() => editFinding(w.db, w.rep2, id, f, { ...same, text: "Nothing at all." }, "A better text.", h(51))).toThrow("auditors and Quality");
+    expect(() => editFinding(w.db, w.rep2, id, f, { ...same, text: "Nothing at all." }, "A better text.", h(51))).toThrow("written by its auditors");
     editFinding(w.db, w.dm, id, f, { ...same, text: "Two gaps in the records." }, "A better text.", h(51));
     expect(journalOfRecord(w.db, id)[0].comment).toBe("F01 corrected");
-    expect(() => strikeFinding(w.db, w.rep2, id, f, "It was found again.", h(52))).toThrow("auditors and Quality");
+    expect(() => strikeFinding(w.db, w.rep2, id, f, "It was found again.", h(52))).toThrow("written by its auditors");
     expect(() => strikeFinding(w.db, w.controller, id, f, "", h(52))).toThrow("reason");
     expect(() => w.db.prepare("UPDATE au_findings SET struck_at = ?, struck_by = ?, struck_reason = 'No' WHERE id = ?").run(h(52), w.controller.id, f)).toThrow();
     strikeFinding(w.db, w.controller, id, f, "It was found again.", h(52));
@@ -1178,13 +1184,13 @@ describe("AU-06 to AU-09 what the findings, the report and the end refuse", () =
       finishReport(w.db, by, going, { at: over.at ?? typed(over.hours ?? 55), ref: "", untilOn: "", document: over.document ?? null }, h(over.hours ?? 55));
     saveReport(w.db, w.dm, going, text, h(48));
     expect(() => saveReport(w.db, w.dm, going, text, h(48))).toThrow("Nothing was changed");
-    expect(() => saveReport(w.db, w.rep2, going, { ...text, sampled: "Nothing at all." }, h(48))).toThrow("auditors and Quality");
+    expect(() => saveReport(w.db, w.rep2, going, { ...text, sampled: "Nothing at all." }, h(48))).toThrow("written by its auditors");
     expect(() => finish({ hours: 49 })).toThrow("after the closing meeting");
     expect(() => approveReport(w.db, w.approver, going, { ceo: "" }, h(49))).toThrow("no report waiting");
     expect(() => returnReport(w.db, w.approver, going, "It is too short.", h(49))).toThrow("no report waiting");
     step(w, going, "closing", 54);
     expect(() => finish({ at: typed(53) })).toThrow("cannot be before");
-    expect(() => finish({}, w.rep2)).toThrow("auditors and Quality");
+    expect(() => finish({}, w.rep2)).toThrow("written by its auditors");
     finish({ document: { title: "The report as it was sent", sha256: storePdf(w, "Report"), url: "", code: "" } });
     expect(evidenceOf(w.db, going)).toHaveLength(1);
     expect(() => finish()).toThrow("The report is finished");
@@ -1266,7 +1272,7 @@ describe("AU-06 to AU-09 what the findings, the report and the end refuse", () =
     const close = (by: User, over = {}) => closeFinding(w.db, by, id, f, { note: "The log is complete.", document: { title: "The log of January", sha256: storePdf(w, "Log"), url: "", code: "" }, ...over }, h(92));
     expect(() => close(w.rep2)).toThrow("auditors and Quality");
     // The head of what was audited never checks it, even with a role in Quality.
-    expect(mayCheck({ ...w.controller, id: w.rep2.id }, line(w, id), { answered_id: w.rep.id })).toBe(false);
+    expect(mayCheck(w.db, { ...w.controller, id: w.rep2.id }, line(w, id), { answered_id: w.rep.id })).toBe(false);
     close(w.dm);
     expect(evidenceOf(w.db, id)).toHaveLength(1);
     expect(findingState(line(w, id), line(w, id).standing[0])).toBe("closed");
@@ -1829,7 +1835,10 @@ describe("AU-01 to AU-09 what the store itself refuses, whatever the screen send
     const t = Number(w.db.prepare("INSERT INTO au_team (record_id, auditor_id, lead, added_at) VALUES (?, ?, 0, ?)").run(id, youssef, h(56)).lastInsertRowid);
     expect(event(w, id, "approved", w.approver, 57)).toThrow(RULE);
     w.db.prepare("UPDATE au_team SET removed_at = ?, removed_reason = 'Joined by mistake.' WHERE id = ?").run(h(56), t);
-    expect(event(w, id, "approved", w.approver, 57)()).toMatchObject({ changes: 1 });
+    // Taken off the team, or no longer its owner, the QA Manager still had a hand in it (AC-08), so another approver approves.
+    expect(event(w, id, "approved", w.approver, 57)).toThrow(RULE);
+    grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", "Named a Quality Approver.");
+    expect(event(w, id, "approved", w.reviewer, 57)()).toMatchObject({ changes: 1 });
   });
 
   it("AU-09 the store closes a finding only on its closed CAPA, and never by who answered it or heads the work", async () => {
@@ -1964,5 +1973,36 @@ describe("AU-11 the step from schema 13 to 14", () => {
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     expect(() => db.prepare("UPDATE qa_records SET number = 'CMP-2026-009' WHERE id = 8").run()).toThrow(/never change/);
     db.close();
+  });
+});
+
+describe("AU-04 AU-06 AU-07 AC-08 what the audit of 18 December 2026 found", () => {
+  it("AC-08 an auditor taken off the team before the report never approves it (C1)", async () => {
+    const w = await makeProgramme();
+    const id = begun(w);
+    joinAudit(w.db, w.controller, id, auditor(w, "Dina Lotfy"), false, h(48));
+    grantRole(w.db, w.admin, w.author.id, "quality_approver", "Named a Quality Approver.");
+    const dina = getUser(w.db, w.author.id)!;
+    leaveAudit(w.db, w.controller, id, line(w, id).team.find((t) => t.name === "Dina Lotfy")!.id, "Called to another site.", h(49));
+    finding(w, id, "minor");
+    step(w, id, "closing", 54);
+    report(w, id);
+    expect(() => approveReport(w.db, dina, id, { ceo: "" }, h(57))).toThrow("You audited it.");
+    const approve = (by: User) => w.db.prepare("INSERT INTO au_events (record_id, kind, at, by_id, recorded_at, journal_id) VALUES (?, 'approved', ?, ?, ?, (SELECT MAX(id) FROM qa_journal))").run(id, h(57), by.id, h(57));
+    expect(() => approve(dina)).toThrow(/never owned the audit or was in its team/);
+    approveReport(w.db, w.approver, id, { ceo: "" }, h(57));
+  });
+
+  it("AU-04 AU-06 on an audit of Quality, Quality's own people never write or strike out what was found (C2)", async () => {
+    const w = await makeProgramme();
+    const id = begun(w, { areaId: area(w, "Deviations"), auditeeId: w.controller.id });
+    const f = addFinding(w.db, w.dm, id, { grade: "major", text: "Three deviations were closed late.", evidence: "DEV-2026-004, 007 and 009.", requirement: "QAS006", disagreed: "", at: typed(50) }, h(50));
+    expect(() => strikeFinding(w.db, w.approver, id, f, "It was not a finding.", h(51))).toThrow("written by its auditors");
+    expect(() => editFinding(w.db, w.controller, id, f, { grade: "minor", text: "Three deviations were closed late.", evidence: "DEV-2026-004, 007 and 009.", requirement: "QAS006", disagreed: "" }, "Only minor.", h(51))).toThrow("written by its auditors");
+    expect(() => saveReport(w.db, w.approver, id, { sampled: "Ten deviations.", outcome: "All is well." }, h(56))).toThrow("written by its auditors");
+    // On an audit of another area, Quality still writes what its auditors found.
+    const store = begun(w);
+    finding(w, store, "minor");
+    expect(line(w, store).standing).toHaveLength(1);
   });
 });

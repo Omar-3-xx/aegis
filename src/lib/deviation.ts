@@ -179,7 +179,7 @@ export function dvLine(db: Db, r: QaRecord, now = nowIso()): DvLine {
   const last = classes.at(-1) ?? null;
   const line: DvLine = {
     ...r, dev, classes, class: last, batches: batchesOf(db, r.id), extensions, events, team: teamOf(db, r.id), step, dueOn: dueOf(r, last, extensions), capas: capas.map((c) => c.number),
-    capaSettled: !!capas.length || !!step("covered") || !!step("no_capa"), safety: classes.some((c) => c.safety), authority: classes.some((c) => c.authority),
+    capaSettled: !!capas.length || !!step("covered") || (!!step("no_capa") && last?.class === "minor"), safety: classes.some((c) => c.safety), authority: classes.some((c) => c.authority),
     duties: [], next: null, overdue: [], actions: [],
   };
   line.duties = dutiesOf(line, r.closed_at ?? now, capas[0]?.opened_at);
@@ -224,7 +224,7 @@ export function stepOpen(line: DvLine, kind: StepKind): boolean {
   const critical = line.classes.some((c) => c.class === "critical");
   if (kind === "ra_consulted") return !!dev.registered;
   if (kind === "ceo_told" || kind === "recall") return critical;
-  if (kind === "interim") return critical && !dev.planned && !line.step("report");
+  if (kind === "interim") return critical && !dev.planned;
   if (kind === "qppv_told") return line.safety;
   if (kind === "authority") return line.authority;
   if (kind === "maker_report") return dev.origin === "external";
@@ -325,8 +325,11 @@ function dutiesOf(line: DvLine, now: string, capaAt?: string): Duty[] {
   }
   const investigated = dev.planned ? step("carried_out") : step("report");
   if (!investigated) return out;
-  if (!dev.planned) add("capa", `Open a CAPA naming ${line.number}${line.class.class === "minor" ? ", or say why none is needed" : ""}`, "quality", close, capaAt ?? (step("covered") ?? step("no_capa"))?.at, "closure");
-  for (const b of line.batches) add(`decide:${b.id}`, `Decide on batch ${b.batch} of ${b.product}`, "approver", close, b.decision?.at, "batches");
+  // "No CAPA needed" stands only while the deviation is minor (DV-09): raised to major, it needs its CAPA.
+  const noCapa = line.class.class === "minor" ? step("no_capa") : undefined;
+  if (!dev.planned) add("capa", `Open a CAPA naming ${line.number}${line.class.class === "minor" ? ", or say why none is needed" : ""}`, "quality", close, capaAt ?? (step("covered") ?? noCapa)?.at, "closure");
+  // A batch kept on hold is not decided yet: the deviation waits for the data and a final decision (DV-07).
+  for (const b of line.batches) add(`decide:${b.id}`, b.decision?.decision === "hold" ? `Decide on batch ${b.batch} of ${b.product}: it is kept on hold` : `Decide on batch ${b.batch} of ${b.product}`, "approver", close, b.decision?.decision === "hold" ? null : b.decision?.at, "batches");
   if (out.every((d) => d.done)) once("checked", "Check that it is complete", close, "closure");
   return out;
 }
@@ -405,14 +408,20 @@ export function reviewDue(db: Db): string | null {
   return first ? addMonths(first, 1) : null;
 }
 
-/** The open deviations that touch a batch, and what was decided on it: what batch release reads (DV-07). */
-export function deviationsOnBatch(db: Db, product: string, batch: string): { id: number; number: string; decision: Decision | null }[] {
+/**
+ * The deviations that touch a batch, open or closed, and what was last decided on it: what batch release reads (DV-07).
+ * One withdrawn as not a deviation, or a planned one refused, is left out.
+ */
+export function deviationsOnBatch(db: Db, product: string, batch: string): { id: number; number: string; state: State; decision: Decision | null }[] {
   return db.prepare(
-    `SELECT q.id, q.number, (SELECT d.decision FROM dv_decisions d WHERE d.batch_id = b.id ORDER BY d.no DESC LIMIT 1) AS decision
-     FROM dv_batches b JOIN qa_records q ON q.id = b.record_id WHERE q.state NOT IN ('closed', 'rejected', 'withdrawn') AND b.product = ? AND b.batch = ? ORDER BY q.id`,
-  ).all(product, batch) as { id: number; number: string; decision: Decision | null }[];
+    `SELECT q.id, q.number, q.state, (SELECT d.decision FROM dv_decisions d WHERE d.batch_id = b.id ORDER BY d.no DESC LIMIT 1) AS decision
+     FROM dv_batches b JOIN qa_records q ON q.id = b.record_id WHERE q.state NOT IN ('rejected', 'withdrawn') AND b.product = ? AND b.batch = ? ORDER BY q.id`,
+  ).all(product, batch) as { id: number; number: string; state: State; decision: Decision | null }[];
 }
-/** Whether an open deviation still stands in the way of releasing the batch. */
+/**
+ * The deviations that still stand in the way of releasing the batch, or moving it into saleable stock: every one whose
+ * last decision on it is not to release it. One that closed on "destroy" or "return" keeps it out for good.
+ */
 export const blocksRelease = (db: Db, product: string, batch: string) => deviationsOnBatch(db, product, batch).filter((d) => d.decision !== "release").map((d) => d.number);
 
 /** The products AEGIS already names, so that the same one is written the same way. */

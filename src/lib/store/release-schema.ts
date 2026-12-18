@@ -11,6 +11,8 @@
  * Decisions, dispositions and steps are only ever added. A step written by mistake is struck out, with a reason, and stays
  * in sight. The rules that protect the record are triggers, as everywhere in AEGIS.
  */
+import { handIn } from "./hands-schema.ts";
+
 export const RELEASE_TABLES = ["br_releases", "br_decisions", "br_events", "br_delegates", "br_holds", "nc_reports", "nc_lines", "nc_dispositions", "nc_events"] as const;
 
 const approver = (column: string) => `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${column} AND r.role = 'quality_approver')`;
@@ -20,6 +22,12 @@ const ncStep = (record: string, kind: string) => `EXISTS (SELECT 1 FROM nc_event
 const lastDecision = (record: string, column: string) => `(SELECT d.${column} FROM br_decisions d WHERE d.record_id = ${record} ORDER BY d.no DESC LIMIT 1)`;
 const lastDisposition = (record: string) => `(SELECT d.disposition FROM nc_dispositions d WHERE d.record_id = ${record} ORDER BY d.no DESC LIMIT 1)`;
 const stageOf = (record: string) => `(SELECT stage FROM nc_reports WHERE record_id = ${record})`;
+/**
+ * A non-conformance report on this release that still keeps its stock out of saleable stock: it is not withdrawn, and it is
+ * still open or it did not end in "release" (RL-08, RL-11).
+ */
+export const reportStops = (release: string) => `EXISTS (SELECT 1 FROM nc_reports n JOIN qa_records q ON q.id = n.record_id WHERE n.release_id = ${release}
+  AND q.state <> 'withdrawn' AND (q.state <> 'closed' OR ${lastDisposition("n.record_id")} IS NOT 'release'))`;
 const delegate = (user: string) => `EXISTS (SELECT 1 FROM br_delegates g WHERE g.user_id = ${user} AND g.ended_at IS NULL)`;
 /** The same columns before and after, whatever else moved. */
 const moved = (...columns: string[]) => columns.map((c) => `NEW.${c} IS NOT OLD.${c}`).join(" OR ");
@@ -234,6 +242,10 @@ CREATE TRIGGER br_releases_stocked BEFORE UPDATE ON br_releases
 WHEN (OLD.stocked_at IS NOT NULL AND (${moved("stocked_at", "stocked_by", "stocked_qty", "stock_ref")}))
   OR (NEW.stocked_at IS NOT NULL AND OLD.stocked_at IS NULL AND ${lastDecision("NEW.record_id", "decision")} IS NOT 'released')
 BEGIN SELECT RAISE(ABORT, 'A batch goes into saleable stock only after its release is signed, and that is never rewritten.'); END;
+-- RL-08, RL-11: stock a non-conformance report has set apart stays out until that report releases it.
+CREATE TRIGGER br_releases_stocked_no_report BEFORE UPDATE OF stocked_at ON br_releases
+WHEN NEW.stocked_at IS NOT NULL AND OLD.stocked_at IS NULL AND ${reportStops("NEW.record_id")}
+BEGIN SELECT RAISE(ABORT, 'A non-conformance report has this stock set apart, and has not released it.'); END;
 -- RL-03: a step keeps the time it was taken. It is only struck out, once, with a reason.
 CREATE TRIGGER br_events_locked BEFORE UPDATE ON br_events
 WHEN OLD.struck_at IS NOT NULL OR NEW.struck_at IS NULL OR NEW.struck_by IS NULL OR length(trim(COALESCE(NEW.struck_reason, ''))) < 5 OR ${moved("record_id", "kind", "at", "ref", "detail", "by_id", "recorded_at", "journal_id")}
@@ -279,7 +291,7 @@ WHEN NEW.record_id IS NOT OLD.record_id OR (OLD.assessed_at IS NOT NULL AND (${m
 BEGIN SELECT RAISE(ABORT, 'The report was assessed, so what it says is never rewritten.'); END;
 -- RL-10: assessed by a Quality Approver who does not own it.
 CREATE TRIGGER nc_reports_assessed BEFORE UPDATE OF assessed_at ON nc_reports
-WHEN NEW.assessed_at IS NOT NULL AND OLD.assessed_at IS NULL AND (NEW.assessed_by = (SELECT owner_id FROM qa_records WHERE id = NEW.record_id) OR NOT ${approver("NEW.assessed_by")}
+WHEN NEW.assessed_at IS NOT NULL AND OLD.assessed_at IS NULL AND (NEW.assessed_by = (SELECT owner_id FROM qa_records WHERE id = NEW.record_id) OR ${handIn("NEW.assessed_by", "NEW.record_id")} OR NOT ${approver("NEW.assessed_by")}
   OR NOT EXISTS (SELECT 1 FROM nc_lines l WHERE l.record_id = NEW.record_id))
 BEGIN SELECT RAISE(ABORT, 'A report is assessed by a Quality Approver who does not own it, once the stock it sets apart is listed.'); END;
 CREATE TRIGGER nc_reports_investigated BEFORE UPDATE OF investigation ON nc_reports
@@ -292,12 +304,16 @@ BEGIN SELECT RAISE(ABORT, 'Who set the stock apart, and when, never changes.'); 
 -- RL-11: decided by a Quality Approver who does not own it, on the finished investigation. Stock is released only from
 -- quarantine or a return, a suspected falsified product never, and it is always reported to the Authority.
 CREATE TRIGGER nc_dispositions_by_quality BEFORE INSERT ON nc_dispositions
-WHEN NEW.by_id = (SELECT owner_id FROM qa_records WHERE id = NEW.record_id) OR NOT ${approver("NEW.by_id")} OR (SELECT assessed_at FROM nc_reports WHERE record_id = NEW.record_id) IS NULL
+WHEN NEW.by_id = (SELECT owner_id FROM qa_records WHERE id = NEW.record_id) OR ${handIn("NEW.by_id", "NEW.record_id")} OR NOT ${approver("NEW.by_id")} OR (SELECT assessed_at FROM nc_reports WHERE record_id = NEW.record_id) IS NULL
   OR NOT ${ncStep("NEW.record_id", "report")} OR ${ncStep("NEW.record_id", "done")}
 BEGIN SELECT RAISE(ABORT, 'The stock is decided on by a Quality Approver who does not own the report, on the finished investigation, until it is carried out.'); END;
 CREATE TRIGGER nc_dispositions_safe BEFORE INSERT ON nc_dispositions
 WHEN (NEW.disposition = 'release' AND ${stageOf("NEW.record_id")} NOT IN ('receipt', 'release', 'return')) OR (${stageOf("NEW.record_id")} = 'falsified' AND NEW.disposition <> 'authority')
 BEGIN SELECT RAISE(ABORT, 'Stock is released only from quarantine or a return, and a suspected falsified product only goes to the Authority.'); END;
+-- RL-05, RL-11: a batch the QA Manager rejected is never released through its report.
+CREATE TRIGGER nc_dispositions_not_rejected BEFORE INSERT ON nc_dispositions
+WHEN NEW.disposition = 'release' AND EXISTS (SELECT 1 FROM br_decisions d WHERE d.record_id = (SELECT release_id FROM nc_reports WHERE record_id = NEW.record_id) AND d.decision = 'rejected')
+BEGIN SELECT RAISE(ABORT, 'The QA Manager rejected this batch, so its report never releases it.'); END;
 -- RL-11: a step keeps the time it was taken. It is only struck out, once, with a reason.
 CREATE TRIGGER nc_events_locked BEFORE UPDATE ON nc_events
 WHEN OLD.struck_at IS NOT NULL OR NEW.struck_at IS NULL OR NEW.struck_by IS NULL OR length(trim(COALESCE(NEW.struck_reason, ''))) < 5 OR ${moved("record_id", "kind", "at", "ref", "detail", "by_id", "recorded_at", "journal_id")}

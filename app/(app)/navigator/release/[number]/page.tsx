@@ -82,9 +82,10 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
   function Standing() {
     return (
       <>
-        <Section title={r.hold ? "On hold" : stateName(r)} tools={<RefreshButton />}>
+        <Section title={r.hold ? "On hold" : r.setApart.length ? "Set apart" : stateName(r)} tools={<RefreshButton />}>
           {r.state === "withdrawn" ? null : <Road steps={releaseRoad(r)} />}
           {r.hold ? <p className="note"><b>On hold since {showTime(r.hold.at)}</b>, by {r.hold.by}: <Lines>{r.hold.reason}</Lines> It waits for Quality&apos;s decision.</p> : null}
+          {r.setApart.length ? <p className="note"><b>Set apart under {r.setApart.join(", ")}.</b> It stays out of saleable stock until that report releases it.</p> : null}
           <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
           <div className="acts noprint" style={{ marginTop: 14 }}>
             <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
@@ -378,7 +379,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
   function Stock() {
     const released = r.decision?.decision === "released";
     const kept = keptUntil(r);
-    const moves = released && !b.stocked_at && mayStore(user, r) && !r.hold;
+    const moves = released && !b.stocked_at && mayStore(user, r) && !r.hold && !r.setApart.length;
     return (
       <>
         <Section title="Saleable Stock" tools={<RefreshButton />}>
@@ -406,7 +407,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
               </div>
               <Send>Move it into saleable stock</Send>
             </ActionForm>
-          ) : <p className="muted">{r.hold ? "It is on hold, so it stays where it is." : "The store moves it, on the signed certificate."}</p>}
+          ) : <p className="muted">{r.hold ? "It is on hold, so it stays where it is." : r.setApart.length ? `${r.setApart.join(", ")} has it set apart, so it stays where it is.` : "The store moves it, on the signed certificate."}</p>}
         </Section>
         <Holds />
       </>

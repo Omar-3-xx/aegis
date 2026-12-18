@@ -114,8 +114,15 @@ export const holdsStanding = (db: Db) => db.prepare(
 ).all() as { id: number; number: string; title: string; at: string; reason: string; by: string }[];
 /** The non-conformance reports that name this batch. */
 export const reportsOn = (db: Db, id: number) => db.prepare(
-  "SELECT q.id, q.number, q.state, q.opened_at, n.stage FROM nc_reports n JOIN qa_records q ON q.id = n.record_id WHERE n.release_id = ? ORDER BY q.id",
-).all(id) as { id: number; number: string; state: State; opened_at: string; stage: string }[];
+  `SELECT q.id, q.number, q.state, q.opened_at, n.stage,
+     (SELECT d.disposition FROM nc_dispositions d WHERE d.record_id = q.id ORDER BY d.no DESC LIMIT 1) AS disposition
+   FROM nc_reports n JOIN qa_records q ON q.id = n.record_id WHERE n.release_id = ? ORDER BY q.id`,
+).all(id) as { id: number; number: string; state: State; opened_at: string; stage: string; disposition: string | null }[];
+/**
+ * The non-conformance reports that keep this batch out of saleable stock: every one not withdrawn that is still open, or
+ * that ended on anything but "release" (RL-08, RL-11).
+ */
+export const reportsStopping = (reports: ReturnType<typeof reportsOn>) => reports.filter((n) => n.state !== "withdrawn" && (n.state !== "closed" || n.disposition !== "release"));
 
 // ── QA delegates (RL-06) ──
 
@@ -128,9 +135,11 @@ export const isDelegate = (db: Db, userId: number) => !!db.prepare("SELECT 1 FRO
 
 export type ReleaseLine = QaRecord & {
   batch: Batch; decisions: Decision[]; decision: Decision | null; events: ReleaseEvent[]; team: Member[]; holds: Hold[];
-  /** The hold that stands now, if any. */
+  /** The hold that stands now, if any: one no report has taken yet, waiting for a Quality Approver. */
   hold: Hold | null;
   reports: ReturnType<typeof reportsOn>;
+  /** A released batch whose stock non-conformance reports set apart: their numbers, until each releases the stock (RL-08, RL-11). */
+  setApart: string[];
   step: (kind: StepKind) => ReleaseEvent | undefined;
   /** The receipt found something wrong. */
   receiptFailed: ReceiptKey[];
@@ -143,8 +152,11 @@ export function releaseLine(db: Db, r: QaRecord, now = nowIso()): ReleaseLine {
   const events = eventsOf(db, r.id);
   const standing = events.filter((e) => !e.struck_at);
   const holds = holdsOf(db, r.id);
+  const reports = reportsOn(db, r.id);
   const line: ReleaseLine = {
-    ...r, batch, decisions, decision: decisions.at(-1) ?? null, events, team: teamOf(db, r.id), holds, hold: holds.find((h) => !h.lifted_at && !h.ncr) ?? null, reports: reportsOn(db, r.id),
+    ...r, batch, decisions, decision: decisions.at(-1) ?? null, events, team: teamOf(db, r.id), holds, hold: holds.find((h) => !h.lifted_at && !h.ncr) ?? null, reports,
+    // A hold a report took is no longer the hold that waits, but the stock stays out as long as that report keeps it out.
+    setApart: decisions.at(-1)?.decision === "released" ? reportsStopping(reports).map((n) => n.number) : [],
     step: (kind) => standing.findLast((e) => e.kind === kind),
     receiptFailed: RECEIPT_KEYS.filter((k) => batch.receipt[k]?.answer === "no"),
     duties: [], next: null, overdue: [], actions: [],
