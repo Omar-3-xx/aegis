@@ -16,6 +16,8 @@ vi.mock("../src/server/context.ts", async (original) => ({
 }));
 
 const { attachExternal } = await import("../src/lib/training.ts");
+const { listWordCopy } = await import("../src/lib/exports.ts");
+const { zipRead } = await import("../src/lib/word.ts");
 const { modulesFor } = await import("../src/server/modules.ts");
 const { makeWorld } = await import("./helpers.ts");
 
@@ -57,5 +59,23 @@ describe("the screens", () => {
     // Held on 15 July, stored as midnight in Cairo (21:00 UTC the day before): the day, never a time or the day before.
     expect(cell(mine, "First aid, summer course", "When")).toBe("15 Jul 2026");
     expect(cell(record, "First aid, summer course", "Completed")).toBe("15 Jul 2026");
+  });
+
+  it("GEN-03 TR-11 a date inside a stored training statement reads as a date on the screens and the Word copy", async () => {
+    const w = await makeWorld();
+    attachExternal(w.db, w.approver, w.rep.id, "First aid, summer course", "2026-07-15", null);
+    // The record keeps the sentence as it was written; only the way it is shown changes.
+    expect((w.db.prepare("SELECT statement FROM training WHERE title = ?").get("First aid, summer course") as { statement: string }).statement)
+      .toBe("Held outside AEGIS on 2026-07-15.");
+    const { default: Training } = await import("../app/(app)/training/page.tsx");
+    const { default: Record } = await import("../app/(app)/training/record/[hrId]/page.tsx");
+    const mine = await screen(w.db, w.rep, Training);
+    const record = await screen(w.db, w.rep, Record, { params: Promise.resolve({ hrId: w.rep.hr_id }) });
+    expect(cell(mine, "First aid, summer course", "Training")).toContain("Held outside AEGIS on 15 Jul 2026.");
+    expect(cell(record, "First aid, summer course", "Training")).toContain("Held outside AEGIS on 15 Jul 2026.");
+    for (const html of [mine, record]) expect(words(html)).not.toContain("2026-07-15");
+    const word = zipRead(listWordCopy(w.db, w.approver, { kind: "training-record", hrId: w.rep.hr_id }).bytes).find((e) => e.name === "word/document.xml")!.data.toString("utf8");
+    expect(word).toContain("Held outside AEGIS on 15 Jul 2026.");
+    expect(word).not.toContain("2026-07-15");
   });
 });
