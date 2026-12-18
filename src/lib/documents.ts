@@ -527,6 +527,18 @@ export function issuesSeenBy(db: Db, user: User, documentId: number): IssueRow[]
 }
 
 /**
+ * DC-09, AC-07: whether this person may open a document at all, and so be shown its code: it has an Effective issue,
+ * or an issue in progress they may see, or, for the roles that read every issue, any issue they may see (the
+ * Inspector: Effective or Obsolete). A form or an appendix still in preparation is named only to those who may open it.
+ */
+export function opensDocument(db: Db, user: User, documentId: number): boolean {
+  if (effectiveIssue(db, documentId)) return true;
+  const open = openIssue(db, documentId);
+  if (open && canSeeIssue(user, open, isReviewerOf(db, user.id, open.id))) return true;
+  return can(user, "readAllIssues") && issuesSeenBy(db, user, documentId).length > 0;
+}
+
+/**
  * DC-09: who may see an issue. Everyone sees the Effective issue; other states only the roles that need them. The
  * Inspector reads Effective and Obsolete issues only, never one still in Draft, In Review or Approved (CM-02).
  */

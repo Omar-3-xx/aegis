@@ -7,7 +7,7 @@ import { verifyChain } from "../src/lib/audit.ts";
 import { currentBroadcasts, setBroadcast, withdrawBroadcast } from "../src/lib/broadcasts.ts";
 import { recentChanges } from "../src/lib/changes.ts";
 import { parseQuery, queryString, readFileTexts, removeSearch, savedSearches, saveSearch, searchDocuments, type SearchQuery } from "../src/lib/doc-search.ts";
-import { attachDraftFile, cancelDocument, createDocument, getIssue, issuesSeenBy, openRevision, recordApproval, recordPeriodicReview, recordReview, registerFor, reviewsOf, sendForReview } from "../src/lib/documents.ts";
+import { attachDraftFile, cancelDocument, createDocument, getIssue, issuesSeenBy, openRevision, opensDocument, recordApproval, recordPeriodicReview, recordReview, registerFor, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { allFeedback, answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { journalOf } from "../src/lib/journal.ts";
@@ -113,6 +113,27 @@ describe("NV-01 the folder tree", () => {
     expect(history(w.controller)).toEqual(["approved", "effective"]);
     expect(history(w.inspector)).toEqual(["effective"]);
     expect(issuesSeenBy(w.db, w.inspector, draft.id)).toEqual([]); // the page of a document in preparation does not open
+  });
+
+  it("AC-07 DC-09 a form or an appendix still in preparation is named only to those who may open it, in the folders report too", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w, { title: "An Effective SOP" });
+    const draft = (type: "Form" | "Appendix", title: string) =>
+      createDocument(w.db, w.controller, { type, parentCode: document.code, department: "QA", title, processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "R-1" }).document;
+    const form = draft("Form", "A draft form");
+    const appendix = draft("Appendix", "A draft appendix");
+    const released = effectiveDocument(w, { type: "Appendix", parentCode: document.code, title: "An Effective appendix" }).document;
+    for (const d of [form, appendix]) {
+      for (const u of [w.controller, w.approver, w.admin, w.author]) expect(opensDocument(w.db, u, d.id)).toBe(true);
+      for (const u of [w.inspector, w.rep, w.reviewer]) expect(opensDocument(w.db, u, d.id)).toBe(false);
+    }
+    for (const u of [w.inspector, w.rep, w.controller]) expect(opensDocument(w.db, u, released.id)).toBe(true);
+    expect(opensDocument(w.db, w.rep, document.id)).toBe(true);
+    const id = createFolder(w.db, w.controller, "", "Inspection room", EVERYONE, WHY);
+    for (const code of [document.code, appendix.code, released.code]) linkDocument(w.db, w.controller, id, code);
+    const linked = (u: World["rep"]) => runReport(w.db, u, "folders", "", TODAY)!.rows.map((r) => r.cells[2]);
+    expect(linked(w.controller)).toEqual([[document.code, appendix.code, released.code].sort().join(", ")]);
+    expect(linked(w.inspector)).toEqual([[document.code, released.code].sort().join(", ")]);
   });
 
   it("NV-01 keeps showing the Effective issue while a new one is being written, and drops a cancelled document", async () => {
