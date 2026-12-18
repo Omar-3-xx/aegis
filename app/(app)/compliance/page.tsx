@@ -1,5 +1,6 @@
 import { complianceMatrix } from "@/lib/compliance";
 import { showDate, showTime } from "@/lib/time";
+import { APP_VERSION } from "@/lib/version";
 import { requireCan } from "@/server/context";
 import { PrintButton } from "@/ui/client";
 import { PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
@@ -50,7 +51,15 @@ export default async function Compliance() {
           <span className="micro">By inspection or procedure</span>
         </div>
       </div>
-      <p className="small muted">{m.lastRun ? `Latest test run: ${showTime(m.lastRun)}.` : "No test run is recorded yet."} Formal validation (AEGIS-VP-001) adds the signed test scripts to this evidence.</p>
+      <p className="small muted">
+        {m.lastRun ? `Latest test run: ${showTime(m.lastRun)}` : "No test run is recorded yet."}
+        {m.lastRun && (m.run ? `, on release ${m.run.release}, commit ${m.run.commit.slice(0, 7)}${m.run.uncommitted ? ", with changes not yet committed" : ""}.` : ", on a release it does not name.")} Formal validation (AEGIS-VP-001) adds the signed test scripts to this evidence.
+      </p>
+      {m.lastRun && m.run?.release !== APP_VERSION ? (
+        <p className="small">
+          <b>These results are not of the running release ({APP_VERSION}).</b> They are not evidence for it until the tests are run again on it.
+        </p>
+      ) : null}
 
       {groups.map((g) => {
         const rows = m.rows.filter((r) => r.group === g);

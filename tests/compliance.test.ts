@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { register } from "../instrumentation.ts";
-import { complianceMatrix, REQUIREMENT_ID } from "../src/lib/compliance.ts";
+import { complianceMatrix, evidenceProblems, REQUIREMENT_ID, type EvidenceRun, type Results } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
@@ -81,6 +81,63 @@ describe("compliance matrix", () => {
     const [row] = complianceMatrix(dir).rows;
     expect(row).toMatchObject({ id: "CA-01", result: "Passed" });
     expect(row.tests).toHaveLength(1);
+  });
+
+  it("CM-01 a test counts for a requirement only by its own name, never by the heading of its group", () => {
+    const dir = mkdtempSync(join(tmpdir(), "aegis-cm-"));
+    mkdirSync(join(dir, "validation"));
+    const write = (name: string, value: unknown) => writeFileSync(join(dir, "validation", name), JSON.stringify(value));
+    write("urs.json", { document: "AEGIS-URS-001", issue: "02", requirements: [{ id: "CA-01", group: "CAPA", text: "A CAPA is opened from a deviation.", source: "QAS007", criticality: "High", depth: "Full", risks: [] }] });
+    write("traceability.json", { reviewedOn: "2026-12-15", reviewedBy: "Quality", items: { "CA-01": { method: "test", meets: "capa.ts" } } });
+    write("results.json", { testResults: [{ name: "/x/tests/capa.test.ts", assertionResults: [
+      { fullName: "CA-01 opening a CAPA CA-02 its owner is named", title: "CA-02 its owner is named", status: "passed" },
+      { fullName: "CA-01 opening a CAPA CA-01 it is opened from a deviation", title: "CA-01 it is opened from a deviation", status: "passed" },
+    ] }] });
+    const [row] = complianceMatrix(dir).rows;
+    expect(row.tests.map((t) => t.name)).toEqual(["CA-01 opening a CAPA CA-01 it is opened from a deviation"]);
+  });
+
+  describe("CM-01 the saved test evidence", () => {
+    const report = (tests: [string, string][], aegis?: EvidenceRun): Results & { testResults: NonNullable<Results["testResults"]> } => ({
+      success: tests.every(([, s]) => s === "passed"),
+      ...(aegis ? { aegis } : {}),
+      testResults: [{ name: "/home/runner/work/aegis/tests/capa.test.ts", assertionResults: tests.map(([fullName, status]) => ({ fullName, title: fullName, status })) }],
+    });
+    const run: EvidenceRun = { release: "1.20.0", commit: "abc1234def5678", uncommitted: false, code: "f1" };
+    const ran = report([["CA-01 one", "passed"], ["CA-02 two", "passed"]]);
+    const now = { release: "1.20.0", code: "f1", freeze: false };
+
+    it("CM-01 results of the running release, listing exactly the tests that run, all passed, are accepted", () => {
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "passed"]], run), ran, now)).toEqual([]);
+      // Run on Windows, checked on Linux: the same tests.
+      const windows = { ...report([["CA-01 one", "passed"], ["CA-02 two", "passed"]], run) };
+      windows.testResults[0].name = "F:\\AEGIS\\tests\\capa.test.ts";
+      expect(evidenceProblems(windows, ran, now)).toEqual([]);
+    });
+
+    it("CM-01 results that do not name their release, or are of another release, are refused", () => {
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "passed"]]), ran, now)).toEqual([expect.stringMatching(/do not name the release/)]);
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "passed"]], { ...run, release: "1.16.0" }), ran, now)).toEqual(["The saved results are of release 1.16.0; the running release is 1.20.0."]);
+      expect(evidenceProblems(null, ran, now)).toEqual([expect.stringMatching(/no saved results/)]);
+    });
+
+    it("CM-01 results missing a test that runs, or listing a test that no longer runs, are refused", () => {
+      expect(evidenceProblems(report([["CA-01 one", "passed"]], run), ran, now)).toEqual([expect.stringMatching(/^1 test\(s\) that run are missing from the saved results: tests\/capa.test.ts › CA-02 two/)]);
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "passed"], ["CA-03 three", "passed"]], run), ran, now)).toEqual([expect.stringMatching(/^1 test\(s\) in the saved results no longer run: .*CA-03 three/)]);
+    });
+
+    it("CM-01 results holding a failed or skipped test are refused", () => {
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "failed"]], run), ran, now)).toEqual([expect.stringMatching(/^The saved results hold 1 test\(s\) that did not pass: .*CA-02 two/)]);
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "skipped"]], run), ran, now)).toEqual([expect.stringMatching(/did not pass/)]);
+    });
+
+    it("CM-01 at the freeze the results must be run on exactly the frozen code, with nothing uncommitted", () => {
+      const saved = report([["CA-01 one", "passed"], ["CA-02 two", "passed"]], run);
+      expect(evidenceProblems(saved, ran, { ...now, freeze: true })).toEqual([]);
+      expect(evidenceProblems(saved, ran, { ...now, code: "f2" })).toEqual([]); // before the freeze, a later commit of the same release is allowed
+      expect(evidenceProblems(saved, ran, { ...now, code: "f2", freeze: true })).toEqual([expect.stringMatching(/exactly this code: they were run on commit abc1234def56/)]);
+      expect(evidenceProblems(report([["CA-01 one", "passed"], ["CA-02 two", "passed"]], { ...run, uncommitted: true }), ran, { ...now, freeze: true })).toEqual([expect.stringMatching(/nothing uncommitted/)]);
+    });
   });
 
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {

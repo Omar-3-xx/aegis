@@ -61,7 +61,12 @@ their audit trail. A careless change here is a data-integrity finding at an insp
 
 ## 5. Tests are evidence
 
-- `npm test` (vitest). `npm run test:evidence` writes `validation/results.json`, which the compliance matrix reads.
+- `npm test` (vitest). `npm run test:evidence` writes `validation/results.json`, which the compliance matrix reads,
+  naming the release, the commit and the code it was run on. A test counts for a requirement only by its own name,
+  never by the heading of its group.
+- Every change runs `npm run test:evidence` once its code is committed, and commits `validation/results.json` on its
+  own. CI refuses saved results of another release, missing a test that runs, listing one that no longer runs, or
+  holding a failure (`node scripts/evidence.ts check`).
 - A test protecting a record counts only after the protection was broken on purpose and the test was seen to fail.
 
 ## 6. Writing
