@@ -1,0 +1,585 @@
+{
+  "document": "The protections, each broken on purpose",
+  "release": "1.21.0",
+  "commit": "31a68019aa0ae97fa328a8a71c391c2ae8235ca8",
+  "ranAt": "2026-12-18T20:00:09.013Z",
+  "total": 109,
+  "proven": 109,
+  "areas": [
+    {
+      "script": "scripts/breaks/accounts.mjs",
+      "breaks": [
+        {
+          "protection": "1 locked admin not counted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "2 disabled named only to the right password",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "2 locked named only to the right password",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "2 wrong password on a disabled account recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "3 wrong set-up codes counted and lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "3 the code is withdrawn at the lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "3 a new code starts the count again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "4 longest session 12 hours",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "5 roles removed with the account",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "6 present password checked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "6 other sessions ended",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "6 this session kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "6 recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "7 admin leaver held",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "7 told once while waiting",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "7 release keeps the two-administrator check",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "7 administrators alerted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "8 today's cost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "8 maxmem high enough",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "8 older hash made again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "8 dummy hash at today's cost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "9 Inspector never reads open issues",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "9 Navigator of the Inspector",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 Inspector reads Obsolete",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "9 master list",
+          "result": "its test failed, as it must",
+          "tests": "no document in preparation: 1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 master list",
+          "result": "its test failed, as it must",
+          "tests": "no issue in progress named: 1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 issue history of the Inspector",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 in-progress report refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 register report through registerFor",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 34 skipped (35)"
+        },
+        {
+          "protection": "9 coming changes hidden",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 34 skipped (35)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/backup.mjs",
+      "breaks": [
+        {
+          "protection": "BR-02 changed file found",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-02 missing file found",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-02 problem recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-02 administrators alerted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-02 the step fails",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-02 clean night recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 below 15% warns",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 below 2 GB warns",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 exactly 15% does not warn",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 exactly 2 GB does not warn",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 the 15% limit",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 the 2 GB limit",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 administrators warned",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 night recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 real disk read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-04 copy is restored and checked",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 files read from the copy",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-04 changed file in the copy",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 missing file in the copy",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 counts of the copy",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 live chain reaches the copy",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 failure alerts",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-03 swapped database fails (host and copy)",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-03 database checksum decides",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 12 skipped (14)"
+        },
+        {
+          "protection": "BR-04 unreadable copy said so",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 12 skipped (14)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/quality.mjs",
+      "breaks": [
+        {
+          "protection": "DV-08 due date never earlier",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 42 skipped (43)"
+        },
+        {
+          "protection": "DV-01 same working day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 42 skipped (43)"
+        },
+        {
+          "protection": "DV-02 hold before the class",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 42 skipped (43)"
+        },
+        {
+          "protection": "DV-02 planned",
+          "result": "its test failed, as it must",
+          "tests": "hold after approval: 1 failed | 42 skipped (43)"
+        },
+        {
+          "protection": "DV-01 paper number does not push",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 42 skipped (43)"
+        },
+        {
+          "protection": "CA-01 paper number does not push",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 39 skipped (40)"
+        },
+        {
+          "protection": "CA-01 taken number skipped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 39 skipped (40)"
+        },
+        {
+          "protection": "CA-04 return refused to owner and plan writer",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 39 skipped (40)"
+        },
+        {
+          "protection": "PC-03 read again inside the transaction",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/rules.mjs",
+      "breaks": [
+        {
+          "protection": "TR-10 superseded training locked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RL-02 receipt_by covered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RL-02 receipt lock back to its old form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 team lock gone",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 leaves once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 stays in the team unless leaving",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 id",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 record_id",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 part",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 user_id",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 added_at",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RC-04 the team of a non-conformance report",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RL-10 lines locked in the store",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "RL-10 lines locked by saveStock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "DV-08 extension from every class, not the last",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "19 migration replaces the extension rule",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "19 migration adds the training lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "19 migration replaces the receipt lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "19 migration adds the lines lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "19 migration adds the team lock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/training.mjs",
+      "breaks": [
+        {
+          "protection": "1 a day held is stored as midnight UTC again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 completeByQuality stores midnight UTC",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 attachExternal stores midnight UTC",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 recordHeld stores midnight UTC",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 9 skipped (10)"
+        },
+        {
+          "protection": "1 every completion shown as a moment",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 a day read from the UTC text, not the Cairo day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 Word copy shows the time",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 report shows the time",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "1 own copy shows the time",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "2 completeByQuality of one's own training",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "2 attachExternal to one's own record",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "2 recordHeld of a session one attended",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 9 skipped (10)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/web-and-evidence.mjs",
+      "breaks": [
+        {
+          "protection": "Image sniff",
+          "result": "its test failed, as it must",
+          "tests": "PNG: 1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "Image sniff",
+          "result": "its test failed, as it must",
+          "tests": "JPEG: 1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "Word sniff",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "HSTS sent in production",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "HSTS two years",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "Freeze",
+          "result": "its test failed, as it must",
+          "tests": "change request named: 1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "Freeze",
+          "result": "its test failed, as it must",
+          "tests": "only after the frozen release: 1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "Freeze",
+          "result": "its test failed, as it must",
+          "tests": "frozen release must exist: 1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "Version order by numbers",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "Own assessment refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "Own correction refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "Inspector's Word master list filtered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "Every requirement has a risk or a reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        }
+      ]
+    }
+  ]
+}
