@@ -151,12 +151,22 @@ export function recordsOfIssue(db: Db, user: User, issueId: number): QaRecord[] 
 
 // ── Opening one ──
 
-/** The next number of the year, CAPA-2026-001, of an audit AUD-2027-01, or of a recall the next of its month, RCL-2026-12-01. A number in the log is never given twice (CA-01, CC-01, RC-01, CP-01, AU-01). */
+/**
+ * The next number of the year, CAPA-2026-001, of an audit AUD-2027-01, or of a recall the next of its month, RCL-2026-12-01.
+ * A number in the log is never given twice (CA-01, CC-01, RC-01, CP-01, AU-01, DV-01).
+ *
+ * A number typed in from the paper log is kept as it is, and never pushes the series up: DEV-2026-900 typed in leaves the
+ * next one given here at DEV-2026-004, not 901. The rule is one above the highest number AEGIS itself gave, skipping any
+ * number already taken. A record does not say whether its number was typed in, so this is counted as the lowest number not
+ * yet taken: AEGIS gives each number in turn, so every number below the highest it gave is taken, and the two are the same.
+ */
 export function nextNumber(db: Db, kind: Kind, today: string): string {
   const monthly = kind === "recall";
   const start = `${KIND[kind].prefix}-${today.slice(0, monthly ? 7 : 4)}-`;
-  const last = db.prepare("SELECT MAX(CAST(substr(number, ?) AS INTEGER)) AS n FROM qa_records WHERE number LIKE ?").get(start.length + 1, `${start}%`) as { n: number | null };
-  return `${start}${String((last.n ?? 0) + 1).padStart(monthly || kind === "audit" ? 2 : 3, "0")}`;
+  const taken = new Set((db.prepare("SELECT CAST(substr(number, ?) AS INTEGER) AS n FROM qa_records WHERE number LIKE ?").all(start.length + 1, `${start}%`) as { n: number }[]).map((r) => r.n));
+  let n = 1;
+  while (taken.has(n)) n += 1;
+  return `${start}${String(n).padStart(monthly || kind === "audit" ? 2 : 3, "0")}`;
 }
 
 /** A number a paper log already gave, kept as it is. */

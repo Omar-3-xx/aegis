@@ -15,7 +15,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 export const ROLES = [
   "system_admin",
@@ -123,6 +123,11 @@ const TRAINING_DONE_LOCKED = `-- TR-10: a completed training record is never cha
 CREATE TRIGGER training_done_locked BEFORE UPDATE ON training
 WHEN OLD.status = 'done'
 BEGIN SELECT RAISE(ABORT, 'A completed training record is never changed. Record a correction instead.'); END;`;
+/** TR-10, since schema 19: a withdrawn (superseded) training record is never changed either, so it is never set to done. */
+export const TRAINING_SUPERSEDED_LOCKED = `-- TR-10: a superseded training record is never changed; training given again is a new entry.
+CREATE TRIGGER training_superseded_locked BEFORE UPDATE ON training
+WHEN OLD.status = 'superseded'
+BEGIN SELECT RAISE(ABORT, 'A superseded training record is never changed. Assign the training again instead.'); END;`;
 
 /**
  * TR-12: the Annual Training Plan (form QAS002-F08). One plan a year for the whole company or for one department
@@ -580,6 +585,8 @@ BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Appro
 
 ${TRAINING_DONE_LOCKED}
 
+${TRAINING_SUPERSEDED_LOCKED}
+
 ${TRAINING_PLAN_RULES}
 
 ${SOP_TEXTS}
@@ -711,5 +718,18 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_events_report_stands", "dv_decisions_by_
   // from its first night; an answered review is locked. No record is touched.
   18: `
 ${SEALS}
+`,
+  // 19: the minor findings of the audit of 18 December 2026. A superseded training record is never changed (TR-10); who
+  // checked a batch's receipt, and when, never change once it is checked (RL-02); a member of a team only leaves it, and
+  // stays in sight (RC-04); the stock a non-conformance report was assessed on is never rewritten, though stock found
+  // later is still added until the disposition (RL-10); a deviation's due date is extended from the day the screen shows,
+  // which keeps the 30 days of a class lowered from major to minor (DV-08). Each trigger is added or replaced by a
+  // stricter one; no record is touched.
+  19: `
+DROP TRIGGER IF EXISTS training_superseded_locked;
+${TRAINING_SUPERSEDED_LOCKED}
+${replaceTriggers(RELEASE_RULES, ["br_releases_receipt_locked", "nc_lines_assessed_locked"])}
+${replaceTriggers(RECALL_RULES, ["rc_team_locked"])}
+${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
 `,
 };

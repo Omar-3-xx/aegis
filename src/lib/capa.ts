@@ -198,10 +198,11 @@ export function submitPlan(db: Db, user: User, id: number, today: string) {
   });
 }
 
+/** CA-04: the plan is sent back by a Quality Approver who could approve it: never its owner, nor anyone who had a hand in it. */
 export function returnPlan(db: Db, user: User, id: number, reason: string) {
   const r = openRecordFor(db, user, "capa", id);
   inState(r, "approval");
-  assertCan(user, "approveQuality");
+  approverOf(user, r, "sends its plan back");
   const why = requireReason(reason);
   tx(db, () => {
     setState(db, id, "plan");

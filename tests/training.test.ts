@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { ownCopy } from "../src/lib/backup-copy.ts";
 import { attachDraftFile, openRevision, sendForReview } from "../src/lib/documents.ts";
+import { listWordCopy } from "../src/lib/exports.ts";
+import { runReport } from "../src/lib/reports.ts";
+import { cairoDay } from "../src/lib/time.ts";
 import {
-  addToMatrix, attachExternal, completeByQuality, confirmRead, correctEntry, matrixGaps, onMover, outbox, overdue,
-  prepareOverdueNotices, recordAssessment, removeFromMatrix, runRefresher, trainingOf,
+  addToMatrix, attachExternal, completeByQuality, confirmRead, correctEntry, heldOnAt, matrixGaps, onMover, outbox, overdue,
+  prepareOverdueNotices, recordAssessment, removeFromMatrix, runRefresher, showCompleted, trainingOf,
 } from "../src/lib/training.ts";
 import { getUser } from "../src/lib/users.ts";
+import { zipRead } from "../src/lib/word.ts";
+import { unzip } from "../src/lib/zip.ts";
 import { approve, auditActions, documentInReview, effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
 
 function pvSop(w: World) {
@@ -144,10 +150,69 @@ describe("training", () => {
     const scan = storePdf(w, "attendance sheet");
     expect(() => attachExternal(w.db, w.rep, w.rep.id, "Classroom", "2026-11-02", scan)).toThrow(/role does not allow/);
     attachExternal(w.db, w.approver, w.rep.id, "Pharmacovigilance awareness, classroom", "2026-11-02", scan);
-    expect(trainingOf(w.db, w.rep.id)[0]).toMatchObject({ kind: "external", status: "done", file_sha256: scan, done_at: "2026-11-02T00:00:00.000Z" });
+    expect(trainingOf(w.db, w.rep.id)[0]).toMatchObject({ kind: "external", status: "done", file_sha256: scan, done_at: "2026-11-01T22:00:00.000Z" });
     const induction = w.db.prepare("INSERT INTO training (user_id, kind, title, assigned_at, due_on, status) VALUES (?, 'induction', 'Induction', 'x', '2026-12-30', 'open')").run(w.rep.id);
     completeByQuality(w.db, w.approver, Number(induction.lastInsertRowid), "2026-12-10", scan, "Induction day held by HR and PV.");
     expect(trainingOf(w.db, w.rep.id).find((t) => t.kind === "induction")).toMatchObject({ status: "done", statement: "Induction day held by HR and PV." });
+  });
+
+  it("TR-07 TR-10 TR-11 Quality never records, marks or corrects their own training: another person in Quality does", async () => {
+    const w = await makeWorld();
+    const induction = Number(w.db.prepare("INSERT INTO training (user_id, kind, title, assigned_at, due_on, status) VALUES (?, 'induction', 'Induction', ?, '2026-12-30', 'open')").run(w.approver.id, `${TODAY}T08:00:00.000Z`).lastInsertRowid);
+    expect(() => completeByQuality(w.db, w.approver, induction, "2026-12-10", null, "")).toThrow("This is your own training. Another person in Quality records that you completed it.");
+    expect(() => attachExternal(w.db, w.approver, w.approver.id, "Lead auditor course", "2026-11-02", null)).toThrow("This is your own training record. Another person in Quality adds the training you had outside AEGIS.");
+    expect(trainingOf(w.db, w.approver.id)).toMatchObject([{ kind: "induction", status: "open" }]);
+    completeByQuality(w.db, w.controller, induction, "2026-12-10", null, "");
+    attachExternal(w.db, w.controller, w.approver.id, "Lead auditor course", "2026-11-02", null);
+    expect(trainingOf(w.db, w.approver.id).map((t) => [t.kind, t.status])).toEqual([["external", "done"], ["induction", "done"]]);
+    // Nor marks their own assessment, nor corrects their own record.
+    const course = Number(w.db.prepare("INSERT INTO training (user_id, kind, title, assigned_at, due_on, status) VALUES (?, 'induction', 'GMP basics', ?, '2026-12-30', 'open')").run(w.approver.id, `${TODAY}T08:00:00.000Z`).lastInsertRowid);
+    expect(() => recordAssessment(w.db, w.approver, course, 90)).toThrow("This is your own assessment. Another person in Quality records its score.");
+    expect(() => correctEntry(w.db, w.approver, induction, "Held in the training room.", "Asked for by Quality.")).toThrow("This is your own training record. Another person in Quality corrects it.");
+    expect(trainingOf(w.db, w.approver.id).filter((t) => t.kind === "correction" || t.score !== null)).toEqual([]);
+    recordAssessment(w.db, w.controller, course, 90);
+    correctEntry(w.db, w.controller, induction, "Held in the training room.", "Asked for by Quality.");
+    expect(trainingOf(w.db, w.approver.id).filter((t) => t.kind === "correction" || t.score !== null)).toHaveLength(2);
+  });
+
+  it("GEN-03 TR-11 a day held is stored as that day in Cairo and shown as a date; a signature keeps its moment", async () => {
+    const w = await makeWorld();
+    pvSop(w);
+    await givePassword(w, w.rep);
+    const [read] = trainingOf(w.db, w.rep.id);
+    await confirmRead(w.db, w.rep, read.id, PASSWORD, Date.parse("2026-12-14T09:30:00Z"));
+    attachExternal(w.db, w.approver, w.rep.id, "Pharmacovigilance awareness, classroom", "2026-11-02", null);
+    attachExternal(w.db, w.approver, w.rep.id, "First aid, summer course", "2026-07-15", null);
+    const induction = Number(w.db.prepare("INSERT INTO training (user_id, kind, title, assigned_at, due_on, status) VALUES (?, 'induction', 'Induction', ?, '2026-12-30', 'open')").run(w.rep.id, `${TODAY}T08:00:00.000Z`).lastInsertRowid);
+    completeByQuality(w.db, w.approver, induction, "2026-12-10", null, "");
+    // An entry written before this release held midnight UTC. TR-10 locks it, so it is read as it is, never rewritten.
+    w.db.prepare("INSERT INTO training (user_id, kind, title, assigned_at, due_on, status, done_at, statement) VALUES (?, 'external', 'Fire safety, older entry', '2026-10-06T09:00:00.000Z', '2026-10-05', 'done', '2026-10-05T00:00:00.000Z', 'Held.')").run(w.rep.id);
+    correctEntry(w.db, w.approver, read.id, "Read during the classroom session.", "The rep asked for the session to be noted.");
+
+    const record = trainingOf(w.db, w.rep.id);
+    const row = (start: string) => record.find((r) => r.title.startsWith(start))!;
+    expect(row("Pharmacovigilance").done_at).toBe("2026-11-01T22:00:00.000Z"); // midnight in Cairo, winter
+    expect(row("First aid").done_at).toBe("2026-07-14T21:00:00.000Z"); // midnight in Cairo, summer time
+    expect(row("Induction").done_at).toBe("2026-12-09T22:00:00.000Z");
+    // The night the clock moves forward at midnight (the last Friday of April) has no 00:00: its first minute is taken.
+    for (const day of ["2026-04-24", "2026-10-29", "2026-10-30", "2027-01-01"]) expect(cairoDay(heldOnAt(day))).toBe(day);
+    const shown = {
+      "Pharmacovigilance": "02 Nov 2026", "First aid": "15 Jul 2026", "Induction": "10 Dec 2026", "Fire safety": "05 Oct 2026",
+      "PVS001": "14 Dec 2026, 11:30 Cairo time",
+    };
+    for (const [start, text] of Object.entries(shown)) expect(showCompleted(row(start)), start).toBe(text);
+    const correction = row("Correction");
+    expect(showCompleted(correction)).toMatch(/^\d{2} \w{3} \d{4}, \d{2}:\d{2} Cairo time$/);
+
+    // The same reading on every paper that shows the record: the report, the Word copy and the person's own copy.
+    const cells = runReport(w.db, w.rep, "my-training", "", TODAY)!.rows.map((r) => r.cells);
+    for (const [start, text] of Object.entries(shown)) expect(cells.find((c) => c[0].startsWith(start))![3], start).toBe(text);
+    const word = zipRead(listWordCopy(w.db, w.approver, { kind: "training-record", hrId: w.rep.hr_id }).bytes).find((e) => e.name === "word/document.xml")!.data.toString("utf8");
+    const words = [...word.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
+    for (const text of Object.values(shown)) expect(words, text).toContain(text);
+    expect(word).not.toMatch(/(Nov|Jul|Dec) 2026, 00:00|Oct 2026, 02:00/);
+    const csv = Buffer.from(unzip(ownCopy(w.db, w.dataDir, w.rep, "device").bytes).find((e) => e.name === "my-training-record.csv")!.bytes).toString("utf8").split("\r\n");
+    for (const [start, text] of Object.entries(shown)) expect(csv.find((l) => l.startsWith(`"${start}`)), start).toContain(`"${text}"`);
   });
 
   it("TR-02 approval assigns no one when the matrix does not name the document", async () => {

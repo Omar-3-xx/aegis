@@ -34,9 +34,10 @@ export const deviationStops = (product: string, batch: string) => `EXISTS (SELEC
 const moved = (...columns: string[]) => columns.map((c) => `NEW.${c} IS NOT OLD.${c}`).join(" OR ");
 /**
  * The day it is due: 15 calendar days from the report for a minor deviation, 30 for a major or critical one, or the last
- * day the QA Manager extended it to, whichever is later (QAS006, step 8).
+ * day the QA Manager extended it to, whichever is later (QAS006, step 8). Since schema 19 the 15 days hold only while
+ * every class it ever had was minor: a class lowered from major to minor never brings the due date forward (DV-08).
  */
-export const dueOf = (record: string) => `MAX(date((SELECT opened_on FROM qa_records WHERE id = ${record}), CASE ${lastClass(record, "class")} WHEN 'minor' THEN '+15 days' ELSE '+30 days' END),
+export const dueOf = (record: string) => `MAX(date((SELECT opened_on FROM qa_records WHERE id = ${record}), CASE WHEN EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = ${record} AND c.class <> 'minor') THEN '+30 days' ELSE '+15 days' END),
   COALESCE((SELECT x.to_due FROM dv_extensions x WHERE x.record_id = ${record} ORDER BY x.no DESC LIMIT 1), ''))`;
 
 /** The causes a root cause is trended by (QAS006, step 6). */

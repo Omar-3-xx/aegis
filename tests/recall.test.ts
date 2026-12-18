@@ -100,7 +100,7 @@ describe("RC-01 opening a recall", () => {
     expect(getRecord(w.db, start(w))!.number).toBe("RCL-2026-12-02");
     expect(getRecord(w.db, start(w, {}, "2027-01-03T08:00:00.000Z"))!.number).toBe("RCL-2027-01-01");
     expect(getRecord(w.db, start(w, { number: "rcl-2026-12-07" }))!.number).toBe("RCL-2026-12-07");
-    expect(getRecord(w.db, start(w))!.number).toBe("RCL-2026-12-08");
+    expect(getRecord(w.db, start(w))!.number).toBe("RCL-2026-12-03");
     expect(() => start(w, { number: "RCL-2026-12-07" })).toThrow(/never used twice/);
     expect(() => start(w, { number: "RCL-2026-13-01" })).toThrow(/written like/);
     expect(() => start(w, {}, T0, w.rep)).toThrow(/role does not allow/);

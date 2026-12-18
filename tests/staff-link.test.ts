@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import { applyFeed, decideHeldRead, diff, fetchFeed, parseFeed, staffReads, type Feed, type FeedPerson } from "../src/lib/staff-link.ts";
 import { addToMatrix, trainingOf } from "../src/lib/training.ts";
-import { getUser, listUsers, userByHrId } from "../src/lib/users.ts";
+import { actorOf, createUser, getUser, grantRole, listUsers, userByHrId } from "../src/lib/users.ts";
 import { auditActions, effectiveDocument, makeWorld, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -147,5 +147,56 @@ describe("staff link", () => {
     const changes = diff(w.db, feedOf(w, (p) => [...p.filter((x) => x.hrId !== "T-09").map((x) => (x.hrId === "T-08" ? { ...x, department: "Medical" } : x)), joiner]), TODAY);
     expect(changes.map((c) => c.kind).sort()).toEqual(["joiner", "leaver", "mover"]);
     expect(getUser(w.db, w.rep2.id)!.status).toBe("active");
+  });
+  it("AC-09 AC-10 SL-05 a leaver who is one of the last two System Administrators is held and the administrators told, while the rest of the read is applied", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    const tarekLeaves = () => feedOf(w, (p) => [...p.map((x) => (x.hrId === "T-02" ? { ...x, status: "left" as const, leavingDate: TODAY } : x)), ...(p.some((x) => x.hrId === "T-20") ? [] : [joiner])]);
+    const holds = () => staffReads(w.db).filter((r) => r.result === "held");
+    const alerts = () => (w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE to_user_id = ? AND subject = 'A leaver''s account is waiting for you: Tarek Selim'").get(w.admin.id) as { n: number }).n;
+
+    const read = applyFeed(w.db, tarekLeaves(), "Phoenix", TODAY);
+    expect(read).toMatchObject({ result: "applied", joiners: 1, leavers: 1 });
+    expect(read.detail).toMatch(/1 System Administrator kept active and held for your decision\.$/);
+    expect(getUser(w.db, w.admin2.id)).toMatchObject({ status: "active", roles: expect.arrayContaining(["system_admin"]) });
+    expect(userByHrId(w.db, "T-20")!.status).toBe("active"); // the joiner in the same read
+    expect(holds()).toHaveLength(1);
+    expect(holds()[0].detail).toMatch(/^Tarek Selim is a leaver in the staff list \(left 2026-12-14\), but is a System Administrator/);
+    expect(alerts()).toBe(1);
+    expect(auditActions(w.db)).toContain("Leaver held");
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE to_user_id = ? AND subject LIKE 'A leaver''s account%'").get(w.admin2.id)).toEqual({ n: 0 }); // the leaver is not told
+    expect(() => decideHeldRead(w.db, w.fresh(w.admin2), holds()[0].id, false, TODAY)).toThrow(/your own account/);
+    expect(() => decideHeldRead(w.db, w.fresh(w.admin2), holds()[0].id, true, TODAY)).toThrow(/your own account/);
+    expect(holds()).toHaveLength(1); // still waiting
+
+    applyFeed(w.db, tarekLeaves(), "Phoenix", TODAY); // the next night
+    expect(holds()).toHaveLength(1);
+    expect(alerts()).toBe(1); // told once while it waits
+
+    decideHeldRead(w.db, w.admin, holds()[0].id, false, TODAY); // discarded by another administrator: the account stays, and, still marked as left, it is held again at the next read
+    expect(getUser(w.db, w.admin2.id)!.status).toBe("active");
+    applyFeed(w.db, tarekLeaves(), "Phoenix", TODAY);
+    expect(holds()).toHaveLength(1);
+    expect(alerts()).toBe(2);
+
+    expect(() => decideHeldRead(w.db, w.admin, holds()[0].id, true, TODAY)).toThrow(/two System Administrators/);
+    expect(getUser(w.db, w.admin2.id)!.status).toBe("active");
+    const nadia = createUser(w.db, actorOf(w.admin), { hrId: "T-60", name: "Nadia Farouk", jobTitle: "IT Officer" }, "Takes over from Tarek Selim.");
+    grantRole(w.db, w.admin, nadia.id, "system_admin", "Takes over from Tarek Selim.");
+    const heldId = holds()[0].id;
+    expect(decideHeldRead(w.db, w.admin, heldId, true, TODAY)).toMatchObject({ result: "applied", leavers: 1 });
+    expect(getUser(w.db, w.admin2.id)).toMatchObject({ status: "disabled", left_on: TODAY, roles: ["employee"] });
+    expect(staffReads(w.db).find((r) => r.id === heldId)).toMatchObject({ result: "released", decided_by_name: "Hana Mostafa" });
+    expect(verifyChain(w.db).ok).toBe(true);
+  });
+
+  it("AC-10 a leaver who is a System Administrator is disabled at once while two others can still act", async () => {
+    const w = await makeWorld();
+    const nadia = createUser(w.db, actorOf(w.admin), { hrId: "T-60", name: "Nadia Farouk", jobTitle: "IT Officer" }, "Third administrator.");
+    grantRole(w.db, w.admin, nadia.id, "system_admin", "Third administrator.");
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    applyFeed(w.db, feedOf(w, (p) => p.map((x) => (x.hrId === "T-02" ? { ...x, status: "left" as const, leavingDate: TODAY } : x))), "Phoenix", TODAY);
+    expect(getUser(w.db, w.admin2.id)).toMatchObject({ status: "disabled", roles: ["employee"] });
+    expect(staffReads(w.db).filter((r) => r.result === "held")).toHaveLength(0);
   });
 });

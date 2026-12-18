@@ -8,7 +8,7 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { DOCX_MIME, markUncontrolled, tableDocx, zipRead, zipWrite } from "../src/lib/word.ts";
-import { auditActions, beforeSchema5, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
+import { auditActions, beforeSchema5, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
 
 const AT = "2026-12-14T10:00:00.000Z"; // 12:00 Cairo time
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -128,7 +128,7 @@ describe("export as PDF or Word (DC-18)", () => {
       old.prepare("INSERT INTO settings (key, value) VALUES ('P-01', '5')").run();
       old.close();
 
-      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+      expect(Object.keys(MIGRATIONS).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
       const db = openDb(path);
       expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(SCHEMA_VERSION);
       expect((db.prepare("PRAGMA table_info(issues)").all() as { name: string }[]).map((c) => c.name)).toContain("word_sha256");
@@ -144,6 +144,29 @@ describe("export as PDF or Word (DC-18)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("DC-12 the master list prints on a landscape page with every column QAS001-F03 asks for, filled from the register", async () => {
+    const w = await makeWorld();
+    effectiveDocument(w);
+    const doc = part(listWordCopy(w.db, w.inspector, { kind: "master-list" }, AT).bytes, "word/document.xml");
+    const cells = [...doc.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
+    for (const column of ["CODE", "TITLE", "ISSUE", "ISSUE DATE", "EFFECTIVE", "NEXT REVIEW", "PROCESS OWNER", "STATUS"]) expect(cells, column).toContain(column);
+    for (const value of ["QAS001", "Preparation and control of SOPs", "01", "10 Dec 2026", "14 Dec 2026", "14 Dec 2029", "Quality Assurance", "Effective"]) expect(cells, value).toContain(value);
+    expect(cells.indexOf("QAS001")).toBeLessThan(cells.indexOf("Preparation and control of SOPs"));
+    expect(doc).toContain('<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>');
+  });
+
+  it("AC-07 DC-12 the Inspector's Word copy of the master list names no document or issue in preparation", async () => {
+    const w = await makeWorld();
+    effectiveDocument(w);
+    documentInReview(w, { title: "Handling of returned goods", department: "PU" });
+    const text = (u: typeof w.inspector) => part(listWordCopy(w.db, u, { kind: "master-list" }, AT).bytes, "word/document.xml");
+    expect(text(w.controller)).toContain("Handling of returned goods");
+    expect(text(w.controller)).toContain("in progress");
+    expect(text(w.inspector)).not.toContain("Handling of returned goods");
+    expect(text(w.inspector)).not.toContain("in progress");
+    expect(text(w.inspector)).toContain("Preparation and control of SOPs");
   });
 
   it("DC-18 the master list, access report, a training record and the audit trail export as Word with the banner on every page", async () => {

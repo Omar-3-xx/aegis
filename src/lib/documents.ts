@@ -510,10 +510,30 @@ export function register(db: Db): RegisterRow[] {
   ).all() as RegisterRow[];
 }
 
-/** DC-09: who may see an issue. Everyone sees the Effective issue; other states only the roles that need them. */
+/**
+ * DC-01, AC-07, CM-02: the register as this person may read it. Without `readOpenIssues` (the Inspector) a document
+ * still in preparation, with no Effective or Obsolete issue, is left out, and no issue in progress is named.
+ */
+export function registerFor(db: Db, user: User): RegisterRow[] {
+  const rows = register(db);
+  if (can(user, "readOpenIssues")) return rows;
+  const released = new Set((db.prepare("SELECT DISTINCT document_id FROM issues WHERE status IN ('effective', 'obsolete')").all() as { document_id: number }[]).map((r) => r.document_id));
+  return rows.filter((r) => released.has(r.id)).map((r) => ({ ...r, open_status: null }));
+}
+
+/** DC-09, AC-07: the issues of one document this person may see, newest first. */
+export function issuesSeenBy(db: Db, user: User, documentId: number): IssueRow[] {
+  return issuesOf(db, documentId).filter((i) => canSeeIssue(user, i, isReviewerOf(db, user.id, i.id)));
+}
+
+/**
+ * DC-09: who may see an issue. Everyone sees the Effective issue; other states only the roles that need them. The
+ * Inspector reads Effective and Obsolete issues only, never one still in Draft, In Review or Approved (CM-02).
+ */
 export function canSeeIssue(user: User, issue: Pick<IssueRow, "status" | "author_id" | "id">, isReviewer = false): boolean {
   if (issue.status === "effective") return true;
-  if (can(user, "readAllIssues")) return true;
+  if (can(user, "readOpenIssues")) return true;
+  if (issue.status === "obsolete" && can(user, "readAllIssues")) return true;
   if (issue.author_id === user.id) return true;
   return isReviewer && issue.status === "in_review";
 }

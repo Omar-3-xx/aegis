@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
-import { checkPasswordRules, hashPassword, verifyPassword } from "./auth/password.ts";
+import { checkPasswordRules, hashPassword, needsRehash, verifyPassword } from "./auth/password.ts";
 import { matchStep, newSecret } from "./auth/totp.ts";
 import { ROLES } from "./store/schema.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -31,6 +31,8 @@ export const PRIVILEGED: Role[] = ["system_admin", "document_controller", "quali
 
 export const LOCK_AFTER = 5;
 export const IDLE_MINUTES = 15;
+/** AC-06: the longest a session lasts, however active it is (owner's decision, 18 December 2026). */
+export const MAX_SESSION_HOURS = 12;
 const SETUP_HOURS = 72;
 
 export type User = {
@@ -103,7 +105,13 @@ export function has(user: Pick<User, "roles" | "status"> | null, ...roles: Role[
 export const CAN = {
   manageDocuments: ["document_controller"] as Role[],
   approveQuality: ["quality_approver"] as Role[],
+  /**
+   * The roles that read every document: its Effective and Obsolete issues, its history and its signed originals. The
+   * Inspector is one of them, for internal audits and EDA inspections (CM-02).
+   */
   readAllIssues: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
+  /** DC-09, CM-02: the roles that also read an issue in Draft, In Review or Approved, or one cancelled. Never the Inspector. */
+  readOpenIssues: ["document_controller", "quality_approver", "system_admin"] as Role[],
   manageTraining: ["document_controller", "quality_approver"] as Role[],
   seeOverdue: ["document_controller", "quality_approver", "inspector"] as Role[],
   /** NV-10: the message shown to everyone above the Navigator. */
@@ -185,12 +193,22 @@ export function changeJobTitle(db: Db, admin: User, userId: number, jobTitle: st
   });
 }
 
+/**
+ * AC-09: the System Administrators who can act: active and not locked. A locked one does not count toward the two;
+ * neither does the builder of AEGIS (AC-08).
+ */
 function adminCount(db: Db, exceptUserId?: number): number {
   const row = db.prepare(
     `SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id
-     WHERE r.role = 'system_admin' AND u.status = 'active' AND u.id IS NOT ? AND lower(u.hr_id) IS NOT lower(?)`,
+     WHERE r.role = 'system_admin' AND u.status = 'active' AND u.locked = 0 AND u.id IS NOT ? AND lower(u.hr_id) IS NOT lower(?)`,
   ).get(exceptUserId ?? null, builderHrId()) as { n: number };
   return row.n;
+}
+
+/** AC-09, AC-10: true when disabling this person would leave fewer than two System Administrators who can act. */
+export function wouldLeaveTooFewAdmins(db: Db, userId: number): boolean {
+  const target = getUser(db, userId);
+  return !!target && target.status === "active" && target.roles.includes("system_admin") && adminCount(db, userId) < 2;
 }
 
 export function builderHrId(): string | null {
@@ -249,7 +267,14 @@ export function systemAdminCount(db: Db): number {
   return adminCount(db);
 }
 
-/** AC-10: a leaver's account is disabled; their records stay, attributed to them. */
+/**
+ * AC-10: a leaver's account is disabled; their records stay, attributed to them. Every role but Employee (which every
+ * account holds) is removed with it, each removal recorded, so an account turned on again gets each role back only
+ * from a System Administrator, with a reason (AC-09).
+ *
+ * The staff link (SYSTEM) is not held to the two System Administrators here: it checks first, and holds a System
+ * Administrator's account for a decision instead of disabling it (staff-link.ts, AC-09).
+ */
 export function disableUser(db: Db, actor: Actor, userId: number, leftOn: string | null, reason: string, at = nowIso()) {
   const target = getUser(db, userId);
   if (!target || target.status === "disabled") return;
@@ -263,9 +288,20 @@ export function disableUser(db: Db, actor: Actor, userId: number, leftOn: string
       action: "Account disabled", entity: "user", ref: target.name, summary: `Account of ${target.name} disabled${leftOn ? ` (left ${leftOn})` : ""}.`,
       before: { status: "active" }, after: { status: "disabled", leftOn }, reason,
     }, at);
+    let held = heldRoles(db, userId);
+    for (const role of held.filter((r) => r !== "employee")) {
+      db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = ?").run(userId, role);
+      const after = held.filter((r) => r !== role);
+      audit(db, actor, {
+        action: "Role removed", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} removed from ${target.name} with the account.`,
+        before: { roles: held }, after: { roles: after }, reason,
+      }, at);
+      held = after;
+    }
   });
 }
 
+/** AC-09, AC-10: an account turned on again holds Employee only; every other role is given again, with its reason. */
 export function enableUser(db: Db, admin: User, userId: number, reason: string) {
   assertCan(admin, "manageUsers");
   const why = requireReason(reason);
@@ -295,6 +331,8 @@ export function issueSetupCode(db: Db, admin: User, userId: number, now = Date.n
   tx(db, () => {
     db.prepare("INSERT INTO setup_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at")
       .run(userId, hashToken(code), now + SETUP_HOURS * 3_600_000);
+    // A code handed over in person starts the count of wrong codes and passwords again (AC-05).
+    db.prepare("UPDATE users SET failed_attempts = 0 WHERE id = ?").run(userId);
     audit(db, actorOf(admin), { action: "Set-up code issued", entity: "user", ref: target.name, summary: `A set-up code was issued to ${target.name}.` }, nowIso(now));
   });
   return code.match(/.{1,4}/g)!.join("-");
@@ -350,15 +388,34 @@ function refuseSetupCode(db: Db, hrId: string, user: User | null, why: string, n
   throw new AegisError(SETUP_REFUSAL);
 }
 
+/**
+ * AC-03, AC-05: a wrong set-up code for a known account counts with the wrong passwords. The fifth in a row locks the
+ * account, and a locked account takes no code at all, so guessing ends there. The code itself is kept: once a System
+ * Administrator (or, for a System Administrator, the host) unlocks the account, the person uses the same code, so
+ * someone who knows only an HR id cannot leave the first administrator with no way in. It still expires as before.
+ * The person is told only that the HR id and code do not match.
+ */
+function refuseWrongSetupCode(db: Db, hrId: string, user: User, now: number): never {
+  const failures = user.failed_attempts + 1;
+  const lock = failures >= LOCK_AFTER;
+  const at = nowIso(now);
+  tx(db, () => {
+    db.prepare("UPDATE users SET failed_attempts = ?, locked = ? WHERE id = ?").run(failures, lock ? 1 : user.locked, user.id);
+    if (lock) audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked after ${LOCK_AFTER} wrong codes or passwords in a row. Its set-up code works again once the account is unlocked.` }, at);
+  });
+  refuseSetupCode(db, hrId, user, "the code is not the latest one issued (a new code replaces the one before it).", now);
+}
+
 function setupCodeHolder(db: Db, hrId: string, code: string, now: number): { user: User; codeHash: string } {
   const user = userByHrId(db, hrId.trim());
   if (!user) refuseSetupCode(db, hrId, null, "no account has this HR id.", now);
   if (user.status !== "active") refuseSetupCode(db, hrId, user, "the account is disabled.", now);
+  if (user.locked) refuseSetupCode(db, hrId, user, "the account is locked.", now);
   const row = db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined;
   if (!row) refuseSetupCode(db, hrId, user, "no set-up code is waiting (it was already used, or withdrawn).", now);
   if (row.expires_at < now) refuseSetupCode(db, hrId, user, "the code had expired.", now);
   const codeHash = hashToken(code.replace(/[\s-]/g, "").toUpperCase());
-  if (row.code_hash !== codeHash) refuseSetupCode(db, hrId, user, "the code is not the latest one issued (a new code replaces the one before it).", now);
+  if (row.code_hash !== codeHash) refuseWrongSetupCode(db, hrId, user, now);
   return { user, codeHash };
 }
 
@@ -453,7 +510,7 @@ function codeIssuer(db: Db, user: User): { by: string; at: string } | null {
 
 /** C4: what Quality checks at every review of the audit trail: who was given a way in, and who used it. */
 export const ACCESS_ACTIONS = [
-  "Set-up code issued", "Password set", "Second factor set up", "Role granted", "Role removed", "Account locked", "Account unlocked",
+  "Set-up code issued", "Password set", "Password changed", "Second factor set up", "Role granted", "Role removed", "Account locked", "Account unlocked",
   "Account enabled", "Account created",
 ] as const;
 
@@ -483,13 +540,14 @@ export async function signIn(db: Db, login: string, password: string, now = Date
     recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "security", ref: key.slice(0, 60) || "(blank)", summary: "Sign-in refused: unknown account." }, at);
     return { ok: false, message: GENERIC_REFUSAL };
   }
+  // NF-05, AC-05: only the right password learns that the account is disabled or locked. Every refusal is recorded.
   if (user.status !== "active") {
-    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is disabled.` }, at);
-    return { ok: false, message: "This account is disabled." };
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is disabled${good ? "" : " (and the password was wrong)"}.` }, at);
+    return { ok: false, message: good ? "This account is disabled." : GENERIC_REFUSAL };
   }
   if (user.locked) {
-    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked.` }, at);
-    return { ok: false, message: "This account is locked. Ask a System Administrator to unlock it." };
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked${good ? "" : " (and the password was wrong)"}.` }, at);
+    return { ok: false, message: good ? "This account is locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
   }
   if (!good) {
     const failures = user.failed_attempts + 1;
@@ -501,16 +559,33 @@ export async function signIn(db: Db, login: string, password: string, now = Date
     });
     return { ok: false, message: lock ? "This account is now locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
   }
+  // AC-03: a hash made with an older, lower cost is made again with today's, in the same step as the sign-in. If that
+  // fails (a password shorter than today's rule, or the server short of memory), the person still signs in with the
+  // right password, the old hash stays, and the failure is recorded: it is tried again at the next sign-in.
+  const stored = row!.password_hash;
+  let renewed: { from: string; to: string } | undefined;
+  if (needsRehash(stored)) {
+    try {
+      renewed = { from: stored!, to: await hashPassword(password) };
+    } catch (error) {
+      const why = error instanceof AegisError ? error.message : "the server could not make it.";
+      recordEvent(db, SYSTEM, { action: "Password hash not renewed", entity: "security", ref: user.name, summary: `The stored password hash of ${user.name} was kept as it was at sign-in: ${why}` }, at);
+    }
+  }
   // AC-04: sign-in asks for the password only, every role alike; the authenticator code is asked when a password is set.
-  completeSignIn(db, user, now);
+  completeSignIn(db, user, now, renewed);
   return { ok: true, user };
 }
 
-export function completeSignIn(db: Db, user: User, now = Date.now()) {
+export function completeSignIn(db: Db, user: User, now = Date.now(), renewed?: { from: string; to: string }) {
   const at = nowIso(now);
   tx(db, () => {
     db.prepare("UPDATE users SET failed_attempts = 0, last_sign_in_at = ? WHERE id = ?").run(at, user.id);
     audit(db, actorOf(user), { action: "Signed in", entity: "security", ref: user.name, summary: `${user.name} signed in.` }, at);
+    // Only the hash that was checked is replaced: a password changed meanwhile is never overwritten.
+    if (renewed && db.prepare("UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?").run(renewed.to, user.id, renewed.from).changes === 1) {
+      audit(db, actorOf(user), { action: "Password hash renewed", entity: "security", ref: user.name, summary: `The stored password hash of ${user.name} was made again with today's stronger setting at sign-in.` }, at);
+    }
   });
 }
 
@@ -551,7 +626,7 @@ export function unlockOnHost(db: Db, hrId: string, reason: string, at = nowIso()
  * A signature: the person enters their own password again at the moment of signing (TR-06, AC-12). A wrong password
  * counts with wrong passwords at sign-in (C6): the fifth in a row locks the account and ends its sessions.
  */
-export async function confirmIdentity(db: Db, user: User, password: string, now = Date.now()): Promise<boolean> {
+export async function confirmIdentity(db: Db, user: User, password: string, now = Date.now(), purpose = "a signature"): Promise<boolean> {
   const row = db.prepare("SELECT password_hash, locked FROM users WHERE id = ?").get(user.id) as { password_hash: string | null; locked: number };
   if (row.locked) return false;
   if (await verifyPassword(password, row.password_hash)) return true;
@@ -559,7 +634,7 @@ export async function confirmIdentity(db: Db, user: User, password: string, now 
   tx(db, () => {
     db.prepare("UPDATE users SET failed_attempts = failed_attempts + 1 WHERE id = ?").run(user.id);
     const { failed_attempts: failures, locked } = db.prepare("SELECT failed_attempts, locked FROM users WHERE id = ?").get(user.id) as { failed_attempts: number; locked: number };
-    audit(db, SYSTEM, { action: "Wrong password at signing", entity: "user", ref: user.name, summary: `Wrong password for ${user.name} at a signature (${failures} in a row).` }, at);
+    audit(db, SYSTEM, { action: "Wrong password at signing", entity: "user", ref: user.name, summary: `Wrong password for ${user.name} at ${purpose} (${failures} in a row).` }, at);
     if (!locked && failures >= LOCK_AFTER) {
       db.prepare("UPDATE users SET locked = 1 WHERE id = ?").run(user.id);
       db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
@@ -569,7 +644,37 @@ export async function confirmIdentity(db: Db, user: User, password: string, now 
   return false;
 }
 
-// Sessions (AC-06): a random token in an HttpOnly cookie; only its hash is stored; idle for 15 minutes ends it.
+/**
+ * AC-03: a person changes their own password. The present password is asked first and a wrong one counts with the
+ * wrong passwords (AC-05); the new one follows the same rules as every password. Every other session of the person
+ * ends, the one they changed it from (`keepToken`) excepted, and they are told on their home screen.
+ */
+export async function changeOwnPassword(db: Db, user: User, current: string, next: string, keepToken?: string, now = Date.now()): Promise<void> {
+  checkPasswordRules(next);
+  if (next === current) throw new AegisError("The new password is the same as the present one. Choose another.");
+  if (!(await confirmIdentity(db, user, current, now, "the change of their own password"))) {
+    const { locked } = db.prepare("SELECT locked FROM users WHERE id = ?").get(user.id) as { locked: number };
+    throw new AegisError(locked
+      ? "This account is locked. Ask a System Administrator to unlock it."
+      : "Your present password is not right. Nothing was changed.");
+  }
+  const hash = await hashPassword(next);
+  const at = nowIso(now);
+  tx(db, () => {
+    const changed = db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0 WHERE id = ? AND status = 'active' AND locked = 0").run(hash, user.id);
+    if (changed.changes !== 1) throw new AegisError("This account cannot change its password now. Ask a System Administrator.");
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?").run(user.id, keepToken ? hashToken(keepToken) : null);
+    audit(db, actorOf(user), { action: "Password changed", entity: "user", ref: user.name, summary: `${user.name} changed their own password. Every other session of theirs was ended.` }, at);
+    db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(
+      user.id, "Your AEGIS password was changed",
+      `Your AEGIS password was changed on ${showTime(at)}. Every other session of yours was ended. If you did not change it yourself, tell Quality at once.`,
+      at,
+    );
+  });
+}
+
+// Sessions (AC-06): a random token in an HttpOnly cookie; only its hash is stored; idle for 15 minutes ends it, and
+// none lasts longer than 12 hours, however active it is.
 export function createSession(db: Db, userId: number, stage: "password" | "full", now = Date.now()): string {
   const token = randomBytes(32).toString("base64url");
   db.prepare("INSERT INTO sessions (token_hash, user_id, stage, created_at, last_seen) VALUES (?, ?, ?, ?, ?)").run(hashToken(token), userId, stage, now, now);
@@ -581,11 +686,11 @@ export function upgradeSession(db: Db, token: string) {
 }
 
 export function sessionUser(db: Db, token: string, now = Date.now(), stage: "password" | "full" = "full"): User | null {
-  const row = db.prepare("SELECT user_id, stage, last_seen FROM sessions WHERE token_hash = ?").get(hashToken(token)) as
-    | { user_id: number; stage: string; last_seen: number }
+  const row = db.prepare("SELECT user_id, stage, created_at, last_seen FROM sessions WHERE token_hash = ?").get(hashToken(token)) as
+    | { user_id: number; stage: string; created_at: number; last_seen: number }
     | undefined;
   if (!row) return null;
-  if (now - row.last_seen > IDLE_MINUTES * 60_000) {
+  if (now - row.last_seen > IDLE_MINUTES * 60_000 || now - row.created_at > MAX_SESSION_HOURS * 3_600_000) {
     db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
     return null;
   }
@@ -604,7 +709,6 @@ export function accessReport(db: Db) {
   return listUsers(db).map((u) => ({ name: u.name, jobTitle: u.job_title, department: u.department, status: u.status, roles: u.roles.map((r) => ROLE_LABELS[r]), lastSignIn: u.last_sign_in_at }));
 }
 
-/** The very first System Administrator, created from the command line on a new store only. */
 /**
  * The first System Administrator, at installation. Allowed only while AEGIS has no active System Administrator at
  * all, so it works on an empty store and also after the staff link has already created everyone's account (the
@@ -612,7 +716,11 @@ export function accessReport(db: Db) {
  * the account is made. The builder of AEGIS is refused (AC-08), as everywhere else.
  */
 export function bootstrapAdmin(db: Db, person: NewPerson): User {
-  if (adminCount(db) > 0) throw new AegisError("AEGIS already has a System Administrator; roles are given on the People screen.");
+  // A locked System Administrator still blocks this: they are unlocked on the host (C6), never replaced from it.
+  const anyAdmin = db.prepare(
+    "SELECT 1 FROM user_roles r JOIN users u ON u.id = r.user_id WHERE r.role = 'system_admin' AND u.status = 'active' AND lower(u.hr_id) IS NOT lower(?)",
+  ).get(builderHrId());
+  if (anyAdmin) throw new AegisError("AEGIS already has a System Administrator; roles are given on the People screen.");
   if (isBuilder(person.hrId)) {
     throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
   }

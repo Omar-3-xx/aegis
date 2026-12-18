@@ -70,7 +70,7 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
   const waiting = waitingCount(todo);
   const mine = todo.filter((t) => t.group === "incoming");
   const today = cairoDay();
-  const seesAll = can(user, "readAllIssues");
+  const seesOpen = can(user, "readOpenIssues"); // AC-07: never the Inspector
   const effective = docs.filter((d) => d.status === "effective").length;
   return (
     <>
@@ -79,7 +79,7 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
           <span className="lbl">Effective documents</span>
           <b>{effective}</b>
         </Link>
-        {seesAll ? (
+        {seesOpen ? (
           <Link href="/navigator/reports/in-progress">
             <span className="lbl">Issues in progress</span>
             <b>{runReport(store, user, "in-progress")?.rows.length ?? 0}</b>

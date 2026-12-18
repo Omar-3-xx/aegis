@@ -213,9 +213,9 @@ BEGIN SELECT RAISE(ABORT, 'The checklist stands on what the batch is, so that is
 CREATE TRIGGER br_releases_receipt BEFORE UPDATE OF receipt_at ON br_releases
 WHEN OLD.receipt_at IS NOT NULL OR NEW.receipt_at IS NULL OR NOT ${ALL_ANSWERED("NEW.receipt", RECEIPT_COUNT, "'yes', 'no'")}
 BEGIN SELECT RAISE(ABORT, 'The receipt is checked once, every line of it.'); END;
-CREATE TRIGGER br_releases_receipt_locked BEFORE UPDATE OF receipt ON br_releases
-WHEN OLD.receipt_at IS NOT NULL AND NEW.receipt IS NOT OLD.receipt
-BEGIN SELECT RAISE(ABORT, 'The receipt was checked, so its check is never rewritten.'); END;
+CREATE TRIGGER br_releases_receipt_locked BEFORE UPDATE ON br_releases
+WHEN OLD.receipt_at IS NOT NULL AND (${moved("receipt", "receipt_at", "receipt_by")})
+BEGIN SELECT RAISE(ABORT, 'The receipt was checked, so its check, who made it and when, are never rewritten.'); END;
 -- RL-04: the checklist is finished on a complete batch file and a checked receipt, every line answered, and then it is locked.
 CREATE TRIGGER br_releases_checked BEFORE UPDATE OF checked_at ON br_releases
 WHEN NEW.checked_at IS NOT NULL AND OLD.checked_at IS NULL AND (NEW.receipt_at IS NULL OR NOT ${brStep("NEW.record_id", "file_complete")} OR NEW.check_no <> OLD.check_no + 1
@@ -301,6 +301,11 @@ ${["INSERT", "UPDATE"].map((on) => `CREATE TRIGGER nc_lines_until_decided_${on.t
 BEGIN SELECT RAISE(ABORT, 'The stock is decided on, so its list is locked.'); END;`).join("\n")}
 CREATE TRIGGER nc_lines_locked BEFORE UPDATE ON nc_lines WHEN ${moved("record_id", "added_at", "added_by")}
 BEGIN SELECT RAISE(ABORT, 'Who set the stock apart, and when, never changes.'); END;
+-- RL-10: the report was assessed on the stock it lists, so a line is never rewritten after that. Stock found later is still
+-- added, as a line of its own, until the stock is decided on.
+CREATE TRIGGER nc_lines_assessed_locked BEFORE UPDATE ON nc_lines
+WHEN (SELECT assessed_at FROM nc_reports WHERE record_id = OLD.record_id) IS NOT NULL
+BEGIN SELECT RAISE(ABORT, 'The report was assessed on this stock, so the line is never rewritten. Add stock found later as a new batch.'); END;
 -- RL-11: decided by a Quality Approver who does not own it, on the finished investigation. Stock is released only from
 -- quarantine or a return, a suspected falsified product never, and it is always reported to the Authority.
 CREATE TRIGGER nc_dispositions_by_quality BEFORE INSERT ON nc_dispositions

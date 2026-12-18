@@ -24,6 +24,7 @@ type Row = {
 export function recentChanges(db: Db, user: User, days = 30, today = cairoDay()): Change[] {
   const since = addDays(today, -days);
   const all = can(user, "readAllIssues");
+  const open = can(user, "readOpenIssues"); // AC-07, CM-02: an issue not yet Effective is never shown to the Inspector
   const rows = db.prepare(
     `SELECT i.id, i.issue_no, i.status, i.effective_date, i.obsolete_on, i.last_reviewed_on, i.change_summary, d.code, d.title, d.type, d.department, d.cancelled
      FROM issues i JOIN documents d ON d.id = i.document_id WHERE i.status IN ('approved', 'effective', 'obsolete')`,
@@ -35,7 +36,7 @@ export function recentChanges(db: Db, user: User, days = 30, today = cairoDay())
     if (r.status === "effective" && r.effective_date && r.effective_date >= since) add(r.issue_no === 1 ? "new_document" : "new_issue", r.effective_date, r.change_summary);
     if (r.status === "effective" && r.last_reviewed_on && r.last_reviewed_on >= since) add("reviewed", r.last_reviewed_on, "Quality reviewed it. It stays as it is.");
     if (r.status === "obsolete" && r.cancelled && r.obsolete_on && r.obsolete_on >= since) add("withdrawn", r.obsolete_on, "Do not use it any more.", all);
-    if (r.status === "approved" && r.effective_date && all) add("coming", r.effective_date, r.change_summary);
+    if (r.status === "approved" && r.effective_date && open) add("coming", r.effective_date, r.change_summary);
   }
   return out.sort((a, b) => b.on.localeCompare(a.on) || a.code.localeCompare(b.code));
 }

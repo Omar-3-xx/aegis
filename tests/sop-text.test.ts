@@ -251,7 +251,7 @@ describe("the Effective copy", () => {
     expect(() => attachEffectiveCopy(w.db, w.author, issue.id, copy)).toThrow(/Only Document Control/);
     expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, issue.file_sha256!)).toThrow(/approved draft itself/);
     expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, issue.scan_sha256!)).toThrow(/scan of the signed original/);
-    const picture = storeFile(w.db, filesDir(w.dataDir), "cover.png", "image/png", new Uint8Array([137, 80, 78, 71]));
+    const picture = storeFile(w.db, filesDir(w.dataDir), "cover.png", "image/png", new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(() => attachEffectiveCopy(w.db, w.controller, issue.id, picture)).toThrow(/must be a PDF/);
     expect(getIssue(w.db, issue.id)!.effective_sha256).toBeNull();
 

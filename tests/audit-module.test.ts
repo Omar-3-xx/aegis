@@ -272,7 +272,7 @@ describe("AU-04 opening an audit, and who leads it", () => {
     const first = start(w);
     expect(getRecord(w.db, first)).toMatchObject({ number: "AUD-2026-01", title: "For-cause audit of Storage and distribution (the store)", owner: "Laila Mansour" });
     expect(numberOf(w, start(w, { number: "aud-2026-07" }))).toBe("AUD-2026-07");
-    expect(numberOf(w, start(w))).toBe("AUD-2026-08");
+    expect(numberOf(w, start(w))).toBe("AUD-2026-02");
     expect(() => start(w, { number: "AUD-2026-07" })).toThrow("never used twice");
     expect(() => start(w, { number: "AUD-7" })).toThrow("AUD-2026-01");
     expect(() => start(w, { cause: "" })).toThrow("what calls for it");

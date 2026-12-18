@@ -82,6 +82,9 @@ export function addWorkingDays(day: string, count: number): string {
   return current;
 }
 
+/** The day itself when it is a working day, or else the next working day: "the same working day" of QAS006 (DV-01). */
+export const sameWorkingDay = (day: string): string => (isWorkingDay(day) ? day : addWorkingDays(day, 1));
+
 /** The last day that still leaves a given number of working days before another day, such as the notice of an audit (AU-05). */
 export function workingDaysBefore(day: string, count: number): string {
   let current = day;

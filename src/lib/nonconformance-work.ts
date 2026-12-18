@@ -123,7 +123,10 @@ export function editReport(db: Db, user: User, id: number, input: FactsInput & {
   });
 }
 
-/** The stock it sets apart: a batch added or corrected until the stock is decided on. A line is never removed. */
+/**
+ * The stock it sets apart: a batch added until the stock is decided on, and corrected only until the report is assessed
+ * (RL-10: what the report says is then fixed). A line is never removed.
+ */
 export function saveStock(db: Db, user: User, id: number, lineId: number | null, input: StockInput, reason = "", now = nowIso()) {
   const { line } = open(db, user, id, now);
   if (!mayStock(user, line)) throw new AegisError("The stock is listed by the store, whoever found it, its owner or Quality.");
@@ -131,6 +134,7 @@ export function saveStock(db: Db, user: User, id: number, lineId: number | null,
   const s = checkStock(input);
   const was = lineId ? line.stock.find((l) => l.id === lineId) : null;
   if (lineId && !was) throw new AegisError("That batch is not in the report.");
+  if (was && line.report.assessed_at) throw new AegisError("The report was assessed on this stock, so its line is never corrected. Add any stock found later as a new batch.");
   if (line.stock.some((l) => l.id !== lineId && l.batch.toUpperCase() === s.batch.toUpperCase())) throw new AegisError(`Batch ${s.batch} is already listed.`);
   const why = was ? requireReason(reason) : "";
   tx(db, () => {

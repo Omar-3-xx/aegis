@@ -27,7 +27,7 @@ import { classify, closeComplaint, decideComplaint, finishReport, openComplaint,
 import { FINDING_KEYS } from "../src/lib/complaint.ts";
 import { addListItem, companies, fieldsOf, issueTypes, listItems, loadStart, saveCompany, saveContact } from "../src/lib/issue-setup.ts";
 import {
-  addAuditor, addProcesses, approvePlan as approveAuditPlan, areas as auditAreas, auditors, moveAudit, rateArea, saveArea, savePlanText, startPlan,
+  addAuditor, addProcesses, approvePlan as approveAuditPlan, areas as auditAreas, auditors, lastAuditOf, moveAudit, rateArea, saveArea, savePlanText, startPlan,
 } from "../src/lib/audit-plan.ts";
 import { auditLine, findingName } from "../src/lib/audit-record.ts";
 import {
@@ -691,7 +691,7 @@ answerFinding(db, youssef, visit, leafletOld, { cause: "The printer was told of 
 // The plan of the year to come, half written.
 const nextYear = Number(today.slice(0, 4)) + 1;
 startPlan(db, nadia, nextYear, daysAgo(2));
-for (const a of auditAreas(db).filter((x) => x.pv || x.id === storeArea)) rateArea(db, nadia, nextYear, a.id, { level: "high", why: highRisk[a.name], lastOn: cairoDay(a.pv ? pvAt : storeAt), openFindings: "", year: nextYear }, daysAgo(2));
+for (const a of auditAreas(db).filter((x) => x.pv || x.id === storeArea)) rateArea(db, nadia, nextYear, a.id, { level: "high", why: highRisk[a.name], lastOn: lastAuditOf(db, a.id)?.on ?? cairoDay(a.pv ? pvAt : storeAt), openFindings: "", year: nextYear }, daysAgo(2));
 openAudit(db, nadia, { ...auditStart, type: "planned", areaId: areaNamed("Pharmacovigilance"), year: nextYear, month: 3, objectives: "The safety inbox, and the reports of the year.", criteria: "The pharmacovigilance procedures, and the national guideline.", leadId: 0, auditeeId: laila.id }, daysAgo(1));
 
 // ── Batch release: batches through quarantine, and the stock that failed ──

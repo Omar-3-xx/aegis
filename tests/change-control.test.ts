@@ -74,7 +74,7 @@ describe("CC-01 proposing a change", () => {
     expect(getRecord(w.db, propose(w, { external: true, ownRef: "MCR 44" }))!.own_ref).toBe("MCR 44");
     expect(() => propose(w, { number: "CC-2026-050" })).toThrow(/Only Quality/);
     expect(getRecord(w.db, propose(w, { number: "CC-2026-050" }, w.controller))!.number).toBe("CC-2026-050");
-    expect(getRecord(w.db, propose(w))!.number).toBe("CC-2026-051");
+    expect(getRecord(w.db, propose(w))!.number).toBe("CC-2026-004");
     expect(() => w.db.prepare("DELETE FROM cc_changes WHERE record_id = ?").run(id)).toThrow(/never deleted/);
     expect(verifyChain(w.db).ok).toBe(true);
   });

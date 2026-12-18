@@ -18,6 +18,12 @@ const ALLOWED = new Map([
   ["image/jpeg", ".jpg"],
 ]);
 
+const ALLOWED_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG = [0xff, 0xd8, 0xff];
+const ZIP = [0x50, 0x4b, 0x03, 0x04]; // a Word (.docx) file is a zip package
+const startsWith = (bytes: Uint8Array, magic: number[]) => bytes.length >= magic.length && magic.every((b, i) => bytes[i] === b);
+
 export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -31,6 +37,10 @@ export function storeFile(db: Db, dir: string, name: string, mime: string, bytes
   if (bytes.length > MAX_FILE_BYTES) throw new AegisError("The file is larger than 25 MB.");
   if (!ALLOWED.has(mime)) throw new AegisError("Only PDF, Word (.docx), PNG and JPEG files can be stored.");
   if (mime === "application/pdf" && Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new AegisError("That file is not a PDF.");
+  // An image or a Word file is what its own first bytes say, never only what the browser called it (audit of 18 December 2026).
+  if (mime === "image/png" && !startsWith(bytes, PNG)) throw new AegisError("That file is not a PNG image.");
+  if (mime === "image/jpeg" && !startsWith(bytes, JPEG)) throw new AegisError("That file is not a JPEG image.");
+  if (mime === ALLOWED_DOCX && !startsWith(bytes, ZIP)) throw new AegisError("That file is not a Word (.docx) file.");
   const hash = sha256(bytes);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, hash);

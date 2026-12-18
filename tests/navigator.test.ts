@@ -7,7 +7,7 @@ import { verifyChain } from "../src/lib/audit.ts";
 import { currentBroadcasts, setBroadcast, withdrawBroadcast } from "../src/lib/broadcasts.ts";
 import { recentChanges } from "../src/lib/changes.ts";
 import { parseQuery, queryString, readFileTexts, removeSearch, savedSearches, saveSearch, searchDocuments, type SearchQuery } from "../src/lib/doc-search.ts";
-import { attachDraftFile, cancelDocument, createDocument, getIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
+import { attachDraftFile, cancelDocument, createDocument, getIssue, issuesSeenBy, openRevision, recordApproval, recordPeriodicReview, recordReview, registerFor, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { allFeedback, answerFeedback, giveFeedback } from "../src/lib/feedback.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { journalOf } from "../src/lib/journal.ts";
@@ -21,7 +21,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addReminder, clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const EVERYONE = { roles: [], jobTitles: [] };
 const WHY = "Asked for by Quality.";
@@ -74,6 +74,45 @@ describe("NV-01 the folder tree", () => {
     for (const reader of [w.controller, w.approver, w.inspector, w.admin]) expect(navigatorTree(w.db, reader)).toHaveLength(12);
     const { issue } = documentInReview(w, { department: "PV", title: "Signal detection" });
     expect(visibleDocuments(w.db, w.reviewer).map((d) => d.issueId)).toEqual([issue.id]);
+  });
+
+  it("CM-02 NV-01 the Inspector's Navigator holds Effective documents only, never a Draft or one In Review", async () => {
+    const w = await makeWorld();
+    createDocument(w.db, w.controller, { type: "SOP", department: "PV", title: "Case intake", processOwner: "PV", retention: "pv_document", authorId: w.author.id, requestRef: "R-1" });
+    documentInReview(w, { department: "PV", title: "Signal detection" });
+    effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports" });
+    const codes = (u: typeof w.inspector) => visibleDocuments(w.db, u).map((d) => `${d.code} ${d.status}`);
+    expect(codes(w.controller)).toEqual(["PVS001 draft", "PVS002 in_review", "PVS003 effective"]);
+    expect(codes(w.inspector)).toEqual(["PVS003 effective"]);
+    expect(outline(navigatorTree(w.db, w.inspector)).filter((line) => line.includes("PVS"))).toEqual(["Pharmacovigilance/SOPs/PVS003"]);
+  });
+
+  it("AC-07 CM-02 the Inspector's master list, reports, changes and issue history name no issue in preparation, while a Document Controller's do", async () => {
+    const w = await makeWorld();
+    const first = effectiveDocument(w, { title: "An Effective SOP" });
+    const rev = openRevision(w.db, w.controller, first.document.code, w.author.id, "Adds a step.");
+    attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "issue 2"));
+    sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
+    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    approve(w, rev.id, "2026-12-20", TODAY); // Approved, Effective from 20 December
+    const draft = createDocument(w.db, w.controller, { type: "SOP", department: "QA", title: "A draft SOP", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "R-1" }).document;
+    const list = (u: typeof w.inspector) => registerFor(w.db, u).map((r) => `${r.code} ${r.status ?? "none"} ${r.open_status ?? "-"}`);
+    expect(list(w.controller)).toEqual([`${first.document.code} effective approved`, `${draft.code} none draft`]);
+    expect(list(w.inspector)).toEqual([`${first.document.code} effective -`]);
+    const inProgress = (u: typeof w.inspector) => runReport(w.db, u, "in-progress", "", TODAY)?.rows.length ?? null;
+    expect(inProgress(w.controller)).toBe(2);
+    expect(inProgress(w.inspector)).toBeNull();
+    expect(reportsFor(w.db, w.inspector).map((r) => r.id)).not.toContain("in-progress");
+    const registerCells = (u: typeof w.inspector) => runReport(w.db, u, "register", "", TODAY)!.rows.map((r) => [r.cells[0], r.cells[9]]);
+    expect(registerCells(w.controller)).toEqual([[first.document.code, "Approved"], [draft.code, "Draft"]]);
+    expect(registerCells(w.inspector)).toEqual([[first.document.code, ""]]);
+    const kinds = (u: typeof w.inspector) => recentChanges(w.db, u, 30, TODAY).map((c) => c.kind);
+    expect(kinds(w.controller)).toContain("coming");
+    expect(kinds(w.inspector)).not.toContain("coming");
+    const history = (u: typeof w.inspector) => issuesSeenBy(w.db, u, first.document.id).map((i) => i.status);
+    expect(history(w.controller)).toEqual(["approved", "effective"]);
+    expect(history(w.inspector)).toEqual(["effective"]);
+    expect(issuesSeenBy(w.db, w.inspector, draft.id)).toEqual([]); // the page of a document in preparation does not open
   });
 
   it("NV-01 keeps showing the Effective issue while a new one is being written, and drops a cancelled document", async () => {

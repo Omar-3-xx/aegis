@@ -28,6 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               <br />
               <span className="roles">{roles.length ? roles.join(" · ") : user.job_title}</span>
             </span>
+            <Link href="/account">Your password</Link>
             <form action={signOutAction}>
               <button className="link" type="submit">
                 Sign out

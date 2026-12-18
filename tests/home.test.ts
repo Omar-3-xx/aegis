@@ -74,7 +74,7 @@ describe("GEN-06 what a person may start", () => {
 });
 
 describe("GEN-06 the Quality page", () => {
-  it("GEN-06 IM-03 the Quality page lists the eight logs of Quality, and the Issue Manager is not one of them", async () => {
+  it("GEN-06 the Quality page lists the eight logs of Quality, and the Issue Manager is not one of them", async () => {
     const w = await makeWorld();
     for (const u of [w.rep, w.controller, w.approver, w.admin]) {
       const lists = qualityLists(w.db, u);
@@ -86,7 +86,7 @@ describe("GEN-06 the Quality page", () => {
   });
 });
 describe("NV-01 My Additional Modules", () => {
-  it("NV-01 IM-03 the seven logs of Quality are listed, and the Issue Manager is not", async () => {
+  it("NV-01 the seven logs of Quality are listed, and the Issue Manager is not", async () => {
     const w = await makeWorld();
     for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
       const mods = additionalModules(u);
@@ -96,7 +96,7 @@ describe("NV-01 My Additional Modules", () => {
     }
   });
 
-  it("IM-03 no screen outside the Issue Manager sends anyone to raise an issue there, and the Navigator lists its modules from additionalModules", () => {
+  it("NV-01 no screen outside the Issue Manager sends anyone to raise an issue there, and the Navigator lists its modules from additionalModules", () => {
     const pages = globSync("app/**/*.tsx").filter((f) => !f.replace(/\\/g, "/").includes("navigator/issues/"));
     expect(pages.filter((f) => readFileSync(f, "utf8").includes("/navigator/issues/new"))).toEqual([]);
     expect(readFileSync("app/(app)/navigator/layout.tsx", "utf8")).toContain("const screens = additionalModules(user);");

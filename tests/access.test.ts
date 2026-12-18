@@ -1,20 +1,32 @@
+import { randomBytes, scryptSync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { AegisError, SYSTEM } from "../src/lib/audit.ts";
+import { DUMMY_HASH, MAX_HASHES_AT_ONCE, needsRehash, peakHashes, verifyPassword } from "../src/lib/auth/password.ts";
 import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
-import { createDocument, recordApproval } from "../src/lib/documents.ts";
+import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
+import { noticesFor } from "../src/lib/notices.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
-  accessReport, actorOf, bootstrapAdmin, changeJobTitle, checkSetupCode, createSession, createUser, getUser, grantRole, issueSetupCode,
-  reportExpiredSetupCodes, revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
+  accessReport, actorOf, bootstrapAdmin, can, changeJobTitle, changeOwnPassword, checkSetupCode, createSession, createUser, disableUser, enableUser, getUser,
+  grantRole, issueSetupCode, LOCK_AFTER, reportExpiredSetupCodes, revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, systemAdminCount, unlockUser,
 } from "../src/lib/users.ts";
 import { openDb } from "../src/lib/store/db.ts";
-import { auditActions, documentInReview, givePassword, lastAudit, makeWorld, PASSWORD, storePdf, TODAY } from "./helpers.ts";
+import { approve, auditActions, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => {
   delete process.env.AEGIS_BUILDER_HR_ID;
 });
+
+/** The audit records of one action, oldest first. */
+function recordsOf(w: World, action: string) {
+  return w.db.prepare("SELECT entity_ref, summary, before_json, after_json, reason FROM audit_events WHERE action = ? ORDER BY seq").all(action) as {
+    entity_ref: string; summary: string; before_json: string | null; after_json: string | null; reason: string | null;
+  }[];
+}
+
+const storedHash = (w: World, userId: number) => (w.db.prepare("SELECT password_hash FROM users WHERE id = ?").get(userId) as { password_hash: string }).password_hash;
 
 /** A six-digit code the authenticator does not show at that moment, nor in the step either side. */
 function wrongCode(secret: string, now: number): string {
@@ -265,5 +277,191 @@ describe("accounts and access", () => {
     const wrong = await signIn(w.db, "T-08", PASSWORD); // has no password yet
     expect(unknown).toEqual(wrong);
     expect(auditActions(w.db).filter((a) => a === "Failed sign-in")).toHaveLength(2);
+  });
+  it("AC-09 a locked System Administrator does not count toward the two that must remain", async () => {
+    const w = await makeWorld();
+    const third = createUser(w.db, actorOf(w.admin), { hrId: "T-60", name: "Nadia Farouk", jobTitle: "IT Officer" }, "Second IT officer joined.");
+    grantRole(w.db, w.admin, third.id, "system_admin", "Third administrator before a handover.");
+    expect(systemAdminCount(w.db)).toBe(3);
+    w.db.prepare("UPDATE users SET locked = 1 WHERE id = ?").run(w.admin2.id); // five wrong passwords, say
+    expect(systemAdminCount(w.db)).toBe(2);
+    expect(() => revokeRole(w.db, w.admin, third.id, "system_admin", "Handover done.")).toThrow(/two System Administrators/);
+    expect(() => disableUser(w.db, actorOf(w.admin), third.id, null, "Left the company.")).toThrow(/two System Administrators/);
+    expect(getUser(w.db, third.id)).toMatchObject({ status: "active", roles: expect.arrayContaining(["system_admin"]) });
+    unlockUser(w.db, w.admin, w.admin2.id, "Identity confirmed in person.");
+    revokeRole(w.db, w.admin, third.id, "system_admin", "Handover done.");
+    expect(getUser(w.db, third.id)!.roles).not.toContain("system_admin");
+  });
+
+  it("NF-05 AC-05 only the right password learns that an account is disabled or locked, and every refusal is recorded", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    await givePassword(w, w.rep2);
+    w.db.prepare("UPDATE users SET locked = 1 WHERE id = ?").run(w.rep.id);
+    disableUser(w.db, actorOf(w.admin), w.rep2.id, null, "Left the company.");
+    const generic = await signIn(w.db, "NOBODY", PASSWORD);
+    expect(generic).toEqual({ ok: false, message: "That HR id or password is not right." });
+    expect(await signIn(w.db, "T-08", "a wrong passphrase 2026")).toEqual(generic); // locked, wrong password
+    expect(await signIn(w.db, "T-09", "a wrong passphrase 2026")).toEqual(generic); // disabled, wrong password
+    expect(await signIn(w.db, "T-08", PASSWORD)).toEqual({ ok: false, message: "This account is locked. Ask a System Administrator to unlock it." });
+    expect(await signIn(w.db, "T-09", PASSWORD)).toEqual({ ok: false, message: "This account is disabled." });
+    expect(recordsOf(w, "Failed sign-in").map((r) => r.summary)).toEqual([
+      "Sign-in refused: unknown account.",
+      "Sign-in refused: the account of Ahmed Samir is locked (and the password was wrong).",
+      "Sign-in refused: the account of Rania Fathy is disabled (and the password was wrong).",
+      "Sign-in refused: the account of Ahmed Samir is locked.",
+      "Sign-in refused: the account of Rania Fathy is disabled.",
+    ]);
+  });
+
+  it("AC-03 AC-05 five wrong set-up codes in a row lock the account, which then takes no code; unlocked, the same code works, and a new code starts the count again", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const code = issueSetupCode(w.db, w.admin, w.rep.id, t0);
+    const wrong = "WRNG-CODE-0000";
+    for (let i = 1; i < LOCK_AFTER; i += 1) {
+      expect(() => checkSetupCode(w.db, "T-08", wrong, t0)).toThrow(/do not match/);
+      expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: i, locked: 0 });
+    }
+    expect(checkSetupCode(w.db, "T-08", code, t0).user.name).toBe("Ahmed Samir"); // four wrong: the right one still works
+    await expect(setPasswordWithCode(w.db, "T-08", wrong, PASSWORD, t0)).rejects.toThrow(/do not match/); // the fifth
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: LOCK_AFTER, locked: 1 });
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM setup_codes WHERE user_id = ?").get(w.rep.id)).toEqual({ n: 1 }); // kept
+    expect(() => checkSetupCode(w.db, "T-08", code, t0)).toThrow(/do not match/); // locked: not even the right code works
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: LOCK_AFTER, locked: 1 }); // and guessing counts no further
+    expect(recordsOf(w, "Set-up code refused").at(-1)!.summary).toBe("Set-up code refused for Ahmed Samir: the account is locked.");
+    expect(recordsOf(w, "Account locked").map((r) => r.summary)).toEqual([`The account of Ahmed Samir was locked after ${LOCK_AFTER} wrong codes or passwords in a row. Its set-up code works again once the account is unlocked.`]);
+    unlockUser(w.db, w.admin, w.rep.id, "Identity confirmed in person.");
+    expect(checkSetupCode(w.db, "T-08", code, t0).user.name).toBe("Ahmed Samir"); // unlocked: the same code works again
+    const fresh = issueSetupCode(w.db, w.admin, w.rep.id, t0);
+    expect(() => checkSetupCode(w.db, "T-08", wrong, t0)).toThrow(/do not match/);
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: 1, locked: 0 });
+    await setPasswordWithCode(w.db, "T-08", fresh, PASSWORD, t0);
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: 0, locked: 0, has_password: 1 });
+    // Four wrong passwords since: a code handed over in person starts the count again, so one slip does not withdraw it.
+    w.db.prepare("UPDATE users SET failed_attempts = 4 WHERE id = ?").run(w.rep.id);
+    issueSetupCode(w.db, w.admin, w.rep.id, t0);
+    expect(() => checkSetupCode(w.db, "T-08", wrong, t0)).toThrow(/do not match/);
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: 1, locked: 0 });
+  });
+
+  it("AC-06 a session ends after 12 hours however active it is", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T06:00:00Z");
+    const token = createSession(w.db, w.rep.id, "full", t0);
+    let t = t0;
+    for (; t <= t0 + 12 * 3_600_000; t += 10 * 60_000) expect(sessionUser(w.db, token, t)?.name).toBe("Ahmed Samir"); // busy all day
+    expect(sessionUser(w.db, token, t0 + 12 * 3_600_000 + 60_000)).toBeNull();
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(w.rep.id)).toEqual({ n: 0 });
+  });
+
+  it("AC-09 AC-10 a disabled account loses every role but Employee, each removal recorded, and turning it on again gives none back", async () => {
+    const w = await makeWorld();
+    grantRole(w.db, w.admin, w.controller.id, "reviewer", "Reviews QA SOPs.");
+    disableUser(w.db, actorOf(w.admin), w.controller.id, "2026-12-14", "Left the company.");
+    expect(getUser(w.db, w.controller.id)).toMatchObject({ status: "disabled", roles: ["employee"] });
+    expect(recordsOf(w, "Role removed").map((r) => [r.entity_ref, r.summary, JSON.parse(r.before_json!), JSON.parse(r.after_json!), r.reason])).toEqual([
+      ["Mona Adel", "Document Controller removed from Mona Adel with the account.", { roles: ["document_controller", "employee", "reviewer"] }, { roles: ["employee", "reviewer"] }, "Left the company."],
+      ["Mona Adel", "Reviewer removed from Mona Adel with the account.", { roles: ["employee", "reviewer"] }, { roles: ["employee"] }, "Left the company."],
+    ]);
+    enableUser(w.db, w.admin, w.controller.id, "Came back to Quality.");
+    const back = getUser(w.db, w.controller.id)!;
+    expect(back).toMatchObject({ status: "active", roles: ["employee"] });
+    expect(can(back, "manageDocuments")).toBe(false);
+    grantRole(w.db, w.admin, w.controller.id, "document_controller", "Document Controller again from today.");
+    expect(can(getUser(w.db, w.controller.id), "manageDocuments")).toBe(true);
+  });
+
+  it("AC-03 AC-05 a person changes their own password with their present one; their other sessions end and it is recorded", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    const here = createSession(w.db, w.rep.id, "full");
+    const elsewhere = createSession(w.db, w.rep.id, "full");
+    const other = createSession(w.db, w.rep2.id, "full");
+    const NEW = "my own new passphrase 2026";
+    await expect(changeOwnPassword(w.db, w.rep, "a wrong passphrase 2026", NEW, here)).rejects.toThrow("Your present password is not right. Nothing was changed.");
+    expect(w.fresh(w.rep).failed_attempts).toBe(1);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Wrong password at signing", summary: "Wrong password for Ahmed Samir at the change of their own password (1 in a row)." });
+    await expect(changeOwnPassword(w.db, w.rep, PASSWORD, "too short", here)).rejects.toThrow(/12 characters/);
+    await expect(changeOwnPassword(w.db, w.rep, PASSWORD, PASSWORD, here)).rejects.toThrow(/same as the present one/);
+    const before = storedHash(w, w.rep.id);
+    await changeOwnPassword(w.db, w.rep, PASSWORD, NEW, here);
+    expect(storedHash(w, w.rep.id)).not.toBe(before);
+    expect(storedHash(w, w.rep.id)).not.toContain(NEW);
+    expect(w.fresh(w.rep).failed_attempts).toBe(0);
+    expect(sessionUser(w.db, here)?.name).toBe("Ahmed Samir");
+    expect(sessionUser(w.db, elsewhere)).toBeNull();
+    expect(sessionUser(w.db, other)?.name).toBe("Rania Fathy"); // nobody else is signed out
+    expect(lastAudit(w.db)).toMatchObject({ action: "Password changed", actor_name: "Ahmed Samir", summary: "Ahmed Samir changed their own password. Every other session of theirs was ended." });
+    expect(noticesFor(w.db, w.rep.id)[0]).toMatchObject({ subject: "Your AEGIS password was changed" });
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(false);
+    expect((await signIn(w.db, "T-08", NEW)).ok).toBe(true);
+  });
+
+  it("AC-03 passwords are hashed at today's cost, and a hash of an older cost is made again at the next good sign-in", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    expect(storedHash(w, w.rep.id)).toMatch(/^scrypt\$131072\$8\$1\$/);
+    expect(DUMMY_HASH).toMatch(/^scrypt\$131072\$8\$1\$/); // an unknown account costs as much as a known one
+    expect(needsRehash(DUMMY_HASH)).toBe(false);
+    // A hash made before release 1.21.0, with N = 16384.
+    const salt = randomBytes(16);
+    const old = ["scrypt", 16384, 8, 1, salt.toString("base64"), scryptSync(PASSWORD.normalize("NFKC"), salt, 64, { N: 16384, r: 8, p: 1 }).toString("base64")].join("$");
+    w.db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(old, w.rep.id);
+    expect(needsRehash(old)).toBe(true);
+    expect((await signIn(w.db, "T-08", "a wrong passphrase 2026")).ok).toBe(false);
+    expect(storedHash(w, w.rep.id)).toBe(old); // a wrong password changes nothing
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(true); // the older hash still verifies
+    const renewed = storedHash(w, w.rep.id);
+    expect(renewed).toMatch(/^scrypt\$131072\$8\$1\$/);
+    expect(await verifyPassword(PASSWORD, renewed)).toBe(true);
+    expect(auditActions(w.db).slice(-2)).toEqual(["Signed in", "Password hash renewed"]);
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(true);
+    expect(auditActions(w.db).filter((a) => a === "Password hash renewed")).toHaveLength(1); // once only
+  });
+
+  it("AC-03 the right password still signs in when its older hash cannot be made again, and the failure is recorded", async () => {
+    const w = await makeWorld();
+    // A hash made under an older rule, for a password shorter than today's twelve characters: it cannot be made again.
+    const short = "short-pw9";
+    const salt = randomBytes(16);
+    const old = ["scrypt", 16384, 8, 1, salt.toString("base64"), scryptSync(short, salt, 64, { N: 16384, r: 8, p: 1 }).toString("base64")].join("$");
+    w.db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(old, w.rep.id);
+    expect((await signIn(w.db, "T-08", short)).ok).toBe(true);
+    expect(storedHash(w, w.rep.id)).toBe(old); // kept as it was
+    expect(recordsOf(w, "Password hash not renewed").map((r) => r.summary)).toEqual(["The stored password hash of Ahmed Samir was kept as it was at sign-in: A password needs at least 12 characters."]);
+    expect(auditActions(w.db)).toContain("Signed in");
+  });
+
+  it("NF-05 no more than two password hashes are made at once, however many sign-ins arrive together", async () => {
+    peakHashes();
+    const results = await Promise.all(Array.from({ length: 5 }, () => verifyPassword(PASSWORD, null)));
+    expect(results).toEqual([false, false, false, false, false]);
+    expect(MAX_HASHES_AT_ONCE).toBe(2);
+    expect(peakHashes()).toBe(MAX_HASHES_AT_ONCE);
+  });
+
+  it("CM-02 DC-09 AC-07 the Inspector reads Effective and Obsolete issues only, never one in Draft, In Review or Approved", async () => {
+    const w = await makeWorld();
+    const canSee = (who: typeof w.inspector, issueId: number) => canSeeIssue(w.fresh(who), getIssue(w.db, issueId)!);
+    const draft = createDocument(w.db, w.controller, { type: "SOP", department: "QA", title: "A draft SOP", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "R-1" }).issue;
+    const inReview = documentInReview(w, { title: "An SOP in review" }).issue;
+    const first = effectiveDocument(w, { title: "An Effective SOP" });
+    const rev = openRevision(w.db, w.controller, first.document.code, w.author.id, "Adds a step.");
+    attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "issue 2"));
+    sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
+    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    approve(w, rev.id, "2026-12-20", TODAY);
+    expect([draft, inReview, rev].map((i) => getIssue(w.db, i.id)!.status)).toEqual(["draft", "in_review", "approved"]);
+    for (const issue of [draft, inReview, rev]) {
+      expect(canSee(w.inspector, issue.id)).toBe(false);
+      expect(canSee(w.controller, issue.id)).toBe(true);
+      expect(canSee(w.approver, issue.id)).toBe(true);
+    }
+    expect(canSee(w.inspector, first.issue.id)).toBe(true); // Effective
+    runEffectiveSwitch(w.db, "2026-12-20");
+    expect(getIssue(w.db, first.issue.id)!.status).toBe("obsolete");
+    expect(canSee(w.inspector, first.issue.id)).toBe(true); // Obsolete
+    expect(canSee(w.rep, first.issue.id)).toBe(false);
   });
 });

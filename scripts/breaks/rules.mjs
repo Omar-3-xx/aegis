@@ -1,0 +1,44 @@
+// Breaks each fix of helper "rules" on purpose, runs the one test that guards it, restores the file, and checks it FAILED.
+// Run from a copy of the worktree (never the Windows files): node breaks-rules.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+const T = "tests/locked-rules.test.ts";
+const D = "src/lib/store/deviation-schema.ts";
+const S = "src/lib/store/schema.ts", R = "src/lib/store/release-schema.ts", C = "src/lib/store/recall-schema.ts", W = "src/lib/nonconformance-work.ts";
+const B = [
+  ["TR-10 superseded training locked", S, "WHEN OLD.status = 'superseded'", "WHEN 0", "superseded training record is never set to done"],
+  ["RL-02 receipt_by covered", R, `WHEN OLD.receipt_at IS NOT NULL AND (\${moved("receipt", "receipt_at", "receipt_by")})`, `WHEN OLD.receipt_at IS NOT NULL AND (\${moved("receipt", "receipt_at")})`, "who checked it and when never change"],
+  ["RL-02 receipt lock back to its old form", R, `BEFORE UPDATE ON br_releases\nWHEN OLD.receipt_at IS NOT NULL AND (\${moved("receipt", "receipt_at", "receipt_by")})`, "BEFORE UPDATE OF receipt ON br_releases\nWHEN OLD.receipt_at IS NOT NULL AND NEW.receipt IS NOT OLD.receipt", "who checked it and when never change"],
+  ["RC-04 team lock gone", C, "WHEN OLD.removed_at IS NOT NULL OR NEW.removed_at IS NULL OR NEW.id IS NOT OLD.id OR NEW.record_id IS NOT OLD.record_id OR NEW.part IS NOT OLD.part\n  OR NEW.user_id IS NOT OLD.user_id OR NEW.added_at IS NOT OLD.added_at", "WHEN 0", "a member leaves once"],
+  ["RC-04 leaves once", C, "WHEN OLD.removed_at IS NOT NULL OR ", "WHEN ", "a member leaves once"],
+  ["RC-04 stays in the team unless leaving", C, "OR NEW.removed_at IS NULL OR NEW.id", "OR NEW.id", "a member leaves once"],
+  ["RC-04 id", C, "OR NEW.id IS NOT OLD.id ", "", "a member leaves once"],
+  ["RC-04 record_id", C, "OLD.id OR NEW.record_id IS NOT OLD.record_id ", "OLD.id ", "a member leaves once"],
+  ["RC-04 part", C, "OR NEW.part IS NOT OLD.part\n", "\n", "a member leaves once"],
+  ["RC-04 user_id", C, "OR NEW.user_id IS NOT OLD.user_id ", "", "a member leaves once"],
+  ["RC-04 added_at", C, " OR NEW.added_at IS NOT OLD.added_at", "", "a member leaves once"],
+  ["RC-04 the team of a non-conformance report", C, "OR NEW.user_id IS NOT OLD.user_id ", "", "team of a non-conformance report"],
+  ["RL-10 lines locked in the store", R, "WHEN (SELECT assessed_at FROM nc_reports WHERE record_id = OLD.record_id) IS NOT NULL", "WHEN 0", "never corrected, through the screen or in the store"],
+  ["RL-10 lines locked by saveStock", W, "if (was && line.report.assessed_at) throw", "if (false) throw", "never corrected, through the screen or in the store"],
+  ["DV-08 extension from every class, not the last", D, "CASE WHEN EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = ${record} AND c.class <> 'minor') THEN '+30 days' ELSE '+15 days' END", "CASE ${lastClass(record, \"class\")} WHEN 'minor' THEN '+15 days' ELSE '+30 days' END", "keeps its 30 days"],
+  ["19 migration replaces the extension rule", S, `\${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}\n`, "", "store of schema 18"],
+  ["19 migration adds the training lock", S, "DROP TRIGGER IF EXISTS training_superseded_locked;\n${TRAINING_SUPERSEDED_LOCKED}\n", "", "store of schema 18"],
+  ["19 migration replaces the receipt lock", S, `"br_releases_receipt_locked", `, "", "store of schema 18"],
+  ["19 migration adds the lines lock", S, `, "nc_lines_assessed_locked"]`, "]", "store of schema 18"],
+  ["19 migration adds the team lock", S, `\${replaceTriggers(RECALL_RULES, ["rc_team_locked"])}\n`, "", "store of schema 18"],
+];
+let bad = 0;
+for (const [name, file, from, to, filter] of B) {
+  const was = readFileSync(file, "utf8");
+  const text = was.replace(/\r\n/g, "\n");
+  if (text.split(from).length !== 2) { console.log(`?? ${name}: not found once`); bad++; continue; }
+  writeFileSync(file, text.replace(from, () => to));
+  const r = spawnSync("node", ["node_modules/vitest/vitest.mjs", "run", T, "-t", filter], { encoding: "utf8" });
+  writeFileSync(file, was);
+  const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
+  const m = out.match(/Tests\s+(.*)/);
+  const failed = /\d+ failed/.test(out);
+  if (!failed) bad++;
+  console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
+}
+console.log(bad ? `${bad} not proven` : "every fix proven");

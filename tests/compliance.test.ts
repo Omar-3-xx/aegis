@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { register } from "../instrumentation.ts";
-import { complianceMatrix, evidenceProblems, REQUIREMENT_ID, type EvidenceRun, type Results } from "../src/lib/compliance.ts";
+import { complianceMatrix, evidenceProblems, REQUIREMENT_ID, type EvidenceRun, type Requirement, type Results } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
-import { APP_VERSION, recordRelease, releases, RELEASES } from "../src/lib/version.ts";
+import { APP_VERSION, changeRefProblems, FROZEN_AT, laterThan, recordRelease, releases, RELEASES } from "../src/lib/version.ts";
 import { auditActions, makeWorld } from "./helpers.ts";
 
 const root = process.cwd();
@@ -140,6 +140,16 @@ describe("compliance matrix", () => {
     });
   });
 
+  it("CM-01 every requirement is tied to a risk of the risk assessment, or says in writing why it has none", () => {
+    const urs = JSON.parse(readFileSync(join(root, "validation", "urs.json"), "utf8")) as { requirements: Requirement[] };
+    const loose = urs.requirements.filter((r) => !r.risks.length && !(r.riskNote ?? "").trim()).map((r) => r.id);
+    expect(loose).toEqual([]);
+    // A reason stands only where there is no risk, and a risk is named the way the risk assessment names it.
+    expect(urs.requirements.filter((r) => r.risks.length && r.riskNote).map((r) => r.id)).toEqual([]);
+    expect(urs.requirements.flatMap((r) => r.risks).filter((k) => !/^R-\d{2,3}$/.test(k))).toEqual([]);
+    expect(urs.requirements.filter((r) => r.riskNote).length).toBe(14);
+  });
+
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {
     const m = complianceMatrix(root);
     const count = (d: string) => m.rows.filter((r) => r.depth === d).length;
@@ -153,6 +163,29 @@ describe("compliance matrix", () => {
     prepareStore(w.db); // a second start records nothing twice
     expect(releases(w.db)).toEqual([expect.objectContaining({ version: APP_VERSION, change_ref: expect.any(String) })]);
     expect(auditActions(w.db).filter((a) => a === "Release installed")).toHaveLength(1);
+  });
+
+  it("NF-03 CM-03 after the freeze, every release names its approved change request", () => {
+    expect(changeRefProblems(RELEASES, FROZEN_AT)).toEqual([]);
+    expect(laterThan("1.10.0", "1.9.0")).toBe(true);
+    expect(laterThan("1.9.0", "1.10.0")).toBe(false);
+    expect(laterThan("1.21.0", "1.21.0")).toBe(false);
+    expect(laterThan("2.0.0", "1.21.3")).toBe(true);
+    const list = [
+      { version: "1.23.0", changeRef: "CC-2027-004" },
+      { version: "1.22.1", changeRef: "None yet: built before validation (AEGIS-VP-001)" },
+      { version: "1.22.0", changeRef: "CC-27-1" },
+      { version: "1.21.0", changeRef: "None yet: built before validation (AEGIS-VP-001)" },
+      { version: "1.20.0", changeRef: "None yet: built before validation (AEGIS-VP-001)" },
+    ];
+    // Before the freeze nothing is asked; the frozen release itself and those before it keep what they said.
+    expect(changeRefProblems(list, null)).toEqual([]);
+    expect(changeRefProblems(list, "1.23.0")).toEqual([]);
+    expect(changeRefProblems(list, "1.21.0")).toEqual([
+      'AEGIS 1.22.1 came after the freeze at 1.21.0 and names no approved change request (CC-YYYY-NNN): "None yet: built before validation (AEGIS-VP-001)".',
+      'AEGIS 1.22.0 came after the freeze at 1.21.0 and names no approved change request (CC-YYYY-NNN): "CC-27-1".',
+    ]);
+    expect(changeRefProblems(list, "1.19.9")).toEqual([`The frozen release 1.19.9 is not in the list of releases.`]);
   });
 
   it("CM-03 a deploy that carries several releases lists every one of them, oldest first, and nothing twice", async () => {
