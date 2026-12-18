@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
   "release": "1.21.0",
-  "commit": "31a68019aa0ae97fa328a8a71c391c2ae8235ca8",
-  "ranAt": "2026-12-18T20:00:09.013Z",
-  "total": 109,
-  "proven": 109,
+  "commit": "63228481233c65fcdc3ac35c25bd4c63cd3033e7",
+  "ranAt": "2026-12-18T20:16:18.481Z",
+  "total": 113,
+  "proven": 113,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -12,67 +12,87 @@
         {
           "protection": "1 locked admin not counted",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "2 disabled named only to the right password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "2 locked named only to the right password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "2 wrong password on a disabled account recorded",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "3 wrong set-up codes counted and lock",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
-          "protection": "3 the code is withdrawn at the lock",
+          "protection": "3 a locked account takes no set-up code",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
+        },
+        {
+          "protection": "R1 no one decides the hold on their own account",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "R1 the held leaver is not alerted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "R2 sign-in survives a hash that cannot be made again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 26 skipped (27)"
+        },
+        {
+          "protection": "R2 at most two hashes at once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "3 a new code starts the count again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "4 longest session 12 hours",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "5 roles removed with the account",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "6 present password checked",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "6 other sessions ended",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "6 this session kept",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "6 recorded",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "7 admin leaver held",
@@ -97,27 +117,27 @@
         {
           "protection": "8 today's cost",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "8 maxmem high enough",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "8 older hash made again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "8 dummy hash at today's cost",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "9 Inspector never reads open issues",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "9 Navigator of the Inspector",
@@ -127,7 +147,7 @@
         {
           "protection": "9 Inspector reads Obsolete",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
+          "tests": "1 failed | 26 skipped (27)"
         },
         {
           "protection": "9 master list",
