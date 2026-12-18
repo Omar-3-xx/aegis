@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.22.0",
-  "commit": "71bd1eecab6fda863cf2cd7978f6f1a779f3e50e",
-  "ranAt": "2026-12-18T21:29:40.883Z",
-  "total": 116,
-  "proven": 116,
+  "release": "1.23.0",
+  "commit": "e17d9a7425ba64dcec6866fd3ab77143c5c799e6",
+  "ranAt": "2026-12-18T21:47:48.261Z",
+  "total": 117,
+  "proven": 117,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -251,6 +251,11 @@
         },
         {
           "protection": "BR-01 night recorded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "BR-01 a low disk fails the night",
           "result": "its test failed, as it must",
           "tests": "1 failed | 13 skipped (14)"
         },
