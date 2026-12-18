@@ -117,6 +117,11 @@ export function backup(db: Db, dataDir: string, now = Date.now()): Manifest {
   return manifest;
 }
 
+/** B2: the chain head of every backup kept on the host, for the nightly check of the chain. */
+export function backupAnchors(dataDir: string): { seq: number; hash: string; from: string }[] {
+  return listBackups(dataDir).flatMap((m) => (m.chainHead ? [{ ...m.chainHead, from: `backup ${m.name}` }] : []));
+}
+
 export function listBackups(dataDir: string): Manifest[] {
   const dir = join(backupsDir(dataDir), "snapshots");
   if (!existsSync(dir)) return [];

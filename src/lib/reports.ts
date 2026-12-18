@@ -1,4 +1,4 @@
-import { AegisError, audit, csvCell } from "./audit.ts";
+import { AegisError, audit, recordEvent, csvCell } from "./audit.ts";
 import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } from "./copies.ts";
 import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
@@ -239,7 +239,7 @@ export function exportReport(db: Db, user: User, id: string, department = "", to
   const at = nowIso();
   const days = report.byPeriod ? periodText(period) : "";
   const part = report.byDepartment && department ? ` (${department})` : days ? ` (${days})` : "";
-  audit(db, actorOf(user), { action: "Report exported", entity: "report", ref: report.title, summary: `${user.name} exported ${report.title}${part} as CSV, ${report.rows.length} rows.` }, at);
+  recordEvent(db, actorOf(user), { action: "Report exported", entity: "report", ref: report.title, summary: `${user.name} exported ${report.title}${part} as CSV, ${report.rows.length} rows.` }, at);
   const lines = [
     [`${report.title}${part}`], [`Run by ${user.name} on ${showTime(at)}`], [], report.columns, ...report.rows.map((r) => r.cells),
   ].map((cells) => cells.map(csvCell).join(","));

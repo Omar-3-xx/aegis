@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AegisError, audit, SYSTEM } from "./audit.ts";
+import { AegisError, audit, SYSTEM, verifyChainAgainst } from "./audit.ts";
 import { backup, backupsDir, listBackups, type Manifest } from "./backup.ts";
 import { filesDir, sha256 } from "./files.ts";
 import { alertAdmins } from "./notices.ts";
@@ -244,6 +244,33 @@ export function recordOffHostCopy(db: Db, backupName: string, archiveSha256: str
     summary: `Backup ${backupName} was copied away from the host to ${place}, and the copy was checked against its manifest.`,
     after: { where: place, sha256: archiveSha256 },
   }, nowIso(now)));
+}
+
+/**
+ * B3 of the audit of 18 December 2026: the chain on the host against the head of the newest copy the laptop keeps.
+ * Someone holding the database file could change records and recompute the chain after them; the copy away from the
+ * host still holds the head as it was, so the rebuilt chain no longer reaches it. Run by the laptop before each fetch.
+ */
+export function checkOffHostAnchor(db: Db, seq: number, hash: string, where: string, now = Date.now()): { ok: boolean; message: string } {
+  if (!Number.isInteger(seq) || seq < 1 || !/^[0-9a-f]{64}$/.test(hash)) throw new AegisError("The chain head of the copy is not a record number and a SHA-256 hash.");
+  const place = where.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200) || "a place away from the host";
+  const chain = verifyChainAgainst(db, [{ seq, hash, from: `the copy kept on ${place}` }]);
+  const at = nowIso(now);
+  return tx(db, () => {
+    if (!chain.ok) {
+      audit(db, SYSTEM, {
+        action: "Audit chain differs from the copy away from the host", entity: "audit", ref: `record ${seq}`,
+        summary: `The audit chain on the host does not reach record ${seq} of the copy kept on ${place}: ${chain.problem}`, after: { seq, hash, where: place },
+      }, at);
+      alertAdmins(db, "The audit chain differs from the copy away from the host", `${chain.problem} Tell Quality now: the copies away from the host hold the record as it was.`);
+      return { ok: false, message: chain.problem };
+    }
+    audit(db, SYSTEM, {
+      action: "Audit chain checked against the copy away from the host", entity: "audit", ref: `record ${seq}`,
+      summary: `The audit chain on the host still reaches record ${seq} of the copy kept on ${place}.`, after: { seq, hash, where: place },
+    }, at);
+    return { ok: true, message: `The chain on the host reaches record ${seq} of the copy kept on ${place}.` };
+  });
 }
 
 function listBackupNames(db: Db): Set<string> {

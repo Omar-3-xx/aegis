@@ -689,10 +689,9 @@ describe("DV-11 the step from schema 15 to 16", () => {
     const rows = (d: typeof old) => ["qa_records", "qa_journal"].map((t) => d.prepare(`SELECT * FROM ${t} ORDER BY 1`).all());
     const was = rows(old);
     old.close();
-    expect(SCHEMA_VERSION).toBe(17);
-    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(17);
+    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
     const db = openDb(path);
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 17 });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(rows(db)).toEqual(was);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'dv_*' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
@@ -715,7 +714,7 @@ describe("DV-11 the step from schema 15 to 16", () => {
     const was = rows(old);
     old.close();
     const db = openDb(path);
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 17 });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(rows(db)).toEqual(was);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     expect(db.prepare("SELECT record_id, user_id, part FROM qa_hands ORDER BY user_id").all()).toEqual([{ record_id: 9, user_id: 1, part: "owner" }, { record_id: 9, user_id: 2, part: "lead" }]);

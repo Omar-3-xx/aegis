@@ -1,7 +1,7 @@
 "use server";
 
 import { readFileSync } from "node:fs";
-import { audit } from "@/lib/audit";
+import { recordEvent } from "@/lib/audit";
 import { decideHeldRead, syncNow } from "@/lib/staff-link";
 import { actorOf, assertCan } from "@/lib/users";
 import { act, type ActState } from "@/server/act";
@@ -10,7 +10,7 @@ import { act, type ActState } from "@/server/act";
 export async function syncAction(_: ActState): Promise<ActState> {
   return act(["/staff-link", "/people"], async (store, user) => {
     assertCan(user, "runOperations");
-    audit(store, actorOf(user), { action: "Staff list read requested", entity: "staff-link", ref: "sync", summary: `${user.name} asked AEGIS to read the staff list now.` });
+    recordEvent(store, actorOf(user), { action: "Staff list read requested", entity: "staff-link", ref: "sync", summary: `${user.name} asked AEGIS to read the staff list now.` });
     const out = await syncNow(store, (path) => readFileSync(path, "utf8"));
     if (out.result === "failed") return `The read failed and nothing changed: ${out.detail}`;
     if (out.result === "held") return `The read is held for a decision: ${out.detail}`;

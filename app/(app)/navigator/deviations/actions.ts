@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/audit";
+import { recordEvent } from "@/lib/audit";
 import { BATCH_ROWS, INVESTIGATION_KEYS, PAPER } from "@/lib/deviation";
 import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
@@ -153,5 +153,5 @@ export async function recordDeviationPrint(record: number) {
   const user = await currentUser();
   if (!user) return;
   const r = recordFor(db(), user, "deviation", record);
-  audit(db(), actorOf(user), { action: "Deviation report printed", entity: "deviation", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
+  recordEvent(db(), actorOf(user), { action: "Deviation report printed", entity: "deviation", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
 }

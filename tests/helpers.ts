@@ -13,6 +13,7 @@ import { DEVIATIONS } from "../src/lib/store/deviation-schema.ts";
 import { HANDS } from "../src/lib/store/hands-schema.ts";
 import { RECALLS } from "../src/lib/store/recall-schema.ts";
 import { RELEASES } from "../src/lib/store/release-schema.ts";
+import { SEALS } from "../src/lib/store/seal-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
@@ -20,9 +21,16 @@ import { addDays } from "../src/lib/time.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 18: no seals of locked records (B4), and an answered review locked by the screen only (B5). */
+export function beforeSchema18(sql: string): string {
+  const out = sql.replace(SEALS, "");
+  if (out.includes("record_seals") || out.includes("reviews_answered_locked")) throw new Error("beforeSchema18 left part of schema 18 behind.");
+  return out;
+}
+
 /** The schema as it was before 17: nobody's hand in a quality record was kept (AC-08). */
 export function beforeSchema17(sql: string): string {
-  const out = sql.replace(HANDS, "");
+  const out = beforeSchema18(sql).replace(HANDS, "");
   if (out.includes("qa_hands_no_delete") || out.includes("CREATE TABLE qa_hands")) throw new Error("beforeSchema17 left part of schema 17 behind.");
   return out;
 }

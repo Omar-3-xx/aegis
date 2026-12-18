@@ -5,7 +5,11 @@
 //   node scripts/backup-out.ts --checked <backup name> <sha256 of the ZIP> <where>
 //                                                  records, after the laptop checked its copy against the manifest,
 //                                                  that the backup is now kept away from the host
-import { archiveOfBackup, latestBackup, recordOffHostCopy } from "../src/lib/backup-copy.ts";
+//   node scripts/backup-out.ts --anchor <record number> <hash> <where>
+//                                                  checks, before the laptop fetches anything, that the chain on the
+//                                                  host still reaches the head of the newest copy it keeps (B3);
+//                                                  exit code 1, an audit record and a notice if it does not
+import { archiveOfBackup, checkOffHostAnchor, latestBackup, recordOffHostCopy } from "../src/lib/backup-copy.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 
@@ -21,8 +25,17 @@ if (args[0] === "--checked") {
   }
   recordOffHostCopy(db, name, sha, where.join(" "));
   console.error(`Recorded: backup ${name} is kept away from the host.`);
+} else if (args[0] === "--anchor") {
+  const [, seq, hash, ...where] = args;
+  if (!/^\d+$/.test(seq ?? "") || !/^[0-9a-f]{64}$/.test(hash ?? "")) {
+    console.error("Usage: node scripts/backup-out.ts --anchor <record number> <sha256> <where>");
+    process.exit(2);
+  }
+  const result = checkOffHostAnchor(db, Number(seq), hash, where.join(" "));
+  console.error(result.message);
+  if (!result.ok) process.exit(1);
 } else if (args.length) {
-  console.error("Usage: node scripts/backup-out.ts  |  node scripts/backup-out.ts --checked <backup name> <sha256> <where>");
+  console.error("Usage: node scripts/backup-out.ts  |  --checked <backup name> <sha256> <where>  |  --anchor <record number> <sha256> <where>");
   process.exit(2);
 } else {
   const manifest = latestBackup(db, dataDir());

@@ -99,9 +99,18 @@ the paper carries.
 ## Every night (after midnight, Cairo time)
 
 `node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, set-up codes that
-expired unused (a notice to every System Administrator, once per code), the
-backup, the audit-chain check, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
+expired unused (a notice to every System Administrator, once per code), the audit-chain check, the seals of locked
+records, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
 the System Administrators and the others still run. Each result is in the audit trail.
+
+- **The audit chain** runs before the backup, and the live chain must still reach the last record of every backup kept on
+  the host. On its own the chain cannot see records cut off its end; the backups still hold them.
+- **The seals of locked records** (table `record_seals`, `src/lib/seals.ts`): every record locked for good (an approved
+  issue or CAPA plan, a release decision, a closed record, a completed training, an answered review) is sealed with a
+  SHA-256 fingerprint on its first night, and one audit record ("Locked records sealed") carries the fingerprint of that
+  night's seals. Every later night each record is compared with its seal. A difference is a change made in the
+  database file behind AEGIS's back: it is recorded ("Locked record changed outside AEGIS"), every System Administrator
+  is told, and the step fails. Compare the record with the newest copy away from the host, and tell Quality.
 
 ## Backups (BR-01 to BR-05)
 
@@ -132,6 +141,11 @@ write to a folder (a phone, Firefox, Safari) downloads the file instead.
 
 The owner's laptop keeps the weekly copy away from Railway, every day:
 
+- Before it fetches anything, it reads the last record of the newest copy it keeps and has AEGIS check that the live
+  chain still reaches it (`node scripts/backup-out.ts --anchor <record> <hash> <where>`, recorded as "Audit chain
+  checked against the copy away from the host"). A chain rebuilt on the host no longer reaches it: AEGIS records
+  "Audit chain differs from the copy away from the host", tells every System Administrator, and the run stops with
+  `FAIL` in the log, keeping every copy it has.
 - `scripts/off-host/copy-off-host.ps1` fetches the newest backup over ssh (`scripts/backup-out.ts`, base64 on the
   wire), checks the database and every file against the manifest, keeps it in `F:\AEGIS Backups`, and only then
   records "Backup copied away from the host" in AEGIS (`node scripts/backup-out.ts --checked ...`).

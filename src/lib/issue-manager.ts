@@ -344,7 +344,7 @@ export function attachDocument(db: Db, user: User, id: number, input: DocumentIn
 export function openAttached(db: Db, user: User, documentId: number): { sha256: string; name: string; mime: string } | null {
   const row = db.prepare("SELECT a.issue_id, a.title, a.sha256, f.name, f.mime FROM im_documents a JOIN files f ON f.sha256 = a.sha256 WHERE a.id = ?").get(documentId) as { issue_id: number; title: string; sha256: string; name: string; mime: string } | undefined;
   if (!row || !seenIssue(db, user, row.issue_id)) return null;
-  log(db, actorOf(user), row.issue_id, "Issue document opened", `${user.name} opened "${row.title}" of ${issueName(row.issue_id)}.`);
+  tx(db, () => log(db, actorOf(user), row.issue_id, "Issue document opened", `${user.name} opened "${row.title}" of ${issueName(row.issue_id)}.`));
   return { sha256: row.sha256, name: row.name, mime: row.mime };
 }
 

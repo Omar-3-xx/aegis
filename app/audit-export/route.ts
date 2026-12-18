@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { audit, auditCsv, searchAudit } from "@/lib/audit";
+import { auditCsv, searchAudit, recordEvent } from "@/lib/audit";
 import { cairoDay, isDay, showTime } from "@/lib/time";
 import { actorOf, can, sessionUser } from "@/lib/users";
 import { db, SESSION_COOKIE } from "@/server/context";
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     to: day(q.get("to")),
     limit: 1_000_000,
   });
-  audit(store, actorOf(user), { action: "Audit trail exported", entity: "audit", ref: "CSV", summary: `${user.name} exported ${rows.length} audit records as CSV.`, after: Object.fromEntries(q) });
+  recordEvent(store, actorOf(user), { action: "Audit trail exported", entity: "audit", ref: "CSV", summary: `${user.name} exported ${rows.length} audit records as CSV.`, after: Object.fromEntries(q) });
   const csv = `﻿${auditCsv(rows, showTime)}`;
   return new Response(csv, {
     headers: {

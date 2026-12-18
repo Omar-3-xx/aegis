@@ -215,9 +215,11 @@ export function decideHeldRead(db: Db, admin: User, readId: number, release: boo
   const row = db.prepare("SELECT id, result, payload FROM staff_reads WHERE id = ?").get(readId) as { id: number; result: string; payload: string | null } | undefined;
   if (!row || row.result !== "held" || !row.payload) throw new AegisError("That read is not waiting for a decision.");
   const feed = parseFeed(JSON.parse(row.payload));
-  db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
-  audit(db, actorOf(admin), { action: release ? "Held read released" : "Held read discarded", entity: "staff-link", ref: `read ${readId}`, summary: `${admin.name} ${release ? "released" : "discarded"} held staff-list read ${readId}.` });
-  return release ? applyFeed(db, feed, `release of read ${readId}`, today, admin) : null;
+  return tx(db, () => {
+    db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
+    audit(db, actorOf(admin), { action: release ? "Held read released" : "Held read discarded", entity: "staff-link", ref: `read ${readId}`, summary: `${admin.name} ${release ? "released" : "discarded"} held staff-list read ${readId}.` });
+    return release ? applyFeed(db, feed, `release of read ${readId}`, today, admin) : null;
+  });
 }
 
 export function staffReads(db: Db, limit = 30) {

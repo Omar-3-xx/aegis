@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AegisError, audit } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import { recordFor } from "@/lib/quality-record";
 import { HAZARD_KEYS, PAPERS, type PaperForm } from "@/lib/recall";
 import { checkContact, retireContact, saveContact } from "@/lib/recall-contacts";
@@ -39,7 +39,7 @@ export async function editRecallAction(record: number, _: ActState, form: FormDa
 
 export async function batchAction(record: number, batch: number | null, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    saveBatch(store, user, record, batch, { batch: text(form, "batch"), expiry: text(form, "expiry"), madeOn: text(form, "madeOn"), made: text(form, "made"), released: text(form, "released") });
+    saveBatch(store, user, record, batch, { batch: text(form, "batch"), expiry: text(form, "expiry"), madeOn: text(form, "madeOn"), made: text(form, "made"), released: text(form, "released"), reason: text(form, "reason") });
     return batch ? "The batch is corrected." : "The batch was added.";
   });
 }
@@ -122,7 +122,7 @@ export async function recordRecallPrint(record: number, form: PaperForm, custome
   if (!user || !Object.hasOwn(PAPERS, form)) return;
   const r = recordFor(db(), user, "recall", record);
   const whom = customer.slice(0, 200);
-  audit(db(), actorOf(user), { action: "Recall form printed", entity: "recall", ref: r.number, summary: `${user.name} printed the ${PAPERS[form].name} of ${r.number}${whom ? `, for ${whom}` : ""}.` });
+  recordEvent(db(), actorOf(user), { action: "Recall form printed", entity: "recall", ref: r.number, summary: `${user.name} printed the ${PAPERS[form].name} of ${r.number}${whom ? `, for ${whom}` : ""}.` });
 }
 
 // ── The recall contacts ──

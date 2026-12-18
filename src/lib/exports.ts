@@ -1,4 +1,4 @@
-import { AegisError, audit, searchAudit, type AuditQuery } from "./audit.ts";
+import { AegisError, audit, recordEvent, searchAudit, type AuditQuery } from "./audit.ts";
 import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, register, STATUS_LABELS } from "./documents.ts";
 import { readFile } from "./files.ts";
 import type { Db } from "./store/db.ts";
@@ -34,7 +34,7 @@ export function issueWordCopy(db: Db, filesDir: string, user: User, issueId: num
   const label = `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}`;
   const state = issue.status === "effective" ? "" : ` (${STATUS_LABELS[issue.status]}, not for use)`;
   const bytes = markUncontrolled(readFile(filesDir, issue.word_sha256), wordBanner(user, `${label}${state}`, at));
-  audit(db, actorOf(user), {
+  recordEvent(db, actorOf(user), {
     action: "Exported as Word", entity: "document", ref: doc.code,
     summary: `${user.name} exported ${label} (${STATUS_LABELS[issue.status]}) as an uncontrolled Word copy.`,
     after: { issue: issue.issue_no, status: issue.status, source: issue.word_sha256 },
@@ -122,7 +122,7 @@ export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()):
     };
   }
   const bytes = tableDocx({ ...table, banner: wordBanner(user, what, at) });
-  audit(db, actorOf(user), {
+  recordEvent(db, actorOf(user), {
     action: "Exported as Word", entity: "report", ref: list.kind,
     summary: `${user.name} exported the ${what} as an uncontrolled Word copy (${table.rows.length} rows).`,
     after: list.kind === "audit-trail" ? { ...list.query } : list.kind === "training-record" ? { person: list.hrId } : null,

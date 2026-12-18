@@ -1,6 +1,6 @@
 "use server";
 
-import { AegisError, audit, recordAuditReview, verifyChain } from "@/lib/audit";
+import { AegisError, recordAuditReview, verifyChain, recordEvent } from "@/lib/audit";
 import { isDay } from "@/lib/time";
 import { actorOf, assertCan } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -12,7 +12,7 @@ export async function verifyAction(_: ActState): Promise<ActState> {
   return act("/audit", (store, user) => {
     assertCan(user, "readAudit");
     const result = verifyChain(store);
-    audit(store, actorOf(user), {
+    recordEvent(store, actorOf(user), {
       action: "Audit chain checked", entity: "audit", ref: "chain",
       summary: result.ok ? `${user.name} checked the audit chain: ${countOf(result.count, "record")}, unbroken.` : `${user.name} checked the audit chain: broken at record ${result.brokenAt}.`,
     });
@@ -35,5 +35,5 @@ export async function reviewAction(_: ActState, form: FormData): Promise<ActStat
 export async function recordAuditPrint() {
   const user = await currentUser();
   if (!user) return;
-  audit(db(), actorOf(user), { action: "Audit trail printed", entity: "audit", ref: "print", summary: `${user.name} printed the audit trail.` });
+  recordEvent(db(), actorOf(user), { action: "Audit trail printed", entity: "audit", ref: "print", summary: `${user.name} printed the audit trail.` });
 }

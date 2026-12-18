@@ -1,4 +1,4 @@
-import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { AegisError, audit, requireReason, SYSTEM, type Actor, recordEvent } from "./audit.ts";
 import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { DOC_TYPES } from "./store/schema.ts";
@@ -529,7 +529,7 @@ export function printStamp(user: User, doc: DocumentRow, issue: IssueRow, at = n
 }
 
 export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: "file" | "scan", at = nowIso()) {
-  audit(db, actorOf(user), {
+  recordEvent(db, actorOf(user), {
     action: what === "scan" ? "Signed original viewed" : "Document printed or downloaded", entity: "document", ref: doc.code,
     summary: `${user.name} opened ${label(doc, issue)} (${STATUS_LABELS[issue.status]}) for print or download.`,
   }, at);

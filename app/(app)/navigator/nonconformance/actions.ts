@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { audit } from "@/lib/audit";
+import { recordEvent } from "@/lib/audit";
 import { INVESTIGATION_KEYS, PAPER, STOCK_ROWS } from "@/lib/nonconformance";
 import {
   assessReport, closeReport, coverByCapa, dispose, editReport, finishInvestigation, openReport, recordStep, saveInvestigation, saveStock, strikeStep, withdrawReport,
@@ -113,5 +113,5 @@ export async function recordReportPrint(record: number) {
   const user = await currentUser();
   if (!user) return;
   const r = recordFor(db(), user, "nonconformance", record);
-  audit(db(), actorOf(user), { action: "Non-conformance report printed", entity: "nonconformance", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
+  recordEvent(db(), actorOf(user), { action: "Non-conformance report printed", entity: "nonconformance", ref: r.number, summary: `${user.name} printed the ${PAPER.name} of ${r.number}.` });
 }

@@ -1,6 +1,7 @@
 # BR-01: the copy away from the host, run by the laptop (docs/operations.md, "The copy away from the host").
 #
-# Once a day it fetches the newest backup from live AEGIS over ssh (scripts/backup-out.ts, as one ZIP), checks the
+# Once a day it first has AEGIS check that its audit chain still reaches the head of the newest copy kept here (B3: a
+# chain rebuilt on the host no longer does), and stops if it does not. Then it fetches the newest backup from live AEGIS over ssh (scripts/backup-out.ts, as one ZIP), checks the
 # database and every file against the manifest, keeps it in $Folder, and only then records in AEGIS that the backup
 # is kept away from the host. Every run it also puts any copy that is missing into:
 #   - Google Drive: <the Google Drive disk>\My Drive\AEGIS Backups (Google Drive for desktop uploads it), and
@@ -83,6 +84,18 @@ function Test-Archive([string]$path) {
   } finally { $zip.Dispose() }
 }
 
+# The chain head a kept copy recorded: its record number and hash, checked before they go into a command.
+function Get-ChainHead([string]$path) {
+  $zip = [IO.Compression.ZipFile]::OpenRead($path)
+  try {
+    $bytes = Read-Entry $zip 'manifest.json'
+    if (-not $bytes) { return $null }
+    $head = ([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json).chainHead
+    if (-not $head -or "$($head.seq)" -notmatch '^\d+$' -or "$($head.hash)" -notmatch '^[0-9a-f]{64}$') { return $null }
+    return $head
+  } finally { $zip.Dispose() }
+}
+
 function Get-Destinations {
   if ($SpreadTo.Count) { return $SpreadTo | ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null; [pscustomobject]@{ Name = $_; Path = $_ } } }
   $out = @()
@@ -110,6 +123,13 @@ try {
   $reachedNames = @()
   $todayCairo = (Now-Cairo).ToString('yyyy-MM-dd')
   if (-not (Get-ChildItem -LiteralPath $Folder -Filter "AEGIS whole system $todayCairo *.zip" -ErrorAction SilentlyContinue)) {
+    # B3: nothing is fetched from a host whose chain no longer reaches the newest copy kept here (exit 1 stops the run).
+    $newest = Get-ChildItem -LiteralPath $Folder -Filter 'AEGIS whole system *.zip' | Sort-Object Name -Descending | Select-Object -First 1
+    $head = if ($newest) { Get-ChainHead $newest.FullName } else { $null }
+    if ($head) {
+      Invoke-Host ("node scripts/backup-out.ts --anchor {0} {1} 'the laptop'" -f $head.seq, $head.hash) | Out-Null
+      $done += "the chain on the host still reaches record $($head.seq) of $($newest.Name)"
+    }
     $b64 = (Invoke-Host 'node scripts/backup-out.ts | base64 -w0').Trim()
     $bytes = [Convert]::FromBase64String($b64)
     $incoming = Join-Path $Folder '.incoming.zip'

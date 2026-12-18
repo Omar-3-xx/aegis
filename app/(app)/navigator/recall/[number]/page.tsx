@@ -171,6 +171,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
         <Short name="madeOn" type="date" label="Made on" value={b?.made_on} />
         <Short name="made" type="number" label="Packs made" value={b?.made?.toString()} />
         <Short name="released" type="number" label="Packs released" value={b?.released?.toString()} />
+        {b ? <Long name="reason" label="Why it is corrected" hint="The count of the recall stands on these quantities, so the reason goes into the journal with your name." rows={2} required /> : null}
       </div>
     );
   }

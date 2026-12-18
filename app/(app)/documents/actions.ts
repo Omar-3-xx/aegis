@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AegisError, audit } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import {
   attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
@@ -181,5 +181,5 @@ export async function cancelAction(code: string, _: ActState, form: FormData): P
 export async function recordListPrint(what: string) {
   const user = await currentUser();
   if (!user) return;
-  audit(db(), actorOf(user), { action: "List printed", entity: "report", ref: what, summary: `${user.name} printed the ${what}.` });
+  recordEvent(db(), actorOf(user), { action: "List printed", entity: "report", ref: what, summary: `${user.name} printed the ${what}.` });
 }
