@@ -14,7 +14,7 @@ const B = [
   ["1 Word copy shows the time", "src/lib/exports.ts", "TRAINING_STATUS[r.status] ?? r.status, showCompleted(r),", "TRAINING_STATUS[r.status] ?? r.status, r.done_at ? showTime(r.done_at) : \"\",", T1, DAY],
   ["1 report shows the time", "src/lib/reports.ts", "\"Replaced by a newer issue\", showCompleted(t)],", "\"Replaced by a newer issue\", t.done_at ? showTime(t.done_at) : \"\"],", T1, DAY],
   ["1 own copy shows the time", "src/lib/backup-copy.ts", "t.due_on, t.status, showCompleted(t), t.statement", "t.due_on, t.status, showTime(t.done_at), t.statement", T1, DAY],
-  ["2 completeByQuality of one's own training", TR, "if (row.user_id === quality.id) throw", "if (false) throw", T1, SELF],
+  ["2 completeByQuality of one's own training", TR, "if (row.user_id === quality.id) throw new AegisError(\"This is your own training. ", "if (false) throw new AegisError(\"This is your own training. ", T1, SELF],
   ["2 attachExternal to one's own record", TR, "if (person.id === quality.id) throw", "if (false) throw", T1, SELF],
   ["2 recordHeld of a session one attended", PL, "if (ids.includes(quality.id)) throw", "if (false) throw", T2, SESSION],
 ];
