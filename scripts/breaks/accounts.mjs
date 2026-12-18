@@ -27,7 +27,7 @@ const B = [
   ["7 administrators alerted", S, "alertAdmins(db, `A leaver's account is waiting for you: ${hold.name}`", "void (db, `A leaver's account is waiting for you: ${hold.name}`", L, "last two System Administrators"],
   ["8 today's cost", P, "N: 2 ** 17", "N: 16384", A, "today's cost"],
   ["8 maxmem high enough", P, "{ ...options, maxmem: MAX_MEMORY }", "options", A, "today's cost"],
-  ["8 older hash made again", U, "needsRehash(stored) ? { from: stored!, to: await hashPassword(password) } : undefined", "undefined", A, "today's cost"],
+  ["8 older hash made again", U, "if (needsRehash(stored)) {", "if (false) {", A, "today's cost"],
   ["8 dummy hash at today's cost", P, '"scrypt$131072$8$1$AAAA', '"scrypt$16384$8$1$AAAA', A, "today's cost"],
   ["9 Inspector never reads open issues", D, 'if (can(user, "readOpenIssues")) return true;', 'if (can(user, "readAllIssues")) return true;', A, "Inspector reads Effective and Obsolete"],
   ["9 Navigator of the Inspector", D, 'if (can(user, "readOpenIssues")) return true;', 'if (can(user, "readAllIssues")) return true;', N, "Inspector's Navigator"],
