@@ -7,10 +7,10 @@ import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
   accessReport, actorOf, bootstrapAdmin, changeJobTitle, checkSetupCode, createSession, createUser, getUser, grantRole, issueSetupCode,
-  revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
+  reportExpiredSetupCodes, revokeRole, sessionUser, setPasswordWithCode, signIn, startEnrolment, unlockUser,
 } from "../src/lib/users.ts";
 import { openDb } from "../src/lib/store/db.ts";
-import { auditActions, documentInReview, givePassword, makeWorld, PASSWORD, storePdf, TODAY } from "./helpers.ts";
+import { auditActions, documentInReview, givePassword, lastAudit, makeWorld, PASSWORD, storePdf, TODAY } from "./helpers.ts";
 
 afterEach(() => {
   delete process.env.AEGIS_BUILDER_HR_ID;
@@ -86,6 +86,24 @@ describe("accounts and access", () => {
       { entity_ref: "NO-SUCH-ID", summary: "Set-up code refused: no account has this HR id." },
       { entity_ref: name, summary: `Set-up code refused for ${name}: no set-up code is waiting (it was already used, or withdrawn).` },
     ]);
+  });
+
+  it("AC-03 a set-up code that expires unused is reported once to every System Administrator, and a new one that expires is reported again", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const day = 86_400_000;
+    const notices = () => w.db.prepare("SELECT subject, body FROM outbox WHERE to_user_id = ? AND subject LIKE 'A set-up code expired%' ORDER BY id").all(w.admin.id) as { subject: string; body: string }[];
+    issueSetupCode(w.db, w.admin, w.rep.id, t0);
+    await givePassword(w, w.controller, PASSWORD, t0); // a code that was used
+    expect(reportExpiredSetupCodes(w.db, t0 + 2 * day)).toBe(0); // still within its 72 hours
+    expect(reportExpiredSetupCodes(w.db, t0 + 4 * day)).toBe(1); // the representative's; the used code is gone
+    expect(reportExpiredSetupCodes(w.db, t0 + 5 * day)).toBe(0); // once only
+    const name = w.rep.name;
+    expect(notices()).toEqual([{ subject: `A set-up code expired unused: ${name}`, body: expect.stringMatching(/expired on 17 Dec 2026, 10:00 Cairo time without being used\. .* has never set a password, so they cannot sign in to AEGIS\. .*under People/) }]);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Set-up code expired unused", entity_ref: name, actor_name: SYSTEM.name });
+    issueSetupCode(w.db, w.admin, w.rep.id, t0 + 5 * day); // a new code, also left unused
+    expect(reportExpiredSetupCodes(w.db, t0 + 9 * day)).toBe(1);
+    expect(notices()).toHaveLength(2);
   });
 
   it("AC-04 privileged roles give an authenticator code when they set a new password, never at sign-in, and a code cannot be used twice", async () => {

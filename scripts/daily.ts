@@ -1,5 +1,5 @@
 // The nightly run (once a day, after midnight Cairo time): the effective-date switch (DC-08), the staff link
-// (SL-03), the annual refresher (TR-05), overdue notices (TR-09), the words of new files for
+// (SL-03), the annual refresher (TR-05), overdue notices (TR-09), set-up codes that expired unused (AC-03), the words of new files for
 // the search (NV-06), the backup (BR-01) and the audit chain check
 // (AT-03), and the check that a backup left the host this week (BR-01). On Sundays, or when no restore test has run for 7 days, the restore test too (BR-03).
 // Each step runs on its own: one failure is reported and the others still run. Exit code 1 if any failed.
@@ -16,6 +16,7 @@ import { syncNow } from "../src/lib/staff-link.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { cairoDay, nowIso } from "../src/lib/time.ts";
 import { prepareOverdueNotices, runRefresher } from "../src/lib/training.ts";
+import { reportExpiredSetupCodes } from "../src/lib/users.ts";
 
 const db = getDb();
 prepareStore(db);
@@ -42,6 +43,7 @@ await step("Effective-date switch", () => `${runEffectiveSwitch(db, today)} issu
 await step("Staff link", async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail);
 await step("Annual refresher", () => `${runRefresher(db, today)} items assigned`);
 await step("Overdue notices", () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)`);
+await step("Expired set-up codes", () => `${reportExpiredSetupCodes(db)} reported to the System Administrators`);
 await step("Words for the search", async () => `${await readFileTexts(db, filesDir(dataDir()))} files read`);
 await step("Backup", () => backup(db, dataDir()).name);
 await step("Copy away from the host", () => checkOffHostCopy(db));

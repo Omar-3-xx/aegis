@@ -98,7 +98,8 @@ the paper carries.
 
 ## Every night (after midnight, Cairo time)
 
-`node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, the
+`node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, set-up codes that
+expired unused (a notice to every System Administrator, once per code), the
 backup, the audit-chain check, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
 the System Administrators and the others still run. Each result is in the audit trail.
 

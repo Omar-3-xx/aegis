@@ -15,6 +15,12 @@ export const RELEASES = [
     notes: "Batch release, deviations, CAPA and audits are tightened where the audit of AEGIS of 18 December 2026 found gaps (RL-05, RL-08, RL-11, DV-04, DV-05, DV-07, DV-09, CA-04, AU-04, AU-06, AU-07, AC-08). A batch stays out of saleable stock while a deviation touches it, even one found after the release, until the QA Manager decides to release it; and while a non-conformance report keeps it set apart, which the release now shows as Set apart. A batch the QA Manager rejected is never released through its non-conformance report. A deviation does not close while one of its batches is kept on hold, and a batch it decided to destroy or return stays out for good. A critical deviation's interim report can be written until it closes. Raising a minor deviation's class opens its investigation again, and its “No CAPA needed” no longer counts. AEGIS now keeps everyone who ever owned a record, led its investigation, audited it or wrote its CAPA plan, and none of them approves, decides or closes it. On an audit of Quality's own work, only the auditors of the team write and strike out what was found and write the report. The database refuses the same, whatever a screen sends.",
   },
   {
+    version: "1.16.5",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The nightly run now looks for set-up codes that expired without being used (AC-03). Each one is recorded once in the audit trail as \"Set-up code expired unused\", and every System Administrator finds a notice on their home screen naming the person, their job title, when the code expired, and whether they can still sign in with an old password or have never set one. A new code that also expires unused is reported again. Nothing is e-mailed.",
+  },
+  {
     version: "1.16.4",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
