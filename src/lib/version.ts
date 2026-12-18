@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.20.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The test evidence is held to the code it proves, where the audit of AEGIS of 18 December 2026 found gaps (CM-01). The compliance matrix credits a test to a requirement only by the test's own name, never by the heading of its group, so a requirement no longer shows tests that do not prove it. The saved test results name the release, the commit and the code they were run on, and the compliance matrix shows them, with a warning when they are not of the running release. Every change is checked by CI against the saved results: they must be of the running release, list exactly the tests that run and hold no failure. At the freeze they must also have been run on exactly the frozen code, and Quality approves the URS and the traceability before the IQ.",
+  },
+  {
     version: "1.19.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

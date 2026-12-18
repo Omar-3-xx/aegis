@@ -75,6 +75,14 @@ in this order:
    builder steps down (AC-08)".
 3. `AEGIS_BUILDER_HR_ID=B-10` is set again on the `web` service (it redeploys).
 4. The user access report is printed and filed with the validation evidence: it shows him as Inspector only.
+5. The test evidence is run again on the frozen commit, from a clean checkout of it with nothing uncommitted:
+   `npm run test:evidence`, then `validation/results.json` is committed on its own. CI's run of the suite on that
+   commit is then checked with `node scripts/evidence.ts check ci-results.json --freeze`: the saved results must be
+   of the frozen release, list exactly the tests that run, hold no failure, and have been run on exactly the frozen
+   files (audit of 18 December 2026, D1 and D3).
+6. Quality reviews and approves the URS (AEGIS-URS-001, issued as Approved rather than Draft) and the traceability
+   (`validation/traceability.json`, with `reviewedBy` and `reviewedOn` filled in), before the IQ (D4). The
+   compliance matrix then names the reviewer instead of "waits for the Quality Approver review".
 
 ## When every System Administrator is locked out (AC-05, release 1.19.0)
 

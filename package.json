@@ -1,6 +1,6 @@
 {
   "name": "aegis",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "description": "AEGIS, the Sato Pharma Quality Management System. Independent of Phoenix.",
   "packageManager": "pnpm@10.33.2",
@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start --port 3200",
     "test": "vitest run",
-    "test:evidence": "vitest run --reporter=default --reporter=json --outputFile=validation/results.json",
+    "test:evidence": "node scripts/evidence.ts run",
     "verify-chain": "node scripts/verify-chain.ts",
     "backup": "node scripts/backup.ts",
     "restore-test": "node scripts/restore-test.ts",

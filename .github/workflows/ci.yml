@@ -20,7 +20,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Tests
-        run: pnpm test
+        run: pnpm exec vitest run --reporter=default --reporter=json --outputFile=ci-results.json
+      # The saved evidence (validation/results.json) must be of this release, list exactly the tests that just ran
+      # and hold no failure (CM-01; audit of 18 December 2026, D1 and D3).
+      - name: The saved test evidence matches the tests
+        run: node scripts/evidence.ts check ci-results.json
       - name: Build (type-checks everything first)
         run: pnpm build
       - name: Type check, the whole folder
