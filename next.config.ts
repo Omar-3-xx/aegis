@@ -3,9 +3,10 @@ import type { NextConfig } from "next";
 /**
  * Everything AEGIS shows comes from its own address: no outside script, font, frame or form target (NF-01, NF-05).
  * Scripts keep 'unsafe-inline' because the framework writes its page data as small inline scripts; the development
- * server also needs 'unsafe-eval' for live reload, so that is added only outside production.
+ * server also needs 'unsafe-eval' for live reload, so that is added only outside production. In production the
+ * browser is also told to use HTTPS only for two years (NF-01), so a later visit never starts over plain HTTP.
  */
-function securityHeaders(production: boolean, framedHere = false) {
+export function securityHeaders(production: boolean, framedHere = false) {
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
@@ -27,6 +28,7 @@ function securityHeaders(production: boolean, framedHere = false) {
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
     { key: "X-Robots-Tag", value: "noindex, nofollow" },
+    ...(production ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }] : []),
   ];
 }
 

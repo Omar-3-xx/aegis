@@ -97,7 +97,7 @@ describe("CP-01 CP-02 passing a complaint on, and logging it", () => {
     expect(verifyChain(w.db).ok).toBe(true);
   });
 
-  it("CP-01 Quality logs its own at once, keeps the number of the paper log, and never gives one twice", async () => {
+  it("CP-01 Quality logs its own at once, keeps the number of the paper log, never gives one twice, and a paper number never pushes up the next", async () => {
     const w = await makeWorld();
     const id = start(w, { receiverId: w.rep.id, receivedAt: typed(-30), passedAt: typed(-5) });
     expect(getRecord(w.db, id)).toMatchObject({ number: "CMP-2026-001", state: "classify", owner: "Laila Mansour" });
@@ -105,7 +105,7 @@ describe("CP-01 CP-02 passing a complaint on, and logging it", () => {
     // Heard on the 13th, with Quality on the 14th: it was not passed on the same day.
     expect(duty(w, id, "passed")).toMatchObject({ done: h(-5), late: true });
     expect(numberOf(w, start(w, { number: "cmp-2026-007" }))).toBe("CMP-2026-007");
-    expect(numberOf(w, start(w))).toBe("CMP-2026-008");
+    expect(numberOf(w, start(w))).toBe("CMP-2026-002");
     expect(numberOf(w, start(w, {}, "2027-01-03T08:00:00.000Z"))).toBe("CMP-2027-001");
     expect(() => start(w, { number: "CMP-2026-007" })).toThrow(/never used twice/);
     expect(() => start(w, { number: "CMP-26-7" })).toThrow(/written like/);
@@ -167,6 +167,24 @@ describe("CP-02 CP-04 the clocks", () => {
     expect(duty(w, id, "maker_told")).toMatchObject({ due: endOfCairoDay("2026-12-15") });
     // One that may be critical is classified the same day.
     expect(duty(w, start(w, { urgent: true }), "classify")).toMatchObject({ due: endOfCairoDay(TODAY) });
+  });
+
+  it("CP-02 the decision has five working days from the investigation, and the answer five from the decision", async () => {
+    const w = await makeWorld();
+    const id = investigated(w); // the investigation finished on Wednesday 16 December
+    // Thursday 17, then Sunday 20 to Wednesday 23: Friday and Saturday are no working days.
+    expect(duty(w, id, "decide")).toMatchObject({ due: endOfCairoDay("2026-12-23"), part: "approver", done: null, late: false });
+    expect(duty(w, id, "decide", 240)).toMatchObject({ done: null, late: true });
+    expect(keys(w, id)).not.toContain("replied");
+
+    decided(w, id, {}, 100); // Friday 18 December
+    expect(duty(w, id, "decide", 240)).toMatchObject({ done: h(100), late: false });
+    expect(duty(w, id, "replied", 100)).toMatchObject({ due: endOfCairoDay("2026-12-24"), done: null, late: false });
+    expect(duty(w, id, "replied", 260)).toMatchObject({ done: null, late: true });
+    // Answered after its day, it stays shown as late.
+    step(w, id, "replied", 260);
+    expect(duty(w, id, "replied", 300)).toMatchObject({ late: true });
+    expect(duty(w, id, "replied", 300)!.done).not.toBeNull();
   });
 
   it("CP-04 a critical one tells the Authority in two working days, and the manufacturer and the Chief Executive Officer the same day", async () => {

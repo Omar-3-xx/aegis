@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { copiesHeldBy, seesCopies } from "@/lib/copies";
 import { parseQuery, searchDocuments } from "@/lib/doc-search";
-import { codeWithVersion, myDocuments, register, STATUS_LABELS } from "@/lib/documents";
+import { codeWithVersion, myDocuments, registerFor, STATUS_LABELS } from "@/lib/documents";
 import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
 import { departments } from "@/lib/settings";
 import { showDate } from "@/lib/time";
@@ -24,7 +24,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const all = can(user, "readAllIssues");
   const names = new Map(departments(store).map((d) => [d.code, d.name]));
   const rows = all
-    ? register(store).filter((r) => (!dept || r.department === dept) && (!status || (status === "in_progress" ? !!r.open_status : r.status === status)))
+    ? registerFor(store, user).filter((r) => (!dept || r.department === dept) && (!status || (status === "in_progress" ? !!r.open_status : r.status === status)))
     : [];
   const printList = recordListPrint.bind(null, "master list");
 
@@ -158,7 +158,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                 <select name="status" defaultValue={status}>
                   <option value="">Every status</option>
                   <option value="effective">Effective</option>
-                  <option value="in_progress">A new issue in progress</option>
+                  {can(user, "readOpenIssues") ? <option value="in_progress">A new issue in progress</option> : null}
                   <option value="cancelled">Cancelled</option>
                 </select>
               </label>

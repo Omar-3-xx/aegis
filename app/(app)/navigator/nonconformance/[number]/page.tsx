@@ -150,7 +150,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             keyOf={(l) => l.id}
             empty="No stock is listed yet."
             columns={[
-              { label: "Batch", cell: (l) => <><b>{l.batch}</b>{lists ? <Fix id={l.id} /> : null}</> },
+              { label: "Batch", cell: (l) => <><b>{l.batch}</b>{lists && !n.assessed_at ? <Fix id={l.id} /> : null}</> },
               { label: "Quantity", width: "22%", cell: (l) => quantityOf(l.quantity, l.unit) },
               { label: "Expiry", width: "14%", cell: (l) => l.expiry || "Not given" },
               { label: "Listed", width: "22%", cell: (l) => <>{clock(l.added_at)}<div className="small">{l.by}</div></> },

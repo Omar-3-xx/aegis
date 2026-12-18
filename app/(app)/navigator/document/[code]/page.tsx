@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import {
-  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, formsOf, getDocument, getDocumentById, isReviewerOf, issuesOf, openIssue, pad, RETENTION_LABELS, reviewsOf, STATUS_LABELS,
+  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, formsOf, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, pad, RETENTION_LABELS, reviewsOf, STATUS_LABELS,
   type DocumentRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
@@ -35,12 +35,14 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const eff = effectiveIssue(store, doc.id);
   const open = openIssue(store, doc.id);
   const seeOpen = !!open && canSeeIssue(user, open, isReviewerOf(store, user.id, open.id));
-  if (!eff && !seeOpen && !readAll) notFound();
+  // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
+  const seen = issuesSeenBy(store, user, doc.id);
+  if (!eff && !seeOpen && !(readAll && seen.length)) notFound();
 
   const names = new Map(listUsers(store).map((p) => [p.id, p.name]));
   const nameOf = (id: number | null) => (id ? (names.get(id) ?? "") : "");
   const deptName = departments(store).find((d) => d.code === doc.department)?.name ?? doc.department;
-  const shown = eff ?? (seeOpen || readAll ? open : null);
+  const shown = eff ?? (seeOpen ? open : null);
   const status = doc.cancelled ? "cancelled" : eff ? "effective" : (open?.status ?? "draft");
 
   // A tab whose part is not this person's is left out.
@@ -129,9 +131,9 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
 
   function Documents() {
     // A person is shown only the forms and appendices they may open (DC-09).
-    const opens = readAll ? null : new Set(visibleDocuments(store, user).map((d) => d.code));
+    const opens = can(user, "readOpenIssues") ? null : new Set(visibleDocuments(store, user).map((d) => d.code));
     const rows = [...formsOf(store, doc!.id), ...appendicesOf(store, doc!.id)].filter((f) => !opens || opens.has(f.code));
-    const issues = readAll ? issuesOf(store, doc!.id) : [];
+    const issues = readAll ? seen : [];
     return (
       <>
         <Section title="Forms and Appendices" count={rows.length} tools={<RefreshButton />}>

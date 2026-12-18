@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { num } from "@/lib/settings";
-import { cairoDay, showDate, showTime } from "@/lib/time";
-import { canSeeRecordOf, trainingOf } from "@/lib/training";
+import { cairoDay, showDate } from "@/lib/time";
+import { canSeeRecordOf, showCompleted, trainingOf } from "@/lib/training";
 import { attemptsOf, certificateOf, retrainingAfter } from "@/lib/training-attempts";
 import { getTest, mayReadAnswers, needFor } from "@/lib/training-tests";
 import { can, userByHrId } from "@/lib/users";
@@ -126,7 +126,7 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                 r.status === "open" ? <Tag kind={r.due_on < today ? "overdue" : "open"}>{r.due_on < today ? "Overdue" : "Open"}</Tag> : <Tag kind={r.status}>{r.status === "done" ? "Done" : "Superseded"}</Tag>,
             },
             { label: "Due", width: "7.5rem", cell: (r) => showDate(r.due_on) },
-            { label: "Completed", width: "11rem", cell: (r) => <span className="small">{!r.done_at ? "" : r.issue_id || r.kind === "correction" ? showTime(r.done_at) : showDate(r.done_at.slice(0, 10))}</span> },
+            { label: "Completed", width: "11rem", cell: (r) => <span className="small">{showCompleted(r)}</span> },
             ...(quality
               ? [
                   {

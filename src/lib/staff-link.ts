@@ -4,7 +4,7 @@ import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, isDay, nowIso } from "./time.ts";
 import { onJoiner, onMover } from "./training.ts";
-import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, type User } from "./users.ts";
+import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, wouldLeaveTooFewAdmins, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -145,8 +145,29 @@ export function recordFailedRead(db: Db, source: string, problem: string): ReadO
 }
 
 /**
+ * AC-09, AC-10: a leaver the staff link may not disable alone. The read is applied, but this one account stays active,
+ * held like a read over the P-08 share: a System Administrator releases it (and the account is disabled) once two
+ * other System Administrators can act, or discards it. Its payload names the one account, never a whole list.
+ */
+type AdminHold = { hold: "last-admin"; hrId: string; name: string; leftOn: string | null; reason: string };
+
+function waitingAdminHold(db: Db, hrId: string): boolean {
+  const rows = db.prepare("SELECT payload FROM staff_reads WHERE result = 'held' AND payload LIKE '{\"hold\":\"last-admin\"%'").all() as { payload: string }[];
+  return rows.some((r) => (JSON.parse(r.payload) as AdminHold).hrId.toLowerCase() === hrId.toLowerCase());
+}
+
+function holdAdminLeaver(db: Db, source: string, hold: AdminHold, at: string) {
+  if (waitingAdminHold(db, hold.hrId)) return; // already waiting: told once, not every night
+  const detail = `${hold.name} is a leaver in the staff list${hold.leftOn ? ` (left ${hold.leftOn})` : ""}, but is a System Administrator, and disabling the account would leave fewer than two System Administrators who can act. The account stays active. Give the System Administrator role to someone else, then release this to disable the account; or discard it.`;
+  const id = recordRead(db, source, "held", { total: 1, joiners: 0, movers: 0, leavers: 1 }, detail, JSON.stringify(hold));
+  audit(db, SYSTEM, { action: "Leaver held", entity: "user", ref: hold.name, summary: `Read ${id}: ${detail}`, reason: hold.reason }, at);
+  alertAdmins(db, `A leaver's account is waiting for you: ${hold.name}`, `${detail} It is under Staff link, "Waiting for your decision".`);
+}
+
+/**
  * Applies one read (SL-03 to SL-05). An empty list changes nothing. A read that would disable more than the
- * P-08 share of active users is held until a System Administrator confirms it.
+ * P-08 share of active users is held until a System Administrator confirms it. A leaver who is one of the last two
+ * System Administrators is held on their own (AC-09), and the rest of the read is applied.
  */
 export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay(), confirmedBy?: User): ReadOutcome {
   if (!feed.employees.length) return recordFailedRead(db, source, "The staff list came back empty.");
@@ -170,6 +191,7 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
   }
   return tx(db, () => {
     const at = nowIso();
+    let held = 0;
     for (const c of changes) {
       if (c.kind === "joiner") {
         const p = c.person;
@@ -181,7 +203,11 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
         alertAdmins(db, `${c.name} is back in the staff list`, `${c.name} is active in Phoenix again. Their AEGIS account stays disabled until you enable it under People.`);
       } else if (c.kind === "leaver") {
         const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(c.hrId) as { id: number };
-        disableUser(db, SYSTEM, user.id, c.leftOn, c.leftOn ? "Leaver from the Phoenix staff list." : "No longer in the Phoenix staff list (leaving date unknown).", at);
+        const reason = c.leftOn ? "Leaver from the Phoenix staff list." : "No longer in the Phoenix staff list (leaving date unknown).";
+        if (wouldLeaveTooFewAdmins(db, user.id)) {
+          holdAdminLeaver(db, source, { hold: "last-admin", hrId: c.hrId, name: c.name, leftOn: c.leftOn, reason }, at);
+          held += 1;
+        } else disableUser(db, SYSTEM, user.id, c.leftOn, reason, at);
       } else {
         const p = c.person;
         const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(p.hrId) as { id: number };
@@ -201,7 +227,7 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
     const put = db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)");
     for (const p of feed.employees) put.run(p.hrId.toLowerCase(), JSON.stringify(p));
     const result = changes.length ? "applied" : "no_change";
-    const detail = `${countOf(counts.total, "person", "people")} read: ${countOf(counts.joiners, "joiner")}, ${countOf(counts.movers, "mover")}, ${countOf(counts.leavers, "leaver")}.`;
+    const detail = `${countOf(counts.total, "person", "people")} read: ${countOf(counts.joiners, "joiner")}, ${countOf(counts.movers, "mover")}, ${countOf(counts.leavers, "leaver")}.${held ? ` ${countOf(held, "System Administrator")} kept active and held for your decision.` : ""}`;
     const id = recordRead(db, source, result, counts, detail, null);
     if (confirmedBy) db.prepare("UPDATE staff_reads SET decided_by = ? WHERE id = ?").run(confirmedBy.id, id);
     audit(db, confirmedBy ? actorOf(confirmedBy) : SYSTEM, { action: "Staff list read", entity: "staff-link", ref: `read ${id}`, summary: detail }, at);
@@ -214,11 +240,32 @@ export function decideHeldRead(db: Db, admin: User, readId: number, release: boo
   assertCan(admin, "runOperations");
   const row = db.prepare("SELECT id, result, payload FROM staff_reads WHERE id = ?").get(readId) as { id: number; result: string; payload: string | null } | undefined;
   if (!row || row.result !== "held" || !row.payload) throw new AegisError("That read is not waiting for a decision.");
-  const feed = parseFeed(JSON.parse(row.payload));
+  const payload = JSON.parse(row.payload) as AdminHold | Feed;
+  if ("hold" in payload && payload.hold === "last-admin") return decideAdminHold(db, admin, readId, payload, release);
+  const feed = parseFeed(payload);
   return tx(db, () => {
     db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
     audit(db, actorOf(admin), { action: release ? "Held read released" : "Held read discarded", entity: "staff-link", ref: `read ${readId}`, summary: `${admin.name} ${release ? "released" : "discarded"} held staff-list read ${readId}.` });
     return release ? applyFeed(db, feed, `release of read ${readId}`, today, admin) : null;
+  });
+}
+
+/**
+ * AC-09, AC-10: releasing a held leaver disables the account, by the System Administrator who released it, and only
+ * while two other System Administrators can act. Discarding keeps the account; the next read holds it again.
+ */
+function decideAdminHold(db: Db, admin: User, readId: number, hold: AdminHold, release: boolean): ReadOutcome | null {
+  return tx(db, () => {
+    db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
+    audit(db, actorOf(admin), {
+      action: release ? "Held read released" : "Held read discarded", entity: "staff-link", ref: `read ${readId}`,
+      summary: `${admin.name} ${release ? "released" : "discarded"} the held leaver ${hold.name} (read ${readId}).`,
+    });
+    if (!release) return null;
+    const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(hold.hrId) as { id: number } | undefined;
+    if (user) disableUser(db, actorOf(admin), user.id, hold.leftOn, hold.reason);
+    const detail = `The account of ${hold.name} was disabled.`;
+    return { result: "applied" as const, readId, joiners: 0, movers: 0, leavers: 1, detail };
   });
 }
 

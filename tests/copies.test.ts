@@ -4,7 +4,7 @@ import { join } from "node:path";
 import pdfLib from "pdf-lib";
 import { extractText } from "unpdf";
 import { describe, expect, it } from "vitest";
-import { verifyChain } from "../src/lib/audit.ts";
+import { AegisError, verifyChain } from "../src/lib/audit.ts";
 import { collectBy, copiesOfIssue, copyTasks, destroyedRows, distributionOf, eventsOf, getCopy, inView, needsReviewStamp, placesBefore, seesCopy, verdict, whyNotIssue, type CopyRow } from "../src/lib/copies.ts";
 import { stampCopies } from "../src/lib/copy-stamp.ts";
 import { destroyCopies, handCopy, issueCopy, issueSamePlaces, loseCopy, printOpen, receiveCopy, recordCopyPrint, recordCopyPrints, returnCopies, stampReviewed, voidCopy } from "../src/lib/copy-work.ts";
@@ -251,6 +251,21 @@ describe("PC-03 signing for a copy", () => {
     expect(lastAudit(w.db)).toMatchObject({ action: "Controlled copy received (signature)", summary: 'Ahmed Samir signed: "I received copy 01 of QAS001 issue 01."' });
     await expect(sign(w.rep)).rejects.toThrow(/stands as In use, so it is not signed for/);
     expect([tasks(w, w.rep), tasks(w, w.controller)]).toEqual([[], []]);
+  });
+
+  it("PC-03 a copy given to another person while its keeper signs is not signed for, and the keeper is told so plainly", async () => {
+    const { w, issue } = await ready();
+    const c = give(w, issue.id, "Stores", w.rep);
+    recordCopyPrint(w.db, w.controller, c.id, "", T0);
+    // The password is checked while Document Control passes the copy on.
+    const signing = receiveCopy(w.db, w.fresh(w.rep), c.id, PASSWORD, T0);
+    handCopy(w.db, w.controller, c.id, w.dm.id, "Ahmed Samir moved to the office.", T0);
+    const refused = await signing.then(() => null, (e: unknown) => e);
+    expect(refused).toBeInstanceOf(AegisError);
+    expect((refused as Error).message).toBe("Only the person who keeps the copy signs for it. Nothing was signed.");
+    expect(read(w, c)).toMatchObject({ holder: "Laila Mansour", state: "issued" });
+    expect(eventsOf(w.db, c.id).map((e) => e.kind)).not.toContain("received");
+    expect((await receiveCopy(w.db, w.fresh(w.dm), c.id, PASSWORD, T0)).stand).toBe("in_use");
   });
 
   it("PC-03 the database takes no signature but the keeper's, and none for paper that was never printed or is old", async () => {

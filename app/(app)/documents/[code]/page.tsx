@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, openIssue, pad, RETENTION_LABELS,
+  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { fileInfo } from "@/lib/files";
@@ -47,7 +47,9 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const open = openIssue(store, doc.id);
   const reviewer = open ? isReviewerOf(store, user.id, open.id) : false;
   const seeOpen = !!open && canSeeIssue(user, open, reviewer);
-  if (!eff && !seeOpen && !readAll) notFound();
+  // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
+  const seen = issuesSeenBy(store, user, doc.id);
+  if (!eff && !seeOpen && !(readAll && seen.length)) notFound();
 
   const people = listUsers(store);
   const nameOf = (id: number | null) => people.find((p) => p.id === id)?.name ?? "";
@@ -55,14 +57,14 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const deptName = departments(store).find((d) => d.code === doc.department)?.name ?? doc.department;
   const parent = doc.parent_id ? getDocumentById(store, doc.parent_id) : null;
   const appendices = appendicesOf(store, doc.id);
-  const issues = readAll ? issuesOf(store, doc.id) : [];
+  const issues = readAll ? seen : [];
   const reviews = open && seeOpen ? reviewsOf(store, open.id) : [];
   const today = cairoDay();
   const status = doc.cancelled ? "cancelled" : eff ? "effective" : open?.status ?? "draft";
   const history = can(user, "readAudit") ? searchAudit(store, { ref: doc.code, limit: 200 }).filter((a) => a.entity_ref === doc.code || a.entity_ref.startsWith(`${doc.code}/`)).slice(0, 40) : [];
   const dist = readAll && eff ? distribution(store, eff.id) : [];
   const copies = readAll ? copiesOf(store, doc.id).filter((c) => !inView(c, "ended")) : [];
-  const shown = eff ?? open;
+  const shown = eff ?? (seeOpen ? open : null);
   const displayCode = shown ? codeWithVersion(doc, shown.issue_no) : doc.code;
   const parentOnItsWay = travelsWith(store, doc);
   const writable = !!open && seeOpen && doc.type === "SOP" && canWriteSop(store, user, open.id);

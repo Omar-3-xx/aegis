@@ -1,9 +1,9 @@
 import { AegisError, audit, recordEvent, searchAudit, type AuditQuery } from "./audit.ts";
-import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, register, STATUS_LABELS } from "./documents.ts";
+import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, registerFor, STATUS_LABELS } from "./documents.ts";
 import { readFile } from "./files.ts";
 import type { Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate, showTime } from "./time.ts";
-import { canSeeRecordOf, trainingOf, type TrainingRow } from "./training.ts";
+import { canSeeRecordOf, showCompleted, trainingOf, type TrainingRow } from "./training.ts";
 import { attemptsOf, certificateOf, retrainingAfter } from "./training-attempts.ts";
 import { accessReport, actorOf, assertCan, userByHrId, type User } from "./users.ts";
 import { markUncontrolled, tableDocx, type WordTable } from "./word.ts";
@@ -68,7 +68,7 @@ export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()):
   let table: Omit<WordTable, "banner">;
   let what: string;
   if (list.kind === "master-list") {
-    const rows = register(db);
+    const rows = registerFor(db, user);
     what = `master list of controlled documents, ${showDate(day)}`;
     table = {
       title: "Master list of controlled documents",
@@ -103,7 +103,7 @@ export function listWordCopy(db: Db, user: User, list: WordList, at = nowIso()):
       lines: [`${person.job_title}. Every document and issue with its due date, confirmation and status, on ${showDate(day)}.`],
       columns: [{ label: "Document or training", width: 34 }, { label: "Due", width: 12 }, { label: "Status", width: 11 }, { label: "Confirmed", width: 18 }, { label: "Result", width: 25 }],
       rows: rows.map((r) => [
-        r.title, showDate(r.due_on), TRAINING_STATUS[r.status] ?? r.status, r.done_at ? showTime(r.done_at) : "",
+        r.title, showDate(r.due_on), TRAINING_STATUS[r.status] ?? r.status, showCompleted(r),
         [...testLines(db, r), r.statement ?? "", r.reason ?? ""].filter(Boolean).join("\n"),
       ]),
     };

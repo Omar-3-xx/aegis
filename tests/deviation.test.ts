@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import { cancelCapa, openCapa } from "../src/lib/capa.ts";
 import {
-  blocksRelease, CLASS_MEANS, deviationsOnBatch, dvLine, investigationMissing, keptUntil, lastReview, listDeviations, repeatsOf, reviewDue, trendOf, type DvLine,
+  blocksRelease, CLASS_MEANS, deviationsOnBatch, dvLine, investigationMissing, isOverdue, keptUntil, lastReview, listDeviations, repeatsOf, reviewDue, trendOf, type DvLine,
 } from "../src/lib/deviation.ts";
 import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
@@ -85,6 +85,16 @@ describe("DV-01 the report", () => {
     expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "Deviation reported", by_name: "Ahmed Samir" });
   });
 
+  it("DV-01 a number typed in from the paper log never pushes up the numbers AEGIS gives, and a number taken is skipped", async () => {
+    const w = await makeWorld();
+    const numbers = (...ids: number[]) => ids.map((id) => getRecord(w.db, id)!.number);
+    const first = report(w);
+    const paper = report(w, { number: "DEV-2026-003" }, w.controller);
+    const [second, fourth] = [report(w), report(w)];
+    const far = report(w, { number: "DEV-2026-900" }, w.controller);
+    expect(numbers(first, paper, second, fourth, far, report(w))).toEqual(["DEV-2026-001", "DEV-2026-003", "DEV-2026-002", "DEV-2026-004", "DEV-2026-900", "DEV-2026-005"]);
+  });
+
   it("DV-01 a deviation at a manufacturer, in pharmacovigilance or of temperature says what QAS006 asks of it", async () => {
     const w = await makeWorld();
     expect(() => report(w, { origin: "external" })).toThrow(/names it, with its own reference/);
@@ -134,6 +144,25 @@ describe("DV-02 the batches and their hold", () => {
     expect(dv(w, id, 2).duties.find((d) => d.key === `hold:${added.id}`)).toMatchObject({ part: "store", due: endOfCairoDay(TODAY), done: null });
     holdBatch(w.db, w.rep, id, added.id, { hold: "elsewhere", note: "Sold to the market on 10 December" }, h(3));
     expect(dv(w, id, 3).batches[1]).toMatchObject({ hold: "elsewhere", holder: "Ahmed Samir" });
+  });
+
+  it("DV-02 a batch is held at once: its hold is owed from the moment it is named, before any class", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    const [b] = dv(w, id).batches;
+    const hold = (bid: number, hours: number) => dv(w, id, hours).duties.find((d) => d.key === `hold:${bid}`);
+    expect(dv(w, id).class).toBeNull();
+    expect(hold(b.id, 0)).toMatchObject({ part: "store", due: endOfCairoDay(TODAY), done: null, late: false });
+    // A batch named the next day owes its hold by the end of that day; one left unheld past its day is late, class or none.
+    saveBatch(w.db, w.rep, id, null, { product: "Satocal", batch: "2612B", quantity: "", expiry: "" }, "", h(24));
+    const later = dv(w, id, 24).batches[1];
+    expect(hold(later.id, 24)).toMatchObject({ due: endOfCairoDay("2026-12-15"), done: null });
+    expect(hold(b.id, 24)).toMatchObject({ late: true });
+    classed(w, id, {}, 26);
+    expect(hold(later.id, 26)).toMatchObject({ due: endOfCairoDay("2026-12-15") });
+    // A planned deviation touches its batches once it is approved.
+    const plan = planned(w, { batches: [{ product: "Satocal", batch: "2612C", quantity: "", expiry: "" }] });
+    expect(dv(w, plan, 1).duties.some((d) => d.key.startsWith("hold:"))).toBe(false);
   });
 });
 
@@ -328,6 +357,21 @@ describe("DV-08 the time to close", () => {
     // Once it has passed, it stays overdue in the log.
     expect(() => extendDue(w.db, w.approver, id, { toDue: "2027-03-01", reason: "Longer still." }, h(24 * 49))).toThrow(/before it passes/);
     expect(listDeviations(w.db, w.approver, { view: "late" }, h(24 * 49)).map((r) => r.id)).toEqual([id]);
+  });
+
+  it("DV-08 a class lowered from major to minor never brings its due date forward", async () => {
+    const w = await makeWorld();
+    const id = report(w);
+    classed(w, id, { class: "major" });
+    expect(dv(w, id, 2).dueOn).toBe("2027-01-13");
+    classed(w, id, { class: "minor", reason: "The stability data cover the excursion after all." }, 3);
+    const line = dv(w, id, 24 * 20);
+    expect(line).toMatchObject({ class: { class: "minor" }, dueOn: "2027-01-13" });
+    expect(isOverdue(line, "2027-01-03")).toBe(false);
+    // A minor one from the start keeps its 15 days.
+    const other = report(w);
+    classed(w, other);
+    expect(dv(w, other, 2).dueOn).toBe("2026-12-29");
   });
 });
 
@@ -649,6 +693,16 @@ describe("DV the limits the screens measure", () => {
     expect(dv(w, pv).duties.find((d) => d.key === "reported")).toMatchObject({ due: endOfCairoDay("2026-12-15") });
     const own = report(w);
     expect(dv(w, own).duties.find((d) => d.key === "reported")).toMatchObject({ due: endOfCairoDay(TODAY) });
+  });
+
+  it("DV-01 one found on a Friday or a Saturday is reported the same working day: by the end of Sunday", async () => {
+    const w = await makeWorld();
+    const due = (id: number) => dv(w, id, 24 * 5).duties.find((d) => d.key === "reported");
+    // Thursday 17, Friday 18 and Saturday 19 December 2026, at 10:00 Cairo time.
+    const [thursday, friday, saturday] = [72, 96, 120].map((hours) => report(w, { foundAt: typed(hours) }, w.rep, 24 * 5));
+    expect(due(thursday)).toMatchObject({ due: endOfCairoDay("2026-12-17"), late: true });
+    expect(due(friday)).toMatchObject({ due: endOfCairoDay("2026-12-20"), late: false });
+    expect(due(saturday)).toMatchObject({ due: endOfCairoDay("2026-12-20"), late: false });
   });
 
   it("DV-05 the deviations an investigation reads for a repeat are those of the twelve months before, in the same department and cause", async () => {

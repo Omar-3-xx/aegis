@@ -1,6 +1,7 @@
 import { AegisError, audit, recordEvent, requireReason } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
+import { heldOnAt } from "./training.ts";
 import { actorOf, assertCan, confirmIdentity, getUser, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
@@ -342,8 +343,10 @@ export function recordHeld(db: Db, quality: User, itemId: number, input: HeldInp
   if (!ids.length) throw new AegisError("Please tick who attended.");
   const people = ids.map((id) => getUser(db, id));
   if (people.some((p) => !p)) throw new AegisError("Unknown person.");
+  // TR-11 and TR-12: no one records their own attendance.
+  if (ids.includes(quality.id)) throw new AegisError("You attended this session. Another person in Quality records it.");
   const at = nowIso();
-  const doneAt = `${input.heldOn}T00:00:00.000Z`;
+  const doneAt = heldOnAt(input.heldOn);
   const statement = `Attended "${item.topic}" on ${input.heldOn}${item.trainer ? `, trainer ${item.trainer}` : ""}${item.method ? ` (${METHODS[item.method].toLowerCase()})` : ""}.`;
   return tx(db, () => {
     for (const p of people as User[]) {

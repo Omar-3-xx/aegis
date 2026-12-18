@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { outbox, overdue, trainingOf, isManagerOfAnyone } from "@/lib/training";
+import { outbox, overdue, showCompleted, trainingOf, isManagerOfAnyone } from "@/lib/training";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
@@ -149,7 +149,7 @@ export default async function Training() {
           columns={[
             { label: "Training", cell: (t) => (<>{t.title}{t.statement ? <div className="small muted">{t.statement}</div> : null}</>) },
             { label: "Status", width: "9rem", cell: (t) => <Tag kind={t.status}>{t.status === "superseded" ? "Superseded" : "Done"}</Tag> },
-            { label: "When", width: "14rem", cell: (t) => <span className="small">{showTime(t.done_at)}</span> },
+            { label: "When", width: "14rem", cell: (t) => <span className="small">{showCompleted(t)}</span> },
             {
               label: "Certificate",
               width: "9rem",

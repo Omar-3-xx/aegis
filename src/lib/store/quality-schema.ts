@@ -338,7 +338,7 @@ export const QUALITY_RECORDS_15 = quality(15);
 export const QUALITY_RECORDS = quality(16);
 
 const COLUMNS = "id, kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id, closed_at, closed_on, closed_by, conclusion";
-const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER ${m[1]};`).join("\n");
+const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER IF EXISTS ${m[1]};`).join("\n");
 /**
  * One more kind of quality record. SQLite cannot widen a CHECK in place, so the table of records is rebuilt (its own
  * 12-step procedure, with foreign keys off and checked before it commits): every row is copied with its id, and every

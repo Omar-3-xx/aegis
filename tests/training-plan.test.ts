@@ -106,7 +106,7 @@ describe("annual training plan", () => {
     expect(result).toEqual({ attended: 3, absent: people - 3 });
 
     const rep = trainingOf(w.db, w.rep.id).find((t) => t.plan_item_id === gmp.id)!;
-    expect(rep).toMatchObject({ status: "done", done_at: "2026-11-20T00:00:00.000Z", statement: 'Attended "GMP and GVP refresher" on 2026-11-20, trainer Dr. Noureldin Mostafa (classroom).' });
+    expect(rep).toMatchObject({ status: "done", done_at: "2026-11-19T22:00:00.000Z", statement: 'Attended "GMP and GVP refresher" on 2026-11-20, trainer Dr. Noureldin Mostafa (classroom).' });
     expect(itemAttendance(w.db, gmp.id).find((a) => a.name === "Nadia Fouad")).toMatchObject({ status: "done" }); // attended without being assigned
     const rep2 = trainingOf(w.db, w.rep2.id).find((t) => t.plan_item_id === gmp.id)!;
     expect(rep2.status).toBe("open");
@@ -138,6 +138,20 @@ describe("annual training plan", () => {
     const added = addPlanItem(w.db, w.controller, plan.id, item("Anti-bribery", { plannedMonth: "2026-12" }), "Asked for by the CEO.", TODAY);
     expect(getPlan(w.db, plan.id)!.revision).toBe(3);
     expect(trainingOf(w.db, w.rep.id).some((t) => t.plan_item_id === added.id && t.status === "open")).toBe(true);
+  });
+
+  it("TR-11 TR-12 no one in Quality records a session they attended: another person in Quality records it", async () => {
+    const w = await makeWorld();
+    const plan = readyPlan(w);
+    await givePassword(w, w.approver);
+    await approvePlan(w.db, w.approver, plan.id, PASSWORD);
+    const gmp = planItems(w.db, plan.id)[0];
+    const input = { heldOn: "2026-11-20", attendeeIds: [w.rep.id, w.controller.id], fileHash: null, note: "" };
+    expect(() => recordHeld(w.db, w.controller, gmp.id, input, TODAY)).toThrow("You attended this session. Another person in Quality records it.");
+    expect(planItems(w.db, plan.id)[0].held_on).toBeNull();
+    expect(trainingOf(w.db, w.controller.id).find((t) => t.plan_item_id === gmp.id)!.status).toBe("open");
+    recordHeld(w.db, w.approver, gmp.id, input, TODAY);
+    expect(trainingOf(w.db, w.controller.id).find((t) => t.plan_item_id === gmp.id)).toMatchObject({ status: "done", done_at: "2026-11-19T22:00:00.000Z" });
   });
 
   it("TR-12 closing the year fixes the plan and its items for ever", async () => {

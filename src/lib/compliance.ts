@@ -9,7 +9,9 @@ import { join } from "node:path";
  * 2026, D2). The saved results name the release and the code they were run on (D1), and `evidenceProblems` holds
  * them to the tests that actually run (D3).
  */
-export type Requirement = { id: string; group: string; text: string; source: string; criticality: "High" | "Medium" | "Low"; depth: "Full" | "Scripted" | "Verified"; risks: string[] };
+export type Requirement = { id: string; group: string; text: string; source: string; criticality: "High" | "Medium" | "Low"; depth: "Full" | "Scripted" | "Verified"; risks: string[];
+  /** Why a requirement is tied to no risk of AEGIS-RA-001, when it is not. */
+  riskNote?: string };
 export type Trace = { method: "test" | "inspection" | "procedure"; meets: string; evidence?: string };
 export type TestResult = { name: string; file: string; status: "passed" | "failed" | "skipped" };
 export type MatrixRow = Requirement & Trace & { tests: TestResult[]; result: "Passed" | "Failed" | "Not run" | "By inspection" | "By procedure" };

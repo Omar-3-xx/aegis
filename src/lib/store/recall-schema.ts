@@ -141,6 +141,12 @@ ${["rc_batches", "rc_team", "rc_decisions", "rc_customers", "rc_counts", "rc_eve
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`).join("\n")}
 ${["rc_recalls", "rc_batches", "rc_team", "rc_events"].map((t) => `CREATE TRIGGER ${t}_ended_locked BEFORE UPDATE ON ${t} WHEN ${ended("OLD.record_id")}
 BEGIN SELECT RAISE(ABORT, 'A closed record is never changed.'); END;`).join("\n")}
+-- RC-04 (and the team of a complaint, a release, a non-conformance report and a deviation): a member only leaves the team,
+-- once, and stays in sight; who it was, their part and when they joined never change.
+CREATE TRIGGER rc_team_locked BEFORE UPDATE ON rc_team
+WHEN OLD.removed_at IS NOT NULL OR NEW.removed_at IS NULL OR NEW.id IS NOT OLD.id OR NEW.record_id IS NOT OLD.record_id OR NEW.part IS NOT OLD.part
+  OR NEW.user_id IS NOT OLD.user_id OR NEW.added_at IS NOT OLD.added_at
+BEGIN SELECT RAISE(ABORT, 'A member of the team only leaves it, and stays in sight.'); END;
 ${[["rc_decisions", "A decision is never changed. A later one is added."], ["rc_counts", "A count is never changed. A later one is added."], ["rc_customers", "A customer of a recall is never changed."]]
   .map(([t, text]) => `CREATE TRIGGER ${t}_no_change BEFORE UPDATE ON ${t}
 BEGIN SELECT RAISE(ABORT, '${text}'); END;`).join("\n")}

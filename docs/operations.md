@@ -83,6 +83,17 @@ in this order:
 6. Quality reviews and approves the URS (AEGIS-URS-001, issued as Approved rather than Draft) and the traceability
    (`validation/traceability.json`, with `reviewedBy` and `reviewedOn` filled in), before the IQ (D4). The
    compliance matrix then names the reviewer instead of "waits for the Quality Approver review".
+7. `FROZEN_AT` in `src/lib/version.ts` is set to the frozen release, in a change of its own. From then on every
+   release above it must name its approved change request (`CC-YYYY-NNN`) as its `changeRef`, and CI refuses one
+   that does not (NF-03, CM-03; audit of 18 December 2026).
+
+## Accepted risk: inline scripts in the content policy
+
+The content security policy (`next.config.ts`) still allows `'unsafe-inline'` scripts, because the framework writes
+its page data as small inline scripts. Every script AEGIS serves comes from its own address, no page takes HTML from a
+user, and every text a user writes is shown as text, never as markup, so an injected script has no way in. Removing
+it needs a fresh value on every page (a nonce), which stops pages being served from the cache. The audit of
+18 December 2026 noted it; it is kept as an accepted risk and looked at again at each framework upgrade.
 
 ## When every System Administrator is locked out (AC-05, release 1.19.0)
 
@@ -121,7 +132,7 @@ the paper carries.
 
 `node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, set-up codes that
 expired unused (a notice to every System Administrator, once per code), the audit-chain check, the seals of locked
-records, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
+records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
 the System Administrators and the others still run. Each result is in the audit trail.
 
 - **The audit chain** runs before the backup, and the live chain must still reach the last record of every backup kept on
@@ -132,6 +143,16 @@ the System Administrators and the others still run. Each result is in the audit 
   night's seals. Every later night each record is compared with its seal. A difference is a change made in the
   database file behind AEGIS's back: it is recorded ("Locked record changed outside AEGIS"), every System Administrator
   is told, and the step fails. Compare the record with the newest copy away from the host, and tell Quality.
+- **The stored files** (BR-02, BR-03, `src/lib/store-health.ts`): every file in `files/` is read and hashed against the
+  fingerprint recorded for it in the `files` table. Opening a file checks it too, and the backup checks a file only the
+  first time it copies it, so without this a file changed or lost after its first backup would wait for someone to open
+  it. Each night is recorded ("Stored files checked"). A file that differs or is gone is recorded ("Stored file changed
+  or missing", with its name), every System Administrator is told, and the step fails. Put the file back from
+  `backups/files/<sha256>` or the newest copy away from the host (its name is its fingerprint), and tell Quality.
+- **The disk** (BR-01): the free space on the disk of the data folder is recorded every night ("Disk space checked").
+  Below 15% free or below 2 GB free, whichever comes first, it is recorded as "Disk space low" and every System
+  Administrator is told, every night until there is room again. Make the volume larger on the hosting platform: when it
+  is full AEGIS can save no record, no file and no backup.
 
 ## Backups (BR-01 to BR-05)
 
@@ -145,7 +166,29 @@ the System Administrators and the others still run. Each result is in the audit 
 - The restore test restores into a temporary folder and checks the store's checksum, the audit chain (and that it
   still reaches the head recorded at backup), every file checksum and the record counts. The result is recorded in
   AEGIS (System screen) and a failure alerts the System Administrators.
-- A full restore drill of the whole service (BR-04) is carried out and recorded before go-live and once a year.
+- A full restore drill of the whole service (BR-04) is carried out and recorded before go-live and once a year. Each
+  drill also restores **the copy kept on the laptop** (below), so the copy that would be used if the platform were lost
+  is proven to restore, not only the backups kept on the host.
+
+### The restore drill of the copy away from the host (BR-03, BR-04)
+
+At least once a year, and at every drill, a System Administrator restores one ZIP the laptop keeps:
+
+1. Pick the newest `F:\AEGIS Backups\AEGIS whole system <date> (<backup name>).zip`. A whole-system copy taken from the
+   Backup screen has the same shape and can be used too (`README.txt`, `manifest.json`, `aegis.db`, `files/<sha256>`).
+   Note its SHA-256 (`Get-FileHash`).
+2. Send it to the `web` service into `/tmp` the way the papers are sent ("Loading papers into Document Control" above:
+   base64 through `bash -s`, over the same ssh as `scripts/off-host/copy-off-host.ps1`), and check its SHA-256 there.
+3. On the service, from `/app`: `node scripts/restore-test.ts --from /tmp/<the ZIP>`. It restores the copy's database
+   into a separate temporary folder and runs the same checks as the weekly restore test, on the copy itself: the
+   database against its checksum, the copy's audit chain and that the live chain still reaches the copy's last record,
+   every record count against the manifest, and every file in the ZIP against its checksum. The live store is only
+   read, apart from the result that is added; the service needs free memory of about twice the ZIP's size.
+4. Delete the ZIP from `/tmp` (it holds every person's record). The result is on the System screen with the restore
+   tests, named "<backup name> (copy away from the host)", and in the audit trail ("Restore test passed" or "Restore
+   test failed"); a failure alerts every System Administrator. Write the result into the drill record.
+
+The laptop task is not changed by this: it still checks every ZIP against its manifest as it arrives.
 
 ## The Backup screen (BR-06, release 1.4.0)
 

@@ -3,7 +3,7 @@ import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, ty
 import { capasNaming, keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import { CAUSE_KEYS } from "./store/deviation-schema.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addHours, addMonths, addWorkingDays, cairoDay, endOfCairoDay, nowIso } from "./time.ts";
+import { addDays, addHours, addMonths, addWorkingDays, cairoDay, endOfCairoDay, nowIso, sameWorkingDay } from "./time.ts";
 import { has, type User } from "./users.ts";
 
 /**
@@ -178,7 +178,7 @@ export function dvLine(db: Db, r: QaRecord, now = nowIso()): DvLine {
   const capas = capasNaming(db, "deviation", r.number);
   const last = classes.at(-1) ?? null;
   const line: DvLine = {
-    ...r, dev, classes, class: last, batches: batchesOf(db, r.id), extensions, events, team: teamOf(db, r.id), step, dueOn: dueOf(r, last, extensions), capas: capas.map((c) => c.number),
+    ...r, dev, classes, class: last, batches: batchesOf(db, r.id), extensions, events, team: teamOf(db, r.id), step, dueOn: dueOf(r, classes, extensions), capas: capas.map((c) => c.number),
     capaSettled: !!capas.length || !!step("covered") || (!!step("no_capa") && last?.class === "minor"), safety: classes.some((c) => c.safety), authority: classes.some((c) => c.authority),
     duties: [], next: null, overdue: [], actions: [],
   };
@@ -191,10 +191,13 @@ export function dvLine(db: Db, r: QaRecord, now = nowIso()): DvLine {
   return line;
 }
 
-/** 15 calendar days from the report for a minor deviation, 30 for a major or critical one, or the day it was extended to. */
-export function dueOf(r: Pick<QaRecord, "opened_on">, last: Pick<ClassLine, "class"> | null, extensions: Pick<Extension, "to_due">[]): string | null {
-  if (!last) return null;
-  const base = addDays(r.opened_on, last.class === "minor" ? DAYS.minor : DAYS.other);
+/**
+ * 15 calendar days from the report for a minor deviation, 30 for a major or critical one, or the day it was extended to.
+ * A due date once given never moves earlier (DV-08): a class lowered from major to minor keeps the 30 days it had.
+ */
+export function dueOf(r: Pick<QaRecord, "opened_on">, classes: Pick<ClassLine, "class">[], extensions: Pick<Extension, "to_due">[]): string | null {
+  if (!classes.length) return null;
+  const base = addDays(r.opened_on, classes.every((c) => c.class === "minor") ? DAYS.minor : DAYS.other);
   const extended = extensions.at(-1)?.to_due ?? "";
   return extended > base ? extended : base;
 }
@@ -276,6 +279,8 @@ function nextOf(line: DvLine): Next | null {
 }
 
 const dayEnd = (at: string) => endOfCairoDay(cairoDay(at));
+/** The end of the working day it happened on, or of the next working day when it happened on a Friday or a Saturday. */
+const workingDayEnd = (at: string) => endOfCairoDay(sameWorkingDay(cairoDay(at)));
 const workingDays = (at: string, days: number) => endOfCairoDay(addWorkingDays(cairoDay(at), days));
 
 /** When it became critical, the last time: the Chief Executive Officer is told within 24 hours of that. */
@@ -298,12 +303,15 @@ function dutiesOf(line: DvLine, now: string, capaAt?: string): Duty[] {
 
   if (dev.planned) add("approve", "Approve it before it happens, or refuse it", "approver", dev.starts_at, classes[0]?.at, "class");
   else {
-    add("reported", "Report it to Quality: Part A", "quality", dev.origin === "pv" ? workingDays(dev.found_at, DAYS.pv) : dayEnd(dev.found_at), line.opened_at, "report");
+    // QAS006: reported "the same working day", so one found on a Friday or a Saturday is due at the end of Sunday (DV-01).
+    add("reported", "Report it to Quality: Part A", "quality", dev.origin === "pv" ? workingDays(dev.found_at, DAYS.pv) : workingDayEnd(dev.found_at), line.opened_at, "report");
     add("classify", "Classify it by its risk, and name the investigation lead", "approver", workingDays(line.opened_at, DAYS.classify), classes[0]?.at, "class");
   }
+  // DV-02: a batch is held at once, from the moment it is named, whatever its class. QAS006 gives the hold no working-day
+  // allowance, so it is due by the end of that calendar day. A planned deviation touches its batches only once approved.
+  const holdFrom = dev.planned ? classes[0]?.at : "";
+  if (holdFrom !== undefined) for (const b of line.batches) add(`hold:${b.id}`, `Hold batch ${b.batch} of ${b.product}, or say where it is`, "store", dayEnd(b.added_at > holdFrom ? b.added_at : holdFrom), b.hold_at, "batches");
   if (!line.class) return out;
-  const said = classes[0].at;
-  for (const b of line.batches) add(`hold:${b.id}`, `Hold batch ${b.batch} of ${b.product}, or say where it is`, "store", dayEnd(b.added_at > said ? b.added_at : said), b.hold_at, "batches");
   if (dev.registered) once("ra_consulted", "Consult Regulatory Affairs on the registered detail", null);
   const critical = criticalSince(classes);
   if (critical) {

@@ -7,7 +7,36 @@ import { nowIso } from "./time.ts";
  * A new release is one more line at the top of RELEASES and the same version in package.json (a test holds the
  * two together). From the code freeze, which the owner calls, the change control reference is the approved change request (NF-03).
  */
+/**
+ * NF-03: the release frozen for validation (AEGIS-VP-001), set at the code freeze the owner calls. Until then it is
+ * null. Every release after it must name its approved change request, CC-YYYY-NNN, and CI refuses one that does not.
+ */
+export const FROZEN_AT: string | null = null;
+
+const versionParts = (v: string) => v.split(".").map(Number);
+/** Whether release a comes after release b, by its numbers: 1.10.0 comes after 1.9.0. */
+export function laterThan(a: string, b: string): boolean {
+  const [x, y] = [versionParts(a), versionParts(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+  return false;
+}
+
+/** What is wrong with the change control references of the releases after the freeze: nothing before it. */
+export function changeRefProblems(list: readonly { version: string; changeRef: string }[], frozenAt: string | null): string[] {
+  if (!frozenAt) return [];
+  if (!list.some((r) => r.version === frozenAt)) return [`The frozen release ${frozenAt} is not in the list of releases.`];
+  return list
+    .filter((r) => laterThan(r.version, frozenAt) && !/^CC-\d{4}-\d{3}$/.test(r.changeRef.trim()))
+    .map((r) => `AEGIS ${r.version} came after the freeze at ${frozenAt} and names no approved change request (CC-YYYY-NNN): "${r.changeRef}".`);
+}
+
 export const RELEASES = [
+  {
+    version: "1.21.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The minor findings of the audit of AEGIS of 18 December 2026 are fixed. Accounts: a locked System Administrator no longer counts towards the two that must remain; a wrong password never learns whether an account is disabled or locked; five wrong set-up codes lock the account and withdraw its code; a session ends after 12 hours however active it is; a disabled account loses every role but Employee; each person can change their own password, which ends their other sessions; a leaver who would leave fewer than two System Administrators who can act is held for a System Administrator to confirm, and every System Administrator is told; passwords are hashed at a higher cost, and an older hash is made again at the next good sign-in (AC-03, AC-05, AC-06, AC-09, AC-10). The Inspector reads Effective and Obsolete issues only (AC-07). Quality records: a deviation's due date never comes earlier when its class is lowered, it is reported by the same working day, and its batches are owed their hold from the moment they are named; a number typed in from a paper log no longer pushes up the numbers AEGIS gives; the owner of a CAPA never sends its plan back; a printed copy handed on while its keeper signs is not signed for (DV-01, DV-02, DV-08, CA-01, CA-04, PC-03). Training: a day held is kept as that day in Cairo and shown as a date, and no one in Quality records, marks or corrects their own training (GEN-03, TR-07, TR-10, TR-11, TR-12). The database now also locks a superseded training record, who checked a batch's receipt and when, a recall team's members, and a non-conformance report's stock lines once it is assessed (TR-10, RL-02, RC-04, RL-10). Backups: every stored file is checked against its fingerprint each night, the System Administrators are warned before the disk fills, the restore test also restores the copy kept away from the host, and a backup whose database does not match its checksum fails (BR-01, BR-03, BR-04). Uploaded images and Word files must be what they claim to be, and browsers are told to use HTTPS only (NF-01, NF-05). Every requirement is tied to a risk or says why it has none; after the freeze, every release must name its approved change request (NF-03, CM-01, CM-03); and each protection added is broken on purpose and its test seen to fail, with the record kept in validation/protections.json. The demonstration store builds again.",
+  },
   {
     version: "1.20.0",
     releasedOn: "2026-12-18",

@@ -176,6 +176,23 @@ describe("IM-03 the record of an issue", () => {
     expect(JSON.parse(String(lastAudit(w.db).before_json))).toEqual({ Priority: "Medium", "Target date": "13 Jan 2027" });
   });
 
+  it("IM-03 an issue keeps its type, subject, details, answers, priority, status, handler and dates", async () => {
+    const w = await quality();
+    const id = raise(w);
+    const raisedAt = getQualityIssue(w.db, id)!.raised_at;
+    answered(w, id);
+    const waiting = listItems(w.db, "status").find((s) => s.title === "Waiting for an Answer")!.id;
+    editIssue(w.db, w.controller, id, asItIs(w, id, { priority: "high", statusId: waiting, handlerId: w.approver.id, targetOn: addDays(TODAY, 10), followUpOn: addDays(TODAY, 3) }), WHY);
+    const issue = getQualityIssue(w.db, id)!;
+    expect(issue).toMatchObject({
+      type: "Deviation", subject: "Sample fridge left open", details: "The fridge was found open at 08:30.", priority: "high", status: "Waiting for an Answer",
+      handler: w.approver.name, raiser: w.rep.name, raised_at: raisedAt, target_on: addDays(TODAY, 10), follow_up_on: addDays(TODAY, 3),
+    });
+    expect(Object.fromEntries(valuesOf(w.db, issue).filter((v) => v.value).map((v) => [v.label, v.value]))).toEqual({
+      "Day it happened": TODAY, "Root cause": "The seal is worn.", "Is a product affected?": "No",
+    });
+  });
+
   it("IM-03 only the handler and Quality change it, and who raised it, when and as what never changes", async () => {
     const w = await quality();
     const id = raise(w);

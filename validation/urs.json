@@ -10,7 +10,8 @@
       "source": "Meeting pack, AEGIS principles",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [],
+      "riskNote": "How AEGIS is built and hosted, not a step a user takes: its own code, database, file store, accounts and hosting are checked by inspection at the IQ. A failure of the staff feed from Phoenix is R-10."
     },
     {
       "id": "GEN-02",
@@ -19,7 +20,8 @@
       "source": "Meeting pack, Model A",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [],
+      "riskNote": "A rule of the paper period, kept by QAS001 and AEGIS-VP-001, not by a function of AEGIS. What AEGIS keeps of the signed original is DC-07, under R-03."
     },
     {
       "id": "GEN-03",
@@ -39,7 +41,8 @@
       "source": "QAS003 (legible)",
       "criticality": "Low",
       "depth": "Verified",
-      "risks": []
+      "risks": [],
+      "riskNote": "How names are shown. No record is written or changed by it, so no failure can harm a record; it is checked by inspection."
     },
     {
       "id": "GEN-05",
@@ -89,7 +92,7 @@
     {
       "id": "AC-03",
       "group": "Access control and segregation of duties",
-      "text": "Passwords shall be at least 12 characters, shall be stored only as salted one-way hashes, and shall never be shown, printed or sent in clear text. Setting a password with a set-up code shall end every other session of that person and tell them, on their home screen, when it was set and who issued the code.",
+      "text": "Passwords shall be at least 12 characters, shall be stored only as salted one-way hashes, and shall never be shown, printed or sent in clear text. Setting a password with a set-up code shall end every other session of that person and tell them, on their home screen, when it was set and who issued the code. Each person shall be able to change their own password by giving the current one.",
       "source": "QAS003; Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -122,7 +125,7 @@
     {
       "id": "AC-06",
       "group": "Access control and segregation of duties",
-      "text": "A signed-in session shall end automatically after 15 minutes without activity.",
+      "text": "A signed-in session shall end automatically after 15 minutes without activity, and after 12 hours however active it is.",
       "source": "QAS003 (automatic logouts)",
       "criticality": "Medium",
       "depth": "Full",
@@ -133,11 +136,14 @@
     {
       "id": "AC-07",
       "group": "Access control and segregation of duties",
-      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only).",
+      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only). An Inspector shall see the Effective and Obsolete issues of documents only, never one in preparation.",
       "source": "QAS003",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [
+        "R-24",
+        "R-30"
+      ]
     },
     {
       "id": "AC-08",
@@ -164,7 +170,7 @@
     {
       "id": "AC-10",
       "group": "Access control and segregation of duties",
-      "text": "A leaver's account shall be disabled automatically on the leaving date received through the staff link.",
+      "text": "A leaver's account shall be disabled automatically on the leaving date received through the staff link. A leaver that would leave fewer than two active, unlocked System Administrators shall not be disabled by the staff link: the account shall be held for a System Administrator to confirm, and every System Administrator told.",
       "source": "EDA inspection finding (HR to PV)",
       "criticality": "High",
       "depth": "Full",
@@ -179,7 +185,9 @@
       "source": "Annex 11 cl. 12 (yardstick)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "AC-12",
@@ -256,7 +264,9 @@
       "source": "QAS003 (periodic review)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "AT-07",
@@ -276,7 +286,9 @@
       "source": "QAS001 SOP master list",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [
+        "R-31"
+      ]
     },
     {
       "id": "DC-02",
@@ -307,7 +319,9 @@
       "source": "QAS001 department codes; meeting pack",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-21"
+      ]
     },
     {
       "id": "DC-05",
@@ -327,7 +341,9 @@
       "source": "QAS001; QA meeting (several reviewers)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-43"
+      ]
     },
     {
       "id": "DC-07",
@@ -369,7 +385,9 @@
       "source": "Meeting pack (each person sees the SOPs for their job)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-31"
+      ]
     },
     {
       "id": "DC-11",
@@ -389,7 +407,9 @@
       "source": "QAS001 SOP master list (QAS001-F03)",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "DC-13",
@@ -398,7 +418,9 @@
       "source": "QAS001 periodic review",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-43"
+      ]
     },
     {
       "id": "DC-14",
@@ -418,7 +440,8 @@
       "source": "QAS001; QA meeting (forms controlled with their SOP)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "A form is a controlled document of its own: each of its versions passes the review, approval and effective-date steps of DC-05 to DC-09, which carry R-04 to R-06. The link to its SOP adds no failure of its own."
     },
     {
       "id": "DC-16",
@@ -427,7 +450,9 @@
       "source": "QAS001 distribution list (QAS001-F02)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "DC-17",
@@ -571,7 +596,9 @@
       "source": "Owner's request, 17/12/2026; QAS001 (periodic review)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-23"
+      ]
     },
     {
       "id": "PC-09",
@@ -626,7 +653,8 @@
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Low",
       "depth": "Verified",
-      "risks": []
+      "risks": [],
+      "riskNote": "A favourite or a quick link opens only what the person may open; that check is NV-01 and NV-03, under R-30. A lost favourite harms no record."
     },
     {
       "id": "NV-05",
@@ -691,7 +719,8 @@
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Low",
       "depth": "Verified",
-      "risks": []
+      "risks": [],
+      "riskNote": "A message on the screen changes no record. Showing and withdrawing it are written to the audit trail (AT-01, R-02), with the reason."
     },
     {
       "id": "IM-01",
@@ -800,7 +829,9 @@
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-38"
+      ]
     },
     {
       "id": "IM-11",
@@ -913,7 +944,8 @@
       "source": "Owner's request, 16/12/2026; QAS008 (change request)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "Proposing a change does nothing yet. Every later step that can do harm, screening, assessment, approval, the work and its review (CC-02 to CC-08), carries R-44 to R-47."
     },
     {
       "id": "CC-02",
@@ -1497,7 +1529,7 @@
     {
       "id": "DV-01",
       "group": "Deviations",
-      "text": "Whoever finds a departure from an approved procedure, specification or standard shall make it safe and report it the same day, and a deviation found in pharmacovigilance within one working day. Anybody shall be able to report one, and AEGIS shall number it at once. Part A shall say where it happened (in Sato's own work; at a manufacturer or supplier, named, with its own reference; or in pharmacovigilance, with the case number), its type, when it happened and when it was found, who found it, what it departs from, what was done at once and whether it touches a registered detail of a product; a temperature excursion shall add how long it lasted, its highest and lowest readings and the storage condition. Part A may be corrected with a reason until the deviation is classified, and never after.",
+      "text": "Whoever finds a departure from an approved procedure, specification or standard shall make it safe and report it the same working day, and a deviation found in pharmacovigilance within one working day. Anybody shall be able to report one, and AEGIS shall number it at once. Part A shall say where it happened (in Sato's own work; at a manufacturer or supplier, named, with its own reference; or in pharmacovigilance, with the case number), its type, when it happened and when it was found, who found it, what it departs from, what was done at once and whether it touches a registered detail of a product; a temperature excursion shall add how long it lasted, its highest and lowest readings and the storage condition. Part A may be corrected with a reason until the deviation is classified, and never after.",
       "source": "Owner's request, 17/12/2026; QAS006 (steps 1 and 2; QAS006-F01, Part A)",
       "criticality": "High",
       "depth": "Full",
@@ -1575,7 +1607,7 @@
     {
       "id": "DV-08",
       "group": "Deviations",
-      "text": "A minor deviation shall be closed within 15 calendar days of the report, and a major or critical one within 30. A Quality Approver who does not own it may extend the due date in writing, with the reason, before it passes, by six months at most at a time. Once passed, the deviation shall stay overdue in the log.",
+      "text": "A minor deviation shall be closed within 15 calendar days of the report, and a major or critical one within 30. A Quality Approver who does not own it may extend the due date in writing, with the reason, before it passes, by six months at most at a time. A class lowered later shall never bring the due date forward. Once passed, the deviation shall stay overdue in the log.",
       "source": "Owner's request, 17/12/2026; QAS006 (step 8, time limits)",
       "criticality": "High",
       "depth": "Full",
@@ -1681,7 +1713,9 @@
       "source": "QAS002 refresher; QA meeting (1 July)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-43"
+      ]
     },
     {
       "id": "TR-06",
@@ -1697,11 +1731,12 @@
     {
       "id": "TR-07",
       "group": "Training",
-      "text": "Where Quality sets an assessment for a document, the system shall record the score and the result against the pass mark set by the training SOP (P-07).",
+      "text": "Where Quality sets an assessment for a document, the system shall record the score and the result against the pass mark set by the training SOP (P-07). No one shall record the score of their own assessment.",
       "source": "QAS002 assessment",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "The score is copied by Quality from a paper assessment, shown beside the pass mark, and corrected only with a reason (TR-10, under R-12). A test marked by AEGIS is TR-14 to TR-17, under R-48 to R-52."
     },
     {
       "id": "TR-08",
@@ -1710,7 +1745,9 @@
       "source": "QAS002 training record (QAS002-F03)",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "TR-09",
@@ -1737,11 +1774,12 @@
     {
       "id": "TR-11",
       "group": "Training",
-      "text": "Training held outside AEGIS (classroom, external, pharmacovigilance training sheets) may be attached to the person's record as a scan, with its date and type.",
+      "text": "Training held outside AEGIS (classroom, external, pharmacovigilance training sheets) may be attached to the person's record as a scan, with its date and type. No one shall record their own.",
       "source": "QAS002 (one home for training records)",
       "criticality": "Low",
       "depth": "Verified",
-      "risks": []
+      "risks": [],
+      "riskNote": "An attached scan is a stored file, never replaced (DC-07, R-03), and the entry is a training record, never deleted or overwritten (TR-10, R-12)."
     },
     {
       "id": "TR-12",
@@ -1842,7 +1880,9 @@
       "source": "Meeting pack (one link, one way)",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [
+        "R-10"
+      ]
     },
     {
       "id": "SL-02",
@@ -1851,7 +1891,8 @@
       "source": "Data minimisation",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "Which fields the feed carries is fixed in the code and checked by inspection at the IQ. A faulty or empty feed is R-10."
     },
     {
       "id": "SL-03",
@@ -1894,7 +1935,8 @@
       "source": "ALCOA+ (attributable)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "The HR ID is held unique and unchanged by the database, and every record keeps the name as it was when written (AT-01, R-02), so a new name breaks nothing. It is checked by inspection at the IQ."
     },
     {
       "id": "RT-01",
@@ -1932,7 +1974,7 @@
     {
       "id": "BR-01",
       "group": "Backup and restore",
-      "text": "The database and every stored file shall be backed up at least daily, and a copy shall be kept away from the hosting platform at least weekly.",
+      "text": "The database and every stored file shall be backed up at least daily, and a copy shall be kept away from the hosting platform at least weekly. Every night AEGIS shall check each stored file against its fingerprint, and warn the System Administrators when the disk has less than 15% or 2 GB free.",
       "source": "EDA GVP v3 (back-up at least weekly); QAS004",
       "criticality": "High",
       "depth": "Full",
@@ -1965,7 +2007,7 @@
     {
       "id": "BR-04",
       "group": "Backup and restore",
-      "text": "A full restore drill of the whole service shall be carried out and recorded before go-live and at least once a year.",
+      "text": "A full restore drill of the whole service shall be carried out and recorded before go-live and at least once a year, and shall restore the copy kept away from the hosting platform.",
       "source": "QAS004 (restore); Annex 11 cl. 16 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -1980,7 +2022,8 @@
       "source": "QAS003 (stored securely)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [],
+      "riskNote": "Who can reach the backups is a setting of the host, checked by inspection at the IQ. That a backup is complete and can be restored is BR-01 to BR-04, under R-17 and R-18."
     },
     {
       "id": "BR-06",
@@ -2000,7 +2043,9 @@
       "source": "Meeting pack (compliance matrix)",
       "criticality": "Medium",
       "depth": "Scripted",
-      "risks": []
+      "risks": [
+        "R-33"
+      ]
     },
     {
       "id": "CM-02",
@@ -2031,7 +2076,8 @@
       "source": "Data protection",
       "criticality": "High",
       "depth": "Full",
-      "risks": []
+      "risks": [],
+      "riskNote": "The hosting region, the certificate and the encrypted disk are settings of the host, checked by inspection at the IQ. That AEGIS tells every browser to use HTTPS only is tested in the code."
     },
     {
       "id": "NF-02",
@@ -2062,7 +2108,8 @@
       "source": "User need",
       "criticality": "Low",
       "depth": "Verified",
-      "risks": []
+      "risks": [],
+      "riskNote": "How fast AEGIS answers changes no record. It is measured in the PQ, with the real number of users and documents."
     },
     {
       "id": "NF-05",

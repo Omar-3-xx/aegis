@@ -76,7 +76,8 @@ describe("CA-01 opening a CAPA", () => {
     expect(getRecord(w.db, dev)!.number).toBe("DEV-2026-004");
     const paper = capa(w, { title: "Label printed without a batch", touches: "", number: "CAPA-2026-007" });
     expect(getRecord(w.db, paper)!.number).toBe("CAPA-2026-007");
-    expect(getRecord(w.db, capa(w, { title: "Visitor book without names", touches: "" }))!.number).toBe("CAPA-2026-008");
+    // A paper number is kept, and never pushes up the numbers AEGIS gives.
+    expect(getRecord(w.db, capa(w, { title: "Visitor book without names", touches: "" }))!.number).toBe("CAPA-2026-001");
     expect(() => capa(w, { title: "Another thing entirely", touches: "", number: "CAPA-2026-007" })).toThrow(/never used twice/);
     for (const number of ["CAPA 7", "CC-2026-007"]) expect(() => capa(w, { title: "Another thing entirely", touches: "", number }), number).toThrow(/A number is written like/);
     expect(() => capa(w, { title: "Another thing entirely", touches: "", department: "XX" })).toThrow(/choose the department/);
@@ -84,6 +85,13 @@ describe("CA-01 opening a CAPA", () => {
     expect(() => capa(w, { title: "Another thing entirely", touches: "", number: "capa-2026-007" })).toThrow(/never used twice/);
     expect(() => w.db.prepare("UPDATE qa_records SET number = 'CAPA-2026-099' WHERE id = ?").run(dev)).toThrow(/never change/);
     expect(() => w.db.prepare("DELETE FROM qa_records WHERE id = ?").run(dev)).toThrow(/never deleted/);
+  });
+
+  it("CA-01 a paper number never pushes up the numbers AEGIS gives, and a number already taken is skipped", async () => {
+    const w = await makeWorld();
+    const titles = ["Label printed without a batch", "Wrong leaflet in a carton", "Visitor book without names", "Fridge log left blank", "Pallet stored on the floor"];
+    const open = (i: number, number = "") => getRecord(w.db, capa(w, { title: titles[i], touches: "", number, different: true }))!.number;
+    expect([open(0), open(1, "CAPA-2026-002"), open(2), open(3, "CAPA-2026-750"), open(4)]).toEqual(["CAPA-2026-001", "CAPA-2026-002", "CAPA-2026-003", "CAPA-2026-750", "CAPA-2026-004"]);
   });
 
   it("CA-01 a CAPA opened for an issue is named in the journal of that issue, and the issue lists it", async () => {
@@ -216,6 +224,24 @@ describe("CA-04 the approval", () => {
     grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", WHY);
     approvePlan(w.db, w.fresh(w.reviewer), id, yes, TODAY);
     expect(state(w, id)).toBe("doing");
+  });
+
+  it("CA-04 AC-08 the owner of a CAPA, or whoever wrote its plan, never sends the plan back either", async () => {
+    const w = await makeWorld();
+    const own = capa(w, { ownerId: w.approver.id });
+    savePlan(w.db, w.approver, own, plan(w));
+    saveAction(w.db, w.approver, "capa", own, null, action(w));
+    submitPlan(w.db, w.approver, own, TODAY);
+    expect(() => returnPlan(w.db, w.approver, own, "I want to change it.")).toThrow(/You own CAPA-2026-001. Another Quality Approver sends its plan back/);
+    const written = capa(w, { title: "Wrong leaflet in a carton", touches: "", different: true });
+    savePlan(w.db, w.approver, written, plan(w));
+    saveAction(w.db, w.dm, "capa", written, null, action(w));
+    submitPlan(w.db, w.dm, written, TODAY);
+    expect(() => returnPlan(w.db, w.approver, written, "I want to change it.")).toThrow(/You wrote the plan of CAPA-2026-002/);
+    expect([state(w, own), state(w, written)]).toEqual(["approval", "approval"]);
+    grantRole(w.db, w.admin, w.reviewer.id, "quality_approver", WHY);
+    returnPlan(w.db, w.fresh(w.reviewer), written, "Ask the manufacturer first.");
+    expect(state(w, written)).toBe("plan");
   });
 
   it("CA-04 the priority sets how long an action may take: 30, 90 or 180 days, and longer only with a written reason", async () => {

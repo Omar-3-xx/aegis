@@ -6,7 +6,7 @@ import { filesDir, sha256 } from "./files.ts";
 import { alertAdmins } from "./notices.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso, showTime } from "./time.ts";
-import { trainingOf } from "./training.ts";
+import { showCompleted, trainingOf } from "./training.ts";
 import { actorOf, assertCan, can, ROLE_LABELS, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 import { unzip, zip, type ZipEntry } from "./zip.ts";
@@ -188,7 +188,7 @@ export function ownCopy(db: Db, dataDir: string, user: User | null, to: Destinat
         ["Training", "Document", "Issue", "Kind", "Assigned (Cairo time)", "Due", "Status", "Completed (Cairo time)", "Statement", "Score", "Passed", "Attached file"],
         training.map((t) => [
           t.title, t.document_id ? docs.get(t.document_id) ?? "" : "", t.issue_id ? issues.get(t.issue_id) ?? "" : "", t.kind,
-          showTime(t.assigned_at), t.due_on, t.status, showTime(t.done_at), t.statement, t.score, t.passed === null ? "" : t.passed ? "Yes" : "No",
+          showTime(t.assigned_at), t.due_on, t.status, showCompleted(t), t.statement, t.score, t.passed === null ? "" : t.passed ? "Yes" : "No",
           fileRows.find((f) => f.trainingId === t.id)?.name ?? "",
         ]),
       ),

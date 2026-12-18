@@ -1,6 +1,6 @@
 import { AegisError, audit, recordEvent, csvCell } from "./audit.ts";
 import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } from "./copies.ts";
-import { codeWithVersion, dueForReview, register, STATUS_LABELS, type DocType } from "./documents.ts";
+import { codeWithVersion, dueForReview, register, registerFor, STATUS_LABELS, type DocType } from "./documents.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
 import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, DEVIATION_COLUMNS, deviationFigures, deviationRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
@@ -8,7 +8,7 @@ import { accessText, folderAccess, folderPath } from "./navigator.ts";
 import { departments } from "./settings.ts";
 import type { Db } from "./store/db.ts";
 import { cairoDay, daysBetween, nowIso, showDate, showTime } from "./time.ts";
-import { isManagerOfAnyone, overdue, trainingOf } from "./training.ts";
+import { isManagerOfAnyone, overdue, showCompleted, trainingOf } from "./training.ts";
 import { actorOf, can, type User } from "./users.ts";
 
 /**
@@ -39,9 +39,9 @@ const REPORTS: Definition[] = [
     id: "register", title: "Controlled documents", about: "Every controlled document, its Effective issue and any issue in progress.",
     columns: ["Code", "Title", "Kind", "Department", "Issue", "Status", "Effective", "Next review", "Process owner", "In progress"], byDepartment: true,
     allowed: (_, u) => can(u, "readAllIssues"),
-    rows: (db, _, dept) => {
+    rows: (db, u, dept) => {
       const names = new Map(departments(db).map((d) => [d.code, d.name]));
-      return register(db).filter((r) => !dept || r.department === dept).map((r) => ({
+      return registerFor(db, u).filter((r) => !dept || r.department === dept).map((r) => ({
         href: `/navigator/document/${r.code}`,
         cells: [r.issue_no ? codeWithVersion(r, r.issue_no) : r.code, r.title, r.type, names.get(r.department) ?? r.department, r.issue_no ? two(r.issue_no) : "", r.status ? STATUS_LABELS[r.status] : "Not yet effective",
           showDate(r.effective_date), showDate(r.next_review_date), r.process_owner, r.open_status ? STATUS_LABELS[r.open_status] : ""],
@@ -51,7 +51,7 @@ const REPORTS: Definition[] = [
   {
     id: "in-progress", title: "Issues in progress", about: "Every Draft, In Review and Approved issue, and how long it has been open.",
     columns: ["Code", "Title", "Issue", "Status", "Author", "Waiting for", "Days open"], byDepartment: true,
-    allowed: (_, u) => can(u, "readAllIssues"),
+    allowed: (_, u) => can(u, "readOpenIssues"), // AC-07, CM-02: never the Inspector
     rows: (db, _, dept, today) => (db.prepare(
       `SELECT i.id, i.issue_no, i.status, i.created_at, i.effective_date, d.code, d.title, d.type, d.department, u.name AS author,
          (SELECT GROUP_CONCAT(v.name, ', ') FROM reviews r JOIN users v ON v.id = r.reviewer_id WHERE r.issue_id = i.id AND r.responded_at IS NULL) AS waiting
@@ -212,7 +212,7 @@ const REPORTS: Definition[] = [
     allowed: () => true,
     rows: (db, u, _, today) => trainingOf(db, u.id).map((t) => ({
       href: "/training", late: t.status === "open" && t.due_on < today,
-      cells: [t.title, showDate(t.due_on), t.status === "done" ? "Done" : t.status === "open" ? (t.due_on < today ? "Overdue" : "Open") : "Replaced by a newer issue", t.done_at ? showTime(t.done_at) : ""],
+      cells: [t.title, showDate(t.due_on), t.status === "done" ? "Done" : t.status === "open" ? (t.due_on < today ? "Overdue" : "Open") : "Replaced by a newer issue", showCompleted(t)],
     })),
   },
 ];

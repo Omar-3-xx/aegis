@@ -1,7 +1,7 @@
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { getParam, num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
-import { addDays, cairoDay, isDay, nowIso } from "./time.ts";
+import { addDays, cairoDay, fromCairo, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { giveCertificate } from "./training-attempts.ts";
 import { needFor, requirePassed } from "./training-tests.ts";
 import { actorOf, assertCan, confirmIdentity, getUser, has, listUsers, type User } from "./users.ts";
@@ -34,6 +34,30 @@ export type TrainingRow = {
 };
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * GEN-03 and TR-11: a completion is either a moment or a day. A read confirmation (the row carries its issue) is
+ * signed by the person at a moment, and a correction is written at a moment. Everything else is completed by
+ * Quality from the day it was held: induction, training outside AEGIS and a session of the plan. Those are the only
+ * five ways a training row is completed, so the row itself says which one it is, with no guess from the stored time.
+ */
+export function completedOnDay(row: Pick<TrainingRow, "issue_id" | "kind">): boolean {
+  return !row.issue_id && row.kind !== "correction";
+}
+
+/**
+ * The instant stored for a day held: the first minute of that day in Cairo, or the first that exists on the night
+ * Egypt's clock moves forward at midnight. Older rows hold midnight UTC, which is also on the same Cairo day.
+ */
+export function heldOnAt(day: string): string {
+  return fromCairo(`${day}T00:00`) ?? fromCairo(`${day}T01:00`)!;
+}
+
+/** When the training was completed, as people read it: the day it was held, or the moment it was signed. */
+export function showCompleted(row: Pick<TrainingRow, "done_at" | "issue_id" | "kind">): string {
+  if (!row.done_at) return "";
+  return completedOnDay(row) ? showDate(cairoDay(row.done_at)) : showTime(row.done_at);
+}
 
 type EffectiveDoc = { document_id: number; issue_id: number; code: string; type: string; title: string; issue_no: number };
 
@@ -239,6 +263,8 @@ export function recordAssessment(db: Db, quality: User, trainingId: number, scor
   assertCan(quality, "manageTraining");
   const row = getTraining(db, trainingId);
   if (!row || row.status !== "open") throw new AegisError("Assessments are recorded on open training only.");
+  // TR-07, TR-11: no one marks their own assessment.
+  if (row.user_id === quality.id) throw new AegisError("This is your own assessment. Another person in Quality records its score.");
   if (needFor(db, row).state !== "none") throw new AegisError("This training has a test in AEGIS, which marks it. No score is entered by hand.");
   if (!Number.isInteger(score) || score < 0 || score > 100) throw new AegisError("A score is a whole number from 0 to 100.");
   const passMark = num(db, "P-07");
@@ -256,12 +282,14 @@ export function completeByQuality(db: Db, quality: User, trainingId: number, hel
   const row = getTraining(db, trainingId);
   if (!row || row.status !== "open") throw new AegisError("Only open training can be completed.");
   if (row.issue_id) throw new AegisError("Document training is completed by the person's own read confirmation.");
+  // TR-11: no one records their own training as complete.
+  if (row.user_id === quality.id) throw new AegisError("This is your own training. Another person in Quality records that you completed it.");
   requirePassed(db, row);
   if (!isDay(heldOn)) throw new AegisError("Please give the date it was held.");
   const person = getUser(db, row.user_id)!;
   const at = nowIso();
   tx(db, () => {
-    db.prepare("UPDATE training SET status = 'done', done_at = ?, statement = ?, file_sha256 = ? WHERE id = ?").run(`${heldOn}T00:00:00.000Z`, note.trim() || `Held on ${heldOn}.`, fileHash, trainingId);
+    db.prepare("UPDATE training SET status = 'done', done_at = ?, statement = ?, file_sha256 = ? WHERE id = ?").run(heldOnAt(heldOn), note.trim() || `Held on ${heldOn}.`, fileHash, trainingId);
     audit(db, actorOf(quality), { action: "Training completed", entity: "training", ref: person.name, summary: `${row.title} recorded as completed by ${person.name} on ${heldOn}.`, after: { heldOn, file: fileHash, note: note.trim() || null } }, at);
     giveCertificate(db, trainingId, heldOn, at);
   });
@@ -271,13 +299,15 @@ export function attachExternal(db: Db, quality: User, userId: number, title: str
   assertCan(quality, "manageTraining");
   const person = getUser(db, userId);
   if (!person) throw new AegisError("Unknown person.");
+  // TR-11: no one adds training to their own record.
+  if (person.id === quality.id) throw new AegisError("This is your own training record. Another person in Quality adds the training you had outside AEGIS.");
   if (title.trim().length < 3) throw new AegisError("Please describe the training.");
   if (!isDay(heldOn)) throw new AegisError("Please give the date it was held.");
   const at = nowIso();
   tx(db, () => {
     db.prepare(
       `INSERT INTO training (user_id, kind, title, assigned_at, due_on, status, done_at, statement, file_sha256) VALUES (?, 'external', ?, ?, ?, 'done', ?, ?, ?)`,
-    ).run(userId, title.trim(), at, heldOn, `${heldOn}T00:00:00.000Z`, `Held outside AEGIS on ${heldOn}.`, fileHash);
+    ).run(userId, title.trim(), at, heldOn, heldOnAt(heldOn), `Held outside AEGIS on ${heldOn}.`, fileHash);
     audit(db, actorOf(quality), { action: "External training recorded", entity: "training", ref: person.name, summary: `${title.trim()} on ${heldOn} added to the record of ${person.name}.`, after: { file: fileHash } }, at);
   });
 }
@@ -288,6 +318,8 @@ export function correctEntry(db: Db, quality: User, trainingId: number, correcti
   const why = requireReason(reason);
   const row = getTraining(db, trainingId);
   if (!row) throw new AegisError("Unknown training record.");
+  // TR-10, TR-11: no one corrects their own training record.
+  if (row.user_id === quality.id) throw new AegisError("This is your own training record. Another person in Quality corrects it.");
   if (correction.trim().length < 3) throw new AegisError("Please write the correction.");
   const person = getUser(db, row.user_id)!;
   const at = nowIso();

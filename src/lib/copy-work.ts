@@ -122,20 +122,28 @@ export function printOpen(db: Db, user: User, id: number, now = nowIso()): { cop
 
 /** PC-03: the person who keeps the copy signs for it with their own password, once the paper is in their hands. */
 export async function receiveCopy(db: Db, user: User, id: number, password: string, at = nowIso()): Promise<CopyRow> {
-  const c = need(db, id);
-  if (c.holder_id !== user.id) throw new AegisError("Only the person who keeps the copy signs for it.");
-  if (c.stand === "to_collect") throw new AegisError("This issue is no longer in use. Hand the copy back to Document Control.");
-  if (c.stand === "to_print") throw new AegisError("Document Control has not printed this copy yet.");
-  if (c.stand !== "to_sign") throw new AegisError(`${stands(c)}, so it is not signed for.`);
+  mayReceive(need(db, id), user, "");
   if (!(await confirmIdentity(db, user, password))) {
     recordEvent(db, actorOf(user), { action: "Signature refused", entity: "user", ref: user.name, summary: `${user.name} entered a wrong password when signing for a printed copy.` }, at);
     throw new AegisError("That password is not right. Nothing was signed.");
   }
   tx(db, () => {
+    // The copy may have been given to another person, voided or called back while the password was checked: read it again.
+    const c = need(db, id);
+    mayReceive(c, user, " Nothing was signed.");
     db.prepare("UPDATE pc_copies SET state = 'received' WHERE id = ?").run(id);
     write(db, c, at, { kind: "received", by: user, day: cairoDay(at), action: "Controlled copy received (signature)", summary: `${user.name} signed: "I received ${copyName(c)}."` });
   });
   return need(db, id);
+}
+
+/** Only the person who keeps a printed copy signs for it, and only while it waits for that signature. */
+function mayReceive(c: CopyRow, user: User, more: string) {
+  const stop = c.holder_id !== user.id ? "Only the person who keeps the copy signs for it."
+    : c.stand === "to_collect" ? "This issue is no longer in use. Hand the copy back to Document Control."
+      : c.stand === "to_print" ? "Document Control has not printed this copy yet."
+        : c.stand !== "to_sign" ? `${stands(c)}, so it is not signed for.` : null;
+  if (stop) throw new AegisError(`${stop}${more}`);
 }
 
 /** PC-07: the copy stays in its place and another person keeps it from now on. They sign for it again. */
