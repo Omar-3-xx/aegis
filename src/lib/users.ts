@@ -283,11 +283,26 @@ export function secondFactorNeed(user: Pick<User, "roles" | "has_second_factor">
 
 const SETUP_REFUSAL = "That HR id and set-up code do not match, or the code has expired.";
 
+/**
+ * AC-03: every refused set-up code is recorded, with why, so an administrator can see where a person got stuck.
+ * The person is still told only that the HR id and code do not match: the record says more than the screen.
+ */
+function refuseSetupCode(db: Db, hrId: string, user: User | null, why: string, now: number): never {
+  const ref = user ? user.name : hrId.trim().slice(0, 60) || "(blank)";
+  const summary = user ? `Set-up code refused for ${user.name}: ${why}` : `Set-up code refused: ${why}`;
+  audit(db, SYSTEM, { action: "Set-up code refused", entity: user ? "user" : "security", ref, summary }, nowIso(now));
+  throw new AegisError(SETUP_REFUSAL);
+}
+
 function setupCodeHolder(db: Db, hrId: string, code: string, now: number): { user: User; codeHash: string } {
   const user = userByHrId(db, hrId.trim());
-  const row = user ? (db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined) : undefined;
+  if (!user) refuseSetupCode(db, hrId, null, "no account has this HR id.", now);
+  if (user.status !== "active") refuseSetupCode(db, hrId, user, "the account is disabled.", now);
+  const row = db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined;
+  if (!row) refuseSetupCode(db, hrId, user, "no set-up code is waiting (it was already used, or withdrawn).", now);
+  if (row.expires_at < now) refuseSetupCode(db, hrId, user, "the code had expired.", now);
   const codeHash = hashToken(code.replace(/[\s-]/g, "").toUpperCase());
-  if (!user || user.status !== "active" || !row || row.expires_at < now || row.code_hash !== codeHash) throw new AegisError(SETUP_REFUSAL);
+  if (row.code_hash !== codeHash) refuseSetupCode(db, hrId, user, "the code is not the latest one issued (a new code replaces the one before it).", now);
   return { user, codeHash };
 }
 
