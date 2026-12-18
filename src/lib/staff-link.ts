@@ -161,7 +161,8 @@ function holdAdminLeaver(db: Db, source: string, hold: AdminHold, at: string) {
   const detail = `${hold.name} is a leaver in the staff list${hold.leftOn ? ` (left ${hold.leftOn})` : ""}, but is a System Administrator, and disabling the account would leave fewer than two System Administrators who can act. The account stays active. Give the System Administrator role to someone else, then release this to disable the account; or discard it.`;
   const id = recordRead(db, source, "held", { total: 1, joiners: 0, movers: 0, leavers: 1 }, detail, JSON.stringify(hold));
   audit(db, SYSTEM, { action: "Leaver held", entity: "user", ref: hold.name, summary: `Read ${id}: ${detail}`, reason: hold.reason }, at);
-  alertAdmins(db, `A leaver's account is waiting for you: ${hold.name}`, `${detail} It is under Staff link, "Waiting for your decision".`);
+  // The leaver is not told: the decision on their own account is another System Administrator's.
+  alertAdmins(db, `A leaver's account is waiting for you: ${hold.name}`, `${detail} It is under Staff link, "Waiting for your decision".`, hold.hrId);
 }
 
 /**
@@ -252,9 +253,12 @@ export function decideHeldRead(db: Db, admin: User, readId: number, release: boo
 
 /**
  * AC-09, AC-10: releasing a held leaver disables the account, by the System Administrator who released it, and only
- * while two other System Administrators can act. Discarding keeps the account; the next read holds it again.
+ * while two other System Administrators can act. Discarding keeps the account, by that administrator's recorded
+ * decision: a leaver still marked as left in the staff list is held again at the next read, but one who simply
+ * dropped out of the list is not raised again. No one decides the hold on their own account.
  */
 function decideAdminHold(db: Db, admin: User, readId: number, hold: AdminHold, release: boolean): ReadOutcome | null {
+  if (admin.hr_id.toLowerCase() === hold.hrId.toLowerCase()) throw new AegisError("This hold is on your own account. Another System Administrator decides it.");
   return tx(db, () => {
     db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);
     audit(db, actorOf(admin), {

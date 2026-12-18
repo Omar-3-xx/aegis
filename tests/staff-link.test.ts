@@ -164,12 +164,16 @@ describe("staff link", () => {
     expect(holds()[0].detail).toMatch(/^Tarek Selim is a leaver in the staff list \(left 2026-12-14\), but is a System Administrator/);
     expect(alerts()).toBe(1);
     expect(auditActions(w.db)).toContain("Leaver held");
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE to_user_id = ? AND subject LIKE 'A leaver''s account%'").get(w.admin2.id)).toEqual({ n: 0 }); // the leaver is not told
+    expect(() => decideHeldRead(w.db, w.fresh(w.admin2), holds()[0].id, false, TODAY)).toThrow(/your own account/);
+    expect(() => decideHeldRead(w.db, w.fresh(w.admin2), holds()[0].id, true, TODAY)).toThrow(/your own account/);
+    expect(holds()).toHaveLength(1); // still waiting
 
     applyFeed(w.db, tarekLeaves(), "Phoenix", TODAY); // the next night
     expect(holds()).toHaveLength(1);
     expect(alerts()).toBe(1); // told once while it waits
 
-    decideHeldRead(w.db, w.admin, holds()[0].id, false, TODAY); // discarded: the account stays, and the next read holds it again
+    decideHeldRead(w.db, w.admin, holds()[0].id, false, TODAY); // discarded by another administrator: the account stays, and, still marked as left, it is held again at the next read
     expect(getUser(w.db, w.admin2.id)!.status).toBe("active");
     applyFeed(w.db, tarekLeaves(), "Phoenix", TODAY);
     expect(holds()).toHaveLength(1);

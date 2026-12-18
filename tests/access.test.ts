@@ -1,7 +1,7 @@
 import { randomBytes, scryptSync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { AegisError, SYSTEM } from "../src/lib/audit.ts";
-import { DUMMY_HASH, needsRehash, verifyPassword } from "../src/lib/auth/password.ts";
+import { DUMMY_HASH, MAX_HASHES_AT_ONCE, needsRehash, peakHashes, verifyPassword } from "../src/lib/auth/password.ts";
 import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
 import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
 import { noticesFor } from "../src/lib/notices.ts";
@@ -314,7 +314,7 @@ describe("accounts and access", () => {
     ]);
   });
 
-  it("AC-03 AC-05 five wrong set-up codes in a row lock the account and withdraw its code; a new code starts the count again", async () => {
+  it("AC-03 AC-05 five wrong set-up codes in a row lock the account, which then takes no code; unlocked, the same code works, and a new code starts the count again", async () => {
     const w = await makeWorld();
     const t0 = Date.parse("2026-12-14T08:00:00Z");
     const code = issueSetupCode(w.db, w.admin, w.rep.id, t0);
@@ -326,10 +326,13 @@ describe("accounts and access", () => {
     expect(checkSetupCode(w.db, "T-08", code, t0).user.name).toBe("Ahmed Samir"); // four wrong: the right one still works
     await expect(setPasswordWithCode(w.db, "T-08", wrong, PASSWORD, t0)).rejects.toThrow(/do not match/); // the fifth
     expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: LOCK_AFTER, locked: 1 });
-    expect(w.db.prepare("SELECT COUNT(*) AS n FROM setup_codes WHERE user_id = ?").get(w.rep.id)).toEqual({ n: 0 });
-    expect(() => checkSetupCode(w.db, "T-08", code, t0)).toThrow(/do not match/); // withdrawn: the right code no longer works
-    expect(recordsOf(w, "Account locked").map((r) => r.summary)).toEqual([`The account of Ahmed Samir was locked and its set-up code withdrawn after ${LOCK_AFTER} wrong codes or passwords in a row.`]);
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM setup_codes WHERE user_id = ?").get(w.rep.id)).toEqual({ n: 1 }); // kept
+    expect(() => checkSetupCode(w.db, "T-08", code, t0)).toThrow(/do not match/); // locked: not even the right code works
+    expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: LOCK_AFTER, locked: 1 }); // and guessing counts no further
+    expect(recordsOf(w, "Set-up code refused").at(-1)!.summary).toBe("Set-up code refused for Ahmed Samir: the account is locked.");
+    expect(recordsOf(w, "Account locked").map((r) => r.summary)).toEqual([`The account of Ahmed Samir was locked after ${LOCK_AFTER} wrong codes or passwords in a row. Its set-up code works again once the account is unlocked.`]);
     unlockUser(w.db, w.admin, w.rep.id, "Identity confirmed in person.");
+    expect(checkSetupCode(w.db, "T-08", code, t0).user.name).toBe("Ahmed Samir"); // unlocked: the same code works again
     const fresh = issueSetupCode(w.db, w.admin, w.rep.id, t0);
     expect(() => checkSetupCode(w.db, "T-08", wrong, t0)).toThrow(/do not match/);
     expect(w.fresh(w.rep)).toMatchObject({ failed_attempts: 1, locked: 0 });
@@ -415,6 +418,27 @@ describe("accounts and access", () => {
     expect(auditActions(w.db).slice(-2)).toEqual(["Signed in", "Password hash renewed"]);
     expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(true);
     expect(auditActions(w.db).filter((a) => a === "Password hash renewed")).toHaveLength(1); // once only
+  });
+
+  it("AC-03 the right password still signs in when its older hash cannot be made again, and the failure is recorded", async () => {
+    const w = await makeWorld();
+    // A hash made under an older rule, for a password shorter than today's twelve characters: it cannot be made again.
+    const short = "short-pw9";
+    const salt = randomBytes(16);
+    const old = ["scrypt", 16384, 8, 1, salt.toString("base64"), scryptSync(short, salt, 64, { N: 16384, r: 8, p: 1 }).toString("base64")].join("$");
+    w.db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(old, w.rep.id);
+    expect((await signIn(w.db, "T-08", short)).ok).toBe(true);
+    expect(storedHash(w, w.rep.id)).toBe(old); // kept as it was
+    expect(recordsOf(w, "Password hash not renewed").map((r) => r.summary)).toEqual(["The stored password hash of Ahmed Samir was kept as it was at sign-in: A password needs at least 12 characters."]);
+    expect(auditActions(w.db)).toContain("Signed in");
+  });
+
+  it("NF-05 no more than two password hashes are made at once, however many sign-ins arrive together", async () => {
+    peakHashes();
+    const results = await Promise.all(Array.from({ length: 5 }, () => verifyPassword(PASSWORD, null)));
+    expect(results).toEqual([false, false, false, false, false]);
+    expect(MAX_HASHES_AT_ONCE).toBe(2);
+    expect(peakHashes()).toBe(MAX_HASHES_AT_ONCE);
   });
 
   it("CM-02 DC-09 AC-07 the Inspector reads Effective and Obsolete issues only, never one in Draft, In Review or Approved", async () => {

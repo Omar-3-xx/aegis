@@ -390,8 +390,10 @@ function refuseSetupCode(db: Db, hrId: string, user: User | null, why: string, n
 
 /**
  * AC-03, AC-05: a wrong set-up code for a known account counts with the wrong passwords. The fifth in a row locks the
- * account and withdraws the code waiting for it, so guessing ends there: a System Administrator unlocks the account
- * and hands over a new code. The person is still told only that the HR id and code do not match.
+ * account, and a locked account takes no code at all, so guessing ends there. The code itself is kept: once a System
+ * Administrator (or, for a System Administrator, the host) unlocks the account, the person uses the same code, so
+ * someone who knows only an HR id cannot leave the first administrator with no way in. It still expires as before.
+ * The person is told only that the HR id and code do not match.
  */
 function refuseWrongSetupCode(db: Db, hrId: string, user: User, now: number): never {
   const failures = user.failed_attempts + 1;
@@ -399,10 +401,7 @@ function refuseWrongSetupCode(db: Db, hrId: string, user: User, now: number): ne
   const at = nowIso(now);
   tx(db, () => {
     db.prepare("UPDATE users SET failed_attempts = ?, locked = ? WHERE id = ?").run(failures, lock ? 1 : user.locked, user.id);
-    if (lock) {
-      db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
-      audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked and its set-up code withdrawn after ${LOCK_AFTER} wrong codes or passwords in a row.` }, at);
-    }
+    if (lock) audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked after ${LOCK_AFTER} wrong codes or passwords in a row. Its set-up code works again once the account is unlocked.` }, at);
   });
   refuseSetupCode(db, hrId, user, "the code is not the latest one issued (a new code replaces the one before it).", now);
 }
@@ -411,6 +410,7 @@ function setupCodeHolder(db: Db, hrId: string, code: string, now: number): { use
   const user = userByHrId(db, hrId.trim());
   if (!user) refuseSetupCode(db, hrId, null, "no account has this HR id.", now);
   if (user.status !== "active") refuseSetupCode(db, hrId, user, "the account is disabled.", now);
+  if (user.locked) refuseSetupCode(db, hrId, user, "the account is locked.", now);
   const row = db.prepare("SELECT code_hash, expires_at FROM setup_codes WHERE user_id = ?").get(user.id) as { code_hash: string; expires_at: number } | undefined;
   if (!row) refuseSetupCode(db, hrId, user, "no set-up code is waiting (it was already used, or withdrawn).", now);
   if (row.expires_at < now) refuseSetupCode(db, hrId, user, "the code had expired.", now);
@@ -559,9 +559,19 @@ export async function signIn(db: Db, login: string, password: string, now = Date
     });
     return { ok: false, message: lock ? "This account is now locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
   }
-  // AC-03: a hash made with an older, lower cost is made again with today's, in the same step as the sign-in.
+  // AC-03: a hash made with an older, lower cost is made again with today's, in the same step as the sign-in. If that
+  // fails (a password shorter than today's rule, or the server short of memory), the person still signs in with the
+  // right password, the old hash stays, and the failure is recorded: it is tried again at the next sign-in.
   const stored = row!.password_hash;
-  const renewed = needsRehash(stored) ? { from: stored!, to: await hashPassword(password) } : undefined;
+  let renewed: { from: string; to: string } | undefined;
+  if (needsRehash(stored)) {
+    try {
+      renewed = { from: stored!, to: await hashPassword(password) };
+    } catch (error) {
+      const why = error instanceof AegisError ? error.message : "the server could not make it.";
+      recordEvent(db, SYSTEM, { action: "Password hash not renewed", entity: "security", ref: user.name, summary: `The stored password hash of ${user.name} was kept as it was at sign-in: ${why}` }, at);
+    }
+  }
   // AC-04: sign-in asks for the password only, every role alike; the authenticator code is asked when a password is set.
   completeSignIn(db, user, now, renewed);
   return { ok: true, user };

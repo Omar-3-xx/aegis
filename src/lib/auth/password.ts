@@ -11,10 +11,34 @@ const PARAMS = { N: 2 ** 17, r: 8, p: 1, keyLength: 64 } as const;
 const MAX_MEMORY = 256 * 1024 * 1024;
 export const MIN_PASSWORD = 12;
 
-function derive(password: string, salt: Buffer, options: ScryptOptions, keyLength: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password.normalize("NFKC"), salt, keyLength, { ...options, maxmem: MAX_MEMORY }, (error, key) => (error ? reject(error) : resolve(key)));
-  });
+/**
+ * NF-05: at most this many hashes are made at once, so a burst of sign-ins cannot take all the server's memory
+ * (each hash holds about 128 MB while it runs). The rest wait their turn.
+ */
+export const MAX_HASHES_AT_ONCE = 2;
+let running = 0;
+let peak = 0;
+const waiting: (() => void)[] = [];
+
+/** The most hashes seen running at once since the last call; it starts the count again. */
+export function peakHashes(): number {
+  const seen = peak;
+  peak = running;
+  return seen;
+}
+
+async function derive(password: string, salt: Buffer, options: ScryptOptions, keyLength: number): Promise<Buffer> {
+  if (running >= MAX_HASHES_AT_ONCE) await new Promise<void>((go) => waiting.push(go));
+  running += 1;
+  peak = Math.max(peak, running);
+  try {
+    return await new Promise((resolve, reject) => {
+      scrypt(password.normalize("NFKC"), salt, keyLength, { ...options, maxmem: MAX_MEMORY }, (error, key) => (error ? reject(error) : resolve(key)));
+    });
+  } finally {
+    running -= 1;
+    waiting.shift()?.();
+  }
 }
 
 export function checkPasswordRules(password: string) {
