@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
@@ -269,7 +270,9 @@ export function coverByCapa(db: Db, user: User, id: number, number: string, reas
 // ── Part D: the disposition and the close (RL-11, RL-12) ──
 
 export function dispose(db: Db, user: User, id: number, input: { disposition: string; reason: string; at: string }, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `decision on the stock of ${r.number}`);
   approverOf(user, r, "decides what happens to the stock");
   if (!line.step("report")) throw new AegisError("The stock is decided on once its investigation is finished.");
   if (line.step("done")) throw new AegisError("The disposition is carried out, so it stays.");
@@ -299,7 +302,9 @@ function settle(db: Db, id: number, now: string) {
 }
 
 export function closeReport(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   approverOf(user, r, "closes it");
   if (line.state !== "close") throw new AegisError(`Still missing: ${line.duties.filter((d) => !d.done && d.key !== "close").map((d) => d.what).join("; ")}.`);
   const text = lines(conclusion, "its conclusion", 5, 4000);

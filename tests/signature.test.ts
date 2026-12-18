@@ -1,0 +1,197 @@
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { approvePlan as approveAuditPlan } from "../src/lib/audit-plan.ts";
+import { approveReport, closeAudit, closeFinding } from "../src/lib/audit-work.ts";
+import { backup, backupsDir } from "../src/lib/backup.ts";
+import { approvePlan, closeCapa, openCapa, savePlan, submitPlan } from "../src/lib/capa.ts";
+import { approveEmergency, closeChange, decideChange } from "../src/lib/change-control.ts";
+import { closeComplaint, decideComplaint } from "../src/lib/complaint-work.ts";
+import { closeDeviation, decideBatch } from "../src/lib/deviation-work.ts";
+import { closeReport, dispose } from "../src/lib/nonconformance-work.ts";
+import { noticesFor } from "../src/lib/notices.ts";
+import { getRecord, saveAction } from "../src/lib/quality-record.ts";
+import { closeRecall, decideRecall } from "../src/lib/recall-work.ts";
+import { decideRelease } from "../src/lib/release-work.ts";
+import { signed } from "../src/lib/signature.ts";
+import { addDays } from "../src/lib/time.ts";
+import {
+  accessEvents, can, createSession, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
+} from "../src/lib/users.ts";
+import { auditActions, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
+
+// This file tests the signature itself, so it takes away the stand-in that tests/setup.ts gives every other file.
+vi.unmock("../src/lib/signature.ts");
+
+afterEach(() => {
+  delete process.env.AEGIS_BUILDER_HR_ID;
+});
+
+const WRONG = "not the password at all";
+
+/** A CAPA whose plan waits for approval. */
+function capaForApproval(w: World): number {
+  const id = openCapa(w.db, w.controller, {
+    title: "Cold samples stored above 8 degrees", details: "The sample fridge read 11 degrees for nine hours.", touches: "Insulin samples, batch 2611", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
+    source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+  }, TODAY);
+  savePlan(w.db, w.dm, id, {
+    method: "Five whys with the team", evidence: "Temperature log, 12 December", cause: "Nobody is named to read the alarm at night.", category: "procedure", whyPossible: "", elsewhere: "no", elsewhereWhere: "", pv: false, registration: false, maker: false,
+    measure: "Readings above 8 degrees in the log", effectiveWhen: "None in three months", checkerId: w.reviewer.id,
+  });
+  saveAction(w.db, w.dm, "capa", id, null, { kind: "corrective", text: "Name the person on call for the alarm", proof: "The signed rota", changeRef: "", ownerId: w.rep.id, dueOn: addDays(TODAY, 20) });
+  submitPlan(w.db, w.dm, id, TODAY);
+  return id;
+}
+const APPROVAL = { priority: "major", priorityReason: "Product quality may be touched.", consulted: "", longReason: "" };
+const failures = (w: World, userId: number) => (w.db.prepare("SELECT failed_attempts, locked FROM users WHERE id = ?").get(userId) as { failed_attempts: number; locked: number });
+
+describe("electronic signatures", () => {
+  it("AC-12 every approval, decision and closure refuses to run unless it is signed with the person's own password", async () => {
+    const w = await makeWorld();
+    const u = w.approver;
+    const steps: [string, () => unknown][] = [
+      ["the Yearly Audit Plan", () => approveAuditPlan(w.db, u, 2026, { ceo: "", ceoOn: "" })],
+      ["an audit report", () => approveReport(w.db, u, 1, { ceo: "" })],
+      ["closing an audit finding", () => closeFinding(w.db, u, 1, 1, { note: "", document: null })],
+      ["closing an audit", () => closeAudit(w.db, u, 1, "")],
+      ["a CAPA plan", () => approvePlan(w.db, u, 1, APPROVAL, TODAY)],
+      ["closing a CAPA", () => closeCapa(w.db, u, 1, "", TODAY)],
+      ["a change decision", () => decideChange(w.db, u, 1, { decision: "approve", reason: "", conditions: "", takesEffect: "", authority: "none" }, TODAY)],
+      ["an emergency change", () => approveEmergency(w.db, u, 1, "", true, TODAY)],
+      ["closing a change", () => closeChange(w.db, u, 1, "", TODAY)],
+      ["a complaint decision", () => decideComplaint(w.db, u, 1, { justified: "yes", reason: "", stock: "none", recall: "not_needed", ceo: "", at: "" })],
+      ["closing a complaint", () => closeComplaint(w.db, u, 1, "")],
+      ["a decision on a deviation's batch", () => decideBatch(w.db, u, 1, 1, { decision: "release", reason: "", at: "" })],
+      ["closing a deviation", () => closeDeviation(w.db, u, 1, "")],
+      ["the stock of a non-conformance", () => dispose(w.db, u, 1, { disposition: "destroy", reason: "", at: "" })],
+      ["closing a non-conformance report", () => closeReport(w.db, u, 1, "")],
+      ["a recall decision", () => decideRecall(w.db, u, 1, { recall: "yes", class: "II", level: "", reason: "", ceo: "" } as never)],
+      ["closing a recall", () => closeRecall(w.db, u, 1, "")],
+      ["a batch release decision", () => decideRelease(w.db, u, 1, { decision: "released", reason: "", waitingFor: "", at: "" })],
+    ];
+    expect(steps).toHaveLength(18);
+    for (const [what, step] of steps) expect(step, what).toThrow(/This step is signed\. Enter your own password to sign it\./);
+    // A signature is the signer's own: one person's password never signs another person's step.
+    await givePassword(w, w.approver);
+    const id = capaForApproval(w);
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.reviewer), id, APPROVAL, TODAY))).rejects.toThrow(/This step is signed/);
+    expect(getRecord(w.db, id)!.state).toBe("approval");
+  });
+
+  it("AC-12 a signed step is kept with its signature record, which names the signer, the time and the meaning; a wrong password signs nothing", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    const id = capaForApproval(w);
+    const before = auditActions(w.db).length;
+    await expect(signed(w.db, w.fresh(w.approver), WRONG, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY))).rejects.toThrow("That password is not right. Nothing was signed.");
+    expect(getRecord(w.db, id)!.state).toBe("approval");
+    expect(auditActions(w.db).slice(before)).toEqual(["Wrong password at signing"]);
+    expect(failures(w, w.approver.id).failed_attempts).toBe(1);
+
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY));
+    expect(getRecord(w.db, id)!.state).not.toBe("approval");
+    const sig = lastAudit(w.db);
+    expect(sig).toMatchObject({ action: "Electronic signature", entity: "capa", entity_ref: "CAPA-2026-001", actor_name: "Youssef Kamal" });
+    expect(sig.summary).toBe("Youssef Kamal signed with their own password: approval of the plan of CAPA-2026-001.");
+    expect(JSON.parse(String(sig.after_json))).toMatchObject({ signedBy: "Youssef Kamal", meaning: "approval of the plan of CAPA-2026-001" });
+    expect(failures(w, w.approver.id).failed_attempts).toBe(0);
+
+    // A step that is not signed cannot be passed off as one: it is undone with its record.
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => 1)).rejects.toThrow("This step is not one that is signed.");
+  });
+
+  it("AC-05 a wrong password at a signature counts with wrong passwords at sign-in, and the fifth locks the account and signs the person out", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    const token = createSession(w.db, w.approver.id, "full");
+    const id = capaForApproval(w);
+    expect((await signIn(w.db, w.approver.hr_id, WRONG)).ok).toBe(false);
+    for (let n = 0; n < 4; n += 1) {
+      await expect(signed(w.db, w.fresh(w.approver), WRONG, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY))).rejects.toThrow(/Nothing was signed/);
+    }
+    expect(failures(w, w.approver.id)).toEqual({ failed_attempts: 5, locked: 1 });
+    expect(sessionUser(w.db, token)).toBeNull();
+    expect(lastAudit(w.db)).toMatchObject({ action: "Account locked", summary: "The account of Youssef Kamal was locked and signed out after 5 wrong passwords in a row." });
+    // Locked, even the right password signs nothing and is not counted again.
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY))).rejects.toThrow(/Nothing was signed/);
+    expect(failures(w, w.approver.id).failed_attempts).toBe(5);
+    expect(await signIn(w.db, w.approver.hr_id, PASSWORD)).toMatchObject({ ok: false, message: /locked/ });
+  });
+
+  it("AC-05 a locked System Administrator is unlocked on the host, with a reason; every other account only on the People screen", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.admin2);
+    await givePassword(w, w.rep);
+    for (let n = 0; n < 5; n += 1) await signIn(w.db, w.admin2.hr_id, WRONG);
+    for (let n = 0; n < 5; n += 1) await signIn(w.db, w.rep.hr_id, WRONG);
+    expect(() => unlockOnHost(w.db, w.admin2.hr_id, " ")).toThrow(/reason/i);
+    expect(() => unlockOnHost(w.db, w.rep.hr_id, "Locked out.")).toThrow("Ahmed Samir is not a System Administrator: a System Administrator unlocks the account on the People screen.");
+    expect(() => unlockOnHost(w.db, "T-99", "Locked out.")).toThrow("No account has this HR id.");
+    const opened = unlockOnHost(w.db, w.admin2.hr_id, "Both administrators were locked out by wrong passwords from outside.");
+    expect(opened).toMatchObject({ locked: 0, failed_attempts: 0 });
+    expect(lastAudit(w.db)).toMatchObject({ action: "Account unlocked", actor_name: "AEGIS (automatic)", reason: "Both administrators were locked out by wrong passwords from outside." });
+    expect(() => unlockOnHost(w.db, w.admin2.hr_id, "Again.")).toThrow("The account of Tarek Selim is not locked.");
+    expect((await signIn(w.db, w.admin2.hr_id, PASSWORD)).ok).toBe(true);
+  });
+});
+
+describe("the administrator's limits", () => {
+  it("AC-09 nobody gives a role to themselves: another System Administrator gives it", async () => {
+    const w = await makeWorld();
+    expect(() => grantRole(w.db, w.admin, w.admin.id, "document_controller", "I need it.")).toThrow("Nobody gives a role to themselves. Another System Administrator gives it, with the reason.");
+    expect(w.fresh(w.admin).roles).not.toContain("document_controller");
+    grantRole(w.db, w.admin2, w.admin.id, "document_controller", "Covers Document Control during the leave of Mona Adel.");
+    expect(w.fresh(w.admin).roles).toContain("document_controller");
+  });
+
+  it("AC-08 while the builder rule is on, a role the builder held from before has no effect, and can still be removed", async () => {
+    const w = await makeWorld();
+    grantRole(w.db, w.admin, w.reviewer.id, "document_controller", "Before the freeze.");
+    grantRole(w.db, w.admin, w.reviewer.id, "inspector", "Read-only access, allowed by Quality.");
+    grantRole(w.db, w.admin2, w.admin.id, "inspector", "Read-only access.");
+    expect(can(w.fresh(w.reviewer), "manageDocuments")).toBe(true);
+    expect(systemAdminCount(w.db)).toBe(2);
+    process.env.AEGIS_BUILDER_HR_ID = w.reviewer.hr_id;
+    expect(w.fresh(w.reviewer).roles).toEqual(["employee", "inspector"]);
+    expect(can(w.fresh(w.reviewer), "manageDocuments")).toBe(false);
+    revokeRole(w.db, w.admin, w.reviewer.id, "document_controller", "The builder steps down at the freeze.");
+    expect(lastAudit(w.db)).toMatchObject({ action: "Role removed", summary: "Document Controller removed from Salma Hegazy." });
+    // The builder never counts as one of the two System Administrators.
+    process.env.AEGIS_BUILDER_HR_ID = w.admin.hr_id;
+    expect(w.fresh(w.admin).roles).toEqual(["employee", "inspector"]);
+    expect(systemAdminCount(w.db)).toBe(1);
+  });
+
+  it("AC-03 a password set with a set-up code signs out every session of the person and tells them whose code it was", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    const token = createSession(w.db, w.rep.id, "full");
+    const code = issueSetupCode(w.db, w.admin2, w.rep.id);
+    await setPasswordWithCode(w.db, w.rep.hr_id, code, "a different passphrase 2026");
+    expect(sessionUser(w.db, token)).toBeNull();
+    expect(lastAudit(w.db).summary).toMatch(/^Ahmed Samir chose a password with a set-up code issued by Tarek Selim on /);
+    const [notice] = noticesFor(w.db, w.rep.id);
+    expect(notice.subject).toBe("Your AEGIS password was set");
+    expect(notice.body).toMatch(/with a set-up code issued by Tarek Selim on .*Every other session of yours was ended\. If you did not set it yourself, tell Quality at once\.$/);
+    // Quality sees every code given and used at each review of the audit trail.
+    const seen = accessEvents(w.db, "2000-01-01T00:00:00.000Z").filter((e) => e.entity_ref === "Ahmed Samir").map((e) => e.action);
+    expect(seen.slice(0, 2)).toEqual(["Password set", "Set-up code issued"]);
+  });
+
+  it("AC-04 no backup holds an authenticator key: they stay on the host", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    const live = w.db.prepare("SELECT COUNT(*) AS n FROM users WHERE totp_secret IS NOT NULL").get() as { n: number };
+    expect(live.n).toBeGreaterThan(0);
+    const manifest = backup(w.db, w.dataDir);
+    const sqlite = process.getBuiltinModule("node:sqlite");
+    const copy = new sqlite.DatabaseSync(join(backupsDir(w.dataDir), "snapshots", manifest.name, "aegis.db"), { readOnly: true });
+    try {
+      expect(copy.prepare("SELECT COUNT(*) AS n FROM users WHERE totp_secret IS NOT NULL OR totp_last_step IS NOT NULL").get()).toEqual({ n: 0 });
+      expect(copy.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: (w.db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n });
+    } finally {
+      copy.close();
+    }
+    expect(getUser(w.db, w.approver.id)!.has_second_factor).toBe(1);
+  });
+});

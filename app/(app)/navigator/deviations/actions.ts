@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { recordEvent } from "@/lib/audit";
 import { BATCH_ROWS, INVESTIGATION_KEYS, PAPER } from "@/lib/deviation";
@@ -114,8 +115,8 @@ export async function coverAction(record: number, _: ActState, form: FormData): 
 }
 
 export async function decideAction(record: number, batch: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    decideBatch(store, user, record, batch, { decision: text(form, "decision"), reason: text(form, "reason"), at: text(form, "at") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => decideBatch(store, user, record, batch, { decision: text(form, "decision"), reason: text(form, "reason"), at: text(form, "at") }));
     return "The decision is recorded.";
   });
 }
@@ -128,8 +129,8 @@ export async function extendAction(record: number, _: ActState, form: FormData):
 }
 
 export async function closeDeviationAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeDeviation(store, user, record, text(form, "conclusion"));
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeDeviation(store, user, record, text(form, "conclusion")));
     return "The deviation is closed.";
   });
 }

@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.19.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Signatures and the administrator's limits are tightened where the audit of AEGIS of 18 December 2026 found gaps (AC-03, AC-04, AC-05, AC-08, AC-09, and the new AC-12). Every approval, decision and closure of a quality record is now an electronic signature: the person enters their own password again, and the change is kept in one step with a signature record that names them, the time and what the signature means. This covers the batch release decision, CAPA plans and closure, change decisions, emergency changes and closure, deviation batch decisions and closure, complaint, recall and non-conformance decisions and closure, the Yearly Audit Plan, and audit reports, findings and closure. A wrong password signs nothing and counts with wrong passwords at sign-in: the fifth in a row locks the account and signs the person out. A locked System Administrator can be unlocked on the host, with a reason, when no administrator can sign in. Nobody gives a role to themselves, and while the builder rule is on, any role the builder holds other than Inspector has no effect. A password set with a set-up code signs out every other session of that person and tells them, on their home screen, whose code it was; the audit trail screen lists every set-up code, password, role, lock and unlock of the last 90 days for Quality's review. The authenticator keys stay on the host and are no longer in any backup.",
+  },
+  {
     version: "1.18.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -325,6 +326,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
                     <When label="The time of the decision" />
                   </div>
                   <Long name="reason" label="Why" hint="A batch is released only on the evidence that it is not affected." rows={2} required />
+                  <SignField />
                   <Send>Record the decision</Send>
                 </ActionForm>
               </details>
@@ -511,6 +513,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
             <div style={{ marginTop: 14 }}>
               <ActionForm action={closeDeviationAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
                 <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+                <SignField />
                 <Send>Close the deviation</Send>
               </ActionForm>
             </div>

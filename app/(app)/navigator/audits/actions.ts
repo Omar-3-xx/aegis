@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import { addAuditor, addProcesses, approvePlan, moveAudit, planOf, rateArea, removeAuditor, retireArea, saveArea, savePlanText, saveTraining, startPlan, writeSummary } from "@/lib/audit-plan";
@@ -112,8 +113,8 @@ export async function returnReportAction(record: number, _: ActState, form: Form
 }
 
 export async function approveReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    approveReport(store, user, record, { ceo: text(form, "ceo") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => approveReport(store, user, record, { ceo: text(form, "ceo") }));
     return "It is approved. It is now sent to those who answer it.";
   });
 }
@@ -134,14 +135,15 @@ export async function coverFindingAction(record: number, finding: number, _: Act
 
 export async function closeFindingAction(record: number, finding: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    closeFinding(store, user, record, finding, { note: text(form, "note"), document: await documentOf(store, form) });
+    const document = await documentOf(store, form);
+    await signed(store, user, text(form, "password"), () => closeFinding(store, user, record, finding, { note: text(form, "note"), document }));
     return "The finding is closed.";
   });
 }
 
 export async function closeAuditAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeAudit(store, user, record, text(form, "conclusion"));
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeAudit(store, user, record, text(form, "conclusion")));
     return "It is closed.";
   });
 }
@@ -191,8 +193,8 @@ export async function rateAreaAction(year: number, area: number, _: ActState, fo
 }
 
 export async function approvePlanAction(year: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    approvePlan(store, user, year, { ceo: text(form, "ceo"), ceoOn: text(form, "ceoOn") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => approvePlan(store, user, year, { ceo: text(form, "ceo"), ceoOn: text(form, "ceoOn") }));
     return `The plan of ${year} is approved. Its audits can be prepared.`;
   });
 }

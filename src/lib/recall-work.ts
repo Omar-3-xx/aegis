@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
 import { readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, wholeNumber, words } from "./issue-setup.ts";
@@ -187,7 +188,9 @@ export function saveHazard(db: Db, user: User, id: number, answers: Record<strin
 export type DecideInput = { recall: string; class: string; level: string; reason: string; ceo: string; at: string };
 
 export function decideRecall(db: Db, user: User, id: number, input: DecideInput, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `decision whether to recall, ${r.number}`);
   inState(r, "hazard");
   approverOf(user, r, "decides it");
   const missing = decisionMissing(line);
@@ -353,7 +356,9 @@ function settle(db: Db, id: number, now: string) {
 }
 
 export function closeRecall(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   approverOf(user, r, "closes it");
   const { steps, capa } = closeMissing(line);
   const missing = [...steps, ...(capa ? [capa] : [])];

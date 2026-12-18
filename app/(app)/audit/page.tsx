@@ -1,6 +1,6 @@
 import { searchAudit, type AuditQuery } from "@/lib/audit";
 import { isDay, showDate, showTime, datesIn } from "@/lib/time";
-import { can } from "@/lib/users";
+import { accessEvents, can } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm, PrintButton } from "@/ui/client";
 import { PageHead, PrintHead, Section, Table } from "@/ui/ui";
@@ -41,6 +41,8 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
   const reviews = store
     .prepare("SELECT r.period_from, r.period_to, r.outcome, r.reviewed_at, u.name FROM audit_reviews r JOIN users u ON u.id = r.reviewer_id ORDER BY r.id DESC LIMIT 10")
     .all() as { period_from: string; period_to: string; outcome: string; reviewed_at: string; name: string }[];
+  // C4: who was given a way in, and who used it, over the last 90 days: checked at every review.
+  const access = accessEvents(store, new Date(Date.now() - 90 * 86_400_000).toISOString());
 
   return (
     <>
@@ -122,6 +124,33 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
                   {a.reason ? <div className="small">Reason: {a.reason}</div> : null}
                   {a.before_json ? <div className="small muted">Before: {pretty(a.before_json)}</div> : null}
                   {a.after_json ? <div className="small muted">After: {pretty(a.after_json)}</div> : null}
+                </>
+              ),
+            },
+          ]}
+        />
+      </Section>
+
+      <Section title="Access to check at every review: the last 90 days" count={access.length}>
+        <p className="small muted">
+          Set-up codes, passwords set with them, roles, locks and unlocks. A password set with a code its owner did not ask for, or a role
+          nobody asked for, is raised with Quality.
+        </p>
+        <Table
+          rows={access}
+          keyOf={(a) => a.seq}
+          empty="Nothing in the last 90 days."
+          columns={[
+            { label: "No.", width: "4.5rem", cell: (a) => <span className="id">{a.seq}</span> },
+            { label: "When", width: "11rem", cell: (a) => <span className="small">{showTime(a.at)}</span> },
+            { label: "Who", width: "11rem", cell: (a) => a.actor_name },
+            {
+              label: "What happened",
+              cell: (a) => (
+                <>
+                  <b>{a.action}</b> <span className="muted small">· {a.entity_ref}</span>
+                  <div className="small">{a.summary}</div>
+                  {a.reason ? <div className="small">Reason: {a.reason}</div> : null}
                 </>
               ),
             },

@@ -76,6 +76,19 @@ in this order:
 3. `AEGIS_BUILDER_HR_ID=B-10` is set again on the `web` service (it redeploys).
 4. The user access report is printed and filed with the validation evidence: it shows him as Inspector only.
 
+## When every System Administrator is locked out (AC-05, release 1.19.0)
+
+Five wrong passwords in a row, at sign-in or at a signature, lock an account, and only a System Administrator unlocks it
+on the People screen. If every System Administrator is locked, the one who runs the host unlocks an administrator's
+own account from the command line, with a reason; the unlock is recorded in the audit trail as done on the host:
+
+```
+railway ssh   (into web)
+cd /app && node scripts/unlock-account.ts <HR id> "<reason>"
+```
+
+It refuses any account that is not a System Administrator's: those are unlocked on the People screen.
+
 Read-only look at the live store (no change is possible through it): `railway ssh` into `web` and open
 `/data/aegis.db` with `node:sqlite` and `readOnly: true`.
 
@@ -116,6 +129,9 @@ the System Administrators and the others still run. Each result is in the audit 
 
 - Each backup is `backups/snapshots/<name>/` (a `VACUUM INTO` copy and `manifest.json` with every file's checksum, the
   record counts and the audit-chain head) plus the shared `backups/files/<sha256>`. Everything is written read-only.
+- The authenticator keys are taken out of every backup as it is written (AC-04, release 1.19.0), so no backup and no
+  copy away from the host holds them. After a restore from a backup, each Document Controller, Quality Approver and
+  System Administrator sets up the authenticator again with their next set-up code; signing in is unchanged.
 - The hosting platform's daily disk backup is the second layer. A copy is kept away from the platform every day (at
   least weekly is required): see "The copy away from the host" below.
 - The restore test restores into a temporary folder and checks the store's checksum, the audit chain (and that it

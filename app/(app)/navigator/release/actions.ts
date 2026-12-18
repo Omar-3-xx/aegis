@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { recordEvent } from "@/lib/audit";
 import { monthOfReports, listReports } from "@/lib/nonconformance";
@@ -72,8 +73,8 @@ export async function finishChecklistAction(record: number, _: ActState, __: For
 }
 
 export async function decideReleaseAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    decideRelease(store, user, record, { decision: text(form, "decision"), reason: text(form, "reason"), waitingFor: text(form, "waitingFor"), at: text(form, "at") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => decideRelease(store, user, record, { decision: text(form, "decision"), reason: text(form, "reason"), waitingFor: text(form, "waitingFor"), at: text(form, "at") }));
     return "The decision is recorded and signed.";
   });
 }

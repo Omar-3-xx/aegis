@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { AegisError } from "@/lib/audit";
 import { approvePlan, cancelCapa, closeCapa, editCapa, openCapa, recordCheck, returnPlan, savePlan, setPsmfNote, submitPlan } from "@/lib/capa";
@@ -147,8 +148,8 @@ export async function sendPlanAction(record: number, _: ActState, _form: FormDat
 }
 
 export async function approvePlanAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    approvePlan(store, user, record, { priority: text(form, "priority"), priorityReason: text(form, "priorityReason"), consulted: text(form, "consulted"), longReason: text(form, "longReason") }, cairoDay());
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => approvePlan(store, user, record, { priority: text(form, "priority"), priorityReason: text(form, "priorityReason"), consulted: text(form, "consulted"), longReason: text(form, "longReason") }, cairoDay()));
     return "The plan is approved. Each action is with its owner.";
   });
 }
@@ -170,8 +171,8 @@ export async function checkAction(record: number, _: ActState, form: FormData): 
 }
 
 export async function closeCapaAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeCapa(store, user, record, text(form, "conclusion"), cairoDay());
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeCapa(store, user, record, text(form, "conclusion"), cairoDay()));
     return "The CAPA is closed.";
   });
 }
@@ -260,15 +261,15 @@ export async function sendChangeAction(record: number, _: ActState, _form: FormD
 }
 
 export async function decideAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    decideChange(store, user, record, { decision: text(form, "decision"), reason: text(form, "reason"), conditions: text(form, "conditions"), takesEffect: text(form, "takesEffect"), authority: text(form, "authority") }, cairoDay());
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => decideChange(store, user, record, { decision: text(form, "decision"), reason: text(form, "reason"), conditions: text(form, "conditions"), takesEffect: text(form, "takesEffect"), authority: text(form, "authority") }, cairoDay()));
     return "The decision is recorded.";
   });
 }
 
 export async function emergencyAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    approveEmergency(store, user, record, text(form, "reason"), form.has("noAuthority"), cairoDay());
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => approveEmergency(store, user, record, text(form, "reason"), form.has("noAuthority"), cairoDay()));
     return "Approved as an emergency. Its papers are due within five working days.";
   });
 }
@@ -309,8 +310,8 @@ export async function reviewAction(record: number, _: ActState, form: FormData):
 }
 
 export async function closeChangeAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeChange(store, user, record, text(form, "conclusion"), cairoDay());
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeChange(store, user, record, text(form, "conclusion"), cairoDay()));
     return "The change is closed.";
   });
 }
