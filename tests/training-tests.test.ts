@@ -346,11 +346,13 @@ describe("TR-17 after a fail", () => {
   it("TR-17 after a second fail the manager has a notice, and the day it was raised is asked for", async () => {
     const { w, item } = await tested();
     const mine = item(w.rep);
+    // Each person was also told when their password was set (AC-03); only the notices about the test count here.
+    const notices = () => outbox(w.db).filter((o) => o.subject !== "Your AEGIS password was set");
     const first = sit(w, w.rep, mine.id, 5);
-    expect(outbox(w.db)).toHaveLength(0);
+    expect(notices()).toHaveLength(0);
     recordRetraining(w.db, w.controller, first.id, retrain);
     const second = sit(w, w.rep, mine.id, 5);
-    expect(outbox(w.db)).toMatchObject([{ to_name: "Laila Mansour", sent_at: null, subject: "Training test not passed: Ahmed Samir" }]);
+    expect(notices()).toMatchObject([{ to_name: "Laila Mansour", sent_at: null, subject: "Training test not passed: Ahmed Samir" }]);
     expect(() => recordRetraining(w.db, w.controller, second.id, retrain)).toThrow(/raised to HR/);
     expect(() => w.db.prepare("INSERT INTO tt_retraining (attempt_id, given_on, trainer, covered, recorded_by, recorded_at) VALUES (?, 'x', 'Someone', 'Something', ?, 'x')").run(second.id, w.controller.id)).toThrow(/first raised to HR/);
     recordRetraining(w.db, w.controller, second.id, { ...retrain, raisedOn: cairoDay() });

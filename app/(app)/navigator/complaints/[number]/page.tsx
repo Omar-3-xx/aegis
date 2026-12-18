@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -329,6 +330,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <Short name="ceo" label="Decided with, as Chief Executive Officer" hint="Only when a recall is considered or decided." value={d?.ceo} max={100} />
           <When label="The time of the decision" hint="In Cairo time. The days to answer count from it." />
         </div>
+        <SignField />
         <Send>{d ? "Decide it again" : "Record the decision"}</Send>
       </ActionForm>
     );
@@ -406,6 +408,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeComplaintAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+              <SignField />
               <Send>Close the complaint</Send>
             </ActionForm>
           </div>

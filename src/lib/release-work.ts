@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
@@ -230,7 +231,9 @@ export function decidesAs(db: Db, user: User, line: Pick<ReleaseLine, "batch">):
 }
 
 export function decideRelease(db: Db, user: User, id: number, input: DecideInput, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `batch release decision, ${r.number}`);
   if (line.state !== "decide") throw new AegisError("It is decided once its checklist is finished.");
   const as = decidesAs(db, user, line);
   if ("stop" in as) throw new AegisError(as.stop);

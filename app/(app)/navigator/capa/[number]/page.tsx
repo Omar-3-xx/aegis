@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -263,6 +264,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
             <Short name="priorityReason" label="Why it has that priority" value={c.priority_reason} max={1000} required />
             {consult.length ? <Long name="consulted" label={`What ${consult.join(" and ")} said`} rows={2} required /> : null}
             {late.length ? <Short name="longReason" label="Why an action may take longer than its priority allows" hint={`Only when it does. Planned now: ${late.map((a) => `C${a.no} by ${showDate(a.due_on)}`).join(", ")}.`} max={1000} /> : null}
+            <SignField />
             <Send>Approve the plan</Send>
           </ActionForm>
         ) : (
@@ -316,6 +318,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
                 {c.psmf_note === "open" ? null : (
                   <ActionForm action={closeCapaAction.bind(null, c.id)} confirm={`Close ${c.number}?`}>
                     <Long name="conclusion" label="Conclusion" hint="What was wrong, what was done, and what shows that it worked. After this, nothing in it can be changed." max={2000} required />
+                    <SignField />
                     <Send>Close the CAPA</Send>
                   </ActionForm>
                 )}

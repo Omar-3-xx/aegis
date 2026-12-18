@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import {
   batchesSaid, batchOpen, CAUSES, CLASSES, DECISIONS, deviationOf, dvLine, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, listDeviations, mayHold, mayInvestigate,
@@ -391,7 +392,9 @@ export function coverByCapa(db: Db, user: User, id: number, number: string, reas
 
 /** A Quality Approver decides on each batch once the investigation is finished. A batch kept on hold is decided again later. */
 export function decideBatch(db: Db, user: User, id: number, batchId: number, input: { decision: string; reason: string; at: string }, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `decision on a batch named in ${r.number}`);
   approverOf(user, r, "decides on its batches");
   const b = line.batches.find((x) => x.id === batchId);
   if (!b) throw new AegisError("That batch is not on the deviation.");
@@ -440,7 +443,9 @@ function settle(db: Db, id: number, now: string) {
 
 /** A Quality Approver closes it once everything is done and a second person of Quality checked it. */
 export function closeDeviation(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   approverOf(user, r, "closes it");
   if (line.state !== "close") throw new AegisError(`Still missing: ${line.duties.filter((d) => !d.done && d.key !== "close").map((d) => d.what).join("; ")}.`);
   if (line.step("checked")?.by_id === user.id) throw new AegisError("You checked it, so another Quality Approver closes it.");

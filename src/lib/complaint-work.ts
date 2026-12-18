@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import {
   CHANNELS, CLASSES, classesOf, closeMissing, COMPLAINERS, complaintLine, decisionsOf, DEFECTS, FINDING_KEYS, FINDINGS, findingsMissing, KINDS, listComplaints, mayInvestigate, mayWriteStep, RECALLING, reviewOf, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
@@ -245,7 +246,9 @@ export function finishReport(db: Db, user: User, id: number, input: { at: string
 export type DecideInput = { justified: string; reason: string; stock: string; recall: string; ceo: string; at: string };
 
 export function decideComplaint(db: Db, user: User, id: number, input: DecideInput, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `decision on the complaint ${r.number}`);
   approverOf(user, r, "decides it");
   const report = line.step("report");
   if (!report || !line.class) throw new AegisError("It is decided when its investigation is finished.");
@@ -300,7 +303,9 @@ function settle(db: Db, id: number, now: string) {
 }
 
 export function closeComplaint(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   approverOf(user, r, "closes it");
   const missing = closeMissing(line);
   if (missing.length || !line.decision) throw new AegisError(`Still missing: ${missing.join("; ")}.`);

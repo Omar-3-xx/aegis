@@ -71,6 +71,15 @@ export function backup(db: Db, dataDir: string, now = Date.now()): Manifest {
   db.exec(`VACUUM INTO '${dbPath.replace(/'/g, "''")}'`);
 
   const sqlite = process.getBuiltinModule("node:sqlite");
+  // C4: the authenticator secrets stay on the host, never in a backup or a copy of one. A store restored from a backup
+  // asks each Document Controller, Quality Approver and System Administrator to set up the authenticator again, the
+  // next time they set a password.
+  const scrub = new sqlite.DatabaseSync(dbPath);
+  try {
+    scrub.exec("UPDATE users SET totp_secret = NULL, totp_last_step = NULL WHERE totp_secret IS NOT NULL; VACUUM;");
+  } finally {
+    scrub.close();
+  }
   const copy = new sqlite.DatabaseSync(dbPath, { readOnly: true });
   let counts: Record<string, number>;
   let head: Manifest["chainHead"];

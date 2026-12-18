@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -356,7 +357,8 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
                 </div>
                 <Long name="reason" label="Why" rows={3} required />
                 <Long name="waitingFor" label="What it waits for" hint="Only when it is held: the information that must arrive before the checklist is completed again." rows={2} max={1000} />
-                <p className="small muted">You sign as {as && "delegate" in as && as.delegate ? `${user.name}, QA delegate` : user.name}. Your name and the time are the signature.</p>
+                <p className="small muted">You sign as {as && "delegate" in as && as.delegate ? `${user.name}, QA delegate` : user.name}. Your password, your name and the time are the signature.</p>
+                <SignField />
                 <Send>Sign the decision</Send>
               </ActionForm>
             )}

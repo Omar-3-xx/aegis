@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, worker } from "./issue-setup.ts";
@@ -217,7 +218,9 @@ export function toConsult(p: Pick<Plan, "touches_pv" | "touches_registration" | 
 
 /** CA-04: the approval sets the priority, and with it how long the actions may take. */
 export function approvePlan(db: Db, user: User, id: number, input: Approval, today: string) {
+  const sign = signature(db, user);
   const r = openRecordFor(db, user, "capa", id);
+  sign(r.kind, r.number, `approval of the plan of ${r.number}`);
   inState(r, "approval");
   approverOf(user, r, "approves its plan");
   const priority = oneOf(input.priority, CAPA_PRIORITIES, "its priority");
@@ -284,7 +287,9 @@ export function recordCheck(db: Db, user: User, id: number, input: { effective: 
 // ── Closing it (CA-07) ──
 
 export function closeCapa(db: Db, user: User, id: number, conclusion: string, today: string) {
+  const sign = signature(db, user);
   const r = openRecordFor(db, user, "capa", id);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   inState(r, "close");
   approverOf(user, r, "closes it");
   if (capaOf(db, id).psmf_note === "open") throw new AegisError("Its note is still in the PSMF. The QPPV removes it and records that here first.");

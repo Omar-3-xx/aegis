@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { areaFor, auditorFor, monthFor, planOf, writeChange, type Area } from "./audit-plan.ts";
 import {
@@ -405,7 +406,9 @@ const approving = (user: User, line: AuditLine, what: string) => {
 export const needsCeo = (a: Pick<Audit, "type" | "area_department">) => a.type !== "inspection" && a.area_department === "QA";
 
 export function approveReport(db: Db, user: User, id: number, input: { ceo: string }, now = nowIso()) {
-  const { line } = open(db, user, id, now);
+  const sign = signature(db, user);
+  const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `approval of the report of ${r.number}`);
   approving(user, line, "approves the report");
   if (!line.step("report") || line.step("approved")) throw new AegisError("There is no report waiting for approval.");
   const ceo = needsCeo(line.audit) ? words(input.ceo, "the name of the Chief Executive Officer, who accepts an audit of Quality itself", 3, 100) : "";
@@ -473,7 +476,9 @@ export function coverByCapa(db: Db, user: User, id: number, findingId: number, n
 export const mayCheck = (db: Db, user: User, line: AuditLine, f: Pick<Finding, "answered_id">) => mayFind(db, user, line) && f.answered_id !== user.id && line.audit.auditee_id !== user.id;
 
 export function closeFinding(db: Db, user: User, id: number, findingId: number, input: { note: string; document: DocumentInput | null }, now = nowIso()) {
-  const { line } = auditing(db, user, id, now);
+  const sign = signature(db, user);
+  const { r, line } = auditing(db, user, id, now);
+  sign(r.kind, r.number, `closure of a finding of ${r.number}, its evidence checked`);
   const f = standing(line, findingId);
   if (f.closed_at) throw new AegisError(`${shortName(f)} is already closed.`);
   const stop = findingStops(line, f);
@@ -490,7 +495,9 @@ export function closeFinding(db: Db, user: User, id: number, findingId: number, 
 }
 
 export function closeAudit(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+  const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   approving(user, line, "closes it");
   const missing = closeMissing(line);
   if (line.state !== "close") throw new AegisError(`Still to do: ${missing.join("; ")}.`);

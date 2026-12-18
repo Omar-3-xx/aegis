@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -156,6 +157,7 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
                   <Short name="ceo" label="Signed by, as Chief Executive Officer" max={100} required />
                   <Short name="ceoOn" type="date" label="Signed on" required />
                 </div>
+                <SignField />
                 <Send>Approve the plan of {year}</Send>
               </ActionForm>
             ) : <p className="muted">A Quality Approver approves it, with the signature of the Chief Executive Officer.</p>}

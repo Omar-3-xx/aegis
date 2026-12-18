@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import { recordFor } from "@/lib/quality-record";
@@ -59,8 +60,8 @@ export async function hazardAction(record: number, _: ActState, form: FormData):
 }
 
 export async function decideRecallAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    decideRecall(store, user, record, { recall: text(form, "recall"), class: text(form, "class"), level: text(form, "level"), reason: text(form, "reason"), ceo: text(form, "ceo"), at: text(form, "at") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => decideRecall(store, user, record, { recall: text(form, "recall"), class: text(form, "class"), level: text(form, "level"), reason: text(form, "reason"), ceo: text(form, "ceo"), at: text(form, "at") }));
     return text(form, "recall") === "yes" ? "The recall is decided, and its clock runs from that time." : "Recorded: the batch is not recalled.";
   });
 }
@@ -103,8 +104,8 @@ export async function reconcileAction(record: number, _: ActState, form: FormDat
 }
 
 export async function closeRecallAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeRecall(store, user, record, text(form, "conclusion"));
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeRecall(store, user, record, text(form, "conclusion")));
     return "The recall is closed.";
   });
 }

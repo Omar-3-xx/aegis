@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { auditLine, findingName, GRADES, inTime, listed, monthName, notIndependent, reviewDue, settleAudit, type AuditLine, type Grade } from "./audit-record.ts";
 import { lines, oneOf, wholeNumber, words, worker } from "./issue-setup.ts";
@@ -274,7 +275,9 @@ export function planMissing(db: Db, plan: Plan, today = cairoDay()): string[] {
 
 /** QAS011, part 2: the QA Manager approves it and the Chief Executive Officer signs it. The signature is on paper until AEGIS is the official record. */
 export function approvePlan(db: Db, user: User, year: number, input: { ceo: string; ceoOn: string }, now = nowIso()) {
+  const sign = signature(db, user);
   assertCan(user, "approveQuality");
+  sign("audit-plan", String(year), `approval of the Yearly Audit Plan ${year}`);
   const plan = planOf(db, year);
   if (!plan) throw new AegisError(`The plan of ${year} is not started yet.`);
   if (plan.approved_at) throw new AegisError(`The plan of ${year} is already approved.`);

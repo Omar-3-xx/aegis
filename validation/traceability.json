@@ -47,7 +47,7 @@
     },
     "AC-05": {
       "method": "test",
-      "meets": "Locks after 5 failures; only a System Administrator unlocks, both audited (People)."
+      "meets": "Locks after 5 wrong passwords, at sign-in or at a signature; only a System Administrator unlocks (People), or a locked administrator on the host (scripts/unlock-account.ts), each audited."
     },
     "AC-06": {
       "method": "test",
@@ -72,6 +72,10 @@
     "AC-11": {
       "method": "test",
       "meets": "User access report: every user, role, status and last sign-in, printable (People, Access report)."
+    },
+    "AC-12": {
+      "method": "test",
+      "meets": "Each approval, decision and closure runs only inside signed(): the password is checked first, and the change and its \"Electronic signature\" record (name, time, meaning) are kept in one step (src/lib/signature.ts)."
     },
     "AT-01": {
       "method": "test",

@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -333,6 +334,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <When label="The time of the decision" />
         </div>
         <Long name="reason" label="Why" hint="When in doubt, it is not released." rows={3} required />
+        <SignField />
         <Send>{d ? "Decide it again" : "Record the disposition"}</Send>
       </ActionForm>
     );
@@ -409,6 +411,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeReportAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+              <SignField />
               <Send>Close the report</Send>
             </ActionForm>
           </div>

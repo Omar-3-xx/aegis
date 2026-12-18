@@ -1,3 +1,4 @@
+import { SignField } from "@/ui/sign-field";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -282,6 +283,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
                     <Short name="ceo" label="Decided with, as Chief Executive Officer" max={100} required />
                     <When label="The time of the decision" hint="In Cairo time. Every limit counts from it." />
                   </div>
+                  <SignField />
                   <Send>Record the decision</Send>
                 </ActionForm>
               </>
@@ -589,6 +591,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
         {early || missing.length ? null : approver ? (
           <ActionForm action={closeRecallAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
             <Long name="conclusion" label="Conclusion, with what was learned" hint="After this, nothing in it can be changed." rows={4} required />
+            <SignField />
             <Send>Close the {whole}</Send>
           </ActionForm>
         ) : <p className="muted">{can(user, "approveQuality") ? "You coordinate it, so another Quality Approver closes it." : "A Quality Approver who does not coordinate it reads it and closes it."}</p>}

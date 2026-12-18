@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { recordEvent } from "@/lib/audit";
 import { FINDING_KEYS, PAPER } from "@/lib/complaint";
@@ -80,8 +81,8 @@ export async function finishReportAction(record: number, _: ActState, form: Form
 }
 
 export async function decideComplaintAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    decideComplaint(store, user, record, { justified: text(form, "justified"), reason: text(form, "reason"), stock: text(form, "stock"), recall: text(form, "recall"), ceo: text(form, "ceo"), at: text(form, "at") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => decideComplaint(store, user, record, { justified: text(form, "justified"), reason: text(form, "reason"), stock: text(form, "stock"), recall: text(form, "recall"), ceo: text(form, "ceo"), at: text(form, "at") }));
     return "The decision is recorded. The complainant is now answered.";
   });
 }
@@ -94,8 +95,8 @@ export async function coverAction(record: number, _: ActState, form: FormData): 
 }
 
 export async function closeComplaintAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeComplaint(store, user, record, text(form, "conclusion"));
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeComplaint(store, user, record, text(form, "conclusion")));
     return "The complaint is closed.";
   });
 }

@@ -89,7 +89,7 @@
     {
       "id": "AC-03",
       "group": "Access control and segregation of duties",
-      "text": "Passwords shall be at least 12 characters, shall be stored only as salted one-way hashes, and shall never be shown, printed or sent in clear text.",
+      "text": "Passwords shall be at least 12 characters, shall be stored only as salted one-way hashes, and shall never be shown, printed or sent in clear text. Setting a password with a set-up code shall end every other session of that person and tell them, on their home screen, when it was set and who issued the code.",
       "source": "QAS003; Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -100,7 +100,7 @@
     {
       "id": "AC-04",
       "group": "Access control and segregation of duties",
-      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. Signing in asks for the password only.",
+      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. Signing in asks for the password only. The authenticator keys shall stay on the hosting platform: no backup, and no copy of one, shall hold them.",
       "source": "Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -111,7 +111,7 @@
     {
       "id": "AC-05",
       "group": "Access control and segregation of duties",
-      "text": "An account shall lock after 5 consecutive failed sign-in attempts and shall be unlocked only by a System Administrator. Each lock and unlock shall be recorded.",
+      "text": "An account shall lock after 5 consecutive wrong passwords, at sign-in or at an electronic signature, and shall be unlocked only by a System Administrator: on the People screen, or, for a System Administrator's own account when no System Administrator can sign in, with the unlock command on the host and a recorded reason. Each lock and unlock shall be recorded.",
       "source": "QAS003",
       "criticality": "Medium",
       "depth": "Full",
@@ -142,7 +142,7 @@
     {
       "id": "AC-08",
       "group": "Access control and segregation of duties",
-      "text": "Segregation of duties shall be enforced by the system: (a) the author of a document issue shall not review or approve the same issue; (b) a System Administrator shall not hold the Quality Approver role; (c) the builder of AEGIS shall hold no role in the production system other than Inspector, and only where Quality allows it.",
+      "text": "Segregation of duties shall be enforced by the system: (a) the author of a document issue shall not review or approve the same issue; (b) a System Administrator shall not hold the Quality Approver role; (c) the builder of AEGIS shall hold no role in the production system other than Inspector, and only where Quality allows it; while this rule is on, any other role the builder holds shall have no effect.",
       "source": "QAS001 (independent review); GAMP 5",
       "criticality": "High",
       "depth": "Full",
@@ -153,7 +153,7 @@
     {
       "id": "AC-09",
       "group": "Access control and segregation of duties",
-      "text": "Roles shall be granted and removed only by a System Administrator, with a recorded reason. At least two System Administrators shall exist at all times.",
+      "text": "Roles shall be granted and removed only by a System Administrator, with a recorded reason, and never by a person to themselves. At least two System Administrators shall exist at all times.",
       "source": "Meeting pack (four roles)",
       "criticality": "High",
       "depth": "Full",
@@ -180,6 +180,18 @@
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": []
+    },
+    {
+      "id": "AC-12",
+      "group": "Access control and segregation of duties",
+      "text": "Every approval, decision and closure of a quality record (the plan and closure of a CAPA; the decision on a change, its approval as an emergency and its closure; the decision on a batch named in a deviation and the closure of the deviation; the decision on a complaint, a recall or the stock of a non-conformance report and their closure; the Yearly Audit Plan; the report, the closing of a finding and the closure of an audit; and the batch release decision) shall be an electronic signature: the person shall enter their own password again at that moment, and the record shall carry their name, the date and time and the meaning of the signature. A wrong password shall sign nothing.",
+      "source": "21 CFR 11.50 and 11.200; Annex 11 cl. 14 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-11",
+        "R-15"
+      ]
     },
     {
       "id": "AT-01",

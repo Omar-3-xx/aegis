@@ -1,5 +1,6 @@
 "use server";
 
+import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { recordEvent } from "@/lib/audit";
 import { INVESTIGATION_KEYS, PAPER, STOCK_ROWS } from "@/lib/nonconformance";
@@ -88,15 +89,15 @@ export async function coverAction(record: number, _: ActState, form: FormData): 
 }
 
 export async function disposeAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    dispose(store, user, record, { disposition: text(form, "disposition"), reason: text(form, "reason"), at: text(form, "at") });
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => dispose(store, user, record, { disposition: text(form, "disposition"), reason: text(form, "reason"), at: text(form, "at") }));
     return "The disposition is recorded. The store now carries it out.";
   });
 }
 
 export async function closeReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    closeReport(store, user, record, text(form, "conclusion"));
+  return act(HERE, async (store, user) => {
+    await signed(store, user, text(form, "password"), () => closeReport(store, user, record, text(form, "conclusion")));
     return "The report is closed.";
   });
 }

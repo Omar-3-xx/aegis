@@ -57,9 +57,24 @@ const USER_COLUMNS = `id, hr_id, name, email, job_title, department, manager_hr_
   must_change_password, password_hash IS NOT NULL AS has_password, totp_secret IS NOT NULL AS has_second_factor,
   locked, failed_attempts, last_sign_in_at`;
 
+/** Every role row an account holds, whether or not it is in force. */
+function heldRoles(db: Db, userId: number): Role[] {
+  return (db.prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role").all(userId) as { role: Role }[]).map((r) => r.role);
+}
+
+/** True for the builder of AEGIS while the builder rule is on (AC-08). */
+export function isBuilder(hrId: string): boolean {
+  const builder = builderHrId();
+  return !!builder && hrId.trim().toLowerCase() === builder.toLowerCase();
+}
+
+/** Only Inspector and Employee count for the builder (AC-08), even a role held from before the rule was switched on. */
+const BUILDER_ROLES: Role[] = ["inspector", "employee"];
+
 function withRoles(db: Db, row: Omit<User, "roles"> | undefined): User | null {
   if (!row) return null;
-  const roles = (db.prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role").all(row.id) as { role: Role }[]).map((r) => r.role);
+  const held = heldRoles(db, row.id);
+  const roles = isBuilder(row.hr_id) ? held.filter((r) => BUILDER_ROLES.includes(r)) : held;
   return { ...row, roles };
 }
 
@@ -173,8 +188,8 @@ export function changeJobTitle(db: Db, admin: User, userId: number, jobTitle: st
 function adminCount(db: Db, exceptUserId?: number): number {
   const row = db.prepare(
     `SELECT COUNT(*) AS n FROM user_roles r JOIN users u ON u.id = r.user_id
-     WHERE r.role = 'system_admin' AND u.status = 'active' AND u.id IS NOT ?`,
-  ).get(exceptUserId ?? null) as { n: number };
+     WHERE r.role = 'system_admin' AND u.status = 'active' AND u.id IS NOT ? AND lower(u.hr_id) IS NOT lower(?)`,
+  ).get(exceptUserId ?? null, builderHrId()) as { n: number };
   return row.n;
 }
 
@@ -182,18 +197,22 @@ export function builderHrId(): string | null {
   return process.env.AEGIS_BUILDER_HR_ID?.trim() || null;
 }
 
-/** AC-08 and AC-09: a role is granted only by an administrator, with a reason, within segregation of duties. */
+/**
+ * AC-08 and AC-09: a role is granted only by an administrator, with a reason, within segregation of duties. Nobody
+ * gives a role to themselves: another System Administrator gives it.
+ */
 export function grantRole(db: Db, admin: User, userId: number, role: Role, reason: string) {
   assertCan(admin, "manageUsers");
   const why = requireReason(reason);
   const target = getUser(db, userId);
   if (!target) throw new AegisError("Unknown person.");
+  if (target.id === admin.id) throw new AegisError("Nobody gives a role to themselves. Another System Administrator gives it, with the reason.");
   if (target.status !== "active") throw new AegisError("Roles can only be given to an active account.");
-  if (target.roles.includes(role)) return;
+  const held = heldRoles(db, userId);
+  if (held.includes(role)) return;
   if (role === "quality_approver" && target.roles.includes("system_admin")) throw new AegisError("A System Administrator cannot also be a Quality Approver.");
   if (role === "system_admin" && target.roles.includes("quality_approver")) throw new AegisError("A Quality Approver cannot also be a System Administrator.");
-  const builder = builderHrId();
-  if (builder && target.hr_id.toLowerCase() === builder.toLowerCase() && role !== "inspector" && role !== "employee") {
+  if (isBuilder(target.hr_id) && !BUILDER_ROLES.includes(role)) {
     throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
   }
   const at = nowIso();
@@ -201,7 +220,7 @@ export function grantRole(db: Db, admin: User, userId: number, role: Role, reaso
     db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, ?, ?)").run(userId, role, at);
     audit(db, actorOf(admin), {
       action: "Role granted", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} given to ${target.name}.`,
-      before: { roles: target.roles }, after: { roles: [...target.roles, role] }, reason: why,
+      before: { roles: held }, after: { roles: [...held, role] }, reason: why,
     }, at);
   });
 }
@@ -210,8 +229,10 @@ export function revokeRole(db: Db, admin: User, userId: number, role: Role, reas
   assertCan(admin, "manageUsers");
   const why = requireReason(reason);
   const target = getUser(db, userId);
-  if (!target || !target.roles.includes(role)) return;
-  if (role === "system_admin" && adminCount(db, userId) < 2) {
+  // A role the builder rule keeps out of force can still be removed by hand.
+  const held = target ? heldRoles(db, userId) : [];
+  if (!target || !held.includes(role)) return;
+  if (role === "system_admin" && !isBuilder(target.hr_id) && adminCount(db, userId) < 2) {
     throw new AegisError("AEGIS must keep at least two System Administrators. Give the role to someone else first.");
   }
   const at = nowIso();
@@ -219,7 +240,7 @@ export function revokeRole(db: Db, admin: User, userId: number, role: Role, reas
     db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = ?").run(userId, role);
     audit(db, actorOf(admin), {
       action: "Role removed", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} removed from ${target.name}.`,
-      before: { roles: target.roles }, after: { roles: target.roles.filter((r) => r !== role) }, reason: why,
+      before: { roles: held }, after: { roles: held.filter((r) => r !== role) }, reason: why,
     }, at);
   });
 }
@@ -404,10 +425,43 @@ export async function setPasswordWithCode(
     }
     db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0, locked = 0 WHERE id = ?").run(hash, user.id);
     db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
+    // C4: whoever was signed in as this person is signed out, and the person is told whose code set the password.
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
+    const issued = codeIssuer(db, user);
     const how = need === "none" ? "with a set-up code" : "with a set-up code and an authenticator code";
-    audit(db, actorOf(user), { action: "Password set", entity: "user", ref: user.name, summary: `${user.name} chose a password ${how}.` }, nowIso(now));
+    const from = issued ? ` issued by ${issued.by} on ${showTime(issued.at)}` : "";
+    audit(db, actorOf(user), {
+      action: "Password set", entity: "user", ref: user.name, summary: `${user.name} chose a password ${how}${from}.`,
+      after: issued ? { codeIssuedBy: issued.by, codeIssuedAt: issued.at } : undefined,
+    }, nowIso(now));
+    db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(
+      user.id, "Your AEGIS password was set",
+      `Your AEGIS password was set on ${showTime(nowIso(now))} with a set-up code${from}. Every other session of yours was ended. If you did not set it yourself, tell Quality at once.`,
+      nowIso(now),
+    );
   });
   return getUser(db, user.id) as User;
+}
+
+/** Who issued the set-up code a person used, read from the audit trail (C4). */
+function codeIssuer(db: Db, user: User): { by: string; at: string } | null {
+  const row = db.prepare(
+    "SELECT actor_name, at FROM audit_events WHERE action = 'Set-up code issued' AND entity = 'user' AND entity_ref = ? ORDER BY seq DESC LIMIT 1",
+  ).get(user.name) as { actor_name: string; at: string } | undefined;
+  return row ? { by: row.actor_name, at: row.at } : null;
+}
+
+/** C4: what Quality checks at every review of the audit trail: who was given a way in, and who used it. */
+export const ACCESS_ACTIONS = [
+  "Set-up code issued", "Password set", "Second factor set up", "Role granted", "Role removed", "Account locked", "Account unlocked",
+  "Account enabled", "Account created",
+] as const;
+
+export function accessEvents(db: Db, sinceIso: string, limit = 200) {
+  return db.prepare(
+    `SELECT seq, at, actor_name, action, entity_ref, summary, reason FROM audit_events
+     WHERE entity = 'user' AND at >= ? AND action IN (${ACCESS_ACTIONS.map(() => "?").join(", ")}) ORDER BY seq DESC LIMIT ?`,
+  ).all(sinceIso, ...ACCESS_ACTIONS, limit) as { seq: number; at: string; actor_name: string; action: string; entity_ref: string; summary: string; reason: string | null }[];
 }
 
 export type SignInResult =
@@ -416,7 +470,7 @@ export type SignInResult =
 
 const GENERIC_REFUSAL = "That HR id or password is not right.";
 
-/** AC-05: five failures in a row lock the account until an administrator unlocks it. */
+/** AC-05: five failures in a row, at sign-in or at a signature, lock the account until an administrator unlocks it. */
 export async function signIn(db: Db, login: string, password: string, now = Date.now()): Promise<SignInResult> {
   const key = login.trim();
   const row = db.prepare("SELECT id, password_hash FROM users WHERE hr_id = ? OR email = ?").get(key, key) as
@@ -475,10 +529,44 @@ export function unlockUser(db: Db, admin: User, userId: number, reason: string) 
   });
 }
 
-/** Level 1 signature: the person enters their own password again at the moment of signing (TR-06). */
-export async function confirmIdentity(db: Db, user: User, password: string): Promise<boolean> {
-  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string | null };
-  return verifyPassword(password, row.password_hash);
+/**
+ * C6, AC-05: when no System Administrator can sign in, the one who runs the host unlocks a System Administrator's
+ * account from its command line (`scripts/unlock-account.ts`), with a reason. Every other account is unlocked by a
+ * System Administrator on the People screen.
+ */
+export function unlockOnHost(db: Db, hrId: string, reason: string, at = nowIso()): User {
+  const why = requireReason(reason);
+  const target = userByHrId(db, hrId);
+  if (!target) throw new AegisError("No account has this HR id.");
+  if (!target.roles.includes("system_admin")) throw new AegisError(`${target.name} is not a System Administrator: a System Administrator unlocks the account on the People screen.`);
+  if (!target.locked) throw new AegisError(`The account of ${target.name} is not locked.`);
+  tx(db, () => {
+    db.prepare("UPDATE users SET locked = 0, failed_attempts = 0 WHERE id = ?").run(target.id);
+    audit(db, SYSTEM, { action: "Account unlocked", entity: "user", ref: target.name, summary: `The account of ${target.name} was unlocked from the command line on the host.`, reason: why }, at);
+  });
+  return getUser(db, target.id) as User;
+}
+
+/**
+ * A signature: the person enters their own password again at the moment of signing (TR-06, AC-12). A wrong password
+ * counts with wrong passwords at sign-in (C6): the fifth in a row locks the account and ends its sessions.
+ */
+export async function confirmIdentity(db: Db, user: User, password: string, now = Date.now()): Promise<boolean> {
+  const row = db.prepare("SELECT password_hash, locked FROM users WHERE id = ?").get(user.id) as { password_hash: string | null; locked: number };
+  if (row.locked) return false;
+  if (await verifyPassword(password, row.password_hash)) return true;
+  const at = nowIso(now);
+  tx(db, () => {
+    db.prepare("UPDATE users SET failed_attempts = failed_attempts + 1 WHERE id = ?").run(user.id);
+    const { failed_attempts: failures, locked } = db.prepare("SELECT failed_attempts, locked FROM users WHERE id = ?").get(user.id) as { failed_attempts: number; locked: number };
+    audit(db, SYSTEM, { action: "Wrong password at signing", entity: "user", ref: user.name, summary: `Wrong password for ${user.name} at a signature (${failures} in a row).` }, at);
+    if (!locked && failures >= LOCK_AFTER) {
+      db.prepare("UPDATE users SET locked = 1 WHERE id = ?").run(user.id);
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
+      audit(db, SYSTEM, { action: "Account locked", entity: "user", ref: user.name, summary: `The account of ${user.name} was locked and signed out after ${LOCK_AFTER} wrong passwords in a row.` }, at);
+    }
+  });
+  return false;
 }
 
 // Sessions (AC-06): a random token in an HttpOnly cookie; only its hash is stored; idle for 15 minutes ends it.
@@ -525,8 +613,7 @@ export function accessReport(db: Db) {
  */
 export function bootstrapAdmin(db: Db, person: NewPerson): User {
   if (adminCount(db) > 0) throw new AegisError("AEGIS already has a System Administrator; roles are given on the People screen.");
-  const builder = builderHrId();
-  if (builder && person.hrId.trim().toLowerCase() === builder.toLowerCase()) {
+  if (isBuilder(person.hrId)) {
     throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
   }
   return tx(db, () => {

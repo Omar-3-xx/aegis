@@ -13,6 +13,7 @@ record rules (§3).
 | First administrator on a new store | `node scripts/bootstrap-admin.ts <HR id> "<name>" "<job title>"` |
 | Nightly run | `node scripts/daily.ts` |
 | Check the audit chain | `node scripts/verify-chain.ts` |
+| Unlock a System Administrator when none can sign in (host) | `node scripts/unlock-account.ts <HR id> "<reason>"` |
 
 Operations (hosting, backups, the staff link, the restore drill): [docs/operations.md](docs/operations.md).
 

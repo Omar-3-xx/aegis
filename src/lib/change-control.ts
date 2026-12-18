@@ -1,3 +1,4 @@
+import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
 import { mayWrite } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
@@ -262,7 +263,9 @@ export const DECISIONS = { approve: "Approve it", conditions: "Approve it with c
 export type DecisionInput = { decision: string; reason: string; conditions: string; takesEffect: string; authority: string };
 
 export function decideChange(db: Db, user: User, id: number, input: DecisionInput, today: string) {
+  const sign = signature(db, user);
   const r = openRecordFor(db, user, "change", id);
+  sign(r.kind, r.number, `decision on the change ${r.number}`);
   inState(r, "approval");
   approverOf(user, r, "decides it");
   if (r.opened_by === user.id) throw new AegisError(`You proposed ${r.number}. Another Quality Approver decides it.`);
@@ -306,7 +309,9 @@ export function decideChange(db: Db, user: User, id: number, input: DecisionInpu
 export const EMERGENCY_DAYS = 5;
 
 export function approveEmergency(db: Db, user: User, id: number, reason: string, noAuthority: boolean, today: string) {
+  const sign = signature(db, user);
   const r = openRecordFor(db, user, "change", id);
+  sign(r.kind, r.number, `approval of ${r.number} as an emergency change`);
   inState(r, "screen", "classify", "assess", "approval");
   approverOf(user, r, "approves an emergency");
   if (r.opened_by === user.id) throw new AegisError(`You proposed ${r.number}. Another Quality Approver approves an emergency.`);
@@ -414,7 +419,9 @@ export function reviewChange(db: Db, user: User, id: number, input: { worked: st
 }
 
 export function closeChange(db: Db, user: User, id: number, conclusion: string, today: string) {
+  const sign = signature(db, user);
   const r = openRecordFor(db, user, "change", id);
+  sign(r.kind, r.number, `closure of ${r.number}`);
   inState(r, "close");
   approverOf(user, r, "closes it");
   const missing = readyMissing(db, id);
