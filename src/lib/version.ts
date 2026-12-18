@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.23.0",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A low disk fails the nightly run (BR-01). Below 15% or 2 GB free, whichever comes first, the night is still recorded as 'Disk space low' and every System Administrator is told, and now the step fails too, so the nightly run ends in failure every night until there is room again, as a changed stored file or a broken seal does. Before, the run still reported success while the disk filled. The backup after it is still attempted. BR-01 now says so.",
+  },
+  {
     version: "1.22.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

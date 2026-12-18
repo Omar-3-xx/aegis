@@ -14,7 +14,8 @@ import { countOf } from "./words.ts";
  *   (readFile in files.ts) and the backup checks a file once, when it first copies it; without this a file changed or
  *   lost in the live store after its first backup would be found only when someone next opened it.
  * - BR-01: the free space on the disk of the data folder, so the System Administrators hear before the disk fills
- *   and the database, the files or the backups can no longer be written.
+ *   and the database, the files or the backups can no longer be written. A low disk fails the night (release 1.23.0):
+ *   a warning alone left the nightly run reporting success while the disk filled.
  *
  * Each night's result is one audit record. A problem alerts every System Administrator, as the chain and the seals do.
  */
@@ -62,7 +63,7 @@ export function checkFileStore(db: Db, dataDir: string, at = nowIso()): string {
   return summary;
 }
 
-/** BR-01: below either of these, the System Administrators are warned: whichever is reached first. */
+/** BR-01: below either of these, the System Administrators are warned and the night fails: whichever is reached first. */
 export const LOW_SPACE_SHARE = 0.15;
 export const LOW_SPACE_BYTES = 2 * 1024 ** 3;
 
@@ -78,7 +79,11 @@ function gb(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
-/** BR-01: the nightly free-space check. `space` is read from the disk unless given (the tests give it). */
+/**
+ * BR-01: the nightly free-space check. `space` is read from the disk unless given (the tests give it). A low disk is
+ * recorded and every System Administrator is told, then it throws, so the nightly step fails and the run ends in failure,
+ * as a changed file or a broken seal does. The steps after it still run: tonight's backup is still attempted.
+ */
 export function checkDiskSpace(db: Db, dataDir: string, space: DiskSpace = diskSpaceOf(dataDir), at = nowIso()): string {
   const { free, total } = space;
   const share = total > 0 ? free / total : 0;
@@ -93,5 +98,5 @@ export function checkDiskSpace(db: Db, dataDir: string, space: DiskSpace = diskS
   }, at);
   if (!low) return text;
   alertAdmins(db, "The disk of AEGIS is nearly full", `The disk of the data folder has ${text}. When it is full AEGIS can no longer save records, files or backups. Make the disk larger on the hosting platform now (docs/operations.md, "Every night").`);
-  return `LOW: ${text}`;
+  throw new Error(`the disk is nearly full: ${text}`);
 }
