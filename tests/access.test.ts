@@ -67,6 +67,27 @@ describe("accounts and access", () => {
     expect(JSON.stringify(stored)).not.toContain(code.replace(/-/g, ""));
   });
 
+  it("AC-03 every refused set-up code is recorded with why, while the person is told only that it does not match", async () => {
+    const w = await makeWorld();
+    const t0 = Date.parse("2026-12-14T08:00:00Z");
+    const refusals = () => (w.db.prepare("SELECT entity_ref, summary FROM audit_events WHERE action = 'Set-up code refused' ORDER BY seq").all() as { entity_ref: string; summary: string }[]);
+    const first = issueSetupCode(w.db, w.admin, w.rep.id, t0);
+    const second = issueSetupCode(w.db, w.admin, w.rep.id, t0 + 60_000);
+    const refused = /do not match/;
+    expect(() => checkSetupCode(w.db, "T-08", first, t0 + 120_000)).toThrow(refused); // the older code, replaced
+    expect(() => checkSetupCode(w.db, "T-08", second, Date.parse("2026-12-18T09:00:00Z"))).toThrow(refused); // expired
+    expect(() => checkSetupCode(w.db, "NO-SUCH-ID", second, t0)).toThrow(refused);
+    await setPasswordWithCode(w.db, "T-08", second, PASSWORD, t0 + 120_000);
+    await expect(setPasswordWithCode(w.db, "T-08", second, PASSWORD, t0 + 180_000)).rejects.toThrow(refused); // already used
+    const name = w.rep.name;
+    expect(refusals()).toEqual([
+      { entity_ref: name, summary: `Set-up code refused for ${name}: the code is not the latest one issued (a new code replaces the one before it).` },
+      { entity_ref: name, summary: `Set-up code refused for ${name}: the code had expired.` },
+      { entity_ref: "NO-SUCH-ID", summary: "Set-up code refused: no account has this HR id." },
+      { entity_ref: name, summary: `Set-up code refused for ${name}: no set-up code is waiting (it was already used, or withdrawn).` },
+    ]);
+  });
+
   it("AC-04 privileged roles give an authenticator code when they set a new password, never at sign-in, and a code cannot be used twice", async () => {
     const w = await makeWorld();
     const t0 = Date.parse("2026-12-14T08:00:00Z");

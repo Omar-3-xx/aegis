@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.4",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Every refused set-up code is now in the audit trail as \"Set-up code refused\", with the person's name and why: no account has that HR id, the account is disabled, the code was already used or withdrawn, the code had expired, or it is not the latest code issued, since a new code replaces the one before it (AC-03). The person is still told only that the HR id and code do not match. Until now only wrong passwords and wrong authenticator codes were recorded, so an administrator could not see where someone got stuck setting their password.",
+  },
+  {
     version: "1.16.3",
     releasedOn: "2026-12-17",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
