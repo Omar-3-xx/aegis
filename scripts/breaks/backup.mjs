@@ -24,6 +24,7 @@ const X = [
   ["BR-01 the 2 GB limit", S, "LOW_SPACE_BYTES = 2 * 1024 ** 3", "LOW_SPACE_BYTES = 1 * 1024 ** 3", DISK],
   ["BR-01 administrators warned", S, "alertAdmins(db, \"The disk of AEGIS", `${off}(db, "The disk of AEGIS`, DISK],
   ["BR-01 night recorded", S, "  recordEvent(db, SYSTEM, {\n    action: low ?", `  ${off}(db, SYSTEM, {\n    action: low ?`, DISK],
+  ["BR-01 a low disk fails the night", S, "throw new Error(`the disk is nearly full", "if (0) throw new Error(`the disk is nearly full", DISK],
   ["BR-01 real disk read", S, "free: Number(s.bavail) * Number(s.bsize)", "free: 0", DISK],
   ["BR-04 copy is restored and checked", B, "checks = checkRestore(db, {\n      manifest,\n      dbBytes: () => entries.get(\"aegis.db\")!,", "checks = { chainOk: true, filesOk: true, countsOk: true }; if (0) checkRestore(db, {\n      manifest,\n      dbBytes: () => entries.get(\"aegis.db\")!,", COPY_BAD],
   ["BR-04 files read from the copy", B, "fileBytes: (hash) => entries.get(`files/${hash}`) ?? null,", "fileBytes: () => null,", COPY_OK],

@@ -1974,7 +1974,7 @@
     {
       "id": "BR-01",
       "group": "Backup and restore",
-      "text": "The database and every stored file shall be backed up at least daily, and a copy shall be kept away from the hosting platform at least weekly. Every night AEGIS shall check each stored file against its fingerprint, and warn the System Administrators when the disk has less than 15% or 2 GB free.",
+      "text": "The database and every stored file shall be backed up at least daily, and a copy shall be kept away from the hosting platform at least weekly. Every night AEGIS shall check each stored file against its fingerprint, and, when the disk has less than 15% or 2 GB free, warn the System Administrators and fail the nightly run.",
       "source": "EDA GVP v3 (back-up at least weekly); QAS004",
       "criticality": "High",
       "depth": "Full",

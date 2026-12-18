@@ -131,7 +131,7 @@ describe("backup and restore", () => {
 
   const GB = 1024 ** 3;
 
-  it("BR-01 every night the free space on the disk is recorded, and below 15% or 2 GB, whichever comes first, every System Administrator is warned", async () => {
+  it("BR-01 every night the free space on the disk is recorded, and below 15% or 2 GB, whichever comes first, every System Administrator is warned and the night fails", async () => {
     const w = await makeWorld();
     const real = diskSpaceOf(w.dataDir);
     expect(real.total).toBeGreaterThan(0);
@@ -141,17 +141,17 @@ describe("backup and restore", () => {
     const warned = () => (w.db.prepare("SELECT to_user_id FROM outbox WHERE subject = 'The disk of AEGIS is nearly full'").all() as { to_user_id: number }[]).length;
     // Plenty, and exactly at either limit: no warning, the night is still recorded.
     for (const space of [{ free: 40 * GB, total: 100 * GB }, { free: 15 * GB, total: 100 * GB }, { free: 2 * GB, total: 4 * GB }]) {
-      expect(checkDiskSpace(w.db, w.dataDir, space)).not.toMatch(/^LOW/);
+      expect(checkDiskSpace(w.db, w.dataDir, space)).toMatch(/ GB free of /);
       expect(lastAction(w).action).toBe("Disk space checked");
     }
     expect(warned()).toBe(0);
 
-    // Under 15% with far more than 2 GB left.
-    expect(checkDiskSpace(w.db, w.dataDir, { free: 14.9 * GB, total: 100 * GB })).toMatch(/^LOW: 14\.9 GB free of 100\.0 GB \(14%\)/);
+    // Under 15% with far more than 2 GB left: recorded, every System Administrator told, and the night fails.
+    expect(() => checkDiskSpace(w.db, w.dataDir, { free: 14.9 * GB, total: 100 * GB })).toThrow(/nearly full: 14\.9 GB free of 100\.0 GB \(14%\)/);
     expect(lastAction(w)).toMatchObject({ action: "Disk space low" });
     expect(warned()).toBe(2);
     // Under 2 GB while still far above 15%.
-    expect(checkDiskSpace(w.db, w.dataDir, { free: 1.9 * GB, total: 10 * GB })).toMatch(/^LOW: 1\.9 GB free of 10\.0 GB \(19%\)/);
+    expect(() => checkDiskSpace(w.db, w.dataDir, { free: 1.9 * GB, total: 10 * GB })).toThrow(/nearly full: 1\.9 GB free of 10\.0 GB \(19%\)/);
     expect(lastAction(w).action).toBe("Disk space low");
     expect(warned()).toBe(4);
   });

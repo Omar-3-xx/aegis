@@ -150,9 +150,10 @@ the System Administrators and the others still run. Each result is in the audit 
   or missing", with its name), every System Administrator is told, and the step fails. Put the file back from
   `backups/files/<sha256>` or the newest copy away from the host (its name is its fingerprint), and tell Quality.
 - **The disk** (BR-01): the free space on the disk of the data folder is recorded every night ("Disk space checked").
-  Below 15% free or below 2 GB free, whichever comes first, it is recorded as "Disk space low" and every System
-  Administrator is told, every night until there is room again. Make the volume larger on the hosting platform: when it
-  is full AEGIS can save no record, no file and no backup.
+  Below 15% free or below 2 GB free, whichever comes first, it is recorded as "Disk space low", every System
+  Administrator is told, and the step fails, so the nightly run ends in failure, every night until there is room again
+  (since release 1.23.0; before it the run still passed). The backup after it is still attempted. Make the volume larger
+  on the hosting platform: when it is full AEGIS can save no record, no file and no backup.
 
 ## Backups (BR-01 to BR-05)
 
