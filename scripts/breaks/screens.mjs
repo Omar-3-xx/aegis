@@ -1,0 +1,23 @@
+// The screens run by tests/screens.test.ts (1.24.0), each broken on purpose.
+import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+const B = [
+  ["In Progress shown only to those who read issues in progress", "src/server/modules.ts", `...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress"`, `...(true ? [{ href: "/navigator/reports/in-progress"`, "tests/screens.test.ts", "In Progress link"],
+  ["Training screen shows a day held as a date", "app/(app)/training/page.tsx", `cell: (t) => <span className="small">{showCompleted(t)}</span>`, `cell: (t) => <span className="small">{showTime(t.done_at!)}</span>`, "tests/screens.test.ts", "day held as a date"],
+  ["Training record shows a day held as a date", "app/(app)/training/record/[hrId]/page.tsx", `cell: (r) => <span className="small">{showCompleted(r)}</span>`, `cell: (r) => <span className="small">{String(r.done_at)}</span>`, "tests/screens.test.ts", "day held as a date"],
+];
+let bad = 0;
+for (const [name, file, from, to, test, filter] of B) {
+  const was = readFileSync(file, "utf8");
+  const text = was.replace(/\r\n/g, "\n");
+  if (text.split(from).length !== 2) { console.log(`?? ${name}: not found once`); bad++; continue; }
+  writeFileSync(file, text.replace(from, () => to));
+  const r = spawnSync("node", ["node_modules/vitest/vitest.mjs", "run", test, "-t", filter], { encoding: "utf8" });
+  writeFileSync(file, was);
+  const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
+  const m = out.match(/Tests\s+(.*)/);
+  const failed = /\d+ failed/.test(out);
+  if (!failed) bad++;
+  console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
+}
+console.log(bad ? `${bad} not proven` : "every fix proven");

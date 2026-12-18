@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.23.0",
-  "commit": "e17d9a7425ba64dcec6866fd3ab77143c5c799e6",
-  "ranAt": "2026-12-18T21:47:48.261Z",
-  "total": 117,
-  "proven": 117,
+  "release": "1.24.0",
+  "commit": "02ffbf16d53232ba87ac0b5e80ea542455e2f729",
+  "ranAt": "2026-12-18T22:09:52.978Z",
+  "total": 120,
+  "proven": 120,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -488,6 +488,26 @@
           "protection": "19 migration adds the team lock",
           "result": "its test failed, as it must",
           "tests": "1 failed | 6 skipped (7)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/screens.mjs",
+      "breaks": [
+        {
+          "protection": "In Progress shown only to those who read issues in progress",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "Training screen shows a day held as a date",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
+        },
+        {
+          "protection": "Training record shows a day held as a date",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 skipped (2)"
         }
       ]
     },

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.24.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The tests now run screens as well as the functions behind them. A screen is rendered as the person who opens it, with the store and the person signed in given by the test, and the test reads what the page shows. The first screens checked: the In Progress link in the Documents menu, shown only to the roles that read issues in progress (NV-01, AC-07), and the training screen and the training record, which show a day held as a date, never a time or the day before (GEN-03, TR-11). Each was broken on purpose and its test failed. Nothing a person sees changes in this release.",
+  },
+  {
     version: "1.23.0",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
