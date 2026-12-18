@@ -4,7 +4,8 @@ import { checkPasswordRules, hashPassword, verifyPassword } from "./auth/passwor
 import { matchStep, newSecret } from "./auth/totp.ts";
 import { ROLES } from "./store/schema.ts";
 import { tx, type Db } from "./store/db.ts";
-import { nowIso } from "./time.ts";
+import { alertAdmins } from "./notices.ts";
+import { nowIso, showTime } from "./time.ts";
 
 /**
  * People, roles and sign-in (AC-01 to AC-11). One personal account per employee, keyed by the Phoenix HR id
@@ -271,6 +272,35 @@ export function issueSetupCode(db: Db, admin: User, userId: number, now = Date.n
     audit(db, actorOf(admin), { action: "Set-up code issued", entity: "user", ref: target.name, summary: `A set-up code was issued to ${target.name}.` }, nowIso(now));
   });
   return code.match(/.{1,4}/g)!.join("-");
+}
+
+/**
+ * AC-03, for the nightly run: a set-up code that expired before it was used is recorded once and every System
+ * Administrator is told, so a person who never managed to set their password is not left stuck unnoticed. A new code
+ * that also expires unused is reported again. Returns how many were reported.
+ */
+export function reportExpiredSetupCodes(db: Db, now = Date.now()): number {
+  const expired = db.prepare(
+    "SELECT s.user_id, s.expires_at FROM setup_codes s JOIN users u ON u.id = s.user_id WHERE s.expires_at < ? AND u.status = 'active' ORDER BY s.expires_at",
+  ).all(now) as { user_id: number; expires_at: number }[];
+  let reported = 0;
+  for (const code of expired) {
+    const user = getUser(db, code.user_id);
+    if (!user) continue;
+    const expiredAt = new Date(code.expires_at).toISOString();
+    const after = { expiredAt };
+    const already = db.prepare("SELECT 1 FROM audit_events WHERE action = 'Set-up code expired unused' AND entity_ref = ? AND after_json = ?").get(user.name, JSON.stringify(after));
+    if (already) continue;
+    const state = user.has_password
+      ? `${user.name} still has their old password, but has not set the new one.`
+      : `${user.name} has never set a password, so they cannot sign in to AEGIS.`;
+    tx(db, () => {
+      audit(db, SYSTEM, { action: "Set-up code expired unused", entity: "user", ref: user.name, summary: `The set-up code of ${user.name} expired on ${showTime(expiredAt)} without being used.`, after }, nowIso(now));
+      alertAdmins(db, `A set-up code expired unused: ${user.name}`, `The set-up code of ${user.name} (${user.job_title}) expired on ${showTime(expiredAt)} without being used. ${state} When you can hand one over in person, give a new code on their page under People.`);
+    });
+    reported += 1;
+  }
+  return reported;
 }
 
 /** What a privileged person proves, beside the set-up code, before their new password is kept (AC-04). */

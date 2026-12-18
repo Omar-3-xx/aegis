@@ -9,6 +9,12 @@ import { nowIso } from "./time.ts";
  */
 export const RELEASES = [
   {
+    version: "1.16.5",
+    releasedOn: "2026-12-18",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The nightly run now looks for set-up codes that expired without being used (AC-03). Each one is recorded once in the audit trail as \"Set-up code expired unused\", and every System Administrator finds a notice on their home screen naming the person, their job title, when the code expired, and whether they can still sign in with an old password or have never set one. A new code that also expires unused is reported again. Nothing is e-mailed.",
+  },
+  {
     version: "1.16.4",
     releasedOn: "2026-12-18",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
