@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.24.0",
-  "commit": "02ffbf16d53232ba87ac0b5e80ea542455e2f729",
-  "ranAt": "2026-12-18T22:09:52.978Z",
-  "total": 120,
-  "proven": 120,
+  "release": "1.25.0",
+  "commit": "6e21bd25c9f4b6419fb9a50a6650d6f5054118ae",
+  "ranAt": "2026-12-18T22:38:21.615Z",
+  "total": 123,
+  "proven": 123,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -497,17 +497,32 @@
         {
           "protection": "In Progress shown only to those who read issues in progress",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 1 skipped (2)"
+          "tests": "1 failed | 2 skipped (3)"
         },
         {
           "protection": "Training screen shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 1 skipped (2)"
+          "tests": "1 failed | 2 skipped (3)"
         },
         {
           "protection": "Training record shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 1 skipped (2)"
+          "tests": "1 failed | 2 skipped (3)"
+        },
+        {
+          "protection": "Training screen shows a date inside a stored statement as a date",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 skipped (3)"
+        },
+        {
+          "protection": "Training record shows a date inside a stored statement as a date",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 skipped (3)"
+        },
+        {
+          "protection": "Word copy of a training record shows a date inside a stored statement as a date",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 skipped (3)"
         }
       ]
     },
