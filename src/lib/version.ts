@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.36.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Lists are written as in Word, from the check of Quality's brief on 19 December 2026. Enter in a numbered line starts the next number (3. gives 4., 7.2. gives 7.3.) and in a bulleted line the next bullet, taking the words after the cursor with it; the items after a new one are numbered on, with the items under them, so the paper, which prints the numbers as written, never shows a number twice. Enter in an empty item ends the list, and Shift+Enter is still a plain new line. Numbering or Bullets pressed on several selected lines marks each of them, the numbers going on from the last one above; a line already marked takes the new mark, and empty lines and table rows are left as they are (DC-19).",
+  },
+  {
     version: "1.35.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
