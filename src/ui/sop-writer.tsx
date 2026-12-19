@@ -194,6 +194,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
   const [picked, setPicked] = useState("");
   const [hasFile, setHasFile] = useState(false);
   const fileBox = useRef<HTMLInputElement>(null);
+  const importPanel = useRef<HTMLDetailsElement>(null);
   const busy = saving || adding || correcting || reading;
   const state = [saveState, formState, lineState, readState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
   const seen = useRef<Set<number>>(new Set());
@@ -248,7 +249,11 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
     const r = readState;
     if (!r || seen.current.has(r.at)) return;
     seen.current.add(r.at);
-    if (!r.ok || !r.read) return;
+    if (!r.ok || !r.read) {
+      // The page clears the file it sent: the button waits for the next one.
+      if (!fileBox.current?.files?.length) setHasFile(false);
+      return;
+    }
     setText(start(r.read.text));
     setRefs(r.read.text.references.join("\n"));
     setSource(r.read.file);
@@ -259,6 +264,8 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
     if (fileBox.current) fileBox.current.value = "";
     setHasFile(false);
     setPicked("");
+    // The file is on the page now: the panel closes, and the sections are what is in front of the author.
+    if (importPanel.current) importPanel.current.open = false;
   }, [readState]);
 
   useEffect(() => {
@@ -423,7 +430,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
         </div>
       ) : null}
 
-      <details className="panel sop-import">
+      <details ref={importPanel} className="panel sop-import">
         <summary>{kind === "SOP" ? "Start the SOP from a file" : "Start the form from a file"}</summary>
         <label className="fld">
           <span>The {word} as a file: Word, PDF, a scan or a photograph, Excel, PowerPoint, text or a web page</span>
