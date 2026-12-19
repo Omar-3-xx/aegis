@@ -382,8 +382,21 @@ export function fileContent(source: Source): unknown[] {
   return content;
 }
 
+/**
+ * DC-27: a policy, a manual, a report or an appendix keeps its OWN sections, in its own order, under its own headings:
+ * there is no template of Quality's to move it into.
+ */
+const DOCUMENT_RULES = `${COMMON}
+
+This document is NOT moved into the SOP template: it keeps its own sections, in its own order, under its own headings. Use only these parts, and leave every other part empty:
+- purpose: any text that comes before the first heading of the document (an introduction or a statement without a heading), else "".
+- procedure: one entry per main section of the document, in order. "heading" is the section's heading without its number; "text" is everything under it, sub-headings included as lines of their own. Numbered statements keep their own numbers at the start of their line.
+- references: one entry per reference, if the document has a list of references; else [].
+- appendices: one entry per appendix or annex; "title" without its label; "text" is its content.
+- forms: the forms the document lists, each with its code and title.`;
+
 function request(source: Source, kind: WrittenKind): { system: string; content: unknown[] } {
-  return { system: kind === "Form" ? FORM_RULES : SOP_RULES, content: fileContent(source) };
+  return { system: kind === "Form" ? FORM_RULES : kind === "Document" ? DOCUMENT_RULES : SOP_RULES, content: fileContent(source) };
 }
 
 // ── Checking what Claude wrote against the file ──
@@ -411,12 +424,12 @@ function units(text: string): string[] {
 function places(t: SopText, kind: WrittenKind): { where: string; text: string }[] {
   const out: { where: string; text: string }[] = [];
   const add = (where: string, text: string) => text.trim() && out.push({ where, text });
-  add(kind === "Form" ? "How to fill it in" : "Purpose", t.purpose);
+  add(kind === "Form" ? "How to fill it in" : kind === "Document" ? "Introduction" : "Purpose", t.purpose);
   add("Scope", t.scope);
   t.abbreviations.forEach((p) => add("Abbreviations", `${p.term}\n${p.meaning}`));
   t.definitions.forEach((p) => add("Definitions", `${p.term}\n${p.meaning}`));
   t.responsibilities.forEach((d) => add("Responsibilities", `${d.role}\n${d.duties}`));
-  t.procedure.forEach((s, i) => add(`Procedure, 7.${i + 1}${s.heading ? ` ${s.heading}` : ""}`, `${s.heading}\n${s.text}`));
+  t.procedure.forEach((s, i) => add(kind === "Document" ? `Section ${i + 1}${s.heading ? ` ${s.heading}` : ""}` : `Procedure, 7.${i + 1}${s.heading ? ` ${s.heading}` : ""}`, `${s.heading}\n${s.text}`));
   t.references.forEach((r) => add("References", r));
   t.appendices.forEach((a, i) => add(kind === "Form" ? `Part ${i + 1}` : `Appendix ${i + 1}`, `${a.title}\n${a.text}`));
   return out;
@@ -487,18 +500,24 @@ export async function readAnyDocument(bytes: Uint8Array, name: string, kind: Wri
     if (error instanceof SyntaxError) throw new AegisError("Claude's answer could not be read. Read the file again.");
     throw error;
   }
-  if (answer.is_document === false) throw new AegisError(`${name} does not look like a document. Read the SOP's own file.`);
-  const text = normaliseSopText(kind === "Form" ? { purpose: answer.purpose, appendices: answer.appendices } : answer);
+  if (answer.is_document === false) throw new AegisError(`${name} does not look like a document. Read the document's own file.`);
+  const text = normaliseSopText(
+    kind === "Form" ? { purpose: answer.purpose, appendices: answer.appendices }
+      : kind === "Document" ? { purpose: answer.purpose, procedure: answer.procedure, references: answer.references, appendices: answer.appendices }
+        : answer,
+  );
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 300)) : []);
   const forms = kind === "Form" || !Array.isArray(answer.forms) ? [] : (answer.forms as { code?: unknown; title?: unknown }[])
     .map((f) => ({ code: String(f?.code ?? "").trim().slice(0, 40), title: String(f?.title ?? "").trim().slice(0, 300) }))
     .filter((f) => f.title);
   const names: [keyof SopText, string][] = kind === "Form"
     ? [["purpose", "how to fill it in"], ["appendices", "the form"]]
-    : [["purpose", "Purpose"], ["scope", "Scope"], ["abbreviations", "Abbreviations"], ["definitions", "Definitions"], ["responsibilities", "Responsibilities"], ["procedure", "Procedure"], ["references", "References"], ["appendices", "Appendices"]];
+    : kind === "Document"
+      ? [["purpose", "Introduction"], ["procedure", "Sections"], ["references", "References"], ["appendices", "Appendices"]]
+      : [["purpose", "Purpose"], ["scope", "Scope"], ["abbreviations", "Abbreviations"], ["definitions", "Definitions"], ["responsibilities", "Responsibilities"], ["procedure", "Procedure"], ["references", "References"], ["appendices", "Appendices"]];
   const filled = (k: keyof SopText) => (typeof text[k] === "string" ? !!(text[k] as string).trim() : (text[k] as unknown[]).length > 0);
   const found = names.filter(([k]) => filled(k)).map(([, n]) => n);
-  if (!found.length) throw new AegisError(`Claude found nothing in ${name} to put in the ${kind === "Form" ? "form" : "SOP's sections"}. Read the SOP's own file, or write it on this page.`);
+  if (!found.length) throw new AegisError(`Claude found nothing in ${name} to put in the ${kind === "Form" ? "form" : kind === "Document" ? "document's sections" : "SOP's sections"}. Read the document's own file, or write it on this page.`);
   const leftOut = strings(answer.left_out);
   const unreadable = strings(answer.unreadable);
   const checks = [

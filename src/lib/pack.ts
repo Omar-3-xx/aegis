@@ -3,7 +3,7 @@ import {
   appendicesOf, createDocument, formsOf, getDocumentById, getIssue, needsParent, openIssue, recordApproval, recordReview, returnToDraft, reviewsOf, sendForReview,
   type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention, type ReviewRow,
 } from "./documents.ts";
-import { approvedPaperText, isWritten, latestSopText, missingParts } from "./sop-text.ts";
+import { approvedPaperText, latestSopText, missingParts, typeWord, writtenKind } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, showDate, typedDay } from "./time.ts";
 import { actorOf, assertCan, can, getUser, type User } from "./users.ts";
@@ -105,8 +105,8 @@ export function draftSource(db: Db, issue: IssueRow): "text" | "file" | null {
 function leftIn(db: Db, doc: DocumentRow, issue: IssueRow): string[] {
   const source = draftSource(db, issue);
   if (source === "file") return [];
-  if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, isWritten(doc.type) ? doc.type : "SOP");
-  return [doc.type === "SOP" ? "the text of the SOP" : doc.type === "Form" ? "the form (write it in AEGIS or attach its PDF)" : "its PDF"];
+  if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, writtenKind(doc.type));
+  return [doc.type === "SOP" ? "the text of the SOP" : `the ${typeWord(doc.type)} (write it in AEGIS or attach its PDF)`];
 }
 
 /**

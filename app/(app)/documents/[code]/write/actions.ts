@@ -6,7 +6,7 @@ import { publicMessage } from "@/lib/errors";
 import { addForm, draftSource } from "@/lib/pack";
 import { formFromWord, sopFromWord, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
 import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
-import { canWriteSop, makeSopPdf, saveSopText, type TextSource } from "@/lib/sop-text";
+import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type TextSource } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import type { User } from "@/lib/users";
@@ -94,9 +94,10 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
     if (!(file instanceof File) || !file.size) throw new AegisError("Choose the file first.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const name = wordFileName(file.name);
-    const kind = doc.type === "Form" ? "Form" : "SOP";
+    const kind = writtenKind(doc.type);
     let read: Imported | null = null;
-    if (fileKind(bytes, name).kind === "docx") {
+    // DC-27: a policy, a manual, a report or an appendix has no template of Quality's to read it by: Claude reads it.
+    if (kind !== "Document" && fileKind(bytes, name).kind === "docx") {
       if (kind === "Form") read = formFromWord(bytes, name, doc.title);
       else {
         try {

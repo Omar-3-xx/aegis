@@ -76,7 +76,7 @@ describe("SOP writing", () => {
     expect(startingText(w.db, rev)).toEqual({ text: FULL, from: "previous" });
   });
 
-  it("DC-19 DC-25 an SOP or a form is written in AEGIS; a policy, manual or report is attached as a PDF", async () => {
+  it("DC-19 DC-25 DC-27 an SOP, a form, and a policy, manual or report in its own sections are all written in AEGIS", async () => {
     const w = await makeWorld();
     const { document } = draftSop(w);
     const form = createDocument(w.db, w.controller, { type: "Form", department: "QA", parentCode: document.code, title: "Change request form", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
@@ -84,7 +84,34 @@ describe("SOP writing", () => {
     expect(saveSopText(w.db, w.author, form.issue.id, part)).toMatchObject({ saved: true, missing: [] });
     expect(JSON.parse(lastAudit(w.db).after_json as string)).toMatchObject({ formParts: 1, stillToWrite: [] });
     const policy = createDocument(w.db, w.controller, { type: "Policy", department: "QA", title: "Quality policy", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
-    expect(() => saveSopText(w.db, w.author, policy.issue.id, FULL)).toThrow(/Only an SOP or a form/);
+    // DC-27: a policy keeps its own sections; Purpose, Scope and Responsibilities are an SOP's, never asked of it.
+    const own = { ...normaliseSopText({}), procedure: [{ heading: "Our commitment", text: "Sato makes medicines that are safe." }] };
+    expect(saveSopText(w.db, w.author, policy.issue.id, own)).toMatchObject({ saved: true, missing: [] });
+    expect(JSON.parse(lastAudit(w.db).after_json as string)).toMatchObject({ sections: 1, stillToWrite: [] });
+    expect(missingParts(normaliseSopText({}), "Document")).toEqual(["its sections"]);
+    expect(missingParts({ ...own, procedure: [{ heading: "Our commitment", text: "" }] }, "Document")).toEqual(["a section's heading or its text"]);
+    expect(missingParts({ ...own, appendices: [{ title: "Signatures", text: "" }] }, "Document")).toEqual(["an appendix title or its text"]);
+  });
+
+  it("DC-27 a policy's paper names its own type and prints its own sections in order, escaped, with no SOP section", async () => {
+    const w = await makeWorld();
+    const policy = createDocument(w.db, w.controller, { type: "Policy", department: "QA", title: "Quality policy", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
+    const t: SopText = {
+      ...normaliseSopText({}),
+      purpose: "Sato Pharma commits to quality.",
+      procedure: [{ heading: "Our <commitment>", text: "1. Safe medicines.\n2. Trained people." }, { heading: "Review", text: "This policy is reviewed every year." }],
+      references: ["ICH Q10"],
+      appendices: [{ title: "Signatures", text: "Signed by the managing director." }],
+    };
+    saveSopText(w.db, w.author, policy.issue.id, t);
+    const html = sopPaperHtml(sopFacts(w.db, policy.issue.id), t, TODAY);
+    const heads = [...html.matchAll(/<h2 class="s" data-sec="(\d+)" data-name="([^"]*)"/g)].map((m) => `${m[1]} ${m[2]}`);
+    expect(heads).toEqual(["01 Introduction", "02 Our &lt;commitment&gt;", "03 Review", "04 References", "05 Appendices", "06 Change history"]);
+    expect(html).toContain("AEGIS · Policy");
+    expect(html).toContain("This page carries the policy's control details");
+    expect(html).not.toContain("Standard Operating Procedure");
+    expect(html).not.toMatch(/data-name="(Purpose|Scope|Responsibilities|Procedure)"/);
+    expect(html).not.toContain("<commitment>");
   });
 
   it("DC-19 the screen's text is checked and tidied: empty rows dropped, sizes bounded, every part named when missing", () => {

@@ -103,12 +103,26 @@ export function normaliseSopText(input: unknown): SopText {
   return text;
 }
 
-/** What AEGIS writes: an SOP, or a form of an SOP (DC-25). A policy, manual or report is attached as a PDF. */
-export type WrittenKind = "SOP" | "Form";
-export const isWritten = (type: string): type is WrittenKind => type === "SOP" || type === "Form";
+/**
+ * What AEGIS writes: an SOP in Quality's template, a form of an SOP (DC-25), and since DC-27 any other document (a
+ * policy, a manual, a report or an appendix) as its own sections, in its own words and order. Each may still be
+ * attached as a PDF instead.
+ */
+export type WrittenKind = "SOP" | "Form" | "Document";
+const WRITTEN = new Set(["SOP", "Form", "Policy", "Manual", "Report", "Appendix"]);
+export const isWritten = (type: string): boolean => WRITTEN.has(type);
+export const writtenKind = (type: string): WrittenKind => (type === "SOP" ? "SOP" : type === "Form" ? "Form" : "Document");
+/** The document's name in a sentence: "SOP", "form", "policy", "manual", "report", "appendix". */
+export const typeWord = (type: string): string => (type === "SOP" ? "SOP" : type.toLowerCase());
 
 /** What still has to be written before the paper can be printed for review. */
 export function missingParts(text: SopText, kind: WrittenKind = "SOP"): string[] {
+  if (kind === "Document") {
+    if (!text.procedure.length) return ["its sections"];
+    const missing = text.procedure.some((s) => !s.heading || !s.text) ? ["a section's heading or its text"] : [];
+    if (text.appendices.some((a) => !a.title || !a.text)) missing.push("an appendix title or its text");
+    return missing;
+  }
   if (kind === "Form") {
     if (!text.appendices.length) return ["the form itself"];
     return text.appendices.some((a) => !a.title || !a.text) ? ["a part's heading or its lines in the form"] : [];
@@ -165,8 +179,8 @@ function needWritable(db: Db, user: User, issueId: number): { issue: IssueRow; d
   const issue = getIssue(db, issueId);
   if (!issue) throw new AegisError("Unknown issue.");
   const doc = getDocumentById(db, issue.document_id)!;
-  if (!isWritten(doc.type)) throw new AegisError("Only an SOP or a form is written in AEGIS. A policy, manual or report is attached as a PDF.");
-  if (!(can(user, "manageDocuments") || user.id === issue.author_id)) throw new AegisError(`Only Document Control or the author can write this ${doc.type === "SOP" ? "SOP" : "form"}.`);
+  if (!isWritten(doc.type)) throw new AegisError("This kind of document is attached as a PDF.");
+  if (!(can(user, "manageDocuments") || user.id === issue.author_id)) throw new AegisError(`Only Document Control or the author can write this ${typeWord(doc.type)}.`);
   if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
   return { issue, doc };
 }
@@ -194,7 +208,7 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
   const text = normaliseSopText(input);
   const hash = sopTextHash(text);
   const latest = latestSopText(db, issueId);
-  const missing = missingParts(text, doc.type as WrittenKind);
+  const missing = missingParts(text, writtenKind(doc.type));
   if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
   const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256, ...(source.with === "Claude" ? { with: "Claude" as const } : {}) } : null;
   const at = nowIso();
@@ -204,7 +218,7 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
       action: "SOP text saved", entity: "document", ref: doc.code,
       summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : ""}.`,
       before: latest ? { text: latest.sha256 } : null,
-      after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}) },
+      after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : writtenKind(doc.type) === "Document" ? { sections: text.procedure.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}) },
     }, at);
   });
   return { saved: true, sha256: hash, missing };
@@ -216,8 +230,10 @@ export type Signatory = { step: "Prepared by" | "Reviewed by" | "Approved by"; n
 export type SopFacts = {
   /** An SOP, or a form of an SOP (DC-25): the paper is laid out for what it is. */
   kind: WrittenKind;
+  /** The document's own type (SOP, Form, Policy, Manual, Report, Appendix), printed on its paper. */
+  type: string;
   /** The SOP a form belongs to. */
-  parent: { code: string; title: string } | null;
+  parent: { code: string; title: string; type: string } | null;
   code: string;
   title: string;
   issueNo: string;
@@ -280,8 +296,9 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewB
     }));
   const parent = doc.parent_id ? getDocumentById(db, doc.parent_id) : null;
   return {
-    kind: doc.type === "Form" ? "Form" : "SOP",
-    parent: parent ? { code: parent.code, title: parent.title } : null,
+    kind: writtenKind(doc.type),
+    type: doc.type,
+    parent: parent ? { code: parent.code, title: parent.title, type: parent.type } : null,
     code: codeWithVersion(doc, issue.issue_no),
     title: doc.title,
     issueNo: pad(issue.issue_no, 2),
@@ -313,7 +330,7 @@ export async function makeSopPdf(
   const { issue, doc } = needWritable(db, user, issueId);
   const saved = latestSopText(db, issueId);
   if (!saved) throw new AegisError(`Save the text of ${doc.code} first.`);
-  const missing = missingParts(saved.text, doc.type as WrittenKind);
+  const missing = missingParts(saved.text, writtenKind(doc.type));
   if (missing.length) throw new AegisError(`Before the paper of ${doc.code} is made, please write: ${missing.join("; ")}.`);
   const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
