@@ -5,7 +5,7 @@ import { listWordCopy } from "../src/lib/exports.ts";
 import { runReport } from "../src/lib/reports.ts";
 import { cairoDay } from "../src/lib/time.ts";
 import {
-  addToMatrix, attachExternal, completeByQuality, confirmRead, correctEntry, heldOnAt, matrixGaps, onMover, outbox, overdue,
+  addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, heldOnAt, matrix, matrixDocuments, matrixGaps, onMover, outbox, overdue,
   prepareOverdueNotices, recordAssessment, removeFromMatrix, runRefresher, showCompleted, trainingOf,
 } from "../src/lib/training.ts";
 import { getUser } from "../src/lib/users.ts";
@@ -30,6 +30,37 @@ describe("training", () => {
     removeFromMatrix(w.db, w.approver, "Medical Representative", document.id, "Moved to the managers' list.");
     expect(matrixGaps(w.db).documents.map((d) => d.code)).toEqual(["QAS001"]);
     expect(auditActions(w.db).filter((a) => a === "Training matrix changed")).toHaveLength(2);
+  });
+
+  it("TR-01 GEN-06 the matrix is saved as a grid: every changed box at once, with one reason, all or none", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w);
+    addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers follow this SOP.");
+    const shown = { titles: ["Medical Representative", "District Manager"], documents: matrixDocuments(w.db).map((d) => d.id) };
+    expect(shown.documents).toEqual([document.id]);
+    const cells = () => matrix(w.db).map((r) => `${r.job_title}: ${r.code}`);
+    // Nothing ticked differently: nothing changes, and no reason is asked.
+    expect(changeMatrix(w.db, w.approver, shown, new Set([cellKey(document.id, "District Manager")]), "")).toEqual({ added: [], removed: [] });
+    // A change needs its reason, and the role to keep the matrix.
+    const swap = new Set([cellKey(document.id, "Medical Representative")]);
+    expect(() => changeMatrix(w.db, w.approver, shown, swap, "")).toThrow(/reason/);
+    expect(() => changeMatrix(w.db, w.rep, shown, swap, "Trying.")).toThrow(/role does not allow/);
+    expect(cells()).toEqual(["District Manager: QAS001"]);
+    // One save adds the rep and takes the manager off, each recorded with the same reason; the reps are assigned it.
+    expect(changeMatrix(w.db, w.approver, shown, swap, "The reps now hold the stock.")).toEqual({ added: ["QAS001 for Medical Representative"], removed: ["QAS001 for District Manager"] });
+    expect(cells()).toEqual(["Medical Representative: QAS001"]);
+    const changes = w.db.prepare("SELECT reason FROM audit_events WHERE action = 'Training matrix changed' ORDER BY seq DESC LIMIT 2").all() as { reason: string }[];
+    expect(changes.map((c) => c.reason)).toEqual(["The reps now hold the stock.", "The reps now hold the stock."]);
+    expect(trainingOf(w.db, w.rep.id).map((t) => t.title).join()).toContain("QAS001");
+    // A job title the grid did not show is never touched by it.
+    addToMatrix(w.db, w.approver, "Store Keeper", document.id, "The store follows it.");
+    changeMatrix(w.db, w.approver, shown, new Set(), "Nobody shown reads it now.");
+    expect(cells()).toEqual(["Store Keeper: QAS001"]);
+    // A job title is chosen from the list or written, one way only.
+    expect(chosenTitle("District Manager", "")).toBe("District Manager");
+    expect(chosenTitle("new", "  Store Keeper ")).toBe("Store Keeper");
+    expect(() => chosenTitle("new", "")).toThrow(/Write the new job title/);
+    expect(() => chosenTitle("", "")).toThrow(/Choose the job title/);
   });
 
   it("TR-02 on approval everyone whose job needs the document is assigned it, due before it takes effect", async () => {

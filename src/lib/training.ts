@@ -98,6 +98,17 @@ export function jobTitles(db: Db): string[] {
   return rows.map((r) => r.job_title);
 }
 
+/** The value of the job-title list that asks for a title it does not hold. */
+export const NEW_TITLE = "new";
+/** The job title a person chose from the list, or wrote because it is not listed: one way only, never both (GEN-06). */
+export function chosenTitle(choice: string, written: string): string {
+  if (choice === NEW_TITLE) {
+    if (!written.trim()) throw new AegisError("Write the new job title.");
+    return written.trim();
+  }
+  if (!choice.trim()) throw new AegisError("Choose the job title, or choose A job title not listed and write it.");
+  return choice;
+}
 /** Adds a document to a job title. Active people with that title are assigned it at once if it is Effective. */
 export function addToMatrix(db: Db, quality: User, jobTitle: string, documentId: number, reason: string, today = cairoDay()) {
   assertCan(quality, "manageTraining");
@@ -129,6 +140,45 @@ export function removeFromMatrix(db: Db, quality: User, jobTitle: string, docume
     const done = db.prepare("DELETE FROM matrix WHERE job_title = ? AND document_id = ?").run(jobTitle, documentId);
     if (done.changes) audit(db, actorOf(quality), { action: "Training matrix changed", entity: "matrix", ref: jobTitle, summary: `${doc.code} removed from the training matrix for ${jobTitle}.`, before: { jobTitle, document: doc.code }, after: { change: "removed" }, reason: why });
   });
+}
+
+/**
+ * TR-01, GEN-06: the matrix as a grid, job titles by documents, saved at once with one reason for every change (the
+ * ease-of-use audit of 19 December 2026 found a reason box on every row). `shown` is what the grid offered; `ticked`
+ * holds "document id, tab, job title" for each box ticked in it. Only the boxes that differ from the matrix change, each
+ * recorded with the reason, and all of them or none.
+ */
+export const cellKey = (documentId: number, jobTitle: string) => `${documentId}\t${jobTitle}`;
+export function changeMatrix(
+  db: Db, quality: User, shown: { titles: string[]; documents: number[] }, ticked: Set<string>, reason: string, today = cairoDay(),
+): { added: string[]; removed: string[] } {
+  assertCan(quality, "manageTraining");
+  const have = new Set(matrix(db).map((r) => cellKey(r.document_id, r.job_title)));
+  const add: [string, number][] = [];
+  const remove: [string, number][] = [];
+  for (const title of shown.titles)
+    for (const documentId of shown.documents) {
+      const key = cellKey(documentId, title);
+      if (ticked.has(key) && !have.has(key)) add.push([title, documentId]);
+      if (!ticked.has(key) && have.has(key)) remove.push([title, documentId]);
+    }
+  if (!add.length && !remove.length) return { added: [], removed: [] };
+  requireReason(reason);
+  tx(db, () => {
+    for (const [title, documentId] of add) addToMatrix(db, quality, title, documentId, reason, today);
+    for (const [title, documentId] of remove) removeFromMatrix(db, quality, title, documentId, reason);
+  });
+  const code = (id: number) => (db.prepare("SELECT code FROM documents WHERE id = ?").get(id) as { code: string } | undefined)?.code ?? String(id);
+  const named = (list: [string, number][]) => list.map(([title, documentId]) => `${code(documentId)} for ${title}`);
+  return { added: named(add), removed: named(remove) };
+}
+
+/** The documents the grid shows: every one the matrix names, and every Effective one, by code. */
+export function matrixDocuments(db: Db): { id: number; code: string; title: string }[] {
+  return db.prepare(
+    `SELECT d.id, d.code, d.title FROM documents d WHERE d.cancelled = 0 AND (EXISTS (SELECT 1 FROM matrix m WHERE m.document_id = d.id)
+     OR EXISTS (SELECT 1 FROM issues i WHERE i.document_id = d.id AND i.status = 'effective')) ORDER BY d.code`,
+  ).all() as { id: number; code: string; title: string }[];
 }
 
 /** Job titles with no documents, and documents with no job title, for Quality's review of the matrix (RA-001, R-13). */

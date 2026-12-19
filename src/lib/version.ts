@@ -38,6 +38,18 @@ export const RELEASES = [
     notes: "Any form that takes a file is filled from that file, the owner's request of 19 December 2026 (\"not only SOPs, any document I upload\"). Beside every file box (an issue, a CAPA check, a change, a complaint, a deviation, a nonconformance, an audit, a recall or a release step, the attendance sheet of a training session, a certificate of outside training, the signed approval of a document) the button Fill this form from the file reads the file with Claude and fills the empty fields of the form in the file's own words: a subject, what happened, the dates, a choice from the form's own list, the people whose names are on an attendance sheet. Nothing is saved: each filled field is marked until it is changed, every text is compared with the file and what is not word for word in it is listed, and the person saves the form as always. A field already written in is never written over, a password or a reason never filled (GEN-07). A short PDF is compared with its own words, and the PDF note shows only when something is listed (DC-26).",
   },
   {
+    version: "1.42.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The tenth fix of the ease-of-use audit of 19 December 2026: the training matrix is one grid, job titles across and documents down, with a box at each crossing. It was a list per job title, each row with its own reason box and Remove, more than 30 boxes on one page. Now Quality ticks and clears boxes and saves them together with one reason; each change is recorded with it, all or none, and the message names each one. Only the job titles the grid showed are touched. A job title not in the list is written only after choosing A job title not listed, so it is never unclear which one counts. Those who may only read the matrix see the same grid, marked (TR-01, GEN-06).",
+  },
+  {
+    version: "1.41.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The ninth fix of the ease-of-use audit of 19 December 2026: AEGIS has one help, How to. The Navigator had a help of its own that said different things, had no contents list and left out documents, training, deviations and non-conformance. How to now opens with a contents list over the steps of your role and how each part of AEGIS works; a line of the list opens its part. The parts the Navigator help left out are written, two of its lines are corrected (a document's feedback is its Give feedback button; a problem is reported from Home), and how the Navigator's own screen works is shown to Document Control only. The Navigator's help, and its strip, lead to How to (GEN-06).",
+  },
+  {
     version: "1.40.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -19,6 +19,11 @@ vi.mock("../src/server/context.ts", async (original) => ({
     if (!can(signedIn.user, what as never)) throw new Error(`${signedIn.user.name} may not ${what}.`);
     return signedIn.user;
   },
+  requireAny: async (...what: string[]) => {
+    const { can } = await import("../src/lib/users.ts");
+    if (!what.some((w) => can(signedIn.user, w as never))) throw new Error(`${signedIn.user.name} may not ${what.join(" or ")}.`);
+    return signedIn.user;
+  },
 }));
 
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
@@ -170,7 +175,7 @@ describe("the screens", () => {
       const parts = modulesFor(w.db, u, []);
       expect(parts.filter((m) => !m.alone).map((m) => m.name), u.name).toEqual([]);
       const documents = parts.find((m) => m.name === "Documents")!;
-      expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes", "/navigator/help"]));
+      expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes"]));
       expect(documents.menu.map((l) => l.label), u.name).toContain("Search");
     }
     expect(modulesFor(w.db, w.controller, []).filter((m) => !m.alone).map((m) => m.name)).toEqual(["To Do", "Documents", "Reports", "Tools"]);
@@ -434,5 +439,85 @@ describe("the screens", () => {
     const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
     expect(offered(complaint, "owner")).toContain(`Sales: ${w.rep.name}`);
     expect(offered(complaint, "receiver")).toContain(`Quality Assurance: ${w.approver.name}`);
+  });
+
+  it("GEN-06 AEGIS has one help, How to: a contents list over the tasks and every part, the Navigator's help folded into it", async () => {
+    const w = await makeWorld();
+    const { default: HowTo } = await import("../app/(app)/how-to/page.tsx");
+    const { HELP } = await import("../src/lib/help.ts");
+    const help = (u: User, open?: string) => screen(w.db, u, HowTo, { searchParams: Promise.resolve(open ? { open } : {}) });
+
+    // The contents list names every task of the role and every part, each opening its fold.
+    const rep = await help(w.rep);
+    const contents = rep.match(/<nav class="help-contents"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+    for (const id of ["read", "find", "deviation", "documents", "training", "deviations", "nonconformance", "complaints", "batch-release"]) {
+      expect(contents, id).toContain(`href="/how-to?open=${id}#${id}"`);
+      expect(rep, id).toContain(`id="${id}"`);
+    }
+    // The parts the Navigator's help left out are there, and what it said wrongly is gone.
+    for (const title of ["Documents", "Training", "Deviations", "Non-conformance"]) expect(words(contents)).toContain(title);
+    expect(rep).not.toContain("speech mark");
+    expect(rep).not.toContain("Press Quality, then Report a problem");
+    expect(words(rep)).toContain("press Give feedback to tell Document Control");
+    // The Navigator's own screen is Document Control's, so only they read how it works.
+    expect(contents).not.toContain("The Document Navigator");
+    expect(words(rep)).not.toContain("A folder of your own");
+    const controller = await help(w.controller);
+    expect(words(controller)).toContain("The Document Navigator");
+    expect(words(controller)).toContain("A folder of your own");
+
+    // A part asked for is drawn open, and only it; with none asked for, the first task is open.
+    const opened = (html: string) => [...html.matchAll(/<details id="([^"]+)" class="fold" open="">/g)].map((m) => m[1]);
+    expect(opened(await help(w.rep, "deviations"))).toEqual(["deviations"]);
+    expect(opened(rep)).toEqual(["read"]);
+    expect(opened(await help(w.rep, "navigator"))).toEqual(["read"]);
+    expect(opened(await help(w.controller, "navigator"))).toEqual(["navigator"]);
+
+    // Every word in «» is a word on a screen.
+    const { globSync, readFileSync } = await import("node:fs");
+    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.endsWith("help.ts") && !f.endsWith("how-to.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
+    for (const word of HELP.flatMap((p) => p.lines.flatMap((l) => [...l.text.matchAll(/«([^»]+)»/g)].map((m) => m[1])))) expect(screens.includes(word), word).toBe(true);
+
+    // The Navigator's help sends to its part of How to, and the Navigator's strip links there too.
+    const { default: NavigatorHelp } = await import("../app/(app)/navigator/help/page.tsx");
+    let sent = "";
+    try {
+      NavigatorHelp();
+    } catch (e) {
+      sent = (e as { digest?: string }).digest ?? String(e);
+    }
+    expect(sent).toContain(";/how-to?open=navigator#navigator;");
+    expect(readFileSync("src/ui/shell.tsx", "utf8")).toContain('{ href: "/how-to", label: "How to" }');
+    expect(readFileSync("src/ui/shell.tsx", "utf8")).not.toContain("/navigator/help");
+  });
+
+  it("TR-01 GEN-06 the training matrix is one grid of job titles by documents, kept with one reason for all its changes", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w);
+    const { addToMatrix } = await import("../src/lib/training.ts");
+    addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers follow this SOP.");
+    const { default: Matrix } = await import("../app/(app)/training/matrix/page.tsx");
+    const page = await screen(w.db, w.approver, Matrix, {});
+    const grid = page.match(/<div class="matrix-grid">(.*?)<\/div>/)?.[1] ?? "";
+    // A column for each job title, a row for each document, a box at each crossing, ticked where the matrix names it.
+    expect(grid).toContain('<th scope="col" class="jt"><span>District Manager</span></th>');
+    expect(grid).toContain('<th scope="col" class="jt"><span>Medical Representative</span></th>');
+    expect(grid).toMatch(new RegExp(`<input type="checkbox" aria-label="QAS001 for District Manager" name="cell" checked="" value="${document.id}:\\d+"/>`));
+    expect(grid).toMatch(new RegExp(`<input type="checkbox" aria-label="QAS001 for Medical Representative" name="cell" value="${document.id}:\\d+"/>`));
+    // One reason for the grid and one for the add form: no reason box, and no Remove, on any row.
+    expect(page.match(/name="reason"/g)).toHaveLength(2);
+    expect(grid).not.toContain("Remove");
+    expect(words(page)).toContain("Save the changes");
+    // A job title is chosen, or written only when it is not listed.
+    expect(page).toContain('<option value="new">A job title not listed</option>');
+    expect(page).toMatch(/<div class="if-new-title"><label class="fld"><span>The new job title<\/span><input name="newTitle"/);
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(css).toContain('form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title');
+    // Who may only read it sees the same grid, marked, with nothing to tick.
+    const read = await screen(w.db, w.inspector, Matrix, {});
+    expect(read).toContain('aria-label="District Manager reads QAS001">■</span>');
+    expect(read).not.toContain('type="checkbox"');
+    expect(read).not.toContain('name="reason"');
   });
 });

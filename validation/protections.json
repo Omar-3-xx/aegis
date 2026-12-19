@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.40.0",
-  "commit": "9202b56d7c13fc767c6a8126eb11f20611f5ea20",
-  "ranAt": "2026-12-19T21:23:23.971Z",
-  "total": 242,
-  "proven": 242,
+  "release": "1.42.0",
+  "commit": "a16f115fe42c301aed54050d483088b7c7725590",
+  "ranAt": "2026-12-19T21:37:19.073Z",
+  "total": 264,
+  "proven": 264,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -322,32 +322,32 @@
         {
           "protection": "Refuse it is beside Approve it",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The decision is named for both halves",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The tab of a planned deviation is called Approval",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The Clock sends the approver to the Approval tab",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The Clock holds no half of the decision",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Its owner reads who decides",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         }
       ]
     },
@@ -357,62 +357,62 @@
         {
           "protection": "The Navigator's preview leads to the document's page, read there",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The Navigator's record of a document leads to its page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The document is read on its own page when asked",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The page offers to read the document there",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A document is added to Favourites from its page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The page says who sees the document",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The job titles and folders are shown to Quality only",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A file shown inside its page is opened as a read",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A saved copy is never recorded as a read",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A read is recorded as a read, never a print",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A read stays out of the journal of changes",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A report row leads to the document's page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         }
       ]
     },
@@ -637,72 +637,132 @@
         {
           "protection": "What a record can be saved without is folded",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A fold names what it holds",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The next batch is asked for one at a time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Each answer on a registered detail reads on its own",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The excursion's readings come with an excursion",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The supplier's name and reference come with a supplier",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A deviation has one fold, not two of the same name",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A new non-conformance report folds what it can be saved without",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A new non-conformance report adds its batches one at a time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "What happened to the person comes with a yes",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A new complaint folds what it can be saved without",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The complaint's fold names who received it",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The style sheet hides the harm box until a yes",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The style sheet hides an added batch's link once it is open",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/help.mjs",
+      "breaks": [
+        {
+          "protection": "The help has a contents list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "Deviations are in the help",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "Training is in the help",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A document's feedback is named as its button",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A problem is reported from Home",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "The Navigator's screen is explained to Document Control only",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A folder of your own is explained to Document Control only",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A part asked for is drawn open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A part this person has not got opens the first task instead",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "The Navigator's help sends to How to",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "The Navigator's strip links to How to",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
         }
       ]
     },
@@ -722,7 +782,7 @@
         {
           "protection": "An issue's number is its name on its screen and in the To Do",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The menu names the open issue by its number",
@@ -732,7 +792,7 @@
         {
           "protection": "The list of issues names each by its number",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "An issue is found by its number",
@@ -772,22 +832,82 @@
         {
           "protection": "A type for a record with a log of its own is never offered to raise",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Report a problem points to the deviation log",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Issue Types marks a type that has a log of its own",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "An issue of a complaint type is not offered a complaint of its own again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/matrix.mjs",
+      "breaks": [
+        {
+          "protection": "The matrix is shown as a grid",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A box is ticked where the matrix names the job title",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "No row has a reason box of its own",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "Who only reads it sees a mark",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "Who only reads it has nothing to tick",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A job title not listed is chosen first",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "The new job title shows only when it is chosen",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "The grid touches only the job titles it showed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "Nothing changed asks for no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A cleared box removes the job title",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "A job title must be chosen or written",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
         }
       ]
     },
@@ -812,27 +932,27 @@
         {
           "protection": "Name a delegate offers only Quality",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Give it to another owner offers only Quality for a deviation",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Each person is shown under their department",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The departments come in the order of their names, those with none last",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A list with groups shows them",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         }
       ]
     },
@@ -1007,77 +1127,77 @@
         {
           "protection": "In Progress shown only to those who read issues in progress",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Training screen shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Training record shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Training screen shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Word copy of a training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A late date in a log is called late in words, not by colour alone",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The audit trail shows fifty records a page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The audit trail search reads from the page asked for",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A page of the audit trail keeps the search",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A page past the end of the audit trail shows the last one",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Every part of the Navigator stands alone for all but Document Control",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The Navigator's home sends everyone else to Documents",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Search leads everyone to the document's page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Feedback is given from the document's own page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "The To Do count never counts a notice, as Home",
@@ -1092,7 +1212,7 @@
         {
           "protection": "A printed copy is named with its issue on the screens",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 11 skipped (12)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "A copy to hand back is named with its issue in To Do",
@@ -1112,17 +1232,17 @@
         {
           "protection": "1 a day held is stored as midnight UTC again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 completeByQuality stores midnight UTC",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 attachExternal stores midnight UTC",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 recordHeld stores midnight UTC",
@@ -1132,37 +1252,37 @@
         {
           "protection": "1 every completion shown as a moment",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 a day read from the UTC text, not the Cairo day",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 Word copy shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 report shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "1 own copy shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "2 completeByQuality of one's own training",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "2 attachExternal to one's own record",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "2 recordHeld of a session one attended",
@@ -1222,12 +1342,12 @@
         {
           "protection": "Own assessment refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Own correction refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 13 skipped (14)"
         },
         {
           "protection": "Inspector's Word master list filtered",
