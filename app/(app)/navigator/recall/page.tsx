@@ -4,6 +4,7 @@ import { CLASSES, lastMock, listRecalls, TYPES } from "@/lib/recall";
 import { cairoDay, showDate } from "@/lib/time";
 import { db, requireUser } from "@/server/context";
 import { RECALLS } from "@/server/modules";
+import { Day } from "@/ui/quality-forms";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
 
 export const metadata = { title: "Recall Log" };
@@ -29,7 +30,7 @@ export default async function Recalls({ searchParams }: { searchParams: Promise<
     >
       {isQuality(user) ? (
         <p>
-          {mock ? <>The last mock recall was <Link href={`${RECALLS}/${mock.number}`}>{mock.number}</Link>, on {showDate(mock.on)}. The next is due by {mock.due < cairoDay() ? <b style={{ color: "var(--sig)" }}>{showDate(mock.due)}</b> : showDate(mock.due)}.</> : <>No mock recall is recorded yet. <Link href={`${RECALLS}/new?type=mock`}>Start one</Link></>}
+          {mock ? <>The last mock recall was <Link href={`${RECALLS}/${mock.number}`}>{mock.number}</Link>, on {showDate(mock.on)}. The next is due by <Day on={mock.due} late={mock.due < cairoDay()} />.</> : <>No mock recall is recorded yet. <Link href={`${RECALLS}/new?type=mock`}>Start one</Link></>}
         </p>
       ) : null}
     </RecordLog>

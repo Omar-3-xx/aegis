@@ -21,20 +21,31 @@ const B = [
   ["RL-10 lines locked in the store", R, "WHEN (SELECT assessed_at FROM nc_reports WHERE record_id = OLD.record_id) IS NOT NULL", "WHEN 0", "never corrected, through the screen or in the store"],
   ["RL-10 lines locked by saveStock", W, "if (was && line.report.assessed_at) throw", "if (false) throw", "never corrected, through the screen or in the store"],
   ["DV-08 extension from every class, not the last", D, "CASE WHEN EXISTS (SELECT 1 FROM dv_classes c WHERE c.record_id = ${record} AND c.class <> 'minor') THEN '+30 days' ELSE '+15 days' END", "CASE ${lastClass(record, \"class\")} WHEN 'minor' THEN '+15 days' ELSE '+30 days' END", "keeps its 30 days"],
-  ["19 migration replaces the extension rule", S, `\${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}\n`, "", "store of schema 18"],
+  // Since schema 20 rebuilds every deviation rule, the new extension rule reaches an old store through 19 and through 20: the break takes it out of both.
+  ["19 and 20 migrations replace the extension rule", S, `\${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}\n`, "", "store of schema 18", [
+    [D, "export const DEVIATIONS_FOUND_IN_CAIRO = `${dropAll(DEVIATION_RULES)}", "export const DEVIATIONS_FOUND_IN_CAIRO = `${dropAll(DEVIATION_RULES).replace(\"DROP TRIGGER IF EXISTS dv_extensions_before_due;\", \"\")}"],
+    [D, "${BY_LEAD}\n${DEVIATION_RULES}\n${HAND_RULES}`;", "${BY_LEAD}\n${DEVIATION_RULES.replace(/CREATE TRIGGER dv_extensions_before_due[\\s\\S]*?END;/, \"\")}\n${HAND_RULES}`;"],
+  ]],
   ["19 migration adds the training lock", S, "DROP TRIGGER IF EXISTS training_superseded_locked;\n${TRAINING_SUPERSEDED_LOCKED}\n", "", "store of schema 18"],
   ["19 migration replaces the receipt lock", S, `"br_releases_receipt_locked", `, "", "store of schema 18"],
   ["19 migration adds the lines lock", S, `, "nc_lines_assessed_locked"]`, "]", "store of schema 18"],
   ["19 migration adds the team lock", S, `\${replaceTriggers(RECALL_RULES, ["rc_team_locked"])}\n`, "", "store of schema 18"],
 ];
 let bad = 0;
-for (const [name, file, from, to, filter] of B) {
-  const was = readFileSync(file, "utf8");
-  const text = was.replace(/\r\n/g, "\n");
-  if (text.split(from).length !== 2) { console.log(`?? ${name}: not found once`); bad++; continue; }
-  writeFileSync(file, text.replace(from, () => to));
+// An entry may carry more places to break at once, [file, from, to] each, for a protection that now holds in more than one.
+for (const [name, file, from, to, filter, more = []] of B) {
+  const changes = [[file, from, to], ...more];
+  const kept = new Map();
+  let found = true;
+  for (const [f, a, b] of changes) {
+    if (!kept.has(f)) kept.set(f, readFileSync(f, "utf8"));
+    const text = readFileSync(f, "utf8").replace(/\r\n/g, "\n");
+    if (text.split(a).length !== 2) { found = false; break; }
+    writeFileSync(f, text.replace(a, () => b));
+  }
+  if (!found) { for (const [f, was] of kept) writeFileSync(f, was); console.log(`?? ${name}: not found once`); bad++; continue; }
   const r = spawnSync("node", ["node_modules/vitest/vitest.mjs", "run", T, "-t", filter], { encoding: "utf8" });
-  writeFileSync(file, was);
+  for (const [f, was] of kept) writeFileSync(f, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
   const failed = /\d+ failed/.test(out);

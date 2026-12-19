@@ -13,6 +13,8 @@ const B = [
   ["CA-01 taken number skipped", CA, Q, "while (taken.has(n)) n += 1;", "", "a paper number never pushes up"],
   ["CA-04 return refused to owner and plan writer", CA, C, 'approverOf(user, r, "sends its plan back");', 'assertCan(user, "approveQuality");', "never sends the plan back"],
   ["PC-03 read again inside the transaction", PC, P, 'mayReceive(c, user, " Nothing was signed.");', "", "while its keeper signs"],
+  ["DV-01 found after midnight in Cairo (schema 20)", DV, "src/lib/store/deviation-schema.ts", "CHECK (happened_on <= date(found_at, '+3 hours') OR planned = 1)", "CHECK (happened_on <= substr(found_at, 1, 10) OR planned = 1)", "after midnight in Cairo"],
+  ["DV-01 the step from schema 19 to 20 rebuilds Part A", DV, "src/lib/store/schema.ts", "20: DEVIATIONS_FOUND_IN_CAIRO,", '20: "",', "a store of schema 19 takes a deviation"],
 ];
 let bad = 0;
 for (const [name, T, file, from, to, filter] of B) {

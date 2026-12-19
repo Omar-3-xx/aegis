@@ -2,7 +2,7 @@ import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
 import { ISSUE_MANAGER } from "./issue-schema.ts";
-import { DEVIATION_RULES, DEVIATIONS } from "./deviation-schema.ts";
+import { DEVIATION_RULES, DEVIATIONS, DEVIATIONS_FOUND_IN_CAIRO } from "./deviation-schema.ts";
 import { HANDS, HANDS_17, replaceTriggers } from "./hands-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
@@ -15,7 +15,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 export const ROLES = [
   "system_admin",
@@ -732,4 +732,8 @@ ${replaceTriggers(RELEASE_RULES, ["br_releases_receipt_locked", "nc_lines_assess
 ${replaceTriggers(RECALL_RULES, ["rc_team_locked"])}
 ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
 `,
+  // 20: the ease-of-use audit of 19 December 2026. A deviation found between midnight and 2 a.m. Cairo time (3 a.m. in
+  // summer time) was refused, because Part A compared the Cairo day it happened with the UTC date it was found. The table
+  // of Part A is rebuilt with the Cairo reading (DV-01); every row and every trigger comes back as it was.
+  20: DEVIATIONS_FOUND_IN_CAIRO,
 };

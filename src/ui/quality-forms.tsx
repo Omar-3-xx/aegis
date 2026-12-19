@@ -31,8 +31,11 @@ export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> & { kind?: QaRecord
 
 /** Words somebody wrote, with the lines as they wrote them. */
 export const Lines = ({ children }: { children: ReactNode }) => <span style={{ whiteSpace: "pre-line" }}>{children}</span>;
-/** A day, in red when it has passed. */
-export const Day = ({ on, late }: { on: string | null; late: boolean }) => (late ? <b className="day" style={{ color: "var(--sig)" }}>{showDate(on)}</b> : <span className="day">{showDate(on)}</span>);
+/**
+ * A day, in red and called late when it has passed: the word says it on paper, on a phone in the sun and to somebody
+ * who does not tell red from black, as Home does.
+ */
+export const Day = ({ on, late }: { on: string | null; late: boolean }) => (late ? <span className="day late"><b>{showDate(on)}</b> <Tag kind="overdue">Late</Tag></span> : <span className="day">{showDate(on)}</span>);
 
 export function Long({ name, label, hint, value, rows = 4, max = 4000, required }: { name: string; label: string; hint?: ReactNode; value?: string | null; rows?: number; max?: number; required?: boolean }) {
   return (

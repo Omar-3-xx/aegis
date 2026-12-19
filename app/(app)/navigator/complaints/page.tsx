@@ -6,7 +6,7 @@ import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
-import { Long, Send } from "@/ui/quality-forms";
+import { Day, Long, Send } from "@/ui/quality-forms";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
 import { Facts } from "@/ui/ui";
 import { reviewLogAction } from "./actions";
@@ -45,7 +45,7 @@ export default async function Complaints({ searchParams }: { searchParams: Promi
       <>
         <p>
           {last ? `The log was last reviewed on ${showDate(last.on)}, by ${last.by}. ` : "The log is reviewed every month. "}
-          {due ? <>The next review is due on {due < cairoDay() ? <b style={{ color: "var(--sig)" }}>{showDate(due)}</b> : showDate(due)}. </> : null}
+          {due ? <>The next review is due on <Day on={due} late={due < cairoDay()} />. </> : null}
           <Link href="/navigator/reports/complaint-log">Print the log, {LOG_PAPER.code}</Link>
         </p>
         {due ? (

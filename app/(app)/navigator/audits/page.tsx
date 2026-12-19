@@ -9,7 +9,7 @@ import { db, requireUser } from "@/server/context";
 import { AUDITS } from "@/server/modules";
 import { countGrades } from "@/ui/audit-parts";
 import { ActionForm } from "@/ui/client";
-import { Long, Send } from "@/ui/quality-forms";
+import { Day, Long, Send } from "@/ui/quality-forms";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
 import { Facts } from "@/ui/ui";
 import { reviewAuditLogAction } from "./actions";
@@ -59,7 +59,7 @@ export default async function Audits({ searchParams }: { searchParams: Promise<A
       <>
         <p>
           {last ? `The log was last reviewed on ${showDate(last.on)}, by ${last.by}. ` : "The log is reviewed every month, once the first report is approved. "}
-          {due ? <>The next review is due on {due < cairoDay() ? <b style={{ color: "var(--sig)" }}>{showDate(due)}</b> : showDate(due)}. </> : null}
+          {due ? <>The next review is due on <Day on={due} late={due < cairoDay()} />. </> : null}
           <Link href="/navigator/reports/audit-findings">Print the log of findings, {LOG_PAPER.code}</Link>
         </p>
         {due ? (

@@ -1,4 +1,4 @@
-// The screens run by tests/screens.test.ts (1.24.0, 1.25.0), each broken on purpose.
+// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0), each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
@@ -8,6 +8,7 @@ const B = [
   ["Training screen shows a date inside a stored statement as a date", "app/(app)/training/page.tsx", `{datesIn(t.statement)}`, `{t.statement}`, "tests/screens.test.ts", "stored training statement"],
   ["Training record shows a date inside a stored statement as a date", "app/(app)/training/record/[hrId]/page.tsx", `{datesIn(r.statement)}`, `{r.statement}`, "tests/screens.test.ts", "stored training statement"],
   ["Word copy of a training record shows a date inside a stored statement as a date", "src/lib/exports.ts", `datesIn(r.statement ?? "")`, `r.statement ?? ""`, "tests/screens.test.ts", "stored training statement"],
+  ["A late date in a log is called late in words, not by colour alone", "src/ui/quality-forms.tsx", `<b>{showDate(on)}</b> <Tag kind="overdue">Late</Tag></span>`, `<b>{showDate(on)}</b></span>`, "tests/screens.test.ts", "CA-08"],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

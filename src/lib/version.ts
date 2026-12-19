@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.26.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Two findings of the ease-of-use audit of 19 December 2026. A deviation found between midnight and 2 a.m. Cairo time (3 a.m. in summer time) was refused with a raw database message, because the store compared the Cairo day it happened with the UTC date it was found; the store now reads that moment on the Cairo calendar (DV-01, schema 20: the table of Part A is rebuilt, every row and rule kept). A date that has passed is now called Late in words beside its red date, in every log, on the review lines of the logs, on the Issue Manager and on a document waiting for its reviewers, so it reads on paper and without colour; a document's review date was not marked at all before.",
+  },
+  {
     version: "1.25.1",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

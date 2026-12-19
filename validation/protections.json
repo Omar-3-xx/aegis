@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.25.0",
-  "commit": "6e21bd25c9f4b6419fb9a50a6650d6f5054118ae",
-  "ranAt": "2026-12-18T22:38:21.615Z",
-  "total": 123,
-  "proven": 123,
+  "release": "1.26.0",
+  "commit": "710cd0943061d9c861ff68f1eb5b5356489f16ef",
+  "ranAt": "2026-12-19T16:46:06.994Z",
+  "total": 126,
+  "proven": 126,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -342,27 +342,27 @@
         {
           "protection": "DV-08 due date never earlier",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "DV-01 same working day",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "DV-02 hold before the class",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "DV-02 planned",
           "result": "its test failed, as it must",
-          "tests": "hold after approval: 1 failed | 42 skipped (43)"
+          "tests": "hold after approval: 1 failed | 44 skipped (45)"
         },
         {
           "protection": "DV-01 paper number does not push",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "CA-01 paper number does not push",
@@ -383,6 +383,16 @@
           "protection": "PC-03 read again inside the transaction",
           "result": "its test failed, as it must",
           "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "DV-01 found after midnight in Cairo (schema 20)",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 43 skipped (45)"
+        },
+        {
+          "protection": "DV-01 the step from schema 19 to 20 rebuilds Part A",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
         }
       ]
     },
@@ -465,7 +475,7 @@
           "tests": "1 failed | 6 skipped (7)"
         },
         {
-          "protection": "19 migration replaces the extension rule",
+          "protection": "19 and 20 migrations replace the extension rule",
           "result": "its test failed, as it must",
           "tests": "1 failed | 6 skipped (7)"
         },
@@ -497,32 +507,37 @@
         {
           "protection": "In Progress shown only to those who read issues in progress",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
         },
         {
           "protection": "Training screen shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
         },
         {
           "protection": "Training record shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
         },
         {
           "protection": "Training screen shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
         },
         {
           "protection": "Training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
         },
         {
           "protection": "Word copy of a training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 2 skipped (3)"
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "A late date in a log is called late in words, not by colour alone",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
         }
       ]
     },

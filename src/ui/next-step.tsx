@@ -9,6 +9,7 @@ import type { Db } from "@/lib/store/db";
 import { addDays, cairoDay, showDate } from "@/lib/time";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
 import { ActionForm } from "./client";
+import { Day } from "./quality-forms";
 import { Section, Table, Tag } from "./ui";
 
 const STEPS = ["Write", "Review", "Sign", "Effective"];
@@ -217,11 +218,12 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
         </>
       );
     }
+    const due = waiting.map((r) => r.due_on).sort()[0];
     return (
       <>
         <Do>Waiting for {waiting.map((r) => r.reviewer_name).join(", ")}</Do>
         <p className="small muted">
-          Due {showDate(waiting.map((r) => r.due_on).sort()[0])}. The review is on their home screen.
+          Due <Day on={due} late={due < cairoDay()} />. The review is on their home screen.
         </p>
         <p className="acts">
           <Draft issue={issue} label="Read the draft" />

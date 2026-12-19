@@ -10,7 +10,7 @@
  * and stays in sight. The rules that protect the record are triggers, as everywhere in AEGIS. One of them reaches into
  * batch release: a batch an open deviation touches is never released until the QA Manager decides to release it.
  */
-import { handIn } from "./hands-schema.ts";
+import { HAND_RULES, handIn } from "./hands-schema.ts";
 
 export const DEVIATION_TABLES = ["dv_deviations", "dv_classes", "dv_batches", "dv_decisions", "dv_extensions", "dv_events"] as const;
 
@@ -43,7 +43,13 @@ export const dueOf = (record: string) => `MAX(date((SELECT opened_on FROM qa_rec
 /** The causes a root cause is trended by (QAS006, step 6). */
 export const CAUSE_KEYS = ["people", "procedure", "product", "equipment", "environment", "supplier"] as const;
 
-const TABLES = `CREATE TABLE dv_deviations (
+/**
+ * Part A of a deviation. The day it happened is a day on the Cairo calendar and the moment it was found is in universal
+ * time (UTC), so the store reads that moment at Cairo's widest lead over UTC, three hours in summer time, before it
+ * compares the two: a deviation found just after midnight in Cairo is never refused for a day that is still yesterday in
+ * UTC (schema 20). The exact Cairo day is checked by the domain (src/lib/deviation-work.ts), which knows the time zone.
+ */
+const deviationsTable = (name: string) => `CREATE TABLE ${name} (
   record_id INTEGER PRIMARY KEY REFERENCES qa_records(id),
   planned INTEGER NOT NULL CHECK (planned IN (0, 1)),
   origin TEXT NOT NULL CHECK (origin IN ('internal', 'external', 'pv')),
@@ -66,14 +72,17 @@ const TABLES = `CREATE TABLE dv_deviations (
   controls TEXT NOT NULL DEFAULT '',
   lead_id INTEGER REFERENCES users(id),
   investigation TEXT NOT NULL DEFAULT '{}',
-  CHECK (happened_on <= substr(found_at, 1, 10) OR planned = 1),
+  CHECK (happened_on <= date(found_at, '+3 hours') OR planned = 1),
   CHECK (origin <> 'external' OR (length(trim(maker)) >= 2 AND length(trim(ext_ref)) >= 1)),
   CHECK (origin <> 'pv' OR length(trim(ext_ref)) >= 1),
   CHECK (type <> 'excursion' OR (length(trim(lasted)) >= 1 AND highest IS NOT NULL AND lowest IS NOT NULL AND highest >= lowest AND length(trim(condition)) >= 2)),
   CHECK ((planned = 1) = (starts_at IS NOT NULL)),
   CHECK (planned = 0 OR (length(trim(reason)) >= 5 AND length(trim(lasts)) >= 1 AND length(trim(controls)) >= 5 AND registered = 0 AND origin = 'internal'))
-);
-CREATE INDEX dv_deviations_by_lead ON dv_deviations(lead_id);
+);`;
+const BY_LEAD = `CREATE INDEX dv_deviations_by_lead ON dv_deviations(lead_id);`;
+
+const TABLES = `${deviationsTable("dv_deviations")}
+${BY_LEAD}
 CREATE TABLE dv_classes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   record_id INTEGER NOT NULL REFERENCES qa_records(id),
@@ -268,3 +277,21 @@ BEGIN SELECT RAISE(ABORT, 'Only a planned deviation is refused, by a Quality App
 
 export const DEVIATIONS = `${TABLES}
 ${DEVIATION_RULES}`;
+
+const COLUMNS = "record_id, planned, origin, type, found_at, happened_on, finder, against, immediate, registered, maker, ext_ref, lasted, highest, lowest, condition, reason, starts_at, lasts, controls, lead_id, investigation";
+const dropAll = (sql: string) => [...sql.matchAll(/CREATE TRIGGER (\w+)/g)].map((m) => `DROP TRIGGER IF EXISTS ${m[1]};`).join("\n");
+/**
+ * Schema 20: Part A of a deviation compares the day it happened with the Cairo day it was found, not the UTC date.
+ * SQLite cannot change a CHECK in place, so the table is rebuilt (its 12-step procedure, with foreign keys off and
+ * checked before it commits): every row is copied with its record id, and every trigger that names the table, those of a
+ * deviation and those of who had a hand in a record, comes back as it is today.
+ */
+export const DEVIATIONS_FOUND_IN_CAIRO = `${dropAll(DEVIATION_RULES)}
+${dropAll(HAND_RULES)}
+${deviationsTable("dv_deviations_new")}
+INSERT INTO dv_deviations_new (${COLUMNS}) SELECT ${COLUMNS} FROM dv_deviations;
+DROP TABLE dv_deviations;
+ALTER TABLE dv_deviations_new RENAME TO dv_deviations;
+${BY_LEAD}
+${DEVIATION_RULES}
+${HAND_RULES}`;
