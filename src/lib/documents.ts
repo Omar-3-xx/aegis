@@ -145,11 +145,34 @@ export type NewDocument = {
   changeSummary?: string;
 };
 
+/**
+ * The mark a Word list puts before a line when it is copied: a bullet of any shape (Word's own Symbol and Wingdings
+ * bullets arrive as private characters), or a dash, an "o", a number or a letter followed by the list's tab.
+ */
+const LIST_MARK = /^(?:[•‣⁃∙▪▫■□●○◦·◆◇❖➢➤►✓✔\uF06E\uF076\uF0A7\uF0A8\uF0B7\uF0D8\uF0FC]+|[-*–—>§](?=\s)|o(?=\t)|(?:\d{1,3}|[A-Za-z]|[ivxlcIVXLC]{2,6})[.)](?=\t))/u;
+
+/**
+ * DC-01, DC-22: a title is one line of words. A title pasted from a Word list loses the list's mark and tab
+ * ("•<tab>Risk Study Register" is kept as "Risk Study Register"), and every tab, line break or non-breaking space in it
+ * becomes one space (Quality's first forms, 19 December 2026).
+ */
+export function plainTitle(typed: string): string {
+  let title = (typed ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/^\s+/, "");
+  for (let mark = LIST_MARK.exec(title); mark; mark = LIST_MARK.exec(title)) title = title.slice(mark[0].length).replace(/^\s+/, "");
+  return title.replace(/\s+/g, " ").trim();
+}
+
+function documentTitle(typed: string): string {
+  const title = plainTitle(typed);
+  if (title.length < 3) throw new AegisError("Please give the document's title.");
+  if (title.length > 200) throw new AegisError("The title is longer than 200 characters.");
+  return title;
+}
+
 /** A new document starts as issue 01, Draft, from a request under QAS001-F01. */
 export function createDocument(db: Db, controller: User, input: NewDocument): { document: DocumentRow; issue: IssueRow } {
   assertCan(controller, "manageDocuments");
-  const title = input.title.trim();
-  if (title.length < 3) throw new AegisError("Please give the document's title.");
+  const title = documentTitle(input.title);
   if (!input.processOwner.trim()) throw new AegisError("Please name the process owner.");
   if (!input.requestRef.trim()) throw new AegisError("Please give the QAS001-F01 request reference.");
   if (!(input.retention in RETENTION_LABELS)) throw new AegisError("Please choose the retention class.");
@@ -307,9 +330,7 @@ export function correctTitle(db: Db, actor: User, issueId: number, title: string
   if (issuesOf(db, doc.id).some((i) => !["draft", "in_review", "cancelled"].includes(i.status))) {
     throw new AegisError(`${doc.code} has an approved issue, so its title is on a signed paper and stays as it is.`);
   }
-  const wording = (title ?? "").replace(/\s+/g, " ").trim();
-  if (wording.length < 3) throw new AegisError("Please give the document's title.");
-  if (wording.length > 200) throw new AegisError("The title is longer than 200 characters.");
+  const wording = documentTitle(title);
   if (wording === doc.title) throw new AegisError("The title already says that.");
   const why = requireReason(reason);
   tx(db, () => {

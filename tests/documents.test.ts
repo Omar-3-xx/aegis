@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, correctChangeSummary, correctTitle, createDocument, distribution, dueForReview, getDocument, getIssue,
-  formsOf, issuesOf, myDocuments, openRevision, overdueReviews, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
+  formsOf, issuesOf, myDocuments, openRevision, overdueReviews, plainTitle, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
   reviewsOf, runEffectiveSwitch, searchEffective, sendForReview,
 } from "../src/lib/documents.ts";
 import { addDepartment } from "../src/lib/settings.ts";
@@ -307,6 +307,35 @@ describe("Title", () => {
     correctTitle(w.db, w.controller, issue.id, "Management of Standard Operating Procedures", "Full words, as Quality asked");
     expect(getDocument(w.db, document.code)!.title).toBe("Management of Standard Operating Procedures");
     expect(auditActions(w.db).filter((a) => a === "Title corrected")).toHaveLength(2);
+  });
+
+  it("DC-01 DC-22 a title pasted from a Word list keeps its words only: the list's bullet, number and tab are left out", async () => {
+    const w = await makeWorld();
+    const make = (title: string, type: "SOP" | "Form" = "SOP", parentCode?: string) =>
+      createDocument(w.db, w.controller, { type, department: "QA", parentCode, title, processOwner: "Quality Assurance", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01 request 2026-006" });
+    // Quality's first SOP, 19 December 2026: its first form was saved as "•<tab>Risk Study Register".
+    const sop = make("Deviation Handling").document;
+    expect(make("•\tRisk Study Register", "Form", sop.code).document.title).toBe("Risk Study Register");
+    expect(getDocument(w.db, `${sop.code}-F01`)!.title).toBe("Risk Study Register");
+    expect(lastAudit(w.db).summary).toContain(`${sop.code}-F01 Risk Study Register created`);
+    // Word's own bullets arrive as private characters; a second level is "o", a numbered list "1." or "a)", each with its tab.
+    for (const [pasted, kept] of [
+      ["\uF0B7\tDeviation log", "Deviation log"], ["  \t•  ◦ Root cause record", "Root cause record"], ["o\tImpact assessment", "Impact assessment"],
+      ["1.\tScope of the work", "Scope of the work"], ["a)\tTrend review", "Trend review"], ["iv.\tClosure form", "Closure form"], ["- Effectiveness check", "Effectiveness check"],
+      ["Risk\tStudy\u00A0Register\r\n", "Risk Study Register"], ["\u200BCAPA\u00A0plan", "CAPA plan"],
+    ]) expect(plainTitle(pasted)).toBe(kept);
+    // Words that only look like a list stay as they are.
+    for (const title of ["2026 Annual Quality Plan", "e-Signature policy", "o-Ring cleaning", "A. Ahmed's training record", "1.5 Litre bottle filling"]) expect(plainTitle(title)).toBe(title);
+    expect(() => make("•\t")).toThrow(/give the document's title/);
+    expect(() => make("x".repeat(201))).toThrow(/longer than 200 characters/);
+
+    // A title saved before, with its bullet, is corrected to its words, and the same words with a bullet already say that.
+    const { document, issue } = documentInReview(w, { title: "Risk Study Register (old)" });
+    w.db.prepare("UPDATE documents SET title = ? WHERE id = ?").run("•\tRisk Study Register", document.id);
+    correctTitle(w.db, w.author, issue.id, "Risk Study Register", "The bullet came from Word");
+    expect(getDocument(w.db, document.code)!.title).toBe("Risk Study Register");
+    expect(JSON.parse(lastAudit(w.db).before_json as string)).toEqual({ title: "•\tRisk Study Register" });
+    expect(() => correctTitle(w.db, w.author, issue.id, "•\tRisk Study Register", "Again")).toThrow(/already says that/);
   });
 
   it("DC-22 once an issue is approved the title is fixed, also while a later issue is open", async () => {

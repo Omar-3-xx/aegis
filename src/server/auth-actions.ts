@@ -7,6 +7,7 @@ import { publicMessage } from "@/lib/errors";
 import { checkSetupCode, createSession, endSession, setPasswordWithCode, signIn, startEnrolment } from "@/lib/users";
 import type { ActState } from "./act";
 import { text } from "./act";
+import { afterSignIn } from "./sign-in-first";
 import { cookieBase, db, readSetUp, SESSION_COOKIE, SETUP_COOKIE, SETUP_PATH, writeSetUp } from "./context";
 
 function refusal(error: unknown): ActState {
@@ -24,9 +25,8 @@ export async function signInAction(_: ActState, form: FormData): Promise<ActStat
     const result = await signIn(store, text(form, "login"), text(form, "password"));
     if (!result.ok) return { ok: false, message: result.message, at: Date.now() };
     (await cookies()).set(SESSION_COOKIE, createSession(store, result.user.id, "full"), cookieBase());
-    // PC-04: a person who scanned a printed copy goes on to it. Only its number is taken, never an address.
-    const copy = text(form, "copy");
-    redirect(/^[1-9]\d{0,8}$/.test(copy) ? `/documents/copies/${copy}` : "/");
+    // PC-04: a person who scanned a printed copy goes on to it; AC-06: one whose session ended on a file, back to it.
+    redirect(afterSignIn(text(form, "copy"), text(form, "open")));
   } catch (error) {
     return refusal(error);
   }

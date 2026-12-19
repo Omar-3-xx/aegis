@@ -2,11 +2,12 @@ import { exportReport, runReport } from "@/lib/reports";
 import { departments } from "@/lib/settings";
 import { cairoDay, isDay } from "@/lib/time";
 import { currentUser, db } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /** NV-08: a report as CSV. The export is recorded. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   const store = db();
   const { id } = await params;
   const asked = new URL(request.url).searchParams.get("dept") ?? "";

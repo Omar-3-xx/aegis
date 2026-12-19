@@ -2,11 +2,12 @@ import { filesDir, readFile } from "@/lib/files";
 import { openAttached } from "@/lib/issue-manager";
 import { dataDir } from "@/lib/store/db";
 import { currentUser, db } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /** IM-08: a file attached to an issue, only for a person who sees that issue. Every opening is recorded. */
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await currentUser();
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   const file = openAttached(db(), user, Number((await params).id));
   if (!file) return new Response("Not found.", { status: 404 });
   const bytes = readFile(filesDir(dataDir()), file.sha256);
