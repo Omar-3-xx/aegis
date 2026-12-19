@@ -389,8 +389,13 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
 }
 
 /** The number beside To Do: what waits for the person now. Outgoing waits for others; a reminder counts from its day. */
+/**
+ * What waits for this person: the same count as Home's "N things to do", wherever AEGIS shows it. A notice is news, not
+ * work, so it is listed under Notifications and never counted here (the ease-of-use audit of 19 December 2026 found
+ * the Navigator saying 30 where Home said 28).
+ */
 export function waitingCount(items: TodoItem[], today = cairoDay()): number {
-  return items.filter((i) => i.group === "incoming" || i.group === "notifications" || (i.group === "reminders" && i.due !== null && i.due <= today)).length;
+  return items.filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today)).length;
 }
 
 export function addReminder(db: Db, user: User, title: string, note: string, dueOn: string, today = cairoDay()): number {

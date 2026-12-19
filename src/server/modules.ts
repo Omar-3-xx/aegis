@@ -7,7 +7,11 @@ import type { Db } from "@/lib/store/db";
 import { TODO_GROUPS, TODO_LABELS, type TodoItem } from "@/lib/todo";
 import { can, type User } from "@/lib/users";
 
-/** A part of the Navigator with a menu of its own beside the screen (NV-01). */
+/**
+ * A part of the Navigator with a menu of its own beside the screen (NV-01). The full Navigator, its strip, sidebar and
+ * home, is Document Control's tool; everyone else meets each part as an AEGIS screen with its own short menu (GEN-06),
+ * as the ease-of-use audit of 19 December 2026 asked: one application, not two.
+ */
 export type ModuleDef = {
   name: string;
   /** The addresses this part owns. */
@@ -35,6 +39,8 @@ export const DEVIATIONS = "/navigator/deviations";
 
 export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   const controller = can(user, "manageDocuments");
+  /** Everyone but Document Control: the part stands alone, under the AEGIS head and menu. */
+  const plain = !controller;
   const setUp = can(user, "readEveryIssue");
   const tools: ModuleLink[] = [
     ...(controller ? [{ href: "/navigator/folder", label: "New Folder" }, { href: "/navigator/tools/presets", label: "Quick Links for All" }, { href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
@@ -42,18 +48,22 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   ];
   return [
     {
-      name: "To Do", paths: ["/navigator/to-do"],
+      name: "To Do", alone: plain, paths: ["/navigator/to-do"],
       menu: [
         { href: "/navigator/to-do/reminder", label: "New Reminder" },
-        { href: "/navigator/to-do", label: `All [${todo.length}]` },
-        ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${TODO_LABELS[g]} [${todo.filter((t) => t.group === g).length}]` })),
+        { href: "/navigator/to-do", label: `All (${todo.length})` },
+        ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${TODO_LABELS[g]} (${todo.filter((t) => t.group === g).length})` })),
       ],
     },
     {
-      name: "Documents", paths: ["/navigator/document", "/navigator/feedback"], record: { prefix: "/navigator/document/", under: "/documents", close: "/navigator" },
+      name: "Documents", alone: plain,
+      // Without the Navigator's home, its search, changes, help and folders are screens of Documents.
+      paths: plain ? ["/navigator", "/navigator/document", "/navigator/feedback", "/navigator/search", "/navigator/changes", "/navigator/help"] : ["/navigator/document", "/navigator/feedback"],
+      record: { prefix: "/navigator/document/", under: "/documents", close: plain ? "/documents" : "/navigator" },
       menu: [
         ...(controller ? [{ href: "/documents/new", label: "New Document" }] : []),
         { href: "/documents", label: "Documents" },
+        ...(plain ? [{ href: "/navigator/search", label: "Search" }] : []),
         ...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress", label: "In Progress" }] : []),
         ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/review-due", label: "Review Due" }] : []),
         { href: "/navigator/changes", label: "Document Changes" },
@@ -131,7 +141,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         ...(setUp ? [{ href: "/navigator/reports/deviation-figures", label: "Figures" }] : []),
       ],
     },
-    { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
-    { name: "Tools", paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
+    { name: "Reports", alone: plain, paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
+    { name: "Tools", alone: plain, paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
   ];
 }

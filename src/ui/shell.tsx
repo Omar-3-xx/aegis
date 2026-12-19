@@ -428,7 +428,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
           <h2>
             <button type="button" onClick={() => setPart(part === p.id ? null : p.id)} aria-expanded={part === p.id}>
               {p.label}
-              {p.count !== undefined ? <span className="n">[{p.count}]</span> : null}
+              {p.count !== undefined ? <span className="n">({p.count})</span> : null}
             </button>
             {p.tool}
           </h2>

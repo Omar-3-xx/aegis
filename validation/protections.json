@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
   "release": "1.28.0",
-  "commit": "4a49555cb9ab6b49abbdd75f85ea79a3e4bacd5f",
-  "ranAt": "2026-12-19T17:40:06.433Z",
-  "total": 134,
-  "proven": 134,
+  "commit": "df9368f95bc6389306600054b200e68b048add4a",
+  "ranAt": "2026-12-19T17:28:02.407Z",
+  "total": 136,
+  "proven": 136,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -333,26 +333,6 @@
           "protection": "An Effective document is named to everyone",
           "result": "its test failed, as it must",
           "tests": "1 failed | 35 skipped (36)"
-        },
-        {
-          "protection": "A title is corrected only by Document Control or the author",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
-        },
-        {
-          "protection": "A title correction needs a reason",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
-        },
-        {
-          "protection": "A title correction keeps the old title",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
-        },
-        {
-          "protection": "The title of an approved document is fixed while a later issue is open",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
         }
       ]
     },
@@ -527,57 +507,87 @@
         {
           "protection": "In Progress shown only to those who read issues in progress",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "Training screen shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "Training record shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "Training screen shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "Training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "Word copy of a training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "A late date in a log is called late in words, not by colour alone",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "The audit trail shows fifty records a page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "The audit trail search reads from the page asked for",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "A page of the audit trail keeps the search",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
         },
         {
           "protection": "A page past the end of the audit trail shows the last one",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 4 skipped (5)"
+          "tests": "1 failed | 5 skipped (6)"
+        },
+        {
+          "protection": "Every part of the Navigator stands alone for all but Document Control",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 5 skipped (6)"
+        },
+        {
+          "protection": "The Navigator's home sends everyone else to Documents",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 5 skipped (6)"
+        },
+        {
+          "protection": "Search leads everyone else to the document's page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 5 skipped (6)"
+        },
+        {
+          "protection": "Feedback is given from the document's own page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 5 skipped (6)"
+        },
+        {
+          "protection": "The To Do count never counts a notice, as Home",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 35 skipped (36)"
+        },
+        {
+          "protection": "The Navigator is in Document Control's menu only",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 35 skipped (36)"
         }
       ]
     },
