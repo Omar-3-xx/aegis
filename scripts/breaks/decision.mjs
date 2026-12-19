@@ -1,4 +1,4 @@
-// One decision in one place (the ease-of-use audit of 19 December 2026, fix 08): a planned deviation is approved or refused on
+// One decision in one place (1.40.0, the ease-of-use audit of 19 December 2026, fix 08): a planned deviation is approved or refused on
 // its Approval tab, and its Clock sends the approver there. Each fix is broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
