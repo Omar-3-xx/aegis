@@ -32,10 +32,16 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.36.0",
+    version: "1.37.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "The fifth fix of the ease-of-use audit of 19 December 2026: a document has one page. It lived on three: its page under Documents, a preview in the Navigator, and a second record of it in the Navigator with its own tabs, each leading to the others. Now its page under Documents is the only one. It is read there (Read it here shows the issue in use, or the one in progress for those who may see it, inside the page), it is added to Favourites there, and it says who sees it, the part found before only on the Navigator's Access tab; for Quality it also names the job titles that need it and the folders that link to it. The Navigator's preview, its record, search, the Navigator's lists and folders, the reports, To Do, feedback and the records that point to a document all lead to that page, and the old addresses still open it. A document read inside its page is recorded in the audit trail as read on its page, no longer as printed or downloaded; a saved copy, or one opened in its own window, is still recorded as a print or download (DC-11).",
+  },
+  {
+    version: "1.36.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Lists are written as in Word, from the check of Quality's brief on 19 December 2026. Enter in a numbered line starts the next number (3. gives 4., 7.2. gives 7.3.) and in a bulleted line the next bullet, taking the words after the cursor with it; the items after a new one are numbered on, with the items under them, so the paper, which prints the numbers as written, never shows a number twice. Enter in an empty item ends the list, and Shift+Enter is still a plain new line. Numbering or Bullets pressed on several selected lines marks each of them, the numbers going on from the last one above; a line already marked takes the new mark, and empty lines and table rows are left as they are (DC-19).",
   },
   {
     version: "1.35.0",

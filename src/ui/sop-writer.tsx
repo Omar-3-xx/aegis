@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
-import { BLANK_LINE, EMPTY_TABLE, nextNumber, tableFromPaste } from "@/lib/sop-format";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { BLANK_LINE, continueList, EMPTY_TABLE, markLines, nextNumber, tableFromPaste } from "@/lib/sop-format";
 import type { ImportState } from "@/lib/sop-import";
 import type { SopText, TextSource } from "@/lib/sop-text";
 import type { ActState } from "@/server/act";
@@ -92,7 +92,9 @@ type FormLink = { code: string; title: string; href: string | null; note: string
 
 /**
  * A long text with the buttons that write numbering, bullets and tables (and, in a form, lines to fill in) where the
- * cursor is. A table pasted from Word or Excel arrives with tabs between its cells: it becomes table rows.
+ * cursor is. A table pasted from Word or Excel arrives with tabs between its cells: it becomes table rows. Lists work
+ * as in Word: Enter in a numbered or bulleted line starts the next one, Enter in an empty one ends the list, and
+ * Numbering or Bullets pressed on several selected lines marks each of them.
  */
 function Formatted({ id, label, value, onChange, rows, tools, hint }: {
   id: string; label: string; value: string; onChange: (v: string) => void; rows: number; tools: Tool[]; hint?: string;
@@ -108,7 +110,14 @@ function Formatted({ id, label, value, onChange, rows, tools, hint }: {
     box.current.setSelectionRange(c[0], c[1]);
   });
   const insert = (what: Tool) => {
-    const at = box.current ? box.current.selectionStart : value.length;
+    const b = box.current;
+    if (b && (what === "number" || what === "bullet") && value.slice(b.selectionStart, b.selectionEnd).replace(/\n$/, "").includes("\n")) {
+      const marked = markLines(value, b.selectionStart, b.selectionEnd, what);
+      onChange(marked.text);
+      caret.current = [marked.from, marked.to];
+      return;
+    }
+    const at = b ? b.selectionStart : value.length;
     const before = value.slice(0, at);
     const lead = before && !before.endsWith("\n") ? "\n" : "";
     const piece = what === "number" ? `${nextNumber(before)}. ` : what === "bullet" ? "- " : what === "blank" ? `${BLANK_LINE}\n` : `${EMPTY_TABLE}\n`;
@@ -116,6 +125,16 @@ function Formatted({ id, label, value, onChange, rows, tools, hint }: {
     // After a number or a bullet the cursor waits to type; in a new table its first heading, on a new line its label, is selected.
     const from = before.length + lead.length + (what === "table" ? 2 : what === "blank" ? 0 : piece.length);
     caret.current = [from, what === "table" ? from + "Heading".length : what === "blank" ? from + "Label".length : from];
+  };
+  const enter = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const b = e.currentTarget;
+    if (b.selectionStart !== b.selectionEnd) return;
+    const next = continueList(b.value, b.selectionStart);
+    if (!next) return;
+    e.preventDefault();
+    onChange(next.text);
+    caret.current = [next.caret, next.caret];
   };
   const pasted = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const table = tableFromPaste(e.clipboardData.getData("text/plain"));
@@ -137,7 +156,7 @@ function Formatted({ id, label, value, onChange, rows, tools, hint }: {
           </button>
         ))}
       </div>
-      <textarea id={id} ref={box} aria-labelledby={`${id}-label`} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasted} rows={rows} />
+      <textarea id={id} ref={box} aria-labelledby={`${id}-label`} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={enter} onPaste={pasted} rows={rows} />
       {hint ? <small>{hint}</small> : null}
     </div>
   );
