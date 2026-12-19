@@ -106,7 +106,7 @@ describe("SOP writing", () => {
     saveSopText(w.db, w.author, policy.issue.id, t);
     const html = sopPaperHtml(sopFacts(w.db, policy.issue.id), t, TODAY);
     const heads = [...html.matchAll(/<h2 class="s" data-sec="(\d+)" data-name="([^"]*)"/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(heads).toEqual(["01 Introduction", "02 Our &lt;commitment&gt;", "03 Review", "04 References", "05 Appendices", "06 Change history"]);
+    expect(heads).toEqual(["00 Document control", "01 Introduction", "02 Our &lt;commitment&gt;", "03 Review", "04 References", "05 Appendices", "06 Change history"]);
     expect(html).toContain("AEGIS · Policy");
     expect(html).toContain("This page carries the policy's control details");
     expect(html).not.toContain("Standard Operating Procedure");
