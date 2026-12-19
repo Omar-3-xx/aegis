@@ -1,4 +1,4 @@
-// The lists of people (the ease-of-use audit of 19 December 2026, fix 07): a list offers only the people whose role may hold
+// The lists of people (1.39.0, the ease-of-use audit of 19 December 2026, fix 07): a list offers only the people whose role may hold
 // the step, each under their department, and the rule holds without the screen. Each fix is broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";

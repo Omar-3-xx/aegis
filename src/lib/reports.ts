@@ -42,7 +42,7 @@ const REPORTS: Definition[] = [
     rows: (db, u, dept) => {
       const names = new Map(departments(db).map((d) => [d.code, d.name]));
       return registerFor(db, u).filter((r) => !dept || r.department === dept).map((r) => ({
-        href: `/navigator/document/${r.code}`,
+        href: `/documents/${r.code}`,
         cells: [r.issue_no ? codeWithVersion(r, r.issue_no) : r.code, r.title, r.type, names.get(r.department) ?? r.department, r.issue_no ? two(r.issue_no) : "", r.status ? STATUS_LABELS[r.status] : "Not yet effective",
           showDate(r.effective_date), showDate(r.next_review_date), r.process_owner, r.open_status ? STATUS_LABELS[r.open_status] : ""],
       }));
@@ -59,7 +59,7 @@ const REPORTS: Definition[] = [
     ).all() as { issue_no: number; status: "draft" | "in_review" | "approved"; created_at: string; effective_date: string | null; code: string; title: string; type: DocType; department: string; author: string; waiting: string | null }[])
       .filter((r) => !dept || r.department === dept)
       .map((r) => ({
-        href: `/navigator/document/${r.code}`,
+        href: `/documents/${r.code}`,
         cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), STATUS_LABELS[r.status], r.author,
           r.status === "approved" ? `Its effective date, ${showDate(r.effective_date)}` : r.status === "in_review" ? (r.waiting ?? "Document Control, to record the approval") : "The draft, or Document Control to send it",
           String(Math.max(0, daysBetween(cairoDay(r.created_at), today)))],
@@ -72,7 +72,7 @@ const REPORTS: Definition[] = [
     rows: (db, _, dept, today) => {
       const deptOf = new Map(register(db).map((r) => [r.code, r.department]));
       return dueForReview(db, today, 90).filter((r) => !dept || deptOf.get(r.code) === dept).map((r) => ({
-        href: `/navigator/document/${r.code}`, late: r.next_review_date < today,
+        href: `/documents/${r.code}`, late: r.next_review_date < today,
         cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), showDate(r.next_review_date), String(daysBetween(today, r.next_review_date))],
       }));
     },
@@ -97,7 +97,7 @@ const REPORTS: Definition[] = [
        WHERE i.status = 'effective' AND d.cancelled = 0 GROUP BY i.id ORDER BY d.code`,
     ).all(today) as { code: string; title: string; type: DocType; department: string; issue_no: number; given: number; signed: number; open: number; late: number }[])
       .filter((r) => !dept || r.department === dept)
-      .map((r) => ({ href: `/navigator/document/${r.code}`, late: r.late > 0, cells: [codeWithVersion(r, r.issue_no), r.title, String(r.given), String(r.signed), String(r.open), String(r.late)] })),
+      .map((r) => ({ href: `/documents/${r.code}`, late: r.late > 0, cells: [codeWithVersion(r, r.issue_no), r.title, String(r.given), String(r.signed), String(r.open), String(r.late)] })),
   },
   {
     id: "overdue", title: "Overdue training", about: "Training past its due date. A manager sees their own team; Quality sees everyone.",

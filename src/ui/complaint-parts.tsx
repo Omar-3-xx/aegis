@@ -46,37 +46,39 @@ export function ComplaintFields({ store, now, c, start, quality, asks }: {
         <Short name="fromContact" label="How to reach them" hint="They are told that it was received, and answered at the end." value={c?.from_contact} />
       </div>
       <Pick name="safety" label="Was anybody harmed, or did it not work?" value={c?.safety ?? null} options={options(SAFETY)} hint="Any yes also goes to Pharmacovigilance the same day." required />
-      <Long name="safetyDetail" label="What happened to the person" hint="Only when the answer above is a yes." value={c?.safety_detail} rows={2} max={2000} />
+      <div className="if-harm">
+        <Long name="safetyDetail" label="What happened to the person" hint="Shown for a yes above." value={c?.safety_detail} rows={2} max={2000} />
+      </div>
       <div className="row">
         <Pick name="sample" label="Is there a sample?" value={c?.sample ?? null} options={options(SAMPLES)} hint="Sealed in a bag with the date and who gave it. Nobody opens it, tests it or throws it away." required />
         <Pick name="channel" label="How it reached you" value={c?.channel ?? null} options={options(CHANNELS)} required />
+        {asks === "all" ? <When name="receivedAt" label="It was received" hint="In Cairo time. Every limit counts from it." /> : null}
       </div>
-      {asks === "all" ? (
-        <div className="row">
-          <When name="receivedAt" label="It was received" hint="In Cairo time. Every limit counts from it." />
-          {quality ? <Pick name="receiver" label="Received by" value={null} empty="Me" options={people(store)} /> : null}
-          {quality ? <Short name="passedAt" type="datetime-local" label="It reached Quality" hint="Only when somebody else heard it. Left empty, it is now." /> : null}
-        </div>
-      ) : null}
-      {quality ? (
-        <div className="row">
-          <Short name="maker" label="Manufacturer" value={c?.maker} />
-          <Short name="ownRef" label="Their own reference" hint="The number the manufacturer, a distributor or the Authority gave it." value={now?.own_ref} />
-          {asks === "facts" ? null : <Pick name="owner" label="Who follows it to its end" hint="A Quality Approver who does not own it classifies it, decides it and closes it." value={null} options={people(store)} required />}
-        </div>
-      ) : null}
+      {quality && asks !== "facts" ? <Pick name="owner" label="Who follows it to its end" hint="A Quality Approver who does not own it classifies it, decides it and closes it." value={null} options={people(store)} required /> : null}
       <div className="fld">
         <span>Only when it is so</span>
         <div className="checks">
           <Tick name="urgent" checked={!!c?.urgent}>It may be dangerous: the wrong medicine or strength in the pack, contamination, or a pack that looks false. It is then classified the same day.</Tick>
         </div>
       </div>
-      <Optional open={!!now}>
+      <Optional open={!!now} holds={quality ? `strength, expiry, where it was found, the manufacturer, their reference${asks === "all" ? ", who received it" : ""}` : "strength, expiry, where it was found"}>
         <div className="row">
           <Short name="strength" label="Strength" hint="Such as 500 mg." value={c?.strength} />
           <Short name="expiry" label="Expiry" hint="As on the pack, such as 06/2028." value={c?.expiry} max={7} />
         </div>
         <Short name="found" label="Where and when it was found" hint="Such as: on opening the pack, at a pharmacy in Giza, on 12 December." value={c?.found} max={500} />
+        {quality ? (
+          <div className="row">
+            <Short name="maker" label="Manufacturer" value={c?.maker} />
+            <Short name="ownRef" label="Their own reference" hint="The number the manufacturer, a distributor or the Authority gave it." value={now?.own_ref} />
+          </div>
+        ) : null}
+        {quality && asks === "all" ? (
+          <div className="row">
+            <Pick name="receiver" label="Received by" value={null} empty="Me" options={people(store)} />
+            <Short name="passedAt" type="datetime-local" label="It reached Quality" hint="Only when somebody else heard it. Left empty, it is now." />
+          </div>
+        ) : null}
       </Optional>
     </>
   );

@@ -673,6 +673,24 @@ fieldset.plain {
   align-items: center;
 }
 
+/* A document read on its own page (NV-03). */
+.reader iframe {
+  display: block;
+  margin-top: 14px;
+  width: 100%;
+  height: max(560px, calc(100vh - 220px));
+  border: 1px solid var(--hair);
+  background: var(--white);
+}
+.reader > .btn {
+  margin-top: 14px;
+}
+@media (max-width: 720px) {
+  .reader iframe {
+    height: 70vh;
+  }
+}
+
 .msg {
   margin: 0;
   padding: 6px 0 6px 12px;
@@ -709,6 +727,40 @@ details.panel[open] > summary::before {
 }
 details.panel > :not(summary) {
   margin-top: 12px;
+}
+
+/* GEN-06: one more row of the same kind, asked for one at a time; its link goes once it is open */
+details.add-row > :not(summary) {
+  margin-top: 12px;
+}
+details.add-row > summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--sig);
+  font-weight: 600;
+  font-size: 14px;
+  width: max-content;
+}
+details.add-row > summary::-webkit-details-marker {
+  display: none;
+}
+details.add-row > summary::before {
+  content: "+ ";
+  font-family: var(--tech);
+}
+details.add-row[open] > summary {
+  display: none;
+}
+details.add-row[open] {
+  border-top: 1px solid var(--hair-soft);
+  padding-top: 12px;
+}
+
+/* GEN-06: a box that only one answer needs is shown with that answer. A browser that cannot tell (no :has) shows it always. */
+form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm,
+form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion,
+form:has(select[name="origin"] option[value="internal"]:checked) .if-outside {
+  display: none;
 }
 
 /* Figures on the home screen */

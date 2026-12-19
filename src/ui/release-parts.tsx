@@ -99,16 +99,16 @@ export function ReportFields({ store, r, n, release, start, asks }: { store: Db;
       </div>
       <div className="row">
         <Known name="product" label="Product" hint="As registered. Choose it from the list when it is there." value={n?.product ?? start?.product} list={productsKnown(store)} required />
-        <Short name="strength" label="Strength" value={n?.strength ?? start?.strength} />
-        <Known name="maker" label="Manufacturer" hint="When it is known." value={n?.maker ?? start?.maker} list={makersKnown(store)} />
+        <When name="foundAt" label="It was found" hint="In Cairo time. It is reported the same working day." value={n ? cairoMinute(n.found_at) : undefined} />
       </div>
       <Long name="failed" label="What failed" hint="What you saw, not what you think caused it." value={n?.failed} rows={3} required />
       <Short name="against" label="The requirement it fails" hint="Its specification, registration, packaging, storage conditions, documents or the quality agreement." value={n?.against} max={500} required />
-      <div className="row">
-        <When name="foundAt" label="It was found" hint="In Cairo time. It is reported the same working day." value={n ? cairoMinute(n.found_at) : undefined} />
-        <Short name="releaseNumber" label="Its batch release" hint="Such as BR-2026-001, when the batch is in the release register." value={n?.release ?? release} max={20} />
-      </div>
-      <Optional open={!!(n?.links || r?.own_ref)}>
+      <Optional open={!!(n?.strength || n?.maker || n?.release || n?.links || r?.own_ref || release || start?.strength || start?.maker)} holds="strength, manufacturer, its batch release, linked records, another reference">
+        <div className="row">
+          <Short name="strength" label="Strength" value={n?.strength ?? start?.strength} />
+          <Known name="maker" label="Manufacturer" hint="When it is known." value={n?.maker ?? start?.maker} list={makersKnown(store)} />
+          <Short name="releaseNumber" label="Its batch release" hint="Such as BR-2026-001, when the batch is in the release register." value={n?.release ?? release} max={20} />
+        </div>
         <div className="row">
           <Short name="links" label="The deviation, complaint or recall it is linked to" value={n?.links} max={500} />
           <Short name="ownRef" label="Another reference" hint="Such as the manufacturer's own." value={r?.own_ref} />
@@ -119,7 +119,7 @@ export function ReportFields({ store, r, n, release, start, asks }: { store: Db;
   );
 }
 
-/** One batch set apart. The new report asks for up to four; more are added on the report itself. */
+/** One batch set apart. The new report shows one row and adds the next on request, up to four; more are added on the report itself. */
 export function StockFields({ no, s, required }: { no?: number; s?: Pick<StockLine, "batch" | "quantity" | "unit" | "expiry">; required?: boolean }) {
   const n = no === undefined ? "" : `_${no}`;
   return (

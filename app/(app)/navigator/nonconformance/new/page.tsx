@@ -8,6 +8,7 @@ import { db, requireUser } from "@/server/context";
 import { NONCONFORMANCE } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
+import { MoreRows } from "@/ui/issue-forms";
 import { Send, Short } from "@/ui/quality-forms";
 import { ReportFields, StageTable, StockFields } from "@/ui/release-parts";
 import { openReportAction } from "../actions";
@@ -45,10 +46,13 @@ export default async function NewReport({ searchParams }: { searchParams: Promis
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <ReportFields store={store} release={release?.number} start={b ?? undefined} asks="new" />
         <h3>The stock set apart</h3>
-        {Array.from({ length: STOCK_ROWS }, (_, n) => (
-          <StockFields key={n} no={n} s={n === 0 && b ? { batch: b.batch, quantity: b.quantity, unit: b.unit, expiry: b.expiry } : undefined} required={n === 0} />
-        ))}
-        <p className="small muted">Each batch once. More are added on the report.</p>
+        <MoreRows
+          add="Add another batch"
+          rows={Array.from({ length: STOCK_ROWS }, (_, n) => (
+            <StockFields key={n} no={n} s={n === 0 && b ? { batch: b.batch, quantity: b.quantity, unit: b.unit, expiry: b.expiry } : undefined} required={n === 0} />
+          ))}
+        />
+        <p className="small muted">Each batch once. Up to {STOCK_ROWS} here; more are added on the report.</p>
         {quality ? (
           <details className="panel">
             <summary>It already has a number on paper</summary>

@@ -2,77 +2,71 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { favouriteAction } from "../../app/(app)/navigator/actions";
+import { readHref } from "@/lib/openings";
 import { Icon } from "./icons";
 
 /**
- * NV-03: the document beside the tree. The PDF comes from the same address as every other opening, so it carries the
- * reader's name and the time, and the opening is recorded (DC-11). A device that cannot show a PDF inside a page
- * (most phones) gets a button that opens it.
+ * NV-03: the document read on its own page, the one page a document has (the ease-of-use audit of 19 December 2026:
+ * the Navigator's preview became part of it). The PDF comes from the same address as every other opening, so it
+ * carries the reader's name and the time, and the opening is recorded as read on its page (DC-11). A device that
+ * cannot show a PDF inside a page (most phones) gets a button that opens it.
  */
-export function DocumentViewer({ code, title, issueId, hasFile, favourite, feedback, children }: {
-  code: string; title: string; issueId: number; hasFile: boolean; favourite: boolean; feedback: boolean; children: ReactNode;
-}) {
+export function Reader({ title, issueId, closeHref }: { title: string; issueId: number; closeHref: string }) {
   const router = useRouter();
   const [inside, setInside] = useState<boolean | null>(null);
-  const [refused, setRefused] = useState("");
-  const [busy, start] = useTransition();
   const file = `/files/${issueId}/file`;
 
   useEffect(() => setInside(navigator.pdfViewerEnabled !== false), []);
 
   return (
-    <div className="viewer">
-      <div className="sh">
-        <h1 className="ttl">{title}</h1>
-        <span className="tools">
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={favourite}
-            onClick={() => start(async () => {
-              const done = await favouriteAction(code, !favourite);
-              setRefused(done && !done.ok ? done.message : "");
-            })}
-            title={favourite ? "Remove from Favourites" : "Add to Favourites"}
-            aria-label={favourite ? "Remove from Favourites" : "Add to Favourites"}
-          >
-            <Icon name="star" size={18} solid={favourite} />
-          </button>
-          <Link href={`/navigator/document/${code}`} title="Details" aria-label="Details">
-            <Icon name="details" size={18} />
-          </Link>
-          {hasFile ? (
-            <>
-              <a href={`${file}?download=1`} title="Save a copy" aria-label="Save a copy">
-                <Icon name="save" size={18} />
-              </a>
-              <a href={file} target="_blank" rel="noopener" title="Print, or open in its own window" aria-label="Print, or open in its own window">
-                <Icon name="print" size={18} />
-              </a>
-            </>
-          ) : null}
-          {feedback ? (
-            <Link href={`/navigator/feedback?doc=${code}`} title="Give feedback" aria-label="Give feedback">
-              <Icon name="speech" size={18} />
-            </Link>
-          ) : null}
-        </span>
-      </div>
-      {children}
-      {refused ? (
-        <p className="msg err" role="alert">
-          {refused}
-        </p>
-      ) : null}
-      {!hasFile ? <p className="empty">No file is attached yet.</p> : null}
-      {hasFile && inside ? <iframe src={`${file}#toolbar=0&navpanes=0&view=FitH`} title={title} onLoad={() => router.refresh()} /> : null}
-      {hasFile && inside === false ? (
+    <div className="reader">
+      <p className="acts">
+        <Link className="btn ghost" href={closeHref}>
+          Close the document
+        </Link>
+        <a className="btn ghost" href={`${file}?download=1`}>
+          Save a copy
+        </a>
+        <a className="btn ghost" href={file} target="_blank" rel="noopener">
+          Print, or open in its own window
+        </a>
+      </p>
+      {inside ? <iframe src={`${readHref(issueId)}#toolbar=0&navpanes=0&view=FitH`} title={title} onLoad={() => router.refresh()} /> : null}
+      {inside === false ? (
         <a className="btn" href={file} target="_blank" rel="noopener">
           Open the document
         </a>
       ) : null}
     </div>
+  );
+}
+
+/** NV-04: a document kept among the person's Favourites, found again in Search and in the Navigator. */
+export function FavouriteButton({ code, favourite }: { code: string; favourite: boolean }) {
+  const [refused, setRefused] = useState("");
+  const [busy, start] = useTransition();
+  return (
+    <>
+      <button
+        type="button"
+        className="btn ghost"
+        disabled={busy}
+        aria-pressed={favourite}
+        onClick={() => start(async () => {
+          const done = await favouriteAction(code, !favourite);
+          setRefused(done && !done.ok ? done.message : "");
+        })}
+      >
+        <Icon name="star" size={16} solid={favourite} />
+        {favourite ? "In your Favourites" : "Add to Favourites"}
+      </button>
+      {refused ? (
+        <span className="msg err" role="alert">
+          {refused}
+        </span>
+      ) : null}
+    </>
   );
 }

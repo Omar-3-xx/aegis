@@ -9,6 +9,7 @@ import { DEVIATIONS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { BatchFields, ClassTable, DeviationFields } from "@/ui/deviation-parts";
+import { MoreRows } from "@/ui/issue-forms";
 import { Send, Short } from "@/ui/quality-forms";
 import { openDeviationAction } from "../actions";
 
@@ -51,11 +52,9 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <DeviationFields store={store} planned={planned} asks="new" />
         <h3>The batches it touches</h3>
-        <p className="small muted">Each batch it touches is held at once, labelled and set apart. Leave the rows empty when it touches no batch.</p>
-        {Array.from({ length: BATCH_ROWS }, (_, n) => (
-          <BatchFields key={n} store={store} no={n} />
-        ))}
-        <p className="small muted">Each batch once. More are added on the deviation.</p>
+        <p className="small muted">Each batch it touches is held at once, labelled and set apart. Leave the row empty when it touches no batch.</p>
+        <MoreRows add="Add another batch" rows={Array.from({ length: BATCH_ROWS }, (_, n) => <BatchFields key={n} store={store} no={n} />)} />
+        <p className="small muted">Each batch once. Up to {BATCH_ROWS} here; more are added on the deviation.</p>
         {quality ? (
           <details className="panel">
             <summary>It already has a number on paper</summary>

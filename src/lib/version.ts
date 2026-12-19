@@ -32,6 +32,30 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.39.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The seventh fix of the ease-of-use audit of 19 December 2026: a list of people offers those whose role may hold the step. Name a QA delegate offered medical representatives and IT staff; now it offers only Quality, and says so when every other person of Quality is a delegate already. Give it to another owner offered everybody for a deviation, a non-conformance report and a batch release, which only Quality follows; now it offers only Quality. Both rules hold without the screen too: AEGIS refuses a QA delegate, or a new owner of those records, who is not in Quality. A complaint, a CAPA, a change, a recall and an audit may be followed by anybody who works here, and anybody may have received a complaint, so those lists still offer everybody; every list of people now shows each person under their department, the departments in the order of their names. The QA delegates page says when the QA Manager is back, no longer when he is back (GEN-06, RL-06).",
+  },
+  {
+    version: "1.38.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The sixth fix of the ease-of-use audit of 19 December 2026: a new report asks first for what it needs. A new deviation showed 32 boxes, a non-conformance report 27 and a complaint up to 21; now 15, 12 and 13: the boxes it cannot be saved without, the batch it holds and who follows it. What it can be saved without is in one fold, More details, if you have them, which names what it holds; the deviation had two folds of the same name. What happened to the person is asked with a yes to Was anybody harmed, the excursion's readings with an excursion, and the supplier's name and reference when it happened at a supplier; each is shown with its answer, never lost. The batches it touches are added one at a time with Add another batch, up to four, as before. The answers on a registered detail read on their own: No, it touches no registered detail; Yes, it touches a registered detail. The facts can still be corrected on the record afterwards (GEN-06).",
+  },
+  {
+    version: "1.37.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The fifth fix of the ease-of-use audit of 19 December 2026: a document has one page. It lived on three: its page under Documents, a preview in the Navigator, and a second record of it in the Navigator with its own tabs, each leading to the others. Now its page under Documents is the only one. It is read there (Read it here shows the issue in use, or the one in progress for those who may see it, inside the page), it is added to Favourites there, and it says who sees it, the part found before only on the Navigator's Access tab; for Quality it also names the job titles that need it and the folders that link to it. The Navigator's preview, its record, search, the Navigator's lists and folders, the reports, To Do, feedback and the records that point to a document all lead to that page, and the old addresses still open it. A document read inside its page is recorded in the audit trail as read on its page, no longer as printed or downloaded; a saved copy, or one opened in its own window, is still recorded as a print or download (DC-11).",
+  },
+  {
+    version: "1.36.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Lists are written as in Word, from the check of Quality's brief on 19 December 2026. Enter in a numbered line starts the next number (3. gives 4., 7.2. gives 7.3.) and in a bulleted line the next bullet, taking the words after the cursor with it; the items after a new one are numbered on, with the items under them, so the paper, which prints the numbers as written, never shows a number twice. Enter in an empty item ends the list, and Shift+Enter is still a plain new line. Numbering or Bullets pressed on several selected lines marks each of them, the numbers going on from the last one above; a line already marked takes the new mark, and empty lines and table rows are left as they are (DC-19).",
+  },
+  {
     version: "1.35.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -167,7 +167,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
           {r.hits.map((h) => (
             <article className="hit" key={h.code}>
               <h3>
-                <Link href={can(user, "manageDocuments") ? `/navigator?doc=${h.code}` : `/documents/${h.code}`}>
+                <Link href={`/documents/${h.code}`}>
                   <span className="id">{h.shownCode}</span> {h.title}
                 </Link>
               </h3>

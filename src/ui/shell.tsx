@@ -245,8 +245,8 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
   const docMenu = (d: Pick<TreeDocument, "code" | "title"> & Partial<TreeDocument>): MenuItem[] => {
     const parent = d.type === "SOP" || d.type === "Policy" || d.type === "Manual";
     return [
-      { label: "View", href: `/navigator?doc=${d.code}` },
-      { label: "Details", href: `/navigator/document/${d.code}` },
+      { label: "Read", off: !d.hasFile, href: `/documents/${d.code}?read=1#read` },
+      { label: "Open Its Page", href: `/documents/${d.code}` },
       { label: "Save a Copy", off: !d.hasFile, href: `/files/${d.issueId}/file?download=1`, newTab: true },
       { label: "Print", off: !d.hasFile, href: `/files/${d.issueId}/file`, newTab: true },
       favoured.has(d.code) ? { label: "Remove from Favourites", run: () => run(() => favouriteAction(d.code, false)) } : { label: "Add to Favourites", run: () => run(() => favouriteAction(d.code, true)) },
@@ -286,7 +286,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
           ) : (
             <span className="caret none" />
           )}
-          <Link href={`/navigator?doc=${d.code}`} aria-current={here ? "page" : undefined} title={`${d.shownCode} ${d.title}`}>
+          <Link href={`/documents/${d.code}`} aria-current={here ? "page" : undefined} title={`${d.shownCode} ${d.title}`}>
             <Icon name={d.linkedIn ? "link" : "page"} />
             <span>
               <b>{d.shownCode}</b> {d.title}
@@ -339,7 +339,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
     return (
       <li key={s.code}>
         <div className={`node${doc === s.code ? " here" : ""}`} onContextMenu={(e) => inTree && show(e, s.shownCode, docMenu(inTree))}>
-          <Link href={`/navigator?doc=${s.code}`} aria-current={doc === s.code ? "page" : undefined}>
+          <Link href={`/documents/${s.code}`} aria-current={doc === s.code ? "page" : undefined}>
             <Icon name="page" />
             <span>
               <b>{s.shownCode}</b> {s.title}

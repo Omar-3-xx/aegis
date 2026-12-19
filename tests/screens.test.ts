@@ -23,6 +23,8 @@ vi.mock("../src/server/context.ts", async (original) => ({
 
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
 vi.mock("../src/ui/refresh.tsx", () => ({ RefreshButton: () => null }));
+// So does the reader of a document, which asks it to refresh once the file is shown; redirects stay the real ones.
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }) }));
 
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
@@ -48,6 +50,26 @@ function cell(html: string, row: string, column: string): string {
   const td = tr.match(new RegExp(`<td data-label="${column}">(.*?)</td>`));
   if (!td) throw new Error(`The row of "${row}" has no column "${column}".`);
   return words(td[1]);
+}
+
+/**
+ * The boxes a person meets before opening anything: every named box outside a closed fold, and outside a part that
+ * only one answer shows (class "if-…", hidden by the style sheet until that answer is chosen). A box hidden from
+ * everyone (type="hidden") is not a box. Each name is counted once: two radio buttons are one question.
+ */
+function boxesAtFirst(html: string): string[] {
+  const hidden: boolean[] = [];
+  let out = "";
+  let at = 0;
+  for (const m of html.matchAll(/<(\/?)(details|div)\b([^>]*)>/g)) {
+    if (!hidden.includes(true)) out += html.slice(at, m.index);
+    at = m.index + m[0].length;
+    if (m[1]) hidden.pop();
+    else hidden.push((m[2] === "details" && !/\sopen=""/.test(m[3])) || /class="[^"]*\bif-/.test(m[3]));
+  }
+  out += html.slice(at);
+  const names = [...out.matchAll(/<(input|select|textarea)\b([^>]*)>/g)].filter((m) => !/type="hidden"/.test(m[2])).map((m) => /name="([^"]+)"/.exec(m[2])?.[1] ?? "");
+  return [...new Set(names.filter(Boolean))];
 }
 
 describe("the screens", () => {
@@ -157,21 +179,78 @@ describe("the screens", () => {
     const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
     const sent = (u: User, q: Record<string, string>) => screen(w.db, u, Navigator, { searchParams: Promise.resolve(q) }).then(() => "", (e: { digest?: string }) => e.digest ?? String(e));
     expect(await sent(w.rep, {})).toContain(";/documents;");
-    expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code};`);
+    expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code}?read=1#read;`);
     expect(await sent(w.rep, { folder: "nothing-here" })).toBe("");
     expect(await sent(w.controller, {})).toBe("");
 
-    // Search leads to the document's page; Document Control's still opens it in the Navigator.
+    // Search leads everyone to the document's page, Document Control too.
     const { default: Search } = await import("../app/(app)/navigator/search/page.tsx");
     const found = (u: User) => screen(w.db, u, Search, { searchParams: Promise.resolve({ q: document.code }) });
     expect(await found(w.rep)).toContain(`href="/documents/${document.code}"`);
-    expect(await found(w.controller)).toContain(`href="/navigator?doc=${document.code}"`);
+    expect(await found(w.controller)).toContain(`href="/documents/${document.code}"`);
+    expect(await found(w.controller)).not.toContain("/navigator?doc=");
 
     // Feedback, given before from the Navigator's preview, is given from the document's own page; never by the Inspector.
     const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
     const page = (u: User) => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code: document.code }) });
     expect(await page(w.rep)).toContain(`href="/navigator/feedback?doc=${document.code}"`);
     expect(await page(w.inspector)).not.toContain("/navigator/feedback");
+  });
+
+  it("NV-03 DC-08 DC-11 a document has one page: it is read there, says who sees it, and the Navigator's preview and record lead to it", async () => {
+    const w = await makeWorld();
+    const { document, issue } = effectiveDocument(w);
+    const sent = (e: { digest?: string }) => e.digest ?? String(e);
+
+    // The Navigator's preview opens the document on its page, read there, for Document Control and for everyone else.
+    const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
+    for (const u of [w.controller, w.approver, w.rep]) {
+      const went = await screen(w.db, u, Navigator, { searchParams: Promise.resolve({ doc: document.code.toLowerCase() }) }).then(() => "", sent);
+      expect(went, u.name).toContain(`;/documents/${document.code}?read=1#read;`);
+    }
+    // The Navigator's second record of the document leads to its page too, so an old link still opens it.
+    const { default: Record } = await import("../app/(app)/navigator/document/[code]/page.tsx");
+    expect(await screen(w.db, w.approver, Record, { params: Promise.resolve({ code: document.code.toLowerCase() }) }).then(() => "", sent)).toContain(`;/documents/${document.code};`);
+
+    // The page offers the reading, and reads the issue in use on the page itself when asked.
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = (u: User, read = "") => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve(read ? { read } : {}) });
+    const plain = await page(w.rep);
+    expect(plain).toContain(`href="/documents/${document.code}?read=1#read"`);
+    expect(words(plain)).toContain("Add to Favourites");
+    expect(plain).not.toContain("Close the document");
+    const reading = await page(w.rep, "1");
+    expect(reading).toContain('id="read"');
+    expect(words(reading)).toContain("Issue 01, Effective Close the document Save a copy Print, or open in its own window");
+    expect(reading).toContain(`href="/files/${issue.id}/file?download=1"`);
+    expect(reading).not.toContain(`href="/documents/${document.code}?read=1#read"`);
+
+    // Who sees it, once kept on a tab of the Navigator's record, is on the page; the job titles and folders for Quality.
+    expect(words(plain)).toContain("Who sees it The Effective issue Every person with an AEGIS account.");
+    expect(words(plain)).not.toContain("Job titles that need it");
+    expect(words(await page(w.approver))).toContain("Job titles that need it");
+    expect(words(await page(w.approver))).toContain("Limited folders that link to it None");
+
+    // Read on its page, the opening is a read in the audit trail, never a print, and the journal of changes leaves it out.
+    const { openingOf, readHref } = await import("../src/lib/openings.ts");
+    const { recordPrint, getDocument } = await import("../src/lib/documents.ts");
+    const { journalOf } = await import("../src/lib/journal.ts");
+    const asked = (href: string) => new URL(href, "http://aegis").searchParams;
+    expect(openingOf("file", asked(readHref(issue.id)))).toBe("read");
+    expect(openingOf("file", asked(`/files/${issue.id}/file`))).toBe("file");
+    expect(openingOf("file", asked(`${readHref(issue.id)}&download=1`))).toBe("file");
+    expect(openingOf("scan", asked(readHref(issue.id)))).toBe("scan");
+    recordPrint(w.db, w.rep, getDocument(w.db, document.code)!, issue, "read");
+    const last = w.db.prepare("SELECT action, summary FROM audit_events ORDER BY seq DESC LIMIT 1").get() as { action: string; summary: string };
+    expect(last.action).toBe("Document read on its page");
+    expect(last.summary).toMatch(/^Ahmed Samir read .* \(Effective\) on its page in AEGIS\.$/);
+    expect(journalOf(w.db, document.code).map((e) => e.comment)).not.toContain("Document read on its page");
+
+    // Every report row, To Do line and list leads to the one page, never to the Navigator's record.
+    const { runReport } = await import("../src/lib/reports.ts");
+    const hrefs = (runReport(w.db, w.approver, "register", "", TODAY)?.rows ?? []).map((r) => r.href);
+    expect(hrefs).toContain(`/documents/${document.code}`);
+    expect(hrefs.join(" ")).not.toContain("/navigator/document/");
   });
 
   it("PC-01 PC-04 a printed copy is named with its issue: copy 01 of the old issue and copy 01 of the new one are told apart on the same page", async () => {
@@ -246,6 +325,45 @@ describe("the screens", () => {
     const list = await screen(w.db, w.approver, Issues, { searchParams: Promise.resolve({ view: "all" }) });
     expect(cell(list, "Logger stopped overnight", "No.")).toBe("ISS-2026-001");
     expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
+  });
+
+  it("GEN-06 DV-01 RL-09 CP-01 a new report asks first for what it needs: the rest is folded under the names it holds, a box for one answer comes with that answer, and batches are added one at a time", async () => {
+    const w = await makeWorld();
+    const { default: NewDeviation } = await import("../app/(app)/navigator/deviations/new/page.tsx");
+    const { default: NewReport } = await import("../app/(app)/navigator/nonconformance/new/page.tsx");
+    const { default: NewComplaint } = await import("../app/(app)/navigator/complaints/new/page.tsx");
+    const deviation = await screen(w.db, w.approver, NewDeviation, { searchParams: Promise.resolve({}) });
+    // 32 boxes before, with four rows of batches: now the ones it cannot be saved without, the batch held and who follows it.
+    expect(boxesAtFirst(deviation)).toEqual(["title", "details", "department", "type", "against", "registered", "origin", "foundAt", "finder", "immediate", "owner", "product_0", "batch_0", "quantity_0", "expiry_0"]);
+    // Each answer reads on its own beside its question; one fold, named for what it holds, where there were two of the same name.
+    expect(words(deviation)).toContain("No, it touches no registered detail");
+    expect(words(deviation)).toContain("Yes, it touches a registered detail");
+    expect(words(deviation).match(/More details, if you have them/g)).toHaveLength(1);
+    expect(words(deviation)).toContain("More details, if you have them : the day it happened, another reference");
+    // The excursion's readings come with an excursion, the supplier's names with a supplier; nothing of them is lost.
+    for (const name of ["lasted", "highest", "lowest", "condition", "maker", "extRef", "happenedOn", "ownRef", "product_3", "batch_3", "quantity_3", "expiry_3"]) expect(deviation).toContain(`name="${name}"`);
+    expect(deviation.match(/<details class="add-row"><summary>Add another batch<\/summary>/g)).toHaveLength(3);
+
+    const report = await screen(w.db, w.approver, NewReport, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(report)).toEqual(["title", "stage", "placed", "product", "foundAt", "failed", "against", "owner", "batch_0", "quantity_0", "unit_0", "expiry_0"]);
+    expect(words(report)).toContain("More details, if you have them : strength, manufacturer, its batch release, linked records, another reference");
+    expect(report.match(/<details class="add-row">/g)).toHaveLength(3);
+
+    const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(complaint)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "owner", "urgent"]);
+    expect(words(complaint)).toContain("More details, if you have them : strength, expiry, where it was found, the manufacturer, their reference, who received it");
+    // What happened to the person is asked with a yes, never before.
+    expect(complaint).toMatch(/<div class="if-harm"><label class="fld"><span>What happened to the person<\/span><textarea name="safetyDetail"/);
+    const passedOn = await screen(w.db, w.rep, NewComplaint, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(passedOn)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "urgent"]);
+
+    // The style sheet shows each of those boxes only with its answer.
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(css).toContain('form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm');
+    expect(css).toContain('form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion');
+    expect(css).toContain('form:has(select[name="origin"] option[value="internal"]:checked) .if-outside');
+    expect(css).toContain("details.add-row[open] > summary {\n  display: none;");
   });
 
   it("GEN-06 RL-06 DV-01 RL-09 a list of people offers only those whose role may hold the step, each under their department", async () => {
