@@ -247,13 +247,13 @@ export type Source = {
 };
 
 /** Reads a file into what Claude is sent and what its answer is checked against. */
-export async function readSource(bytes: Uint8Array, name: string): Promise<Source> {
+export async function readSource(bytes: Uint8Array, name: string, minPdfChars = MIN_PDF_CHARS): Promise<Source> {
   if (bytes.length > MAX_FILE) throw new AegisError("That file is larger than 15 MB. Save it without its pictures, or as a PDF, and read it again.");
   const kind = fileKind(bytes, name);
   const text = (t: string): Source => {
     const words = t.replace(/\r\n?/g, "\n").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, "").trim();
     if (!words) throw new AegisError("There are no words in that file.");
-    if (words.length > MAX_SOURCE_CHARS) throw new AegisError("That file is longer than one SOP. Read the part that is the SOP, saved on its own.");
+    if (words.length > MAX_SOURCE_CHARS) throw new AegisError("That file is too long to read at once. Read the part you need, saved on its own.");
     return { name, kind, words, send: { type: "text", text: words } };
   };
   switch (kind.kind) {
@@ -271,7 +271,7 @@ export async function readSource(bytes: Uint8Array, name: string): Promise<Sourc
       return text(Buffer.from(bytes).toString("utf8"));
     case "pdf": {
       const found = (await pdfWords(bytes)).trim();
-      const readable = (found.match(/[\p{L}\p{N}]/gu) ?? []).length >= MIN_PDF_CHARS;
+      const readable = (found.match(/[\p{L}\p{N}]/gu) ?? []).length >= minPdfChars;
       return { name, kind, words: readable ? found : "", send: { type: "pdf", data: Buffer.from(bytes).toString("base64") } };
     }
     case "image":
@@ -333,10 +333,11 @@ This document is a FORM: a paper people fill in. Use only two parts of the templ
 - purpose: the instructions printed for the person who fills it in, if the form has any.
 - appendices: the form itself, one entry per part of it; "title" is the part's heading, "text" is what it asks for: a line to fill in is written as its label followed by a colon and a line, "Name: ________________________", a table as a table (an empty cell is left empty), a box to tick as "☐ " and its label.`;
 
-export type Ask = (request: { system: string; content: unknown[] }) => Promise<string>;
+/** What Claude is asked: its rules, the file, and the shape of its answer (the SOP template unless another is given). */
+export type Ask = (request: { system: string; content: unknown[]; schema?: object }) => Promise<string>;
 
 /** The real Claude: streamed (a long SOP is a long answer), with the server-side fallback for a refused request. */
-export const askClaude: Ask = async ({ system, content }) => {
+export const askClaude: Ask = async ({ system, content, schema = ANSWER_SCHEMA }) => {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) throw new AegisError("Reading this kind of file needs Claude, and its key is not set on this server yet (ANTHROPIC_API_KEY). A Word file in Quality's template is read without it.");
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
@@ -347,7 +348,7 @@ export const askClaude: Ask = async ({ system, content }) => {
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     system,
-    output_config: { effort: process.env.AEGIS_READER_EFFORT?.trim() || "medium", format: { type: "json_schema", schema: ANSWER_SCHEMA } },
+    output_config: { effort: process.env.AEGIS_READER_EFFORT?.trim() || "medium", format: { type: "json_schema", schema } },
     messages: [{ role: "user", content }],
   };
   let message: { stop_reason: string | null; content: { type: string; text?: string }[] };
@@ -364,12 +365,13 @@ export const askClaude: Ask = async ({ system, content }) => {
     if (error instanceof Anthropic.APIError) throw new AegisError("Claude could not read the file just now. Read it again in a minute.");
     throw error;
   }
-  if (message.stop_reason === "refusal") throw new AegisError("Claude declined to read that file. Write the SOP on this page instead.");
-  if (message.stop_reason === "max_tokens") throw new AegisError("That file is too long to read in one go. Read the part that is the SOP, saved on its own.");
+  if (message.stop_reason === "refusal") throw new AegisError("Claude declined to read that file. Type its words in yourself instead.");
+  if (message.stop_reason === "max_tokens") throw new AegisError("That file is too long to read in one go. Read the part you need, saved on its own.");
   return message.content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
 };
 
-function request(source: Source, kind: WrittenKind): { system: string; content: unknown[] } {
+/** The file as Claude is given it: its words, or the PDF or the picture itself. */
+export function fileContent(source: Source): unknown[] {
   const said = `The file is "${source.name}".`;
   const content: unknown[] =
     source.send.type === "text"
@@ -377,7 +379,11 @@ function request(source: Source, kind: WrittenKind): { system: string; content: 
       : source.send.type === "pdf"
         ? [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: source.send.data }, title: source.name }, { type: "text", text: `${said} It is attached as a PDF.` }]
         : [{ type: "image", source: { type: "base64", media_type: source.send.media, data: source.send.data } }, { type: "text", text: `${said} It is a picture of the document.` }];
-  return { system: kind === "Form" ? FORM_RULES : SOP_RULES, content };
+  return content;
+}
+
+function request(source: Source, kind: WrittenKind): { system: string; content: unknown[] } {
+  return { system: kind === "Form" ? FORM_RULES : SOP_RULES, content: fileContent(source) };
 }
 
 // ── Checking what Claude wrote against the file ──
@@ -430,6 +436,11 @@ const quote = (s: string) => {
  * address not in the file, is named with where it is on the page.
  */
 export function checksFor(t: SopText, kind: WrittenKind, source: Source): string[] {
+  return checksAgainst(places(t, kind), source);
+}
+
+/** DC-26, DC-27: the same check for any text read from a file, each part named as the person finds it on the screen. */
+export function checksAgainst(parts: { where: string; text: string }[], source: Source): string[] {
   if (!source.words) {
     return [`${source.name} was read as a picture (a scan or a photograph), so AEGIS could not compare the text with the file. Read every word and every figure against the paper before you save.`];
   }
@@ -439,7 +450,7 @@ export function checksFor(t: SopText, kind: WrittenKind, source: Source): string
   const notWord: string[] = [];
   const notFigure: string[] = [];
   const notLink: string[] = [];
-  for (const p of places(t, kind)) {
+  for (const p of parts) {
     for (const u of units(p.text)) {
       const w = plain(u);
       if (w.length >= 8 && !whole.includes(` ${w} `)) notWord.push(`${p.where}: ${quote(u)}`);
@@ -458,7 +469,7 @@ export function checksFor(t: SopText, kind: WrittenKind, source: Source): string
   list("Not word for word in the file, so compare with it", notWord);
   list("Figures not in the file", notFigure);
   list("Web addresses not in the file", notLink);
-  if (source.kind.kind === "pdf") out.push(`${source.name} is a PDF: its words were compared as AEGIS read them, so a line broken by a page header may be listed above although it is right.`);
+  if (source.kind.kind === "pdf" && out.length) out.push(`${source.name} is a PDF: its words were compared as AEGIS read them, so a line broken by a page header may be listed above although it is right.`);
   return out;
 }
 

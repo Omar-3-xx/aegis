@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, returnAction, reviewAction, sendForReviewAction } from "../../app/(app)/documents/actions";
 import { codeWithVersion, effectiveIssue, formsOf, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
@@ -326,6 +327,7 @@ function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow
           <input type="file" name="scan" accept="application/pdf,image/png,image/jpeg" required />
           {pack.length ? <small>One scan of {doc.code} with its forms behind it. They are approved together.</small> : null}
         </label>
+        <FillFromFile input="scan" />
         <div className="row">
           <label className="fld">
             <span>Approved by</span>
