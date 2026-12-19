@@ -72,7 +72,8 @@ describe("a link opened after the session ended", () => {
     const ended = await signInPage({ open: "/files/3/file" });
     expect(ended).toContain("Your session ended, so this did not open. Sign in again and it opens.");
     expect(ended).toContain('<input type="hidden" name="open" value="/files/3/file"/>');
-    for (const q of [{ open: "https://evil.example" }, {}, { copy: "12", open: "/files/3/file" }]) {
+    const others: Record<string, string>[] = [{ open: "https://evil.example" }, {}, { copy: "12", open: "/files/3/file" }];
+    for (const q of others) {
       const html = await signInPage(q);
       expect(html).not.toContain("Your session ended");
       expect(html).not.toContain('name="open"');
