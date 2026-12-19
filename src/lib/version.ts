@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.40.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The eighth fix of the ease-of-use audit of 19 December 2026: a planned deviation is decided in one place. Its approval was on a tab named Class and its refusal folded on the Clock, so the approver had to know where to look for each half of one decision. Now the tab is named Approval and holds both, Approve it and then Or refuse it, and the Clock sends the approver there; its owner reads who approves or refuses it. The table of what each class means is folded under the class form, open with one click (DV-04, GEN-06).",
+  },
+  {
     version: "1.39.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

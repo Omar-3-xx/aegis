@@ -327,6 +327,43 @@ describe("the screens", () => {
     expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
   });
 
+  it("DV-04 GEN-06 a planned deviation is approved or refused in one place, its Approval tab, where its Clock sends the approver", async () => {
+    const w = await makeWorld();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T08:00:00.000Z"));
+    try {
+      const { openDeviation } = await import("../src/lib/deviation-work.ts");
+      const { cairoMinute } = await import("../src/lib/time.ts");
+      const id = openDeviation(w.db, w.controller, {
+        planned: true, title: "Use the second store for one week", details: "The main store is being repainted.", department: "PU", ownerId: w.controller.id, number: "", ownRef: "", issueId: null,
+        origin: "internal", type: "procedure", foundAt: "", happenedOn: "", finder: "Mona Adel, QA Specialist", against: "QAS015, Storage", immediate: "", registered: "no", maker: "", extRef: "",
+        lasted: "", highest: "", lowest: "", condition: "", reason: "The main store is being repainted for a week.", startsAt: cairoMinute("2026-12-16T08:00:00.000Z"), lasts: "One week",
+        controls: "The second store is mapped and monitored every hour.", batches: [],
+      }, "2026-12-14T08:00:00.000Z");
+      const { getRecord } = await import("../src/lib/quality-record.ts");
+      const number = getRecord(w.db, id)!.number;
+      const { default: DeviationPage } = await import("../app/(app)/navigator/deviations/[number]/page.tsx");
+      const page = (u: User, tab: string) => screen(w.db, u, DeviationPage, { params: Promise.resolve({ number }), searchParams: Promise.resolve({ tab }) });
+
+      const approval = await page(w.approver, "class");
+      expect(words(approval)).toContain("Approve or Refuse It");
+      // Both halves of the one decision, on the same tab, one under the other.
+      const approve = approval.indexOf(">Approve it</button>");
+      const refuse = approval.indexOf(">Refuse it</button>");
+      expect(approve).toBeGreaterThan(0);
+      expect(refuse).toBeGreaterThan(approve);
+      expect(approval).toContain(`href="/navigator/deviations/${number}?tab=class">Approval</a>`);
+      // The Clock no longer holds half of it: it sends the approver to the Approval tab.
+      const clock = await page(w.approver, "clock");
+      expect(clock).not.toContain(">Refuse it</button>");
+      expect(words(clock)).toContain("Approve it or refuse it : both are on its Approval tab.");
+      // Its owner reads who decides instead.
+      expect(words(await page(w.controller, "class"))).toContain("approves or refuses it");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("GEN-06 DV-01 RL-09 CP-01 a new report asks first for what it needs: the rest is folded under the names it holds, a box for one answer comes with that answer, and batches are added one at a time", async () => {
     const w = await makeWorld();
     const { default: NewDeviation } = await import("../app/(app)/navigator/deviations/new/page.tsx");
