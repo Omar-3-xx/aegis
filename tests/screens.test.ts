@@ -13,6 +13,12 @@ vi.mock("../src/server/context.ts", async (original) => ({
   ...(await original<typeof import("../src/server/context.ts")>()),
   db: () => signedIn.store,
   requireUser: async () => signedIn.user,
+  // A screen kept to some roles asks for one by name; it is refused here as the real one sends the person home.
+  requireCan: async (what: string) => {
+    const { can } = await import("../src/lib/users.ts");
+    if (!can(signedIn.user, what as never)) throw new Error(`${signedIn.user.name} may not ${what}.`);
+    return signedIn.user;
+  },
 }));
 
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
@@ -23,6 +29,8 @@ const { listWordCopy } = await import("../src/lib/exports.ts");
 const { modulesFor } = await import("../src/server/modules.ts");
 const { docxPart, makeWorld, TODAY } = await import("./helpers.ts");
 const { openCapa } = await import("../src/lib/capa.ts");
+const { recordEvent } = await import("../src/lib/audit.ts");
+const { actorOf } = await import("../src/lib/users.ts");
 
 /** The HTML the page sends to this person. */
 async function screen(store: Db, user: User, page: (props: never) => Promise<unknown>, props: unknown = {}): Promise<string> {
@@ -101,5 +109,34 @@ describe("the screens", () => {
     const word = docxPart(listWordCopy(w.db, w.approver, { kind: "training-record", hrId: w.rep.hr_id }).bytes, "word/document.xml");
     expect(word).toContain("Held outside AEGIS on 15 Jul 2026.");
     expect(word).not.toContain("2026-07-15");
+  });
+
+  it("AT-06 the audit trail is read fifty records at a time, keeps its search from page to page, and the review is recorded at the top", async () => {
+    const w = await makeWorld();
+    for (let n = 1; n <= 120; n++) recordEvent(w.db, actorOf(w.admin), { action: "Shelf checked", entity: "test", ref: `Shelf ${n}`, summary: `Shelf ${n} was checked.` });
+    const { default: Audit } = await import("../app/(app)/audit/page.tsx");
+    const open = (q: Record<string, string>) => screen(w.db, w.approver, Audit, { searchParams: Promise.resolve(q) });
+    const shown = (html: string) => (words(html).match(/Shelf \d+ was checked\./g) ?? []).length;
+    const all = (w.db.prepare("SELECT COUNT(*) AS n FROM audit_events").get() as { n: number }).n;
+
+    const first = await open({});
+    expect(words(first)).toContain(`Latest records 1 to 50 of ${all}, the newest first`);
+    expect(shown(first)).toBe(50);
+    expect(words(first)).toContain("Shelf 120 was checked.");
+    expect(first).toContain('href="/audit?page=2"');
+    expect(words(first)).not.toContain("Newer records");
+    // The review is recorded above the trail, not under it.
+    expect(words(first).indexOf("Record a review")).toBeLessThan(words(first).indexOf("Latest records"));
+
+    // A search stays on every page, and a page past the end shows the last one.
+    const last = await open({ action: "Shelf checked", page: "99" });
+    expect(words(last)).toContain("Latest records 101 to 120 of 120, the newest first");
+    expect(shown(last)).toBe(20);
+    expect(words(last)).toContain("Shelf 1 was checked.");
+    expect(words(last)).toContain("Page 3 of 3");
+    expect(last).toContain('href="/audit?action=Shelf+checked&amp;page=2"');
+    expect(words(last)).not.toContain("Older records");
+    // The export and the Word copy still carry the whole search, not the page.
+    expect(last).toContain('href="/audit-export?action=Shelf+checked"');
   });
 });
