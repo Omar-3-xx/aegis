@@ -1,4 +1,4 @@
-// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0, 1.31.0), each broken on purpose.
+// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0, 1.31.0, 1.32.0), each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
@@ -14,9 +14,9 @@ const B = [
   ["A page of the audit trail keeps the search", "app/(app)/audit/page.tsx", "new URLSearchParams([...search, ...(n > 1", "new URLSearchParams([...(n > 1", "tests/screens.test.ts", "AT-06"],
   ["A page past the end of the audit trail shows the last one", "app/(app)/audit/page.tsx", "Math.min(pages, Math.max(1,", "(Math.max(1,", "tests/screens.test.ts", "AT-06"],
   ["Every part of the Navigator stands alone for all but Document Control", "src/server/modules.ts", "const plain = !controller;", "const plain = false;", "tests/screens.test.ts", "NV-01 GEN-06"],
-  ["The Navigator's home sends everyone else to Documents", "app/(app)/navigator/page.tsx", `if (!can(user, "manageDocuments")) {`, "if (false) {", "tests/screens.test.ts", "NV-01 GEN-06"],
-  ["Search leads everyone else to the document's page", "app/(app)/navigator/search/page.tsx", `<Link href={can(user, "manageDocuments") ? \`/navigator?doc=`, `<Link href={true ? \`/navigator?doc=`, "tests/screens.test.ts", "NV-01 GEN-06"],
-  ["Feedback is given from the document's own page", "app/(app)/documents/[code]/page.tsx", "{canGiveFeedback(user) ? (\n              <Link", "{false ? (\n              <Link", "tests/screens.test.ts", "NV-01 GEN-06"],
+  ["The Navigator's home sends everyone else to Documents", "app/(app)/navigator/page.tsx", `if (!can(user, "manageDocuments") && (typeof folder !== "string" || !folder)) redirect("/documents");`, `if (false) redirect("/documents");`, "tests/screens.test.ts", "NV-01 GEN-06"],
+  ["Search leads everyone to the document's page", "app/(app)/navigator/search/page.tsx", "<Link href={`/documents/${h.code}`}>", "<Link href={`/navigator?doc=${h.code}`}>", "tests/screens.test.ts", "NV-01 GEN-06"],
+  ["Feedback is given from the document's own page", "app/(app)/documents/[code]/page.tsx", "{canGiveFeedback(user) && !doc.cancelled ? (\n            <Link", "{false ? (\n            <Link", "tests/screens.test.ts", "NV-01 GEN-06"],
   ["The To Do count never counts a notice, as Home", "src/lib/todo.ts", `return items.filter((i) => i.group === "incoming" || (i.group === "reminders"`, `return items.filter((i) => i.group === "incoming" || i.group === "notifications" || (i.group === "reminders"`, "tests/navigator.test.ts", "as Home counts it"],
   ["The Navigator is in Document Control's menu only", "src/lib/screens.ts", `...(can(user, "manageDocuments") ? [{ href: "/navigator", label: "Navigator" }] : []),`, `{ href: "/navigator", label: "Navigator" },`, "tests/navigator.test.ts", "for Document Control only"],
   ["A printed copy is named with its issue on the screens", "src/ui/copy-parts.tsx", "style={{ whiteSpace: \"nowrap\" }}>{copyLabel(c)}</Link>;", "style={{ whiteSpace: \"nowrap\" }}>Copy {copyNo(c)}</Link>;", "tests/screens.test.ts", "PC-01 PC-04"],

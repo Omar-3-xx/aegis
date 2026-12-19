@@ -6,6 +6,7 @@ import { degrees, PDFDocument, rgb } from "pdf-lib";
 import { canSeeIssue, codeWithVersion, getDocumentById, getIssue, isReviewerOf, pad, printStamp, recordPrint, STATUS_LABELS } from "@/lib/documents";
 import { fileInfo, filesDir, readFile } from "@/lib/files";
 import { noteViewed } from "@/lib/navigator";
+import { openingOf } from "@/lib/openings";
 import { dataDir } from "@/lib/store/db";
 import { can, sessionUser } from "@/lib/users";
 import { db, SESSION_COOKIE } from "@/server/context";
@@ -36,9 +37,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ issu
   if (!hash) return notFound();
   const info = fileInfo(store, hash);
   const bytes = readFile(filesDir(dataDir()), hash);
-  recordPrint(store, user, doc, issue, what === "scan" ? "scan" : "file");
+  const asked = new URL(request.url).searchParams;
+  const way = asked.get("download") === "1" ? "attachment" : "inline";
+  // Shown inside the document's own page, it is a read; a saved copy or one opened in its own window may be printed.
+  recordPrint(store, user, doc, issue, openingOf(what, asked));
   noteViewed(store, user, doc.id); // NV-04: the person's own Recently Viewed list
-  const way = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
   const name = `${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)}${what === "scan" ? " signed original" : what === "approved" ? " approved draft" : ""}`.replace(/[^\w .-]/g, "_");
   const headers = {
     "Cache-Control": "no-store",
