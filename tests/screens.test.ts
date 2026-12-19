@@ -19,6 +19,11 @@ vi.mock("../src/server/context.ts", async (original) => ({
     if (!can(signedIn.user, what as never)) throw new Error(`${signedIn.user.name} may not ${what}.`);
     return signedIn.user;
   },
+  requireAny: async (...what: string[]) => {
+    const { can } = await import("../src/lib/users.ts");
+    if (!what.some((w) => can(signedIn.user, w as never))) throw new Error(`${signedIn.user.name} may not ${what.join(" or ")}.`);
+    return signedIn.user;
+  },
 }));
 
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
@@ -484,5 +489,35 @@ describe("the screens", () => {
     expect(sent).toContain(";/how-to?open=navigator#navigator;");
     expect(readFileSync("src/ui/shell.tsx", "utf8")).toContain('{ href: "/how-to", label: "How to" }');
     expect(readFileSync("src/ui/shell.tsx", "utf8")).not.toContain("/navigator/help");
+  });
+
+  it("TR-01 GEN-06 the training matrix is one grid of job titles by documents, kept with one reason for all its changes", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w);
+    const { addToMatrix } = await import("../src/lib/training.ts");
+    addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers follow this SOP.");
+    const { default: Matrix } = await import("../app/(app)/training/matrix/page.tsx");
+    const page = await screen(w.db, w.approver, Matrix, {});
+    const grid = page.match(/<div class="matrix-grid">(.*?)<\/div>/)?.[1] ?? "";
+    // A column for each job title, a row for each document, a box at each crossing, ticked where the matrix names it.
+    expect(grid).toContain('<th scope="col" class="jt"><span>District Manager</span></th>');
+    expect(grid).toContain('<th scope="col" class="jt"><span>Medical Representative</span></th>');
+    expect(grid).toMatch(new RegExp(`<input type="checkbox" aria-label="QAS001 for District Manager" name="cell" checked="" value="${document.id}:\\d+"/>`));
+    expect(grid).toMatch(new RegExp(`<input type="checkbox" aria-label="QAS001 for Medical Representative" name="cell" value="${document.id}:\\d+"/>`));
+    // One reason for the grid and one for the add form: no reason box, and no Remove, on any row.
+    expect(page.match(/name="reason"/g)).toHaveLength(2);
+    expect(grid).not.toContain("Remove");
+    expect(words(page)).toContain("Save the changes");
+    // A job title is chosen, or written only when it is not listed.
+    expect(page).toContain('<option value="new">A job title not listed</option>');
+    expect(page).toMatch(/<div class="if-new-title"><label class="fld"><span>The new job title<\/span><input name="newTitle"/);
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(css).toContain('form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title');
+    // Who may only read it sees the same grid, marked, with nothing to tick.
+    const read = await screen(w.db, w.inspector, Matrix, {});
+    expect(read).toContain('aria-label="District Manager reads QAS001">■</span>');
+    expect(read).not.toContain('type="checkbox"');
+    expect(read).not.toContain('name="reason"');
   });
 });

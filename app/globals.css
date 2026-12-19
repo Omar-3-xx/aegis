@@ -759,7 +759,8 @@ details.add-row[open] {
 /* GEN-06: a box that only one answer needs is shown with that answer. A browser that cannot tell (no :has) shows it always. */
 form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm,
 form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion,
-form:has(select[name="origin"] option[value="internal"]:checked) .if-outside {
+form:has(select[name="origin"] option[value="internal"]:checked) .if-outside,
+form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title {
   display: none;
 }
 
@@ -1994,4 +1995,70 @@ details.fold[open] > summary::before {
   min-height: 34px;
   border-bottom: 1px solid var(--ink);
   margin-bottom: 4px;
+}
+
+/* The training matrix as one grid: job titles by documents (TR-01, GEN-06). */
+.matrix-grid {
+  overflow-x: auto;
+  margin: 12px 0 18px;
+  border-top: 1px solid var(--ink);
+}
+.matrix-grid table {
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.matrix-grid th,
+.matrix-grid td {
+  border-bottom: 1px solid var(--hair-soft);
+  border-right: 1px solid var(--hair-soft);
+  padding: 6px 8px;
+}
+.matrix-grid td {
+  text-align: center;
+  min-width: 38px;
+}
+.matrix-grid th.doc {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper, #fff);
+  text-align: left;
+  font-weight: 400;
+  min-width: 13rem;
+  max-width: 20rem;
+}
+.matrix-grid thead th.doc {
+  vertical-align: bottom;
+}
+.matrix-grid th.jt {
+  vertical-align: bottom;
+  font-family: var(--tech);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--grey);
+}
+.matrix-grid th.jt span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  max-height: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.matrix-grid input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.matrix-grid .mark {
+  color: var(--ink);
+}
+.matrix-grid tfoot td,
+.matrix-grid tfoot th {
+  font-family: var(--tech);
+  font-size: 12px;
+  color: var(--grey);
 }
