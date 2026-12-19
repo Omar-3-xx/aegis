@@ -1967,3 +1967,36 @@ details.fold[open] > summary::before {
   border-bottom: 1px solid var(--ink);
   margin-bottom: 4px;
 }
+
+/* GEN-07: a field filled from a file is marked until the person changes it. */
+.fill-file {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.fill-file > small {
+  color: var(--grey);
+  font-size: 12.5px;
+}
+.fill-said {
+  border-left: 2px solid var(--ink);
+  padding: 6px 12px;
+  font-size: 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.fill-said p,
+.fill-said ul {
+  margin: 0;
+}
+.fill-said ul {
+  padding-left: 18px;
+  color: var(--ink2);
+}
+[data-filled="file"] {
+  border-left: 3px solid var(--sig) !important;
+}
+label[data-filled="file"] {
+  padding-left: 6px;
+}

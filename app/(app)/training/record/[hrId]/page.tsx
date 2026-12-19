@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FillFromFile } from "@/ui/fill-from-file";
 import { notFound } from "next/navigation";
 import { num } from "@/lib/settings";
 import { cairoDay, datesIn, showDate } from "@/lib/time";
@@ -157,6 +158,7 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                               <input type="date" name="heldOn" max={today} required aria-label="Held on" />
                               <input name="note" placeholder="Note" aria-label="Note" />
                               <input type="file" name="scan" accept="application/pdf,image/png,image/jpeg" aria-label="Attendance sheet scan" />
+                              <FillFromFile input="scan" />
                               <button className="btn small" type="submit">Record</button>
                             </ActionForm>
                           </details>
@@ -199,6 +201,7 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                   <input type="file" name="scan" accept="application/pdf,image/png,image/jpeg" />
                 </label>
               </div>
+              <FillFromFile input="scan" />
               <button className="btn" type="submit">
                 Add to the record
               </button>
