@@ -596,6 +596,30 @@ textarea {
   min-height: 74px;
   resize: vertical;
 }
+/* A password box with its Show button beside it (GEN-06). */
+.pw {
+  display: flex;
+}
+.pw input {
+  flex: 1 1 auto;
+}
+.pw-show {
+  flex: 0 0 auto;
+  font-family: var(--tech);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--hair);
+  border-left: 0;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.pw-show[aria-pressed="true"] {
+  color: var(--sig);
+}
 input:focus,
 select:focus,
 textarea:focus {
@@ -2094,3 +2118,8 @@ details.fold[open] > summary::before {
 label[data-filled="file"] {
   padding-left: 6px;
 }
+
+/* A paper address cut short: the papers to choose from, one to a line. */
+.choose-paper { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--ink); }
+.choose-paper li { padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.choose-paper a { font-weight: 600; }

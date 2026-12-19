@@ -3,9 +3,12 @@ import { listBackups } from "@/lib/backup";
 import { dataDir } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import { can } from "@/lib/users";
+import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { BackupButtons } from "@/ui/backup-buttons";
+import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table } from "@/ui/ui";
+import { backupAction, restoreTestAction } from "../system/actions";
 
 export const metadata = { title: "Backup" };
 
@@ -18,7 +21,8 @@ export default async function Backup() {
   const store = db();
   const whole = can(user, "runOperations");
   const copies = copiesTaken(store, user);
-  const newest = whole ? listBackups(dataDir())[0] : undefined;
+  const backups = whole ? listBackups(dataDir()).slice(0, 10) : [];
+  const newest = backups[0];
   const offHost = whole ? lastOffHostCopy(store) : null;
   const offHostLate = whole && (!offHost || Date.now() - Date.parse(offHost) > OFF_HOST_DAYS * 86_400_000);
 
@@ -56,6 +60,35 @@ export default async function Backup() {
               ["If it stops", `AEGIS alerts the System Administrators when ${OFF_HOST_DAYS} days pass without a copy away from the host`],
             ]}
           />
+        </Section>
+      ) : null}
+
+      {whole ? (
+        // GEN-06: the backups are kept in one place, here; the System page links to them (the ease-of-use audit of 19 December 2026).
+        <Section title="Backups on the host" count={backups.length}>
+          <div className="acts" style={{ marginBottom: 12 }}>
+            <ActionForm action={backupAction} className="acts">
+              <button className="btn ghost" type="submit">
+                Back up now
+              </button>
+            </ActionForm>
+            <ActionForm action={restoreTestAction} className="acts">
+              <button className="btn ghost" type="submit">
+                Run a restore test now
+              </button>
+            </ActionForm>
+          </div>
+          <Table
+            rows={backups}
+            keyOf={(b) => b.name}
+            empty="No backup yet. The daily job writes one every night."
+            columns={[
+              { label: "Backup", width: "14rem", cell: (b) => <span className="small">{b.name}</span> },
+              { label: "Written", width: "12rem", cell: (b) => <span className="small">{showTime(b.createdAt)}</span> },
+              { label: "Holds", cell: (b) => `${countOf(Object.values(b.counts).reduce((a, c) => a + c, 0), "record")}, ${countOf(b.files.length, "file")}, audit chain to record ${b.chainHead?.seq ?? 0}` },
+            ]}
+          />
+          <p className="small muted">Backups are written read-only. The restore tests are kept on the System page, with the other records of the system.</p>
         </Section>
       ) : null}
 

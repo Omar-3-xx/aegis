@@ -577,6 +577,14 @@ export async function signIn(db: Db, login: string, password: string, now = Date
   return { ok: true, user };
 }
 
+/**
+ * AC-03, GEN-06: when a person last signed in, newest first, from the audit trail. The newest is usually the session in
+ * use, so the ones before it are what tell a person that somebody else used the account.
+ */
+export function signInsOf(db: Db, userId: number, count = 3): string[] {
+  return (db.prepare("SELECT at FROM audit_events WHERE action = 'Signed in' AND actor_id = ? ORDER BY seq DESC LIMIT ?").all(userId, count) as { at: string }[]).map((r) => r.at);
+}
+
 export function completeSignIn(db: Db, user: User, now = Date.now(), renewed?: { from: string; to: string }) {
   const at = nowIso(now);
   tx(db, () => {

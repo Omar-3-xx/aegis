@@ -9,7 +9,7 @@ import { countOf } from "@/lib/words";
 import { act, text, type ActState } from "@/server/act";
 
 export async function backupAction(_: ActState): Promise<ActState> {
-  return act("/system", (store, user) => {
+  return act(["/system", "/backup"], (store, user) => {
     assertCan(user, "runOperations");
     recordEvent(store, actorOf(user), { action: "Backup requested", entity: "backup", ref: "now", summary: `${user.name} asked for a backup now.` });
     const m = backup(store, dataDir());
@@ -18,7 +18,7 @@ export async function backupAction(_: ActState): Promise<ActState> {
 }
 
 export async function restoreTestAction(_: ActState): Promise<ActState> {
-  return act("/system", (store, user) => {
+  return act(["/system", "/backup"], (store, user) => {
     assertCan(user, "runOperations");
     recordEvent(store, actorOf(user), { action: "Restore test requested", entity: "backup", ref: "now", summary: `${user.name} asked for a restore test now.` });
     const r = restoreTest(store, dataDir());

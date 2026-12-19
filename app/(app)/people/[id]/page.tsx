@@ -11,9 +11,9 @@ import { disableAction, enableAction, grantAction, jobTitleAction, revokeAction,
 
 export const metadata = { title: "Person" };
 
-function Reasoned({ action, label, warn }: { action: Parameters<typeof ActionForm>[0]["action"]; label: string; warn?: boolean }) {
+function Reasoned({ action, label, warn, confirm }: { action: Parameters<typeof ActionForm>[0]["action"]; label: string; warn?: boolean; confirm?: string }) {
   return (
-    <ActionForm action={action} className="acts">
+    <ActionForm action={action} className="acts" confirm={confirm}>
       <input name="reason" placeholder="Reason" aria-label="Reason" required style={{ flex: "1 1 12rem", width: "auto" }} />
       <button className={warn ? "btn warn small" : "btn small"} type="submit">
         {label}
@@ -125,15 +125,25 @@ export default async function Person({ params }: { params: Promise<{ id: string 
             <Reasoned action={unlockAction.bind(null, person.id)} label="Unlock" />
           </>
         ) : null}
-        <h3 className="sub">{person.status === "active" ? "Disable the account" : "Enable the account"}</h3>
         {person.status === "active" ? (
           person.id === admin.id ? (
-            <p className="small muted">You cannot disable your own account.</p>
+            <>
+              <h3 className="sub">Disable the account</h3>
+              <p className="small muted">You cannot disable your own account.</p>
+            </>
           ) : (
-            <Reasoned action={disableAction.bind(null, person.id)} label="Disable" warn />
+            // GEN-06: disabling is rare and stops a person working, so it is folded and asked once more.
+            <details className="fold">
+              <summary>Disable the account</summary>
+              <p className="small">{person.name} can no longer sign in. Their records, signatures and training stay as they are, and the account can be enabled again.</p>
+              <Reasoned action={disableAction.bind(null, person.id)} label="Disable" warn confirm={`Disable the account of ${person.name}? They can no longer sign in.`} />
+            </details>
           )
         ) : (
-          <Reasoned action={enableAction.bind(null, person.id)} label="Enable" />
+          <>
+            <h3 className="sub">Enable the account</h3>
+            <Reasoned action={enableAction.bind(null, person.id)} label="Enable" />
+          </>
         )}
       </Section>
 

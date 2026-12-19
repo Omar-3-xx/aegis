@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cairoDay, showDate } from "@/lib/time";
-import { waitingRetraining } from "@/lib/training-attempts";
+import { retrainedLately, waitingRetraining } from "@/lib/training-attempts";
 import { INDUCTION, issuesMissingTest, issuesToTest, listTests, questionsOf, subjectName, TEST_STATUS, type Test } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -22,6 +22,7 @@ export default async function Tests() {
   const old = all.filter((t) => t.status === "retired");
   const missing = issuesMissingTest(store);
   const failed = waitingRetraining(store);
+  const retrained = retrainedLately(store);
   // One version of a document's test is written at a time.
   const beingWritten = new Set(live.filter((t) => t.status !== "approved").map((t) => t.document_id ?? 0));
   const issues = issuesToTest(store).filter((i) => !beingWritten.has(i.document_id));
@@ -55,6 +56,17 @@ export default async function Tests() {
           </Link>
         </p>
       </PageHead>
+
+      {retrained.length ? (
+        <div className="note" role="status">
+          {retrained.map((r) => (
+            <p key={r.attempt_id} style={{ margin: "0 0 4px" }}>
+              <b>Retraining recorded.</b> Attempt {r.next} is open for{" "}
+              <Link href={`/training/record/${encodeURIComponent(r.hr_id)}`}>{r.name}</Link>, {r.title}: retrained by {r.trainer} on {showDate(r.given_on)}.
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       {failed.length ? (
         <Section title="Not passed: retraining to record" count={failed.length} id="retraining">
