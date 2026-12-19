@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.28.0",
-  "commit": "df9368f95bc6389306600054b200e68b048add4a",
-  "ranAt": "2026-12-19T17:28:02.407Z",
-  "total": 136,
-  "proven": 136,
+  "release": "1.29.0",
+  "commit": "c440ac79cc5a5aefe29504eb03dbbffcd75714b9",
+  "ranAt": "2026-12-19T17:50:57.612Z",
+  "total": 140,
+  "proven": 140,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -333,6 +333,26 @@
           "protection": "An Effective document is named to everyone",
           "result": "its test failed, as it must",
           "tests": "1 failed | 35 skipped (36)"
+        },
+        {
+          "protection": "A title is corrected only by Document Control or the author",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A title correction needs a reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A title correction keeps the old title",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The title of an approved document is fixed while a later issue is open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
         }
       ]
     },
