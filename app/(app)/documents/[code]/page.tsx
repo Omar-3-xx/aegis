@@ -292,7 +292,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
       {readAll && (eff || copies.length) ? (
         <Section title="Printed copies" count={copies.length || undefined}>
           {copies.length ? (
-            <CopyTable store={store} rows={copies} empty="" issue />
+            <CopyTable store={store} rows={copies} empty="" />
           ) : (
             <p className="muted">No numbered copy is out. Staff read the document in AEGIS.</p>
           )}

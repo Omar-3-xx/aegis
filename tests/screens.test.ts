@@ -174,6 +174,33 @@ describe("the screens", () => {
     expect(await page(w.inspector)).not.toContain("/navigator/feedback");
   });
 
+  it("PC-01 PC-04 a printed copy is named with its issue: copy 01 of the old issue and copy 01 of the new one are told apart on the same page", async () => {
+    const w = await makeWorld();
+    const { approve, givePassword, PASSWORD, storePdf } = await import("./helpers.ts");
+    const { issueCopy, recordCopyPrint, receiveCopy } = await import("../src/lib/copy-work.ts");
+    const { attachDraftFile, openRevision, recordReview, reviewsOf, sendForReview } = await import("../src/lib/documents.ts");
+    const { document, issue } = effectiveDocument(w);
+    await givePassword(w, w.rep);
+    const T0 = "2026-12-14T08:00:00.000Z";
+    const first = issueCopy(w.db, w.controller, issue.id, { department: "QA", place: "Quality office", holderId: w.rep.id }, T0);
+    recordCopyPrint(w.db, w.controller, first.id, "", T0);
+    await receiveCopy(w.db, w.fresh(w.rep), first.id, PASSWORD, T0);
+    // Issue 02 takes its place, and its own copy 01 goes to another place.
+    const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
+    attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${document.code} issue 02`));
+    sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+    approve(w, next.id, TODAY, "2026-12-13", TODAY);
+    issueCopy(w.db, w.controller, next.id, { department: "QA", place: "Stores", holderId: w.dm.id }, T0);
+
+    const { default: Copies } = await import("../app/(app)/documents/[code]/copies/page.tsx");
+    const page = words(await screen(w.db, w.controller, Copies, { params: Promise.resolve({ code: document.code }) }));
+    expect(page).toContain("Copy 01, issue 01");
+    expect(page).toContain("Copy 01, issue 02");
+    // The number is never shown without its issue.
+    expect(page.match(/Copy 01(?!, issue)/g)).toBeNull();
+  });
+
   it("IM-01 IM-02 IM-03 the Issue Manager offers only problems with no log of their own, points to the logs, and names each issue by its number", async () => {
     const w = await makeWorld();
     const { loadStart, issueTypes, fieldsOf } = await import("../src/lib/issue-setup.ts");

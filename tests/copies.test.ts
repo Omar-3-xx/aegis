@@ -245,7 +245,7 @@ describe("PC-03 signing for a copy", () => {
     for (const u of [w.controller, w.dm]) await expect(sign(u)).rejects.toThrow(/Only the person who keeps the copy/);
     await expect(sign(w.rep, "not the password")).rejects.toThrow(/not right. Nothing was signed/);
     expect([read(w, c).state, lastAudit(w.db).action]).toEqual(["issued", "Signature refused"]);
-    expect(tasks(w, w.rep)).toEqual(["pc-sign Sign that you have printed copy 01"]);
+    expect(tasks(w, w.rep)).toEqual(["pc-sign Sign that you have printed copy 01, issue 01"]);
     expect(tasks(w, w.controller)).toEqual(["pc-wait 1 printed copy to be signed for by Ahmed Samir"]);
     expect((await sign(w.rep)).stand).toBe("in_use");
     expect(lastAudit(w.db)).toMatchObject({ action: "Controlled copy received (signature)", summary: 'Ahmed Samir signed: "I received copy 01 of QAS001 issue 01."' });
@@ -291,7 +291,7 @@ describe("PC-04 a copy of an old issue", () => {
     newIssue(w, document.code);
     expect([read(w, c).stand, read(w, never).stand]).toEqual(["to_collect", "to_void"]);
     expect(verdict(read(w, c))).toMatchObject({ good: false, says: expect.stringContaining("old issue. Do not work from it") });
-    expect(tasks(w, w.rep)).toEqual(["pc-back Hand printed copy 01 back to Document Control. Do not work from it"]);
+    expect(tasks(w, w.rep)).toEqual(["pc-back Hand printed copy 01, issue 01, back to Document Control. Do not work from it"]);
     for (const u of [w.dm, w.rep2, w.inspector, w.admin]) expect(tasks(w, u), u.name).toEqual([]);
     expect(tasks(w, w.approver)).toContain("pc-collect Collect 1 printed copy of the old issue from Ahmed Samir");
     expect(tasks(w, w.controller)).toContain("pc-void 1 copy was never printed. Set its number aside");
@@ -380,7 +380,7 @@ describe("PC-06 lost, or never printed", () => {
     expect(lose(w.controller).stand).toBe("lost");
     expect(verdict(read(w, c))).toMatchObject({ good: false, says: expect.stringContaining("reported lost") });
     const told = (u: User, today = day(1)) => tasks(w, u, today).filter((t) => t.startsWith("pc-lost"));
-    expect(told(w.approver)).toEqual(["pc-lost Printed copy 01, kept by Ahmed Samir, is lost. Not in the store since the move."]);
+    expect(told(w.approver)).toEqual(["pc-lost Printed copy 01, issue 01, kept by Ahmed Samir, is lost. Not in the store since the move."]);
     expect([told(w.controller), told(w.rep), told(w.approver, day(15)).length, told(w.approver, day(16)).length]).toEqual([[], [], 1, 0]);
     expect(() => lose(w.controller)).toThrow(/not reported lost/);
     expect(() => returnCopies(w.db, w.controller, [c.id], day(1), "", at(1))).toThrow(/reason/i);
@@ -411,7 +411,7 @@ describe("PC-07 another person keeps it", () => {
     expect(() => hand(w.controller, w.rep)).toThrow(/already keeps this copy/);
     expect(() => hand(w.controller, w.dm, "")).toThrow(/reason/i);
     expect(hand(w.controller, w.dm)).toMatchObject({ holder: "Laila Mansour", stand: "to_sign", copy_no: 1 });
-    expect([tasks(w, w.rep), tasks(w, w.dm)]).toEqual([[], ["pc-sign Sign that you have printed copy 01"]]);
+    expect([tasks(w, w.rep), tasks(w, w.dm)]).toEqual([[], ["pc-sign Sign that you have printed copy 01, issue 01"]]);
     expect(distributionOf(w.db, issue.id)[0].received).toBeNull();
     await receiveCopy(w.db, w.fresh(w.dm), c.id, PASSWORD, at(1));
     expect(distributionOf(w.db, issue.id)[0].received).toMatchObject({ by: "Laila Mansour", on_day: day(1) });

@@ -38,6 +38,12 @@ export const RELEASES = [
     notes: "What Quality met on 19 December 2026. A file, a paper or a download opened after the session ended (15 minutes without activity, or 12 hours) goes to the sign-in page, which says the session ended; once signed in, the browser opens it, once, so its opening is recorded once. It used to answer a bare 401 page with no way on (AC-06). A title pasted from a Word list keeps its words only: the list's bullet, number and tab are left out, and a tab, a line break or a non-breaking space inside it becomes one space, when a document is created and when its title is corrected. A new document's title, like a corrected one, is at most 200 characters (DC-01, DC-22).",
   },
   {
+    version: "1.31.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The fourth fix of the ease-of-use audit of 19 December 2026: a printed copy is named with its issue. Each issue numbers its copies from 01 (PC-01), so once a new issue started, \"Copy 01\" named two different papers on the same page. Every screen now names a copy \"Copy 01, issue 02\": the copies of a document and of all documents, a document's page, the papers to print, collect, stamp and destroy, and the messages. The To Do says \"Hand printed copy 01, issue 01, back\" and \"Sign that you have printed copy 01, issue 02\", and a lost copy's notice names its issue too. The number on the paper itself is unchanged.",
+  },
+  {
     version: "1.30.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

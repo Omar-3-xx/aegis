@@ -108,6 +108,12 @@ export const seesCopies = (user: User): boolean => can(user, "readAllIssues");
 export const seesCopy = (user: User, c: Pick<CopyRow, "holder_id">): boolean => seesCopies(user) || c.holder_id === user.id;
 
 export const copyNo = (c: Pick<CopyRow, "copy_no">): string => pad(c.copy_no, 2);
+/**
+ * A copy as the screens name it: its number with its issue, "Copy 01, issue 02". Each issue numbers its copies from 01 (PC-01),
+ * so the number alone names two papers once a new issue starts (the ease-of-use audit of 19 December 2026).
+ */
+export const copyLabel = (c: Pick<CopyRow, "copy_no" | "issue_no">): string => `Copy ${copyNo(c)}, issue ${pad(c.issue_no, 2)}`;
+const inWords = (c: Pick<CopyRow, "copy_no" | "issue_no">): string => `copy ${copyNo(c)}, issue ${pad(c.issue_no, 2)},`;
 export const copyName = (c: Pick<CopyRow, "copy_no" | "code" | "type" | "issue_no">): string => `copy ${copyNo(c)} of ${codeWithVersion(c, c.issue_no)} issue ${pad(c.issue_no, 2)}`;
 
 /** PC-04: the day by which every copy of a replaced issue is back. QAS001 gives none, so Quality sets it (P-09). */
@@ -223,8 +229,8 @@ export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
   const out: CopyTask[] = [];
   for (const c of copiesHeldBy(db, user.id)) {
     const base = { title: nameOf(c), href: `/documents/copies/${c.id}` };
-    if (c.stand === "to_sign") out.push({ ...base, key: `pc-sign:${c.id}`, group: "incoming", detail: `Sign that you have printed copy ${copyNo(c)}`, due: null, since: eventsOf(db, c.id).at(-1)!.at });
-    if (c.stand === "to_collect") out.push({ ...base, key: `pc-back:${c.id}`, group: "incoming", detail: `Hand printed copy ${copyNo(c)} back to Document Control. Do not work from it`, due: collectBy(db, c), since: `${c.obsolete_on}T00:00:00.000Z` });
+    if (c.stand === "to_sign") out.push({ ...base, key: `pc-sign:${c.id}`, group: "incoming", detail: `Sign that you have printed ${inWords(c).slice(0, -1)}`, due: null, since: eventsOf(db, c.id).at(-1)!.at });
+    if (c.stand === "to_collect") out.push({ ...base, key: `pc-back:${c.id}`, group: "incoming", detail: `Hand printed ${inWords(c)} back to Document Control. Do not work from it`, due: collectBy(db, c), since: `${c.obsolete_on}T00:00:00.000Z` });
   }
   if (!can(user, "manageIssues")) return out;
 
@@ -275,7 +281,7 @@ export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
     for (const c of all.filter((x) => x.stand === "lost")) {
       const e = lastEvent(eventsOf(db, c.id), "lost")!;
       if (e.by_id === user.id || cairoDay(e.at) < addDays(today, -DAYS_TOLD)) continue;
-      out.push({ key: `pc-lost:${e.id}`, group: "notifications", title: nameOf(c), detail: `Printed copy ${copyNo(c)}, kept by ${c.holder}, is lost. ${e.note}`, href: `/documents/copies/${c.id}`, due: null, since: e.at, clearable: true });
+      out.push({ key: `pc-lost:${e.id}`, group: "notifications", title: nameOf(c), detail: `Printed ${inWords(c)} kept by ${c.holder}, is lost. ${e.note}`, href: `/documents/copies/${c.id}`, due: null, since: e.at, clearable: true });
     }
   }
   return out;
