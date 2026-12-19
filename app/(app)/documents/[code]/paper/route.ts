@@ -5,16 +5,17 @@ import { showTime } from "@/lib/time";
 import { sessionUser } from "@/lib/users";
 import { sopPaperHtml } from "@/paper/paper";
 import { db, SESSION_COOKIE } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /**
  * DC-19: the preview of an SOP's paper, from its latest saved text, for the people allowed to see the issue. It is
  * for reading on screen only: printing it prints a notice, never the paper. The PDF is the copy that is printed.
  */
-export async function GET(_: Request, { params }: { params: Promise<{ code: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ code: string }> }) {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const store = db();
   const user = token ? sessionUser(store, token) : null;
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   const notFound = () => new Response("Not found.", { status: 404 });
   const doc = getDocument(store, decodeURIComponent((await params).code));
   const issue = doc ? openIssue(store, doc.id) : null;

@@ -9,6 +9,7 @@ import { noteViewed } from "@/lib/navigator";
 import { dataDir } from "@/lib/store/db";
 import { can, sessionUser } from "@/lib/users";
 import { db, SESSION_COOKIE } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /**
  * DC-09, DC-11 and DC-17: a document's PDF, for the people allowed to see that issue. Every page carries the stamp:
@@ -25,7 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ issu
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const store = db();
   const user = token ? sessionUser(store, token) : null;
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   const issue = getIssue(store, Number(issueId));
   const doc = issue ? getDocumentById(store, issue.document_id) : null;
   const notFound = () => new Response("Not found.", { status: 404 });
