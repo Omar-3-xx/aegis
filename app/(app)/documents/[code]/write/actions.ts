@@ -120,7 +120,7 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
       done();
     }
     const missing = read.notFound.length ? ` Not in the file: ${read.notFound.join(", ")}.` : "";
-    return { ok: true, message: `Claude placed ${name} in the template: ${read.found.join(", ")}.${missing} Check what is listed below against the file, then press Save. Nothing is saved until you do.`, at, read };
+    return { ok: true, message: `Claude ${kind === "Document" ? "read" : "placed"} ${name} ${kind === "Document" ? "in its own sections" : "in the template"}: ${read.found.join(", ")}.${missing} Check what is listed below against the file, then press Save. Nothing is saved until you do.`, at, read };
   } catch (error) {
     return { ok: false, message: publicMessage(error), at };
   }

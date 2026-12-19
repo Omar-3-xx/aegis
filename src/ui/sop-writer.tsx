@@ -431,7 +431,7 @@ export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", co
       ) : null}
 
       <details ref={importPanel} className="panel sop-import">
-        <summary>Start the {word} from a file</summary>
+        <summary>{kind === "SOP" ? "Start the SOP from a file" : kind === "Form" ? "Start the form from a file" : `Start the ${word} from a file`}</summary>
         <label className="fld">
           <span>The {word} as a file: Word, PDF, a scan or a photograph, Excel, PowerPoint, text or a web page</span>
           <input

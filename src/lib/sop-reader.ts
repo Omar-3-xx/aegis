@@ -390,6 +390,7 @@ const DOCUMENT_RULES = `${COMMON}
 
 This document is NOT moved into the SOP template: it keeps its own sections, in its own order, under its own headings. Use only these parts, and leave every other part empty:
 - purpose: any text that comes before the first heading of the document (an introduction or a statement without a heading), else "".
+- A section that only holds what AEGIS prints itself (a "Document control" or "Control page" section with the code, the issue, the signatures or the change history) is left out WHOLE, its heading and any sentence about it included, and named in "left_out".
 - procedure: one entry per main section of the document, in order. "heading" is the section's heading without its number; "text" is everything under it, sub-headings included as lines of their own. Numbered statements keep their own numbers at the start of their line.
 - references: one entry per reference, if the document has a list of references; else [].
 - appendices: one entry per appendix or annex; "title" without its label; "text" is its content.

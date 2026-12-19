@@ -201,6 +201,7 @@ describe("any document is read for the template (DC-26)", () => {
     const read = await readAnyDocument(LOOSE_DOCX, "policy.docx", "Document", ask);
     expect(asked[0].system).toMatch(/NOT moved into the SOP template/);
     expect(asked[0].system).toMatch(/You COPY; you never write/);
+    expect(asked[0].system).toMatch(/"Document control" or "Control page" section .* is left out WHOLE/);
     expect(read.text.scope).toBe("");
     expect(read.text.responsibilities).toEqual([]);
     expect(read.text.procedure).toEqual([{ heading: "How SOPs are coded", text: "Each SOP is reviewed every 3 years." }]);
