@@ -151,7 +151,7 @@ export function removeFromMatrix(db: Db, quality: User, jobTitle: string, docume
 export const cellKey = (documentId: number, jobTitle: string) => `${documentId}\t${jobTitle}`;
 export function changeMatrix(
   db: Db, quality: User, shown: { titles: string[]; documents: number[] }, ticked: Set<string>, reason: string, today = cairoDay(),
-): { added: number; removed: number } {
+): { added: string[]; removed: string[] } {
   assertCan(quality, "manageTraining");
   const have = new Set(matrix(db).map((r) => cellKey(r.document_id, r.job_title)));
   const add: [string, number][] = [];
@@ -162,13 +162,15 @@ export function changeMatrix(
       if (ticked.has(key) && !have.has(key)) add.push([title, documentId]);
       if (!ticked.has(key) && have.has(key)) remove.push([title, documentId]);
     }
-  if (!add.length && !remove.length) return { added: 0, removed: 0 };
+  if (!add.length && !remove.length) return { added: [], removed: [] };
   requireReason(reason);
   tx(db, () => {
     for (const [title, documentId] of add) addToMatrix(db, quality, title, documentId, reason, today);
     for (const [title, documentId] of remove) removeFromMatrix(db, quality, title, documentId, reason);
   });
-  return { added: add.length, removed: remove.length };
+  const code = (id: number) => (db.prepare("SELECT code FROM documents WHERE id = ?").get(id) as { code: string } | undefined)?.code ?? String(id);
+  const named = (list: [string, number][]) => list.map(([title, documentId]) => `${code(documentId)} for ${title}`);
+  return { added: named(add), removed: named(remove) };
 }
 
 /** The documents the grid shows: every one the matrix names, and every Effective one, by code. */

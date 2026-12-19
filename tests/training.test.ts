@@ -40,14 +40,14 @@ describe("training", () => {
     expect(shown.documents).toEqual([document.id]);
     const cells = () => matrix(w.db).map((r) => `${r.job_title}: ${r.code}`);
     // Nothing ticked differently: nothing changes, and no reason is asked.
-    expect(changeMatrix(w.db, w.approver, shown, new Set([cellKey(document.id, "District Manager")]), "")).toEqual({ added: 0, removed: 0 });
+    expect(changeMatrix(w.db, w.approver, shown, new Set([cellKey(document.id, "District Manager")]), "")).toEqual({ added: [], removed: [] });
     // A change needs its reason, and the role to keep the matrix.
     const swap = new Set([cellKey(document.id, "Medical Representative")]);
     expect(() => changeMatrix(w.db, w.approver, shown, swap, "")).toThrow(/reason/);
     expect(() => changeMatrix(w.db, w.rep, shown, swap, "Trying.")).toThrow(/role does not allow/);
     expect(cells()).toEqual(["District Manager: QAS001"]);
     // One save adds the rep and takes the manager off, each recorded with the same reason; the reps are assigned it.
-    expect(changeMatrix(w.db, w.approver, shown, swap, "The reps now hold the stock.")).toEqual({ added: 1, removed: 1 });
+    expect(changeMatrix(w.db, w.approver, shown, swap, "The reps now hold the stock.")).toEqual({ added: ["QAS001 for Medical Representative"], removed: ["QAS001 for District Manager"] });
     expect(cells()).toEqual(["Medical Representative: QAS001"]);
     const changes = w.db.prepare("SELECT reason FROM audit_events WHERE action = 'Training matrix changed' ORDER BY seq DESC LIMIT 2").all() as { reason: string }[];
     expect(changes.map((c) => c.reason)).toEqual(["The reps now hold the stock.", "The reps now hold the stock."]);

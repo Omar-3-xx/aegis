@@ -1,7 +1,6 @@
 "use server";
 
 import { addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, recordAssessment } from "@/lib/training";
-import { countOf } from "@/lib/words";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { keepUpload } from "@/server/files";
 
@@ -27,9 +26,9 @@ export async function saveMatrixAction(_: ActState, form: FormData): Promise<Act
     const shown = { titles: all("title"), documents: all("doc").map(Number).filter((n) => Number.isInteger(n) && n > 0) };
     const ticked = new Set(all("cell").map((c) => c.split(":")).map(([d, t]) => cellKey(Number(d), shown.titles[Number(t)] ?? "")));
     const { added, removed } = changeMatrix(store, user, shown, ticked, text(form, "reason"));
-    if (!added && !removed) return "Nothing was changed: tick or clear a box first.";
-    return [added ? `${countOf(added, "document")} added` : "", removed ? `${countOf(removed, "document")} removed` : ""].filter(Boolean).join(", ") +
-      ". People are assigned what was added if it is Effective; training already assigned or completed stays in each record.";
+    if (!added.length && !removed.length) return "Nothing was changed: tick or clear a box first.";
+    return [added.length ? `Added: ${added.join(", ")}.` : "", removed.length ? `Taken off: ${removed.join(", ")}.` : ""].filter(Boolean).join(" ") +
+      " People are assigned what was added if it is Effective; training already assigned or completed stays in each record.";
   });
 }
 

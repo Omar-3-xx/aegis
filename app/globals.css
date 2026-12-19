@@ -2001,10 +2001,10 @@ details.fold[open] > summary::before {
 .matrix-grid {
   overflow-x: auto;
   margin: 12px 0 18px;
-  border-top: 1px solid var(--ink);
 }
 .matrix-grid table {
   border-collapse: collapse;
+  border-top: 1px solid var(--ink);
   font-size: 14px;
 }
 .matrix-grid th,

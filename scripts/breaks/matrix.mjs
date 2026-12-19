@@ -15,7 +15,7 @@ const B = [
   ["A job title not listed is chosen first", SCREEN, P, `<option value={NEW_TITLE}>A job title not listed</option>`, ""],
   ["The new job title shows only when it is chosen", SCREEN, "app/globals.css", `,\nform:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title {`, " {"],
   ["The grid touches only the job titles it showed", LIB, T, `  for (const title of shown.titles)\n`, `  for (const title of new Set([...shown.titles, ...matrix(db).map((r) => r.job_title)]))\n`],
-  ["Nothing changed asks for no reason", LIB, T, `  if (!add.length && !remove.length) return { added: 0, removed: 0 };\n`, ""],
+  ["Nothing changed asks for no reason", LIB, T, `  if (!add.length && !remove.length) return { added: [], removed: [] };\n`, ""],
   ["A cleared box removes the job title", LIB, T, `      if (!ticked.has(key) && have.has(key)) remove.push([title, documentId]);\n`, ""],
   ["A job title must be chosen or written", LIB, T, `  if (!choice.trim()) throw new AegisError(`, `  if (false) throw new AegisError(`],
 ];
