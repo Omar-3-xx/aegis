@@ -14,7 +14,8 @@ import { Table } from "./ui";
 
 /** Only a person of Quality follows a deviation. */
 const quality = (store: Db) => people(store).filter((o) => { const u = getUser(store, Number(o.value)); return u ? isQuality(u) : false; });
-const YES_NO = [{ value: "no", label: "No" }, { value: "yes", label: "Yes" }];
+/** Each answer says what it means, so it reads on its own beside the question. */
+const REGISTERED = [{ value: "no", label: "No, it touches no registered detail" }, { value: "yes", label: "Yes, it touches a registered detail" }];
 
 /** DV-01: Part A, as the department writes it and corrects it until it is classified. A planned deviation asks what it is for and how it is kept safe. */
 export function DeviationFields({ store, r, d, planned, asks }: { store: Db; r?: QaRecord; d?: Deviation; planned: boolean; asks: "new" | "facts" }) {
@@ -27,6 +28,17 @@ export function DeviationFields({ store, r, d, planned, asks }: { store: Db; r?:
         <Pick name="type" label="What kind of deviation" value={d?.type ?? null} options={options(TYPES)} required />
       </div>
       <Short name="against" label="The procedure, specification or standard it departs from" hint="Such as QAS015, step 4, or the labelled storage condition." value={d?.against} max={500} required />
+      <div className="if-excursion">
+        <div style={{ display: "grid", gap: 12 }}>
+          <p className="small muted" style={{ margin: 0 }}>For the excursion. These boxes are shown only when it is one.</p>
+          <div className="row">
+            <Short name="lasted" label="How long it lasted" hint="Such as 4 hours." value={d?.lasted} max={120} />
+            <Short name="highest" type="number" label="The highest reading" value={d?.highest === null || d?.highest === undefined ? undefined : String(d.highest)} />
+            <Short name="lowest" type="number" label="The lowest reading" value={d?.lowest === null || d?.lowest === undefined ? undefined : String(d.lowest)} />
+          </div>
+          <Short name="condition" label="The labelled storage condition" hint="Such as: Store below 25 °C." value={d?.condition} />
+        </div>
+      </div>
       {planned ? (
         <>
           <input type="hidden" name="origin" value="internal" />
@@ -38,37 +50,31 @@ export function DeviationFields({ store, r, d, planned, asks }: { store: Db; r?:
           </div>
           <Long name="controls" label="The controls that keep it safe while it lasts" value={d?.controls} rows={2} required />
           <Short name="finder" label="Who asks for it" hint="Name and job title." value={d?.finder} max={120} required />
+          <Optional open={!!r?.own_ref} holds="another reference">
+            <Short name="ownRef" label="Another reference" value={r?.own_ref} />
+          </Optional>
         </>
       ) : (
         <>
+          <Choose name="registered" label="Does it touch a registered detail of a product?" value={d ? (d.registered ? "yes" : "no") : "no"} options={REGISTERED} required />
           <div className="row">
             <Pick name="origin" label="Where it happened" value={d?.origin ?? "internal"} options={options(ORIGINS)} required />
-            <Choose name="registered" label="Does it touch a registered detail of a product?" value={d ? (d.registered ? "yes" : "no") : "no"} options={YES_NO} required />
-          </div>
-          <div className="row">
-            <Short name="maker" label="The manufacturer or supplier" hint="When it happened there." value={d?.maker} />
-            <Short name="extRef" label="Their reference, or the safety case number" hint="Their deviation number, or the case in the safety database." value={d?.ext_ref} />
-          </div>
-          <div className="row">
             <When name="foundAt" label="It was found" hint="In Cairo time. It is reported the same day." value={d ? cairoMinute(d.found_at) : undefined} />
-            <Short name="happenedOn" type="date" label="It happened on" hint="When it is known. Left empty, the day it was found." value={d?.happened_on} />
             <Short name="finder" label="Who found it" hint="Name and job title." value={d?.finder} max={120} required />
           </div>
+          <div className="row if-outside">
+            <Short name="maker" label="The manufacturer or supplier" hint="Where it happened." value={d?.maker} />
+            <Short name="extRef" label="Their reference, or the safety case number" hint="Their deviation number, or the case in the safety database." value={d?.ext_ref} />
+          </div>
           <Long name="immediate" label="What was done at once to make it safe" hint="Such as: the stock was held, the equipment stopped, the system locked." value={d?.immediate} rows={2} required />
+          <Optional open={!!(d?.happened_on || r?.own_ref)} holds="the day it happened, another reference">
+            <div className="row">
+              <Short name="happenedOn" type="date" label="It happened on" hint="When it is known. Left empty, the day it was found." value={d?.happened_on} />
+              <Short name="ownRef" label="Another reference" value={r?.own_ref} />
+            </div>
+          </Optional>
         </>
       )}
-      <Optional open={d?.type === "excursion"}>
-        <p className="small muted">For a temperature or humidity excursion only.</p>
-        <div className="row">
-          <Short name="lasted" label="How long it lasted" hint="Such as 4 hours." value={d?.lasted} max={120} />
-          <Short name="highest" type="number" label="The highest reading" value={d?.highest === null || d?.highest === undefined ? undefined : String(d.highest)} />
-          <Short name="lowest" type="number" label="The lowest reading" value={d?.lowest === null || d?.lowest === undefined ? undefined : String(d.lowest)} />
-        </div>
-        <Short name="condition" label="The labelled storage condition" hint="Such as: Store below 25 °C." value={d?.condition} />
-      </Optional>
-      <Optional open={!!r?.own_ref}>
-        <Short name="ownRef" label="Another reference" value={r?.own_ref} />
-      </Optional>
       {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. A Quality Approver who does not own it classifies it and decides on its batches." value={null} options={quality(store)} required /> : null}
     </>
   );
@@ -90,7 +96,7 @@ function Product({ name, value, list, required }: { name: string; value?: string
   );
 }
 
-/** One batch it touches. The new report asks for up to four; more are added on the deviation itself. */
+/** One batch it touches. The new report shows one row and adds the next on request, up to four; more are added on the deviation itself. */
 export function BatchFields({ store, no, b, required }: { store: Db; no?: number; b?: Pick<BatchLine, "product" | "batch" | "quantity" | "expiry">; required?: boolean }) {
   const n = no === undefined ? "" : `_${no}`;
   return (

@@ -37,12 +37,38 @@ export function Reason({ hint }: { hint?: string }) {
 }
 
 /** GEN-06: what a form does not need is folded, and open when a record that may hold it is corrected. */
-export function Optional({ open = false, children }: { open?: boolean; children: ReactNode }) {
+/** The boxes nobody needs to save a record, folded away. `holds` names what is inside, so nobody has to open it to know. */
+export function Optional({ open = false, holds, children }: { open?: boolean; holds?: string; children: ReactNode }) {
   return (
     <details className="panel" open={open}>
-      <summary>More details, if you have them</summary>
+      <summary>
+        More details, if you have them{holds ? <span className="muted" style={{ fontWeight: 400 }}>: {holds}</span> : null}
+      </summary>
       <div style={{ display: "grid", gap: 12 }}>{children}</div>
     </details>
+  );
+}
+
+/**
+ * Rows of the same kind, such as the batches a report touches: the first is shown, each next one only when it is asked for.
+ * No script: each is a fold inside the one before, and its link goes once it is open.
+ */
+export function MoreRows({ rows, add }: { rows: ReactNode[]; add: string }) {
+  const [first, ...rest] = rows;
+  return (
+    <>
+      {first}
+      {rest.reduceRight<ReactNode>(
+        (inner, row) => (
+          <details className="add-row">
+            <summary>{add}</summary>
+            {row}
+            {inner}
+          </details>
+        ),
+        null,
+      )}
+    </>
   );
 }
 
