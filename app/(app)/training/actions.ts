@@ -1,6 +1,6 @@
 "use server";
 
-import { addToMatrix, attachExternal, completeByQuality, confirmRead, correctEntry, recordAssessment, removeFromMatrix } from "@/lib/training";
+import { addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, recordAssessment } from "@/lib/training";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { keepUpload } from "@/server/files";
 
@@ -13,16 +13,22 @@ export async function confirmReadAction(trainingId: number, _: ActState, form: F
 
 export async function addMatrixAction(_: ActState, form: FormData): Promise<ActState> {
   return act("/training/matrix", (store, user) => {
-    const title = text(form, "newTitle").trim() || text(form, "jobTitle");
+    const title = chosenTitle(text(form, "jobTitle"), text(form, "newTitle"));
     addToMatrix(store, user, title, id(form, "document"), text(form, "reason"));
     return `Added for ${title}. People with that job title are assigned it now if it is Effective.`;
   });
 }
 
-export async function removeMatrixAction(jobTitle: string, documentId: number, _: ActState, form: FormData): Promise<ActState> {
+/** The grid saved at once: every box changed, with the one reason (TR-01, GEN-06). */
+export async function saveMatrixAction(_: ActState, form: FormData): Promise<ActState> {
   return act("/training/matrix", (store, user) => {
-    removeFromMatrix(store, user, jobTitle, documentId, text(form, "reason"));
-    return "Removed. Training already assigned or completed stays in each record.";
+    const all = (name: string) => form.getAll(name).filter((v): v is string => typeof v === "string");
+    const shown = { titles: all("title"), documents: all("doc").map(Number).filter((n) => Number.isInteger(n) && n > 0) };
+    const ticked = new Set(all("cell").map((c) => c.split(":")).map(([d, t]) => cellKey(Number(d), shown.titles[Number(t)] ?? "")));
+    const { added, removed } = changeMatrix(store, user, shown, ticked, text(form, "reason"));
+    if (!added.length && !removed.length) return "Nothing was changed: tick or clear a box first.";
+    return [added.length ? `Added: ${added.join(", ")}.` : "", removed.length ? `Taken off: ${removed.join(", ")}.` : ""].filter(Boolean).join(" ") +
+      " People are assigned what was added if it is Effective; training already assigned or completed stays in each record.";
   });
 }
 

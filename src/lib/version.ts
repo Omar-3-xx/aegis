@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.42.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The tenth fix of the ease-of-use audit of 19 December 2026: the training matrix is one grid, job titles across and documents down, with a box at each crossing. It was a list per job title, each row with its own reason box and Remove, more than 30 boxes on one page. Now Quality ticks and clears boxes and saves them together with one reason; each change is recorded with it, all or none, and the message names each one. Only the job titles the grid showed are touched. A job title not in the list is written only after choosing A job title not listed, so it is never unclear which one counts. Those who may only read the matrix see the same grid, marked (TR-01, GEN-06).",
+  },
+  {
     version: "1.41.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
