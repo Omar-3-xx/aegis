@@ -173,4 +173,51 @@ describe("the screens", () => {
     expect(await page(w.rep)).toContain(`href="/navigator/feedback?doc=${document.code}"`);
     expect(await page(w.inspector)).not.toContain("/navigator/feedback");
   });
+
+  it("IM-01 IM-02 IM-03 the Issue Manager offers only problems with no log of their own, points to the logs, and names each issue by its number", async () => {
+    const w = await makeWorld();
+    const { loadStart, issueTypes, fieldsOf } = await import("../src/lib/issue-setup.ts");
+    const { raiseIssue } = await import("../src/lib/issue-workflow.ts");
+    loadStart(w.db, w.approver, w.controller.id);
+    // A store from before may still hold a type named for a complaint.
+    w.db.prepare("INSERT INTO im_types (name, about, target_days, follow_days, handler_id, priority, company, raised_by, clears, added_at) VALUES ('Complaint', 'A customer is not satisfied.', 30, 10, ?, 'high', 'no', 'everyone', 'approver', ?)").run(w.controller.id, TODAY);
+    const old = issueTypes(w.db).find((t) => t.name === "Complaint")!;
+
+    const { default: NewIssue } = await import("../app/(app)/navigator/issues/new/page.tsx");
+    const choose = await screen(w.db, w.rep, NewIssue, { searchParams: Promise.resolve({}) });
+    expect(words(choose)).toContain("Quality problem");
+    expect(words(choose)).toContain("Supplier or service problem");
+    expect(choose).not.toContain(`?type=${old.id}"`);
+    expect(choose).toContain('href="/navigator/complaints/new"');
+    expect(choose).toContain('href="/navigator/deviations/new"');
+    // Asked for by its address, the old type is not offered either: the list of types comes back.
+    expect(words(await screen(w.db, w.rep, NewIssue, { searchParams: Promise.resolve({ type: String(old.id) }) }))).toContain("What kind of problem is it?");
+
+    const { default: Types } = await import("../app/(app)/navigator/issues/types/page.tsx");
+    const types = await screen(w.db, w.approver, Types, { searchParams: Promise.resolve({}) });
+    expect(cell(types, "Complaint", "Issue type")).toContain("Has a log of its own: not raised here");
+    expect(cell(types, "Quality problem", "Issue type")).not.toContain("log of its own");
+    expect(words(await screen(w.db, w.approver, Types, { searchParams: Promise.resolve({ id: String(old.id) }) }))).toContain("A complaint has a log of its own, the complaint log. The Issue Manager is for a problem that has none. Nobody raises an issue of this type: take it out of use.");
+
+    const problem = issueTypes(w.db).find((t) => t.name === "Quality problem")!;
+    const found = fieldsOf(w.db, problem.id).find((f) => f.kind === "date")!;
+    const id = raiseIssue(w.db, w.rep, { typeId: problem.id, subject: "Logger stopped overnight", details: "No reading after 18:00.", companyId: null, contactId: null, severityId: null, categoryId: null, productId: null, values: { [found.id]: TODAY } }, TODAY);
+    const { default: IssuePage } = await import("../app/(app)/navigator/issues/[id]/page.tsx");
+    const issue = (u: User, n: number) => screen(w.db, u, IssuePage, { params: Promise.resolve({ id: String(n) }), searchParams: Promise.resolve({}) });
+    const shown = await issue(w.approver, id);
+    expect(words(shown)).toContain("ISS-2026-001 Logger stopped overnight");
+    expect(words(shown)).not.toMatch(/Issue 1\b/);
+    expect(words(shown)).toContain("Open a complaint from it");
+    // An issue raised under the old type is never offered a complaint of its own again.
+    w.db.prepare("INSERT INTO im_issues (number, type_id, subject, details, priority, raised_by, raised_at, handler_id, target_on, follow_up_on) VALUES ('ISS-2026-002', ?, 'Cartons torn', 'Two cartons arrived torn.', 'high', ?, ?, ?, ?, ?)").run(old.id, w.rep.id, "2026-12-14T08:00:00.000Z", w.controller.id, TODAY, TODAY);
+    const complained = await issue(w.approver, id + 1);
+    expect(words(complained)).toContain("ISS-2026-002 Cartons torn");
+    expect(words(complained)).not.toContain("Open a complaint from it");
+    expect(words(complained)).toContain("Open a recall from it");
+    // The list names each issue by its number too, never a bare id.
+    const { default: Issues } = await import("../app/(app)/navigator/issues/page.tsx");
+    const list = await screen(w.db, w.approver, Issues, { searchParams: Promise.resolve({ view: "all" }) });
+    expect(cell(list, "Logger stopped overnight", "No.")).toBe("ISS-2026-001");
+    expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
+  });
 });

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CLEARS, COMPANY_RULES, FIELD_KINDS, FIELD_NEEDED, fieldsOf, issueTypes, paths, PRIORITIES, RAISED_BY, workers, type Field, type IssueType } from "@/lib/issue-setup";
+import { CLEARS, COMPANY_RULES, FIELD_KINDS, FIELD_NEEDED, fieldsOf, issueTypes, ownLogOf, ownLogRefusal, paths, PRIORITIES, RAISED_BY, workers, type Field, type IssueType } from "@/lib/issue-setup";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireCan } from "@/server/context";
@@ -48,25 +48,31 @@ export default async function Types({ searchParams }: { searchParams: Promise<{ 
           empty={edits ? "No issue type is set up yet. Add one, or set them up in one step in Issue Admin." : "No issue type is set up yet."}
           dim={(t) => !!t.retired}
           columns={[
-            { label: "Issue type", width: "20%", cell: (t) => <><Link href={`${HERE}?id=${t.id}`}><b>{t.name}</b></Link>{t.retired ? <span className="small muted"> Out of use</span> : null}</> },
+            { label: "Issue type", width: "20%", cell: (t) => <><Link href={`${HERE}?id=${t.id}`}><b>{t.name}</b></Link>{t.retired ? <span className="small muted"> Out of use</span> : null}{ownLogOf(t.name) ? <div className="small muted">Has a log of its own: not raised here</div> : null}</> },
             { label: "When to use it", cell: (t) => t.about },
             { label: "Handled by", width: "17%", cell: (t) => t.handler_name },
             { label: "Target", width: "6rem", cell: (t) => countOf(t.target_days, "day") },
             { label: "Workflow", width: "17%", cell: (t) => t.path_title ?? "None" },
           ]}
         />
+        <p className="small muted">
+          An issue type is for a problem with no log of its own. Complaints, deviations, CAPAs, recalls, audits, non-conformances, changes and batch releases each have their log, and are never raised here.
+          {edits ? "" : " Document Control and the Quality Approvers set up the issue types."}
+        </p>
       </Section>
     );
   }
 
   const fields = fieldsOf(store, type.id, true);
+  const own = ownLogOf(type.name);
   return (
     <>
       <Section title={type.name} tools={<RefreshButton />}>
+        {own ? <p className="note">{ownLogRefusal(own)} Nobody raises an issue of this type{type.retired ? "" : ": take it out of use"}.</p> : null}
         {edits ? (
           <>
             {form(type)}
-            <Retire table="im_types" id={type.id} retired={!!type.retired} />
+            {own && type.retired ? null : <Retire table="im_types" id={type.id} retired={!!type.retired} />}
           </>
         ) : (
           <Facts

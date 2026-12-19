@@ -78,7 +78,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
         { href: ISSUES, label: "Issues" },
         { href: `${ISSUES}/reports`, label: "Reports" },
       ],
-      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
+      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and Contacts" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
     {
       name: "CAPA", alone: true, paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },

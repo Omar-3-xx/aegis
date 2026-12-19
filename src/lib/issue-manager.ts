@@ -15,7 +15,7 @@ export const RAISED = "Raised";
 export const STATE_LABELS: Record<IssueState, string> = { open: "Open", cleared: "Cleared", cancelled: "Cancelled" };
 
 export type QualityIssue = {
-  id: number; type_id: number; type: string; subject: string; details: string; company_id: number | null; company: string | null; contact_id: number | null; contact: string | null;
+  id: number; number: string; type_id: number; type: string; subject: string; details: string; company_id: number | null; company: string | null; contact_id: number | null; contact: string | null;
   priority: Priority; severity_id: number | null; severity: string | null; category_id: number | null; category: string | null; product_id: number | null; product: string | null;
   state: IssueState; status_id: number | null; status: string; raised_by: number; raiser: string; raised_at: string; handler_id: number; handler: string;
   target_on: string; follow_up_on: string; path_id: number | null; path: string | null; started_at: string | null; private: number; closed_at: string | null; closed_by: number | null; closer: string | null;
@@ -24,7 +24,7 @@ export type QualityIssue = {
   handlers: string | null;
 };
 
-const SELECT = `SELECT i.id, i.type_id, t.name AS type, i.subject, i.details, i.company_id, o.name AS company, i.contact_id, n.name AS contact,
+const SELECT = `SELECT i.id, i.number, i.type_id, t.name AS type, i.subject, i.details, i.company_id, o.name AS company, i.contact_id, n.name AS contact,
   i.priority, i.severity_id, v.title AS severity, i.category_id, c.title AS category, i.product_id, p.title AS product,
   i.state, i.status_id, CASE i.state WHEN 'cleared' THEN 'Cleared' WHEN 'cancelled' THEN 'Cancelled' ELSE COALESCE(s.title, '${RAISED}') END AS status,
   i.raised_by, r.name AS raiser, i.raised_at, i.handler_id, h.name AS handler, i.target_on, i.follow_up_on, i.path_id, w.title AS path, i.started_at, i.private,
@@ -34,7 +34,27 @@ const SELECT = `SELECT i.id, i.type_id, t.name AS type, i.subject, i.details, i.
   LEFT JOIN im_companies o ON o.id = i.company_id LEFT JOIN im_contacts n ON n.id = i.contact_id LEFT JOIN im_paths w ON w.id = i.path_id
   LEFT JOIN im_lists v ON v.id = i.severity_id LEFT JOIN im_lists c ON c.id = i.category_id LEFT JOIN im_lists p ON p.id = i.product_id LEFT JOIN im_lists s ON s.id = i.status_id`;
 
-export const issueName = (i: { id: number } | number) => `Issue ${typeof i === "number" ? i : i.id}`;
+/** An issue's name everywhere, on its screen, in its journal, its papers and the audit trail: its number, ISS-2026-001 (IM-03). */
+export const issueName = (i: Pick<QualityIssue, "number">) => i.number;
+
+/** The number of an issue known only by its id. */
+export function issueNumber(db: Db, id: number): string {
+  const row = db.prepare("SELECT number FROM im_issues WHERE id = ?").get(id) as { number: string } | undefined;
+  if (!row) throw new AegisError("That issue is not in your Issue Manager.");
+  return row.number;
+}
+
+/**
+ * The next number of the year on the Cairo calendar, ISS-2026-001, like every other record (CA-01). A number is never given
+ * twice: it is the lowest one of the year not yet taken.
+ */
+export function nextIssueNumber(db: Db, today: string): string {
+  const start = `ISS-${today.slice(0, 4)}-`;
+  const taken = new Set((db.prepare("SELECT CAST(substr(number, ?) AS INTEGER) AS n FROM im_issues WHERE number LIKE ?").all(start.length + 1, `${start}%`) as { n: number }[]).map((r) => r.n));
+  let n = 1;
+  while (taken.has(n)) n += 1;
+  return `${start}${String(n).padStart(3, "0")}`;
+}
 
 export function getQualityIssue(db: Db, id: number): QualityIssue | null {
   return (db.prepare(`${SELECT} WHERE i.id = ?`).get(id) as QualityIssue | undefined) ?? null;
@@ -90,11 +110,11 @@ export function listIssues(db: Db, user: User, f: IssueFilter, today: string): I
   if (f.typeId) { where.push("i.type_id = ?"); args.push(f.typeId); }
   const q = (f.q ?? "").trim().slice(0, 200);
   if (q) {
-    const number = /^(?:issue\s*)?(\d{1,9})$/i.exec(q);
+    const number = /^ISS-\d{4}-\d{3,}$/i.test(q) ? q.toUpperCase() : "";
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    where.push(`(i.id = ? OR i.subject LIKE ? ESCAPE '\\' OR i.details LIKE ? ESCAPE '\\' OR o.name LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\'
+    where.push(`(i.number = ? COLLATE NOCASE OR i.subject LIKE ? ESCAPE '\\' OR i.details LIKE ? ESCAPE '\\' OR o.name LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\'
       OR EXISTS (SELECT 1 FROM im_values x WHERE x.issue_id = i.id AND x.value LIKE ? ESCAPE '\\') OR EXISTS (SELECT 1 FROM im_journal j WHERE j.issue_id = i.id AND (j.comment LIKE ? ESCAPE '\\' OR j.detail LIKE ? ESCAPE '\\')))`);
-    args.push(number ? Number(number[1]) : 0, like, like, like, like, like, like, like);
+    args.push(number, like, like, like, like, like, like, like);
   }
   const waiting = "(SELECT GROUP_CONCAT(u.name || ', ' || a.title, '; ') FROM im_actions a JOIN users u ON u.id = a.owner_id WHERE a.issue_id = i.id AND a.status = 'issued') AS waiting_for";
   return db.prepare(`${SELECT.replace(" FROM im_issues i", `, ${waiting} FROM im_issues i`)} WHERE ${where.join(" AND ")} ORDER BY i.id DESC`).all(...args) as IssueLine[];
@@ -150,7 +170,7 @@ export function note(db: Db, id: number, by: Actor, comment: string, more: { det
 
 /** The audit record of a change to an issue, beside its journal entry. */
 export function log(db: Db, by: Actor, id: number, action: string, summary: string, more: { before?: unknown; after?: unknown; reason?: string | null } = {}, at = nowIso()) {
-  audit(db, by, { action, entity: "quality issue", ref: issueName(id), summary, ...more }, at);
+  audit(db, by, { action, entity: "quality issue", ref: issueNumber(db, id), summary, ...more }, at);
 }
 
 export type EntryInput = { comment: string; detail?: string; passTo?: number | null; statusId?: number | null; document?: DocumentInput | null };
@@ -174,7 +194,7 @@ export function writeEntry(db: Db, user: User, id: number, input: EntryInput): n
     if (statusId !== undefined) db.prepare("UPDATE im_issues SET status_id = ? WHERE id = ?").run(statusId, id);
     const entry = note(db, id, actorOf(user), comment, { detail, passedTo: next?.id }, at);
     if (doc) keepDocument(db, user, id, doc, entry, at);
-    log(db, actorOf(user), id, "Journal entry written", `${user.name} wrote in the journal of ${issueName(id)}${next ? ` and passed it to ${next.name}` : ""}.`, {
+    log(db, actorOf(user), id, "Journal entry written", `${user.name} wrote in the journal of ${issueNumber(db, id)}${next ? ` and passed it to ${next.name}` : ""}.`, {
       before: next || statusId !== undefined ? { handler: issue.handler, status: issue.status } : undefined,
       after: { comment, ...(detail ? { detail } : {}), ...(next ? { handler: next.name } : {}), ...(statusId !== undefined ? { status: status ?? RAISED } : {}), ...(doc ? { document: doc.title } : {}) },
     }, at);
@@ -276,7 +296,7 @@ export function editIssue(db: Db, user: User, id: number, input: EditInput, reas
     if (!changed.length) throw new AegisError("Nothing was changed.");
     const passed = now.handler_id !== old.handler_id;
     note(db, id, actorOf(user), changed.length === 1 && passed ? `Passed to ${now.handler}` : `Changed: ${changed.join(", ")}`.slice(0, 400), { detail: why, passedTo: passed ? now.handler_id : null }, at);
-    log(db, actorOf(user), id, "Issue changed", `${user.name} changed ${issueName(id)}: ${changed.join(", ")}.`, { before, after, reason: why }, at);
+    log(db, actorOf(user), id, "Issue changed", `${user.name} changed ${issueNumber(db, id)}: ${changed.join(", ")}.`, { before, after, reason: why }, at);
   });
 }
 
@@ -336,7 +356,7 @@ export function attachDocument(db: Db, user: User, id: number, input: DocumentIn
   tx(db, () => {
     const at = nowIso();
     keepDocument(db, user, id, doc, note(db, id, actorOf(user), "Document attached", { detail: doc.title }, at), at);
-    log(db, actorOf(user), id, "Document attached to an issue", `${user.name} attached "${doc.title}" to ${issueName(id)}.`, { after: { title: doc.title } }, at);
+    log(db, actorOf(user), id, "Document attached to an issue", `${user.name} attached "${doc.title}" to ${issueNumber(db, id)}.`, { after: { title: doc.title } }, at);
   });
 }
 
@@ -344,7 +364,7 @@ export function attachDocument(db: Db, user: User, id: number, input: DocumentIn
 export function openAttached(db: Db, user: User, documentId: number): { sha256: string; name: string; mime: string } | null {
   const row = db.prepare("SELECT a.issue_id, a.title, a.sha256, f.name, f.mime FROM im_documents a JOIN files f ON f.sha256 = a.sha256 WHERE a.id = ?").get(documentId) as { issue_id: number; title: string; sha256: string; name: string; mime: string } | undefined;
   if (!row || !seenIssue(db, user, row.issue_id)) return null;
-  tx(db, () => log(db, actorOf(user), row.issue_id, "Issue document opened", `${user.name} opened "${row.title}" of ${issueName(row.issue_id)}.`));
+  tx(db, () => log(db, actorOf(user), row.issue_id, "Issue document opened", `${user.name} opened "${row.title}" of ${issueNumber(db, row.issue_id)}.`));
   return { sha256: row.sha256, name: row.name, mime: row.mime };
 }
 
@@ -378,7 +398,7 @@ export function setAreas(db: Db, user: User, id: number, codes: string[], reason
     for (const c of next) db.prepare("INSERT INTO im_areas (issue_id, department, added_at) VALUES (?, ?, ?)").run(id, c, at);
     const names = next.map((c) => known.get(c) as string).sort();
     note(db, id, actorOf(user), "Organisational Areas changed", { detail: `${names.length ? names.join(", ") : "None"}. ${why}` }, at);
-    log(db, actorOf(user), id, "Issue areas changed", `The Organisational Areas of ${issueName(id)} were changed.`, { before: { areas: before.map((b) => b.name) }, after: { areas: names }, reason: why }, at);
+    log(db, actorOf(user), id, "Issue areas changed", `The Organisational Areas of ${issueNumber(db, id)} were changed.`, { before: { areas: before.map((b) => b.name) }, after: { areas: names }, reason: why }, at);
   });
 }
 
@@ -397,7 +417,7 @@ export function setPrivacy(db: Db, user: User, id: number, isPrivate: boolean, u
     for (const p of people) db.prepare("INSERT INTO im_people (issue_id, user_id, added_at) VALUES (?, ?, ?)").run(id, p.id, at);
     const names = people.map((p) => p.name).sort();
     note(db, id, actorOf(user), "Privacy changed", { detail: `${isPrivate ? "Private" : "Open to its Organisational Areas"}${names.length ? `, and named: ${names.join(", ")}` : ""}. ${why}` }, at);
-    log(db, actorOf(user), id, "Issue privacy changed", `Who sees ${issueName(id)} was changed.`, { before: { private: !!issue.private, people: before.map((b) => b.name) }, after: { private: isPrivate, people: names }, reason: why }, at);
+    log(db, actorOf(user), id, "Issue privacy changed", `Who sees ${issueNumber(db, id)} was changed.`, { before: { private: !!issue.private, people: before.map((b) => b.name) }, after: { private: isPrivate, people: names }, reason: why }, at);
   });
 }
 

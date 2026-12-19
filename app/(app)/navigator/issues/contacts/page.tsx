@@ -9,7 +9,7 @@ import { RefreshButton } from "@/ui/refresh";
 import { Table } from "@/ui/ui";
 import { companyAction, contactAction } from "../actions";
 
-export const metadata = { title: "Contacts/Companies" };
+export const metadata = { title: "Companies and Contacts" };
 
 const HERE = "/navigator/issues/contacts";
 

@@ -83,8 +83,9 @@ export async function favouriteIssueAction(no: number, on: boolean, _: ActState,
 
 export async function recordIssuePrint(no: number) {
   const user = await currentUser();
-  if (!user || !seenIssue(db(), user, no)) return;
-  recordEvent(db(), actorOf(user), { action: "Issue printed", entity: "quality issue", ref: issueName(no), summary: `${user.name} printed the summary of ${issueName(no)}.` });
+  const issue = user ? seenIssue(db(), user, no) : null;
+  if (!user || !issue) return;
+  recordEvent(db(), actorOf(user), { action: "Issue printed", entity: "quality issue", ref: issueName(issue), summary: `${user.name} printed the summary of ${issueName(issue)}.` });
 }
 
 // ── Its workflow and its end ──

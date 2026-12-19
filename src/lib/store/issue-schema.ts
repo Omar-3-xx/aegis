@@ -1,7 +1,7 @@
 /**
  * Schema 8: the Issue Manager (IM-01 to IM-11). Every table starts with im_, because in AEGIS the word "issue" already
- * names a version of a document (the issues table). An issue here is a matter Quality follows to its end: a deviation,
- * a complaint, a corrective action.
+ * names a version of a document (the issues table). An issue here is a matter Quality follows to its end that has no log
+ * of its own: a quality problem, a problem with a supplier or a service.
  *
  * What protects the record is written here as triggers, like everywhere else in AEGIS: a journal entry is never
  * changed, nothing is deleted, a finished action and a closed issue are locked, and only Quality clears what only
@@ -253,3 +253,20 @@ export const ISSUE_TABLES = [
   "im_lists", "im_action_types", "im_paths", "im_path_steps", "im_types", "im_fields", "im_companies", "im_contacts", "im_issues", "im_values", "im_journal", "im_actions", "im_documents",
   "im_areas", "im_people", "im_favourites",
 ] as const;
+
+/**
+ * Schema 21: the ease-of-use audit of 19 December 2026. An issue is numbered like every other record, ISS-2026-001, the
+ * next of its year on the Cairo calendar, given when it is raised and never changed. An issue already in the store takes
+ * its number in the order it was raised in its year; nothing else of it is touched.
+ */
+export const ISSUE_NUMBERS = `ALTER TABLE im_issues ADD COLUMN number TEXT;
+UPDATE im_issues SET number = 'ISS-' || strftime('%Y', raised_at, '+2 hours') || '-' || printf('%03d',
+  (SELECT COUNT(*) FROM im_issues j WHERE strftime('%Y', j.raised_at, '+2 hours') = strftime('%Y', im_issues.raised_at, '+2 hours') AND j.id <= im_issues.id));
+CREATE UNIQUE INDEX im_issues_by_number ON im_issues(number COLLATE NOCASE);
+-- IM-03: an issue is raised with its number, and its number never changes.
+CREATE TRIGGER im_issues_numbered BEFORE INSERT ON im_issues
+WHEN NEW.number IS NULL OR NEW.number NOT GLOB 'ISS-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]*'
+BEGIN SELECT RAISE(ABORT, 'An issue is raised with its number, like ISS-2026-001.'); END;
+CREATE TRIGGER im_issues_number_locked BEFORE UPDATE ON im_issues
+WHEN NEW.number IS NOT OLD.number
+BEGIN SELECT RAISE(ABORT, 'The number of an issue never changes.'); END;`;
