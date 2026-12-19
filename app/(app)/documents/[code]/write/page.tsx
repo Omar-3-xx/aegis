@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canDeleteDraft, formsOf, getDocument, neverApproved, openIssue, pad, STATUS_LABELS } from "@/lib/documents";
 import { draftSource } from "@/lib/pack";
-import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, startingText } from "@/lib/sop-text";
+import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, startingText, typeWord, writtenKind } from "@/lib/sop-text";
 import { showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
@@ -30,7 +30,9 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
   if (!doc || !isWritten(doc.type)) notFound();
   const issue = openIssue(store, doc.id);
   if (!issue || !canWriteSop(store, user, issue.id)) notFound();
-  const kind = doc.type === "Form" ? "Form" : "SOP";
+  const kind = writtenKind(doc.type);
+  const word = typeWord(doc.type);
+  const hasForms = doc.type === "SOP" || doc.type === "Policy" || doc.type === "Manual";
   const { text, from } = startingText(store, issue);
   const saved = latestSopText(store, issue.id);
   const facts = sopFacts(store, issue.id);
@@ -38,8 +40,8 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
   const mayCorrect = can(user, "manageDocuments") || issue.author_id === user.id;
   const draftOnly = neverApproved(store, doc.id);
 
-  // Each form of the SOP, with where it is written in AEGIS or how it stands.
-  const forms = kind === "SOP"
+  // Each form of the SOP (or the policy or manual), with where it is written in AEGIS or how it stands.
+  const forms = hasForms
     ? formsOf(store, doc.id).filter((f) => !f.cancelled).map((f) => {
         const shown = facts.forms.find((x) => x.code.startsWith(f.code))?.code ?? f.code;
         const open = openIssue(store, f.id);
@@ -54,13 +56,15 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
   return (
     <>
       <PageHead
-        eyebrow={`${kind === "SOP" ? "Write the SOP" : "Write the form"} · ${facts.department}`}
+        eyebrow={`Write the ${word} · ${facts.department}`}
         code={doc.code}
         title={doc.title}
         lead={
           kind === "SOP"
             ? "Write the sections, or read them from a Word file. AEGIS does the cover, the codes, the names, the change history and the layout."
-            : `Write the form as people will fill it in, or read it from a Word file. AEGIS prints it with its code and issue, and it goes for review and approval with ${facts.parent?.code ?? "its SOP"}.`
+            : kind === "Document"
+              ? `Write the ${word} in its own sections, or read it from any file: Word, PDF, a scan or a photograph, Excel or PowerPoint. AEGIS does the cover, the codes, the names, the change history and the layout.`
+              : `Write the form as people will fill it in, or read it from a Word file. AEGIS prints it with its code and issue, and it goes for review and approval with ${facts.parent?.code ?? "its SOP"}.`
         }
       >
         <p style={{ marginTop: 10 }}>
@@ -75,7 +79,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
           </Link>
           {facts.parent ? (
             <Link className="btn ghost small" href={`/documents/${facts.parent.code}`}>
-              Its SOP, {facts.parent.code}
+              Its {facts.parent.type === "SOP" ? "SOP" : facts.parent.type.toLowerCase()}, {facts.parent.code}
             </Link>
           ) : null}
           {saved ? (
@@ -106,14 +110,14 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
       <section className="sop-sec">
         <h2 className="sop-h">
           <span className="no">00</span>Document control
-          <span className="small muted">Filled in by AEGIS{kind === "SOP" ? ", printed on the control page of the paper" : ", printed at the head of every page of the form"}</span>
+          <span className="small muted">Filled in by AEGIS{kind === "Form" ? ", printed at the head of every page of the form" : ", printed on the control page of the paper"}</span>
         </h2>
         <Facts
           items={[
             ["Document code", facts.code],
             ["Issue", facts.issueNo],
             ["Department", facts.department],
-            facts.parent ? ["Form of", `${facts.parent.code} · ${facts.parent.title}`] : ["Process owner", facts.processOwner],
+            facts.parent ? [`${doc.type === "Form" ? "Form" : "Appendix"} of`, `${facts.parent.code} · ${facts.parent.title}`] : ["Process owner", facts.processOwner],
           ]}
         />
         {mayCorrect && draftOnly ? (
@@ -139,6 +143,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
 
       <SopWriter
         kind={kind}
+        typeWord={word}
         code={doc.code}
         issueId={issue.id}
         issueNo={pad(issue.issue_no, 2)}
@@ -147,7 +152,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
         history={facts.history}
         changeSummary={issue.change_summary}
         save={saveSopAction.bind(null, doc.code, issue.id)}
-        addForm={kind === "SOP" && can(user, "manageDocuments") && issue.status === "draft" ? addFormWhileWritingAction.bind(null, doc.code, issue.id) : null}
+        addForm={hasForms && can(user, "manageDocuments") && issue.status === "draft" ? addFormWhileWritingAction.bind(null, doc.code, issue.id) : null}
         correctLine={mayCorrect ? correctLineWhileWritingAction.bind(null, doc.code, issue.id) : null}
         importWord={importWordAction.bind(null, doc.code, issue.id)}
         stillWriting={stillWritingAction}

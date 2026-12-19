@@ -52,6 +52,13 @@ const FORM_PARTS = {
   empty: { title: "", text: "" },
 };
 
+/** DC-27: a policy, a manual, a report or an appendix, in its own sections. */
+const SECTIONS = {
+  fields: [{ name: "heading", label: "Section heading" }, { name: "text", label: "Its text", long: true, hint: FORMAT_HINT, tools: ALL }],
+  add: "Add a section",
+  empty: { heading: "", text: "" },
+};
+
 const noForm: Action = async (state) => state;
 /** While the author types, the session is told it is in use at most this often (AC-06 ends it after 15 idle minutes). */
 const PING_MS = 4 * 60_000;
@@ -137,8 +144,10 @@ function Formatted({ id, label, value, onChange, rows, tools, hint }: {
  * saved is also kept in this browser, so a session that ended or a page that closed loses nothing: the page offers it
  * back when it opens again. DC-23: the text can be read from a Word file, put on the page to be checked, and saved.
  */
-export function SopWriter({ kind, code, issueId, issueNo, initial, forms, history, changeSummary, save, addForm, correctLine, importWord, stillWriting }: {
-  kind: "SOP" | "Form";
+export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", code, issueId, issueNo, initial, forms, history, changeSummary, save, addForm, correctLine, importWord, stillWriting }: {
+  kind: "SOP" | "Form" | "Document";
+  /** The document's name in a sentence: "SOP", "form", "policy", "manual", "report", "appendix". */
+  typeWord?: string;
   code: string;
   issueId: number;
   issueNo: string;
@@ -161,7 +170,9 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
   const start = (t: SopText): SopText =>
     kind === "Form"
       ? { ...t, appendices: t.appendices.length ? t.appendices : [{ title: "", text: "" }] }
-      : {
+      : kind === "Document"
+        ? { ...t, procedure: t.procedure.length ? t.procedure : [{ heading: "", text: "" }] }
+        : {
           ...t,
           responsibilities: t.responsibilities.length ? t.responsibilities : [{ role: "", duties: "" }],
           procedure: t.procedure.length ? t.procedure : [{ heading: "", text: "" }],
@@ -281,7 +292,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
     setText((t) => ({ ...t, [name]: value }));
     typed();
   };
-  const spec = (k: ListKey) => (kind === "Form" && k === "appendices" ? FORM_PARTS : LISTS[k]);
+  const spec = (k: ListKey) => (kind === "Form" && k === "appendices" ? FORM_PARTS : kind === "Document" && k === "procedure" ? SECTIONS : LISTS[k]);
   const list = (k: ListKey) => text[k] as unknown as Row[];
   const setRow = (k: ListKey, i: number, name: string, value: string) => set(k, list(k).map((r, j) => (j === i ? { ...r, [name]: value } : r)) as never);
   const addRow = (k: ListKey) => set(k, [...list(k), { ...spec(k).empty }] as never);
@@ -372,7 +383,8 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
     </section>
   );
 
-  const word = kind === "SOP" ? "SOP" : "form";
+  const word = typeWord;
+  const doc = kind === "Document";
 
   return (
     <form
@@ -419,7 +431,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
       ) : null}
 
       <details ref={importPanel} className="panel sop-import">
-        <summary>{kind === "SOP" ? "Start the SOP from a file" : "Start the form from a file"}</summary>
+        <summary>{kind === "SOP" ? "Start the SOP from a file" : kind === "Form" ? "Start the form from a file" : `Start the ${word} from a file`}</summary>
         <label className="fld">
           <span>The {word} as a file: Word, PDF, a scan or a photograph, Excel, PowerPoint, text or a web page</span>
           <input
@@ -448,7 +460,9 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
             }}
           />
           <small>
-            {kind === "SOP"
+            {doc
+              ? `Any file (Word, a PDF, a scan or a photograph of the paper, Excel, PowerPoint) is read by Claude (Anthropic), which copies its sections in their own order, under their own headings, with their numbering and tables; AEGIS then compares the text with the file and lists what to check. `
+              : kind === "SOP"
               ? "A Word file in Quality's template is read by AEGIS itself, word for word: the sections by their headings, with their numbering, bullets and tables. Any other file (a PDF, a scan or a photograph of the paper, Excel, PowerPoint, a Word file in another layout) is placed in the template's sections by Claude (Anthropic), which copies its words and tables; AEGIS then compares the text with the file and lists what to check. "
               : "A Word file is read by AEGIS itself: the form's lines, tables and boxes, as one part under the form's title. A PDF, a scan or a photograph of the form is placed by Claude (Anthropic) and listed for checking. "}
             The header, the signatures and the change history are filled in by AEGIS. Nothing is saved until you press Save.
@@ -498,6 +512,19 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
         </>
       ) : (
         <>
+          {doc ? (
+            <>
+              <section className="sop-sec">
+                <h2 className="sop-h">
+                  <span className="no">01</span>Introduction
+                  <span className="small muted">Optional: any text before the first section</span>
+                </h2>
+                <Formatted id="sop-purpose" label="Text before the first section" value={text.purpose} onChange={(v) => set("purpose", v)} rows={3} tools={ALL} />
+              </section>
+              {rows("procedure", "02", "Sections", `The ${word}'s own sections, in order, each under its own heading. The paper numbers them.`, (i) => `Section ${i + 1}`)}
+            </>
+          ) : (
+            <>
           <section className="sop-sec">
             <h2 className="sop-h">
               <span className="no">01</span>Purpose
@@ -515,10 +542,13 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
           {optional("abbreviations", "03", "Abbreviations")}
           {optional("definitions", "04", "Definitions")}
           {rows("responsibilities", "05", "Responsibilities", "Who does what.")}
+            </>
+          )}
 
+          {!doc || forms.length || addForm || listed.length ? (
           <section className="sop-sec">
             <h2 className="sop-h">
-              <span className="no">06</span>Forms
+              <span className="no">{doc ? "03" : "06"}</span>Forms
             </h2>
             {forms.length ? (
               <ul className="sop-forms">
@@ -541,7 +571,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
             )}
             {listed.length ? (
               <div className="note" role="status">
-                <p>The Word file lists {listed.length === 1 ? "this form" : `these ${listed.length} forms`}. Each one is added here, so it gets its own code, then written in AEGIS or attached.</p>
+                <p>The file lists {listed.length === 1 ? "this form" : `these ${listed.length} forms`}. Each one is added here, so it gets its own code, then written in AEGIS or attached.</p>
                 <ul className="sop-forms">
                   {listed.map((f) => (
                     <li key={`${f.code}${f.title}`}>
@@ -564,7 +594,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
                 <label className="fld">
                   <span>Add a form by its title</span>
                   <input name="formTitle" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} />
-                  <small>What is written is saved first, then the form gets its code and is linked to this SOP. Then write it in AEGIS, or attach it.</small>
+                  <small>What is written is saved first, then the form gets its code and is linked to this {word}. Then write it in AEGIS, or attach it.</small>
                 </label>
                 <button className="btn ghost" type="submit" formAction={runAddForm} formNoValidate disabled={busy || formTitle.trim().length < 3}>
                   {adding ? "Adding…" : "Add the form"}
@@ -572,12 +602,13 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
               </div>
             ) : null}
           </section>
+          ) : null}
 
-          {rows("procedure", "07", "Procedure", "The steps, in order.", (i) => `7.${i + 1}`)}
+          {doc ? null : rows("procedure", "07", "Procedure", "The steps, in order.", (i) => `7.${i + 1}`)}
 
           <section className="sop-sec">
             <h2 className="sop-h">
-              <span className="no">08</span>References
+              <span className="no">{doc ? "04" : "08"}</span>References
             </h2>
             <label className="fld">
               <span>One per line (leave empty if there are none)</span>
@@ -592,11 +623,11 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
             </label>
           </section>
 
-          {optional("appendices", "09", "Appendices", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
+          {optional("appendices", doc ? "05" : "09", "Appendices", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
 
           <section className="sop-sec">
             <h2 className="sop-h">
-              <span className="no">10</span>Change history
+              <span className="no">{doc ? "06" : "10"}</span>Change history
               <span className="small muted">Filled in by AEGIS: one line for each issue, at the end of the paper</span>
             </h2>
             <div className="tw">

@@ -216,7 +216,33 @@ function contentBlocks(f: SopFacts, t: SopText): string[] {
   return b;
 }
 
-function controlBlocks(f: SopFacts, savedOn: string): string[] {
+/** The paper's name for the document: "Standard Operating Procedure", "Form", "Policy", "Manual", "Report", "Appendix". */
+const typeName = (f: SopFacts) => (f.kind === "SOP" ? "Standard Operating Procedure" : f.kind === "Form" ? "Form" : f.type);
+const typeWordOf = (f: SopFacts) => (f.kind === "SOP" ? "SOP" : f.type.toLowerCase());
+
+/**
+ * DC-27: a policy, a manual, a report or an appendix, written in AEGIS in its own sections: each numbered as it comes,
+ * under its own heading, then its forms, references and appendices if it has them, and the change history at the end
+ * as in an SOP.
+ */
+function documentParts(f: SopFacts, t: SopText): { name: string; blocks: string[] }[] {
+  const parts: { name: string; blocks: string[] }[] = [];
+  if (t.purpose) parts.push({ name: "Introduction", blocks: prose(t.purpose) });
+  for (const s of t.procedure) parts.push({ name: s.heading || "Section", blocks: prose(s.text) });
+  if (f.forms.length) parts.push({ name: "Forms", blocks: [table([["Form code", 38], ["Title"]], f.forms.map((x) => [`<span class="id">${esc(x.code)}</span>`, esc(x.title)]))] });
+  if (t.references.length) parts.push({ name: "References", blocks: t.references.map((r) => `<ul class="sq"><li>${esc(r)}</li></ul>`) });
+  if (t.appendices.length) {
+    parts.push({ name: "Appendices", blocks: t.appendices.flatMap((a, i) => [`<h3 class="sh2"><span class="no">Appendix ${ROMAN[i] ?? i + 1}</span><span>${esc(a.title)}</span></h3>`, ...prose(a.text)]) });
+  }
+  parts.push({ name: "Change history", blocks: [table([["Issue No.", 20], ["Issue date", 42], ["List of changes"]], f.history.map((h) => [`<span class="id">${esc(h.issue)}</span>`, esc(h.date), cell(h.change)]))] });
+  return parts;
+}
+
+function documentBlocks(f: SopFacts, t: SopText): string[] {
+  return documentParts(f, t).flatMap((p, i) => [section(i + 1, p.name), ...p.blocks]);
+}
+
+function controlBlocks(f: SopFacts, savedOn: string, toc: string[] = [...SOP_SECTIONS]): string[] {
   const ctl = (items: [string, string, boolean?][]) =>
     `<div class="ctl">${items.map(([k, v, sm]) => `<div><span class="k tech">${esc(k)}</span><span class="v${sm ? " sm" : ""}">${esc(v)}</span></div>`).join("")}</div>`;
   const signRows = f.signatories.map((s) => [
@@ -227,10 +253,10 @@ function controlBlocks(f: SopFacts, savedOn: string): string[] {
   ]);
   return [
     `<h2 class="s" data-sec="00" data-name="Document control"><span class="no">00</span><span>Document <em>control</em></span></h2>`,
-    `<p class="pp">This page carries the SOP's control details and the signatures that make it effective.</p>`,
+    `<p class="pp">This page carries the ${typeWordOf(f)}'s control details and the signatures that make it effective.</p>`,
     ctl([
       ["Document code", f.code], ["Issue", f.issueNo], ["Status", f.statusLabel],
-      ["Document type", "Standard Operating Procedure", true], ["Department", f.department, true], ["Process owner", f.processOwner, true],
+      ["Document type", f.parent ? `${typeName(f)} of ${f.parent.code}` : typeName(f), true], ["Department", f.department, true], ["Process owner", f.processOwner, true],
       ["Issue date", f.issueDate, true], ["Effective date", f.effective, true], ["Next review", f.nextReview, true],
     ]),
     `<div class="sh tech"><i class="tie"></i>Signatures</div>`,
@@ -239,9 +265,9 @@ function controlBlocks(f: SopFacts, savedOn: string): string[] {
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
       : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
-    `<nav class="toc">${SOP_SECTIONS.map((name, i) => {
+    `<nav class="toc">${toc.map((name, i) => {
       const no = String(i + 1).padStart(2, "0");
-      return `<a><span class="tn">${no}</span><span>${name}</span><span class="tp" data-for="${no}"></span></a>`;
+      return `<a><span class="tn">${no}</span><span>${esc(name)}</span><span class="tp" data-for="${no}"></span></a>`;
     }).join("")}</nav>`,
     `<div class="br"></div>`,
   ];
@@ -502,13 +528,17 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
   const a = assets(root);
   const micro = `AEGIS · SATO QUALITY MANAGEMENT SYSTEM · ${f.code} · ISSUE ${f.issueNo} · CONTROLLED IN AEGIS · INDEPENDENT · TRACEABLE · SECURE · INSPECTION-READY · `;
   const form = f.kind === "Form";
-  const flow = (form ? formBlocks(f, t, savedOn) : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]).join("\n");
-  const docType = form ? "Form" : "Standard Operating Procedure";
+  const flow = (
+    form ? formBlocks(f, t, savedOn)
+      : f.kind === "Document" ? [...controlBlocks(f, savedOn, documentParts(f, t).map((p) => p.name)), ...documentBlocks(f, t)]
+        : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]
+  ).join("\n");
+  const docType = typeName(f);
   const reviewers = f.signatories.filter((s) => s.step === "Reviewed by");
   const approver = f.signatories.find((s) => s.step === "Approved by")!;
   const named = (list: typeof reviewers) => list.filter((s) => s.name).map((s) => esc(s.name)).join("<br>");
   const coverCells: [string, string, string][] = [
-    ["Document code", esc(f.code), "Standard Operating Procedure"],
+    ["Document code", esc(f.code), esc(docType)],
     ["Issue", esc(f.issueNo), `${esc(f.statusLabel)} · ${esc(f.printedOn)}`],
     ["Department", esc(f.department), "Sato Pharma"],
     ["Prepared by", esc(f.author.name), esc(f.author.title)],
@@ -527,7 +557,7 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
   <svg class="chrome cv-chrome" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg"></svg>
   <div class="cv-top"><img src="${a.logoReverse}" alt="Sato Pharma"><div class="st2"><span class="dt tech">${esc(f.printedOn)}</span><span class="tag tech">${esc(f.statusLabel)}</span></div></div>
   <div class="cv-mid">
-    <div class="kick tech">AEGIS · Standard Operating Procedure</div>
+    <div class="kick tech">AEGIS · ${esc(docType)}</div>
     <div class="cv-code">${esc(f.code)}</div>
     <div class="cv-sub tech">Sato Quality Management System</div>
     <div class="cv-rule"></div>

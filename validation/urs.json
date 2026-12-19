@@ -577,6 +577,17 @@
       ]
     },
     {
+      "id": "DC-27",
+      "group": "Document control",
+      "text": "A policy, a manual, a report or an appendix shall be writable in AEGIS as an SOP is, in its own sections, in its own order and under its own headings, never moved into the SOP template; it shall be startable from any file under DC-26, Claude copying its sections, references and appendices, and AEGIS listing what is not word for word in the file. Its paper shall name its own document type, number its sections as they come, carry the same control page, signatures and change history as an SOP, and list its forms when it has any. It may still be attached as a PDF instead.",
+      "source": "Owner's request, 19/12/2026 (\"not only SOPs, any document I upload\"); DC-26",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
