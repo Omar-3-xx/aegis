@@ -32,10 +32,16 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.44.0",
+    version: "1.45.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "From the ease-of-use audit of 19 December 2026: an issue's tabs are named in the reader's words. Journals List is now Journal, as on every other record, and Organisational Areas is now Departments, which is what it lists (Departments that see it, Save the departments). The journal of a new change says Departments changed, and the issue analysis groups by Department. Entries written before keep their words (IM-07, GEN-06).",
+  },
+  {
+    version: "1.44.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Any form that takes a file is filled from that file, the owner's request of 19 December 2026 (\"not only SOPs, any document I upload\"). Beside every file box (an issue, a CAPA check, a change, a complaint, a deviation, a nonconformance, an audit, a recall or a release step, the attendance sheet of a training session, a certificate of outside training, the signed approval of a document) the button Fill this form from the file reads the file with Claude and fills the empty fields of the form in the file's own words: a subject, what happened, the dates, a choice from the form's own list, the people whose names are on an attendance sheet. Nothing is saved: each filled field is marked until it is changed, every text is compared with the file and what is not word for word in it is listed, and the person saves the form as always. A field already written in is never written over, a password or a reason never filled (GEN-07). A short PDF is compared with its own words, and the PDF note shows only when something is listed (DC-26).",
   },
   {
     version: "1.43.0",

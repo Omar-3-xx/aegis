@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FillFromFile } from "./fill-from-file";
 import { choicesOf, PRIORITIES, type Company, type Contact, type Field, type IssueType, type ListItem, type Retirable } from "@/lib/issue-setup";
 import { retireAction } from "../../app/(app)/navigator/issues/actions";
 import { ActionForm } from "./client";
@@ -201,6 +202,7 @@ export function AttachFields({ folded }: { folded?: string }) {
         <input type="file" name="file" accept=".pdf,.docx,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" />
         <small>PDF, Word (.docx), PNG or JPEG, up to 25 MB.</small>
       </label>
+      <FillFromFile />
       <div className="row">
         <label className="fld">
           <span>Or a link</span>

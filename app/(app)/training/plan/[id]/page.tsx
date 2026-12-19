@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FillFromFile } from "@/ui/fill-from-file";
 import { notFound } from "next/navigation";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { getPlan, itemAttendance, itemDue, METHODS, planItems, planLabel, scopeName, type PlanItem } from "@/lib/training-plan";
@@ -215,6 +216,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                             <input name="note" />
                           </label>
                         </div>
+                        <FillFromFile input="scan" groups={{ attendee: "Who attended (the names on the sheet)" }} />
                         <button className="btn" type="submit">
                           Record the session
                         </button>

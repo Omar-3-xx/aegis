@@ -1,4 +1,4 @@
-// The issue page's tabs in the reader's words (1.44.0, the ease-of-use audit of 19 December 2026): "Journal" as on every
+// The issue page's tabs in the reader's words (1.45.0, the ease-of-use audit of 19 December 2026): "Journal" as on every
 // other record, and "Departments" for what the tab lists. Each fix is broken on purpose, and the test beside it must fail.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
