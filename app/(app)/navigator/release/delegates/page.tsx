@@ -23,10 +23,11 @@ export default async function Delegates() {
   const writes = can(user, "approveQuality");
   const list = delegatesOf(store);
   const named = new Set(list.filter((d) => !d.ended_at).map((d) => d.user_id));
+  const choices = qualityPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id);
   return (
     <>
       <Section title="QA Delegates" count={named.size} tools={<RefreshButton />}>
-        <p>A QA delegate releases, rejects or holds a batch while the QA Manager is away, as QAS012 allows. The QA Manager reviews each release a delegate signed when he is back, and the release closes only after it.</p>
+        <p>A QA delegate releases, rejects or holds a batch while the QA Manager is away, as QAS012 allows. The QA Manager reviews each release a delegate signed when the QA Manager is back, and the release closes only after it.</p>
         <Table
           rows={list}
           keyOf={(d) => d.id}
@@ -58,11 +59,15 @@ export default async function Delegates() {
       </Section>
       {writes ? (
         <Section title="Name a QA Delegate">
-          <ActionForm action={nameDelegateAction}>
-            <Pick name="person" label="Who" hint="A person of Quality, trained in QAS012, who did not complete the batch's checklist when they decide on it." value={null} options={qualityPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id)} required />
-            <Long name="letter" label="The letter that names them" hint="Its reference, and when they may sign: such as during the QA Manager's leave." rows={2} max={2000} required />
-            <Send>Name the delegate</Send>
-          </ActionForm>
+          {choices.length ? (
+            <ActionForm action={nameDelegateAction}>
+              <Pick name="person" label="Who" hint="A person of Quality, trained in QAS012, who did not complete the batch's checklist when they decide on it." value={null} options={choices} required />
+              <Long name="letter" label="The letter that names them" hint="Its reference, and when they may sign: such as during the QA Manager's leave." rows={2} max={2000} required />
+              <Send>Name the delegate</Send>
+            </ActionForm>
+          ) : (
+            <p className="muted">Every other person of Quality is a QA delegate already. A person joins Quality through their role in AEGIS.</p>
+          )}
         </Section>
       ) : null}
     </>

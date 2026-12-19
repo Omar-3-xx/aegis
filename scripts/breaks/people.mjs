@@ -9,7 +9,7 @@ const B = [
   ["A deviation is never given to somebody outside Quality", "src/lib/quality-record.ts", "  if (!mayOwn(kind, next)) throw new AegisError(", "  if (false) throw new AegisError(", D],
   ["Only Quality follows a deviation, from its opening to its end", "src/lib/quality-record.ts", `export const QUALITY_OWNS: readonly Kind[] = ["deviation", "nonconformance", "release"];`, `export const QUALITY_OWNS: readonly Kind[] = ["nonconformance", "release"];`, D],
   ["A QA delegate is a person of Quality", "src/lib/release-work.ts", "  if (!isQuality(person)) throw new AegisError(`${person.name} is not in Quality. A QA delegate", "  if (false) throw new AegisError(`${person.name} is not in Quality. A QA delegate", R],
-  ["Name a delegate offers only Quality", "app/(app)/navigator/release/delegates/page.tsx", "options={qualityPeople(store).filter(", "options={people(store).filter(", S],
+  ["Name a delegate offers only Quality", "app/(app)/navigator/release/delegates/page.tsx", "const choices = qualityPeople(store).filter(", "const choices = (await import(\"@/ui/quality-forms\")).people(store).filter(", S],
   ["Give it to another owner offers only Quality for a deviation", "src/ui/quality-forms.tsx", "options={(mayOwnAny(r) ? people(store) : qualityPeople(store)).filter(", "options={people(store).filter(", S],
   ["Each person is shown under their department", "src/ui/quality-forms.tsx", `group: u.department ?? "No department" });`, "});"],
   ["The departments come in the order of their names, those with none last", "src/ui/quality-forms.tsx", "export const people = (store: Db): Option[] => workers(store).sort(byDepartment).map(asOption);", "export const people = (store: Db): Option[] => workers(store).map(asOption);", S],
