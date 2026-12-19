@@ -5,7 +5,7 @@ import { addFormAction, approvalAction, attachAction, attachFormsAction, returnA
 import { codeWithVersion, effectiveIssue, formsOf, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
 import { draftSource, latestRound, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
 import { num } from "@/lib/settings";
-import { canWriteSop, isWritten, latestSopText } from "@/lib/sop-text";
+import { canWriteSop, isWritten, latestSopText, typeWord } from "@/lib/sop-text";
 import type { Db } from "@/lib/store/db";
 import { addDays, cairoDay, showDate } from "@/lib/time";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
@@ -86,7 +86,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     const left = stillToDo(store, issue.id);
     const writable = isWritten(doc.type) && canWriteSop(store, user, issue.id);
     const started = !!latestSopText(store, issue.id);
-    const what = doc.type === "Form" ? "form" : "SOP";
+    const what = typeWord(doc.type);
     if (!writable) {
       return (
         <>

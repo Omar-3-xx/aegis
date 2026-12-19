@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.45.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A policy, a manual, a report or an appendix is written in AEGIS as an SOP is, the owner's request of 19 December 2026 (\"not only SOPs, in everything\"). It keeps its own sections, in its own order and under its own headings, never the SOP template: an introduction, its sections, its forms if it has any, its references and appendices, and the change history. Start the policy (or the manual, the report, the appendix) from a file reads any file with Claude, which copies its sections, and AEGIS lists what is not word for word in the file. The paper names the document's own type on the cover, the control page and the head of every page, numbers its sections as they come and carries the same signatures as an SOP. It may still be attached as a PDF instead (DC-27).",
+  },
+  {
     version: "1.44.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

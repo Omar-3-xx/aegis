@@ -185,9 +185,32 @@ describe("any document is read for the template (DC-26)", () => {
     expect(read.forms).toEqual([]);
     expect(read.found).toEqual(["how to fill it in", "the form"]);
     expect(form.asked[0].system).toMatch(/This document is a FORM/);
-    await expect(readAnyDocument(PNG, "cat.png", "SOP", fakeClaude({ is_document: false }).ask)).rejects.toThrow("cat.png does not look like a document. Read the SOP's own file.");
+    await expect(readAnyDocument(PNG, "cat.png", "SOP", fakeClaude({ is_document: false }).ask)).rejects.toThrow("cat.png does not look like a document. Read the document's own file.");
     await expect(readAnyDocument(PNG, "blank.png", "SOP", fakeClaude({}).ask)).rejects.toThrow(/Claude found nothing in blank\.png/);
     await expect(readAnyDocument(PNG, "x.png", "SOP", async () => "not json")).rejects.toThrow("Claude's answer could not be read. Read the file again.");
+  });
+
+  it("DC-27 a policy keeps its own sections: Claude is asked not to move it into the SOP template, and only its own parts are kept", async () => {
+    const { ask, asked } = fakeClaude({
+      purpose: "SOPs shall be coded according to the following structure.",
+      scope: "should not stay",
+      responsibilities: [{ role: "QA", duties: "should not stay" }],
+      procedure: [{ heading: "How SOPs are coded", text: "Each SOP is reviewed every 3 years." }],
+      references: ["ICH Q10"],
+    });
+    const read = await readAnyDocument(LOOSE_DOCX, "policy.docx", "Document", ask);
+    expect(asked[0].system).toMatch(/NOT moved into the SOP template/);
+    expect(asked[0].system).toMatch(/You COPY; you never write/);
+    expect(asked[0].system).toMatch(/"Document control" or "Control page" section .* is left out WHOLE/);
+    expect(read.text.scope).toBe("");
+    expect(read.text.responsibilities).toEqual([]);
+    expect(read.text.procedure).toEqual([{ heading: "How SOPs are coded", text: "Each SOP is reviewed every 3 years." }]);
+    expect(read.found).toEqual(["Introduction", "Sections", "References"]);
+    expect(read.notFound).toEqual(["Appendices"]);
+    // A changed line is named by its own section, not by an SOP's Procedure number.
+    const changed = await readAnyDocument(LOOSE_DOCX, "policy.docx", "Document", fakeClaude({ procedure: [{ heading: "Review", text: "Each SOP is reviewed every 2 years." }] }).ask);
+    expect(changed.checks![0]).toContain("Section 1 Review: “Each SOP is reviewed every 2 years.”");
+    await expect(readAnyDocument(PNG, "blank.png", "Document", fakeClaude({ scope: "only an SOP part" }).ask)).rejects.toThrow(/to put in the document's sections/);
   });
 
   it("DC-26 with no key on the server, reading says so plainly; a Word file in the template needs none", async () => {
