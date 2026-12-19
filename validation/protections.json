@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.31.0",
-  "commit": "8db4f05b8b15b2c683691b0ff523579d5aa8370d",
-  "ranAt": "2026-12-19T18:56:51.032Z",
-  "total": 159,
-  "proven": 159,
+  "release": "1.34.0",
+  "commit": "e7e6bab1a90b14642234f5e2140af3ae006713b7",
+  "ranAt": "2026-12-19T19:29:00.086Z",
+  "total": 173,
+  "proven": 173,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -337,22 +337,92 @@
         {
           "protection": "A title is corrected only by Document Control or the author",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
+          "tests": "1 failed | 22 skipped (23)"
         },
         {
           "protection": "A title correction needs a reason",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
+          "tests": "1 failed | 22 skipped (23)"
         },
         {
           "protection": "A title correction keeps the old title",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
+          "tests": "1 failed | 22 skipped (23)"
         },
         {
           "protection": "The title of an approved document is fixed while a later issue is open",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 21 skipped (22)"
+          "tests": "1 failed | 22 skipped (23)"
+        },
+        {
+          "protection": "A draft is deleted only by its author, Document Control or the Quality Approver",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "Deleting a draft needs a reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A document approved once is never deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A deleted draft leaves the master list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A Word part is stopped at its limit",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A damaged Word file is refused in plain words",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form in AEGIS goes only once its text is complete",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form changed after its paper stops the approval",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "The request date is never a later day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form title read from Word loses its closing full stop",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A choice on a form gets one box per label",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A line of dots on a form prints as lines to write on",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A line of ===== on a form prints as a rule",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form's title is printed once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
         }
       ]
     },
