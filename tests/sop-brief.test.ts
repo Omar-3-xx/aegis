@@ -59,7 +59,7 @@ const SOP_DOCX = docx(
     h2("Quality Assurance"),
     bullet("Classifies the change"),
     h1("6. Forms"),
-    tbl([["Form code", "Form title"], ["QAS901-F01", "Change request form"]]),
+    tbl([["Form code", "Form title"], ["QAS901-F01", "Change request form."]]),
     h1("7. Procedure"),
     h2("Raising a change"),
     numbered("Fill in the form."),
@@ -115,6 +115,7 @@ describe("an SOP read from a Word file (DC-23)", () => {
     expect(t.references).toEqual(["QAS001 Preparation and control of SOPs"]);
     expect(t.appendices).toEqual([{ title: "Examples", text: "New supplier: major" }]);
     // The forms are listed for Document Control to add, each with its own code; they are not typed into the text.
+    // A title is a name: Word's closing full stop is left behind, as in Quality's QAS001 ("SOPs Master List.").
     expect(read.forms).toEqual([{ code: "QAS901-F01", title: "Change request form" }]);
     // The header table and the change history are AEGIS's own: neither is read into the text.
     expect(JSON.stringify(t)).not.toMatch(/First issue written in Word|QAS901 Handling/);
@@ -298,6 +299,38 @@ describe("a form written in AEGIS (DC-25)", () => {
     const f = sopFacts(w.db, openIssue(w.db, forms[0].id)!.id);
     expect(f).toMatchObject({ kind: "Form", parent: { code: document.code, title: "Handling of change control" }, code: `${forms[0].code}/V01`, title: "Change request form" });
     expect(sopFacts(w.db, openIssue(w.db, document.id)!.id)).toMatchObject({ kind: "SOP", parent: null });
+  });
+
+  it("DC-25 a form read from Word prints as the form: one box per choice, a rule for =====, ruled lines for dots, its title once", async () => {
+    const w = await makeWorld();
+    const { forms } = sopWithForm(w);
+    // As Quality's F1 reads from Word: a row of choices with Word's spacer cells, a line of dots, a separator.
+    const text = [
+      "Request type:",
+      "| Creation |  |  | Modification |  |  |  | Cancellation |  |",
+      "Justification of request",
+      ".".repeat(1146),
+      "=".repeat(77),
+      "| Approved |  |  | Rejected |  |",
+      "Checked by Quality Assurance:",
+      "| Item | Yes | No |",
+      "| Impact assessed | | |",
+    ].join("\n");
+    const html = sopPaperHtml(sopFacts(w.db, openIssue(w.db, forms[0].id)!.id), { ...normaliseSopText({}), appendices: [{ title: "Change request form", text }] }, "19 Dec 2026, 21:00 Cairo time");
+    const flow = html.slice(html.indexOf('<div id="flow">'));
+    // Each label gets one box, however many empty cells Word put after it.
+    expect(flow).toContain('<div class="fx"><span class="fc">Creation<i class="bx"></i></span><span class="fc">Modification<i class="bx"></i></span><span class="fc">Cancellation<i class="bx"></i></span></div>');
+    expect(flow).toContain('<span class="fc">Approved<i class="bx"></i></span><span class="fc">Rejected<i class="bx"></i></span>');
+    // Word gave the 1,146 dots seven lines on its page; the paper gives seven ruled lines, and no dots.
+    expect(flow.match(/<div class="wl"><\/div>/g)).toHaveLength(7);
+    expect(flow).not.toContain("....");
+    expect(flow).toContain('<hr class="fsep">');
+    expect(flow).not.toContain("=====");
+    // A table of more than one row stays a table to fill in.
+    expect(flow).toContain("<th>Item</th>");
+    // The one part is named as the form: the title is printed once, at the head, not again as section 01.
+    expect(flow).not.toContain('data-sec="01"');
+    expect(flow).toContain('data-name="Form"');
   });
 });
 

@@ -506,7 +506,10 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
       const code = cells.find((c) => /^[A-Z]{2,4}\d{2,4}-F\d{1,2}/i.test(c)) ?? "";
       return { code, title: cells.filter((c) => c && c !== code && !/^\d{1,2}$/.test(c)).join(" ") };
     });
-  }).filter((f) => f.title);
+  })
+    // A title is a name, not a sentence: Word's closing full stop ("SOPs Master List.") never reaches the register.
+    .map((f) => ({ ...f, title: f.title.replace(/[\s.;,:]+$/, "") }))
+    .filter((f) => f.title);
 
   const found = r.found.map((k) => PAPER_NAMES[k]);
   const notFound = (["purpose", "scope", "abbreviations", "definitions", "responsibilities", "procedure", "references", "appendices"] as Key[]).filter((k) => !r.found.includes(k)).map((k) => PAPER_NAMES[k]);

@@ -1,6 +1,8 @@
 // Codes of documents still in preparation, named only to those who may open them (1.22.0), the title of a document
 // never approved (DC-22, 1.29.0), and Quality's brief of 19 December 2026 (1.34.0): a Word file read safely (DC-23), a
-// draft deleted (DC-24), a form written in AEGIS (DC-25) and the request date typed by hand, each broken on purpose.
+// draft deleted (DC-24), a form written in AEGIS (DC-25) and the request date typed by hand; then what the screen check
+// of Quality's own QAS001 and F1 found (a form title's full stop, the form paper's boxes, lines and rule), each broken
+// on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
@@ -20,6 +22,11 @@ const B = [
   ["A form in AEGIS goes only once its text is complete", "src/lib/pack.ts", '  if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, isWritten(doc.type) ? doc.type : "SOP");', '  if (source === "text") return [];', "tests/sop-brief.test.ts", "DC-25 DC-21 a form written in AEGIS is ready"],
   ["A form changed after its paper stops the approval", "src/lib/pack.ts", "  for (const p of [{ doc, issue: getIssue(db, issueId)! }, ...items]) {", "  for (const p of [{ doc, issue: getIssue(db, issueId)! }]) {", "tests/sop-brief.test.ts", "DC-25 DC-21 a form's text changed"],
   ["The request date is never a later day", "src/lib/pack.ts", "  if (!day || day > today) throw", "  if (!day) throw", "tests/sop-brief.test.ts", "DC-21 the date is typed day first"],
+  ["A form title read from Word loses its closing full stop", "src/lib/sop-import.ts", '    .map((f) => ({ ...f, title: f.title.replace(/[\\s.;,:]+$/, "") }))', "    .map((f) => f)", "tests/sop-brief.test.ts", "DC-23 every section is found"],
+  ["A choice on a form gets one box per label", "src/paper/paper.ts", "    else if (!marks.length) marks.push({ label: \"\", box: true });", "    else if (!marks.length || marks[marks.length - 1].box) marks.push({ label: \"\", box: true });", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
+  ["A line of dots on a form prints as lines to write on", "src/paper/paper.ts", "  } else if (form && WRITE_SPACE.test(line)", "  } else if (false && WRITE_SPACE.test(line)", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
+  ["A line of ===== on a form prints as a rule", "src/paper/paper.ts", "      if (form && SEPARATOR.test(line)) {", "      if (false && SEPARATOR.test(line)) {", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
+  ["A form's title is printed once", "src/paper/paper.ts", "b.push(...(sole ? [] : [section(i + 1, part.title)])", "b.push(...(false ? [] : [section(i + 1, part.title)])", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

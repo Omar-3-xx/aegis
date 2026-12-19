@@ -70,11 +70,13 @@ function stamp(c: string) {
 /**
  * Written text to blocks the paginator can place one by one. A blank line starts a new paragraph. Lines that start
  * with "-" are a list; lines that start with "1." are numbered steps; lines that start with "|" are the rows of a table,
- * the first its heading (src/lib/sop-format.ts). Nothing else is read as formatting.
+ * the first its heading (src/lib/sop-format.ts). Nothing else is read as formatting, except on a form (DC-25), where a
+ * one-row table with empty cells is a choice to tick, a line of "=====" is a rule, a line only of dots or underscores
+ * is ruled lines to write on, and every line is its own row.
  * When any step number in the text is seven characters or longer ("7.15.10"), every step of that text gets the wider
  * number column, so the number never touches its words and the steps of one section stay aligned.
  */
-export function prose(text: string): string[] {
+export function prose(text: string, form = false): string[] {
   const out: string[] = [];
   const wide = text.split("\n").some((l) => (l.match(NUMBERED)?.[1].length ?? 0) >= 7);
   const np = wide ? "np w" : "np";
@@ -88,7 +90,10 @@ export function prose(text: string): string[] {
       run = [];
     };
     const flushRows = () => {
-      if (rows.length) out.push(written(tableOf(rows)));
+      if (rows.length) {
+        const t = tableOf(rows);
+        out.push(form && t.length === 1 && t[0].some((c) => !c.trim()) ? choices(t[0]) : written(t));
+      }
       rows = [];
     };
     for (const line of lines) {
@@ -98,7 +103,17 @@ export function prose(text: string): string[] {
         continue;
       }
       flushRows();
-      if (BULLET.test(line)) {
+      if (form && SEPARATOR.test(line)) {
+        flushRun();
+        out.push(`<hr class="fsep">`);
+      } else if (form && WRITE_SPACE.test(line) && line.trim().length >= 10) {
+        flushRun();
+        for (let i = writingLines(line); i > 0; i--) out.push(`<div class="wl"></div>`);
+      } else if (form && !BULLET.test(line) && !NUMBERED.test(line)) {
+        // On a form each line is its own row, so the page can break between any two and nothing is pushed over whole.
+        flushRun();
+        out.push(`<p class="pp fl">${esc(line.trim())}</p>`);
+      } else if (BULLET.test(line)) {
         flushRun();
         out.push(`<ul class="sq"><li>${esc(line.replace(BULLET, ""))}</li></ul>`);
       } else if (NUMBERED.test(line)) {
@@ -111,6 +126,34 @@ export function prose(text: string): string[] {
     flushRows();
   }
   return out;
+}
+
+/** On a form, a line that only separates ("=====", as Quality's F1 has before the QA decision) prints as a rule. */
+const SEPARATOR = /^\s*[=~*#-]{5,}\s*$/;
+/** On a form, a line that is only a space to write in ("......" or "______") prints as ruled lines to write on. */
+const WRITE_SPACE = /^[\s.…_·]+$/;
+
+/**
+ * How many lines to write on a run of dots or underscores stands for: a line of the page holds about 170 dots or 85
+ * underscores, as in Word, so a justification Quality gave six lines in Word keeps six.
+ */
+function writingLines(line: string): number {
+  const units = [...line].reduce((n, c) => n + (c === "." || c === "·" ? 1 : c === "…" ? 3 : c === "_" ? 2 : 0), 0);
+  return Math.max(1, Math.round(units / 170));
+}
+
+/**
+ * On a form, a table of one row with empty cells is a choice to tick ("Creation ☐ Modification ☐ Cancellation ☐"):
+ * each label gets one box, however many empty cells Word put after it.
+ */
+function choices(cells: string[]): string {
+  const marks: { label: string; box: boolean }[] = [];
+  for (const c of cells) {
+    if (c.trim()) marks.push({ label: c.trim(), box: false });
+    else if (!marks.length) marks.push({ label: "", box: true });
+    else marks[marks.length - 1].box = true;
+  }
+  return `<div class="fx">${marks.map((m) => `<span class="fc">${esc(m.label)}${m.box ? `<i class="bx"></i>` : ""}</span>`).join("")}</div>`;
 }
 
 /** Written text inside a table cell: lines kept, list lines marked. */
@@ -218,7 +261,9 @@ function formBlocks(f: SopFacts, t: SopText, savedOn: string): string[] {
     ctl([["Form code", f.code], ["Issue", f.issueNo], ["Status", f.statusLabel], ["Department", f.department], ["Issue date", f.issueDate], ["Effective date", f.effective]]),
   ];
   if (t.purpose) b.push(`<div class="sh tech"><i class="tie"></i>How to fill it in</div>`, ...prose(t.purpose));
-  t.appendices.forEach((part, i) => b.push(section(i + 1, part.title), ...prose(part.text)));
+  // A form of one part named as the form (as a form read from Word is) prints its title once, at the head.
+  const sole = t.appendices.length === 1 && t.appendices[0].title.trim().toLowerCase() === f.title.trim().toLowerCase();
+  t.appendices.forEach((part, i) => b.push(...(sole ? [] : [section(i + 1, part.title)]), ...prose(part.text, true)));
   if (f.copy !== "effective") {
     b.push(`<div class="note"><span class="k tech">Status of this copy</span><p>This form was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved with ${esc(f.parent?.code ?? "its SOP")} it is a <b>draft, not for use</b>.</p></div>`);
   }
@@ -346,6 +391,16 @@ function css(a: Assets): string {
   .form-paper .s.fh { font-size: 19pt; }
   .form-paper .s.fh .no { font-size: 19pt; }
   .form-paper .pp.fof { margin-top: 1.6mm; font-size: 9pt; color: ${K.grey}; }
+  .form-paper .ctl { grid-template-columns: repeat(6, 1fr); }
+  .form-paper .ctl div:nth-child(3n+1) { padding-left: 3mm; border-left: .4pt solid ${K.hair}; }
+  .form-paper .ctl div:first-child { padding-left: 0; border-left: 0; }
+  .form-paper .ctl .v { font-size: 10pt; }
+  .form-paper .pp.fl { margin-top: 1.4mm; line-height: 1.55; }
+  .form-paper .wl { height: 6.2mm; border-bottom: .5pt dotted ${K.grey}; }
+  .form-paper hr.fsep { margin: 4.2mm 0 1.4mm; border: 0; border-top: .7pt solid ${K.ink}; }
+  .form-paper .fx { display: flex; flex-wrap: wrap; gap: 2mm 11mm; margin-top: 2.4mm; font-size: 9.6pt; line-height: 1.5; color: ${K.ink2}; }
+  .form-paper .fx .fc { display: inline-flex; align-items: center; gap: 2.4mm; }
+  .form-paper .fx .bx { display: inline-block; width: 4.2mm; height: 4.2mm; border: .7pt solid ${K.ink}; }
 `;
 }
 
