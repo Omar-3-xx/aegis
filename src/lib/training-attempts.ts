@@ -163,7 +163,7 @@ export function placesToRead(db: Db, attempt: Attempt): string[] {
 export type RetrainingInput = { givenOn: string; trainer: string; covered: string; raisedOn: string };
 
 /** Quality records the retraining after a fail. After a second fail it also records the day HR and the manager were told. */
-export function recordRetraining(db: Db, quality: User, attemptId: number, input: RetrainingInput, today = cairoDay()) {
+export function recordRetraining(db: Db, quality: User, attemptId: number, input: RetrainingInput, today = cairoDay()): { name: string; next: number } {
   assertCan(quality, "manageTraining");
   const attempt = getAttempt(db, attemptId);
   if (!attempt || attempt.passed !== 0) throw new AegisError("Retraining is recorded after a test that was not passed.");
@@ -190,6 +190,20 @@ export function recordRetraining(db: Db, quality: User, attemptId: number, input
       after: { attempt: attempt.no, givenOn: input.givenOn, trainer, covered, raisedOn: second ? input.raisedOn : null },
     }, at);
   });
+  return { name: person.name, next: attempt.no + 1 };
+}
+
+/**
+ * GEN-06: retraining recorded in the last day whose next attempt is not taken yet. Its form is gone once it is recorded,
+ * so the tests page says what was done and what is open now (the ease-of-use audit of 19 December 2026).
+ */
+export type RetrainedRow = { attempt_id: number; name: string; hr_id: string; title: string; next: number; given_on: string; trainer: string };
+export function retrainedLately(db: Db, now = Date.now()): RetrainedRow[] {
+  return db.prepare(
+    `SELECT a.id AS attempt_id, u.name, u.hr_id, t.title, a.no + 1 AS next, r.given_on, r.trainer FROM tt_retraining r JOIN tt_attempts a ON a.id = r.attempt_id
+     JOIN training t ON t.id = a.training_id JOIN users u ON u.id = a.user_id
+     WHERE r.recorded_at >= ? AND t.status = 'open' AND NOT EXISTS (SELECT 1 FROM tt_attempts b WHERE b.training_id = a.training_id AND b.no > a.no) ORDER BY r.recorded_at DESC`,
+  ).all(nowIso(now - 24 * 3600 * 1000)) as RetrainedRow[];
 }
 
 export type FailedRow = { attempt_id: number; training_id: number; no: number; marked_at: string; score: number; name: string; hr_id: string; user_id: number; title: string; due_on: string };

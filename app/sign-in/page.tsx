@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PasswordBox } from "@/ui/password-box";
 import { signInAction } from "@/server/auth-actions";
 import { ActionForm } from "@/ui/client";
 import { returnPath } from "@/server/sign-in-first";
@@ -26,7 +27,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         </label>
         <label className="fld">
           <span>Password</span>
-          <input name="password" type="password" autoComplete="current-password" required />
+          <PasswordBox name="password" autoComplete="current-password" required />
         </label>
         <button className="btn" type="submit">Sign in</button>
       </ActionForm>

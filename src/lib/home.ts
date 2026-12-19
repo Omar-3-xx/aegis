@@ -79,7 +79,8 @@ const VERBS: Record<string, string> = {
 /** What the button of an item says. A step with no word of its own is opened. */
 export function verbOf(item: Pick<TodoItem, "key" | "detail">): string {
   const kind = item.key.split(":")[0];
-  if (kind === "training") return /^Read/.test(item.detail) ? "Read and sign" : /test$/.test(item.detail) ? "Take the test" : /^Test passed/.test(item.detail) ? "Sign" : "Open";
+  // The test is asked about first: "Read it, then take its test" starts with Read, but its button opens the test.
+  if (kind === "training") return /^Go on/.test(item.detail) ? "Go on with the test" : /test$/.test(item.detail) ? "Take the test" : /^Read/.test(item.detail) ? "Read and sign" : /^Test passed/.test(item.detail) ? "Sign" : "Open";
   return VERBS[kind] ?? "Open";
 }
 

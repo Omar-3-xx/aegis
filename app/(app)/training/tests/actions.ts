@@ -88,8 +88,8 @@ export async function markTestAction(attemptId: number, _: ActState, form: FormD
 
 export async function retrainingAction(attemptId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(PAGES, (store, user) => {
-    recordRetraining(store, user, attemptId, { givenOn: text(form, "givenOn"), trainer: text(form, "trainer"), covered: text(form, "covered"), raisedOn: text(form, "raisedOn") });
-    return "Recorded. The next attempt is open.";
+    const { name, next } = recordRetraining(store, user, attemptId, { givenOn: text(form, "givenOn"), trainer: text(form, "trainer"), covered: text(form, "covered"), raisedOn: text(form, "raisedOn") });
+    return `Recorded. Attempt ${next} is open for ${name}.`;
   });
 }
 

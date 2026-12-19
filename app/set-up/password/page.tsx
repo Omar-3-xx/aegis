@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PasswordBox } from "@/ui/password-box";
 import { redirect } from "next/navigation";
 import qrcode from "qrcode-generator";
 import { MIN_PASSWORD } from "@/lib/auth/password";
@@ -63,12 +64,12 @@ export default async function ChoosePassword() {
         ) : null}
         <label className="fld">
           <span>New password</span>
-          <input name="password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD} required autoFocus={secondFactor === "none"} />
+          <PasswordBox name="password" autoComplete="new-password" minLength={MIN_PASSWORD} required autoFocus={secondFactor === "none"} />
           <small>At least {MIN_PASSWORD} characters. AEGIS never shows, prints or sends it.</small>
         </label>
         <label className="fld">
           <span>New password, again</span>
-          <input name="again" type="password" autoComplete="new-password" minLength={MIN_PASSWORD} required />
+          <PasswordBox name="again" autoComplete="new-password" minLength={MIN_PASSWORD} required />
         </label>
         <button className="btn" type="submit">Set password</button>
       </ActionForm>

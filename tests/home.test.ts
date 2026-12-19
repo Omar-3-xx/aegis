@@ -44,7 +44,7 @@ describe("GEN-06 Home", () => {
   it("GEN-06 the button of a training item follows its step", () => {
     const verb = (detail: string) => verbOf({ key: "training:1", detail });
     expect(["Read it and confirm", "Read it, then take its test", "Take its test", "Go on with its test", "Test passed. Sign that you have read and understood it", "Training to complete"].map(verb))
-      .toEqual(["Read and sign", "Read and sign", "Take the test", "Take the test", "Sign", "Open"]);
+      .toEqual(["Read and sign", "Take the test", "Take the test", "Go on with the test", "Sign", "Open"]);
   });
 });
 
