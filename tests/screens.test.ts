@@ -170,7 +170,7 @@ describe("the screens", () => {
       const parts = modulesFor(w.db, u, []);
       expect(parts.filter((m) => !m.alone).map((m) => m.name), u.name).toEqual([]);
       const documents = parts.find((m) => m.name === "Documents")!;
-      expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes", "/navigator/help"]));
+      expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes"]));
       expect(documents.menu.map((l) => l.label), u.name).toContain("Search");
     }
     expect(modulesFor(w.db, w.controller, []).filter((m) => !m.alone).map((m) => m.name)).toEqual(["To Do", "Documents", "Reports", "Tools"]);
@@ -434,5 +434,55 @@ describe("the screens", () => {
     const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
     expect(offered(complaint, "owner")).toContain(`Sales: ${w.rep.name}`);
     expect(offered(complaint, "receiver")).toContain(`Quality Assurance: ${w.approver.name}`);
+  });
+
+  it("GEN-06 AEGIS has one help, How to: a contents list over the tasks and every part, the Navigator's help folded into it", async () => {
+    const w = await makeWorld();
+    const { default: HowTo } = await import("../app/(app)/how-to/page.tsx");
+    const { HELP } = await import("../src/lib/help.ts");
+    const help = (u: User, open?: string) => screen(w.db, u, HowTo, { searchParams: Promise.resolve(open ? { open } : {}) });
+
+    // The contents list names every task of the role and every part, each opening its fold.
+    const rep = await help(w.rep);
+    const contents = rep.match(/<nav class="help-contents"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
+    for (const id of ["read", "find", "deviation", "documents", "training", "deviations", "nonconformance", "complaints", "batch-release"]) {
+      expect(contents, id).toContain(`href="/how-to?open=${id}#${id}"`);
+      expect(rep, id).toContain(`id="${id}"`);
+    }
+    // The parts the Navigator's help left out are there, and what it said wrongly is gone.
+    for (const title of ["Documents", "Training", "Deviations", "Non-conformance"]) expect(words(contents)).toContain(title);
+    expect(rep).not.toContain("speech mark");
+    expect(rep).not.toContain("Press Quality, then Report a problem");
+    expect(words(rep)).toContain("press Give feedback to tell Document Control");
+    // The Navigator's own screen is Document Control's, so only they read how it works.
+    expect(contents).not.toContain("The Document Navigator");
+    expect(words(rep)).not.toContain("A folder of your own");
+    const controller = await help(w.controller);
+    expect(words(controller)).toContain("The Document Navigator");
+    expect(words(controller)).toContain("A folder of your own");
+
+    // A part asked for is drawn open, and only it; with none asked for, the first task is open.
+    const opened = (html: string) => [...html.matchAll(/<details id="([^"]+)" class="fold" open="">/g)].map((m) => m[1]);
+    expect(opened(await help(w.rep, "deviations"))).toEqual(["deviations"]);
+    expect(opened(rep)).toEqual(["read"]);
+    expect(opened(await help(w.rep, "navigator"))).toEqual(["read"]);
+    expect(opened(await help(w.controller, "navigator"))).toEqual(["navigator"]);
+
+    // Every word in «» is a word on a screen.
+    const { globSync, readFileSync } = await import("node:fs");
+    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.endsWith("help.ts") && !f.endsWith("how-to.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
+    for (const word of HELP.flatMap((p) => p.lines.flatMap((l) => [...l.text.matchAll(/«([^»]+)»/g)].map((m) => m[1])))) expect(screens.includes(word), word).toBe(true);
+
+    // The Navigator's help sends to its part of How to, and the Navigator's strip links there too.
+    const { default: NavigatorHelp } = await import("../app/(app)/navigator/help/page.tsx");
+    let sent = "";
+    try {
+      NavigatorHelp();
+    } catch (e) {
+      sent = (e as { digest?: string }).digest ?? String(e);
+    }
+    expect(sent).toContain(";/how-to?open=navigator#navigator;");
+    expect(readFileSync("src/ui/shell.tsx", "utf8")).toContain('{ href: "/how-to", label: "How to" }');
+    expect(readFileSync("src/ui/shell.tsx", "utf8")).not.toContain("/navigator/help");
   });
 });

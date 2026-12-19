@@ -1863,6 +1863,34 @@ details.fold[open] > summary::before {
 .howto p {
   margin: 12px 0 20px;
 }
+/* The one help: a contents list over the tasks and the parts (GEN-06). */
+.help-contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px 44px;
+  margin: 6px 0 34px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+}
+.help-contents h2 {
+  margin: 0 0 6px;
+}
+.help-contents ol {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.help-contents li {
+  padding: 3px 0;
+}
+.help-head {
+  margin: 34px 0 10px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 26px;
+}
+.howto .fold > .facts {
+  margin-bottom: 22px;
+}
 @media (max-width: 720px) {
   .nav-in {
     padding: 0 6px;

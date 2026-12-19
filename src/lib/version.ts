@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.41.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The ninth fix of the ease-of-use audit of 19 December 2026: AEGIS has one help, How to. The Navigator had a help of its own that said different things, had no contents list and left out documents, training, deviations and non-conformance. How to now opens with a contents list over the steps of your role and how each part of AEGIS works; a line of the list opens its part. The parts the Navigator help left out are written, two of its lines are corrected (a document's feedback is its Give feedback button; a problem is reported from Home), and how the Navigator's own screen works is shown to Document Control only. The Navigator's help, and its strip, lead to How to (GEN-06).",
+  },
+  {
     version: "1.40.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

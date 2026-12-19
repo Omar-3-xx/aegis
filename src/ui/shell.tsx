@@ -32,7 +32,7 @@ const STRIP: ModuleLink[] = [
   { href: "/navigator/changes", label: "Document Changes" },
   { href: "/navigator/reports", label: "Reports" },
   { href: "/navigator/tools", label: "Tools" },
-  { href: "/navigator/help", label: "Help" },
+  { href: "/how-to", label: "How to" },
 ];
 
 export function Shell({ modules, screens, waiting, sideOpen, top, sidebar, children }: {
