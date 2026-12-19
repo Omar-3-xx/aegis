@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listIssues, VIEWS, type IssueLine, type View } from "@/lib/issue-manager";
+import { issueName, listIssues, VIEWS, type IssueLine, type View } from "@/lib/issue-manager";
 import { isLate } from "@/lib/issue-reports";
 import { issueTypes, PRIORITIES } from "@/lib/issue-setup";
 import { canRaise } from "@/lib/issue-workflow";
@@ -58,7 +58,7 @@ export default async function Issues({ searchParams }: { searchParams: Promise<{
           <form className="noprint" method="get" style={{ marginBottom: 14 }}>
             <input type="hidden" name="view" value={view} />
             <div className="acts">
-              <input type="search" name="q" defaultValue={q} maxLength={200} placeholder="A number, or words in the issue" aria-label="Find an issue" style={{ width: "min(100%, 270px)" }} />
+              <input type="search" name="q" defaultValue={q} maxLength={200} placeholder="ISS-2026-001, or words in the issue" aria-label="Find an issue" style={{ width: "min(100%, 270px)" }} />
               <select name="type" defaultValue={typeId ?? ""} aria-label="Issue type" style={{ width: "auto", maxWidth: "100%" }}>
                 <option value="">All types</option>
                 {types.map((t) => (
@@ -81,7 +81,7 @@ export default async function Issues({ searchParams }: { searchParams: Promise<{
             empty={nothing}
             dim={(r) => r.state === "cancelled"}
             columns={[
-              { label: "No.", cell: (r: IssueLine) => <Link className="id" href={`/navigator/issues/${r.id}`}>{r.id}</Link> },
+              { label: "No.", width: "9rem", cell: (r: IssueLine) => <Link className="id" href={`/navigator/issues/${r.id}`}>{issueName(r)}</Link> },
               {
                 label: "Subject",
                 cell: (r) => (

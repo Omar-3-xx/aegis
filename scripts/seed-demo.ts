@@ -302,8 +302,9 @@ await readFileTexts(db, files);
 loadStart(db, hossam, nadia.id);
 for (const product of ["Demonstration product A", "Warehouse refrigerator 2"]) addListItem(db, hossam, "product", product, "Demonstration list.");
 const pharmacy = saveCompany(db, nadia, null, { name: "Demo Pharmacy, Nasr City", address: "Nasr City, Cairo", phone: "", email: "orders@demo.invalid" }, "Demonstration company.");
-saveCompany(db, nadia, null, { name: "Demo Distribution", address: "6th of October City, Giza", phone: "", email: "quality@demo.invalid" }, "Demonstration company.");
-const owner = saveContact(db, nadia, null, { companyId: pharmacy, name: "Mona Sherif", phone: "", email: "mona@demo.invalid" }, "Demonstration contact.");
+const distributor = saveCompany(db, nadia, null, { name: "Demo Distribution", address: "6th of October City, Giza", phone: "", email: "quality@demo.invalid" }, "Demonstration company.");
+saveContact(db, nadia, null, { companyId: pharmacy, name: "Mona Sherif", phone: "", email: "mona@demo.invalid" }, "Demonstration contact.");
+const dispatcher = saveContact(db, nadia, null, { companyId: distributor, name: "Karim Fathy", phone: "", email: "karim@demo.invalid" }, "Demonstration contact.");
 const typeNamed = (name: string) => issueTypes(db).find((t) => t.name === name)!;
 const inList = (kind: "severity" | "category" | "product", title: string) => listItems(db, kind).find((l) => l.title === title)!.id;
 /** The answers to the questions of a type, by the words of the question. */
@@ -317,8 +318,8 @@ const asRaised = (i: QualityIssue) => ({
 
 const day = addDays(today, -24);
 const cold = raiseIssue(db, who("DEMO-009"), {
-  ...blank, typeId: typeNamed("Deviation").id, subject: "Sample fridge left open overnight", details: "The sample refrigerator of the district office was found open at 08:30. The temperature log has no reading after 18:00 the day before.",
-  severityId: inList("severity", "Major"), categoryId: inList("category", "Storage and transport"), productId: inList("product", "Warehouse refrigerator 2"), values: answers("Deviation", { "Day it happened": day }),
+  ...blank, typeId: typeNamed("Quality problem").id, subject: "Sample temperature log has no reading overnight", details: "The temperature log of the sample refrigerator of the district office has no reading after 18:00 the day before. The door was found open at 08:30.",
+  severityId: inList("severity", "Major"), categoryId: inList("category", "Storage and transport"), productId: inList("product", "Warehouse refrigerator 2"), values: answers("Quality problem", { "Day it was found": day }),
 }, day);
 doNext(cold, "DEMO-003", "The samples were moved to the main store and held. A label says they are not to be used.");
 doNext(cold, "DEMO-003", "The door seal is worn and does not close by itself.");
@@ -328,19 +329,19 @@ writeEntry(db, who("DEMO-009"), cold, { comment: "The temperature log of the mon
 setAreas(db, nadia, cold, ["QA"], "Quality Assurance follows it together.");
 
 const late = raiseIssue(db, who("DEMO-007"), {
-  ...blank, typeId: typeNamed("Complaint").id, subject: "Cartons arrived with a torn seal", details: "The pharmacy received six cartons. The outer seal of two of them was torn. The boxes inside were closed.", companyId: pharmacy, contactId: owner,
-  severityId: inList("severity", "Minor"), productId: inList("product", "Demonstration product A"), values: answers("Complaint", { "Product and batch number": "Demonstration product A, batch DEMO-24" }),
+  ...blank, typeId: typeNamed("Supplier or service problem").id, subject: "Cartons delivered with a torn seal", details: "The distributor delivered six cartons to a pharmacy. The outer seal of two of them was torn. The boxes inside were closed.", companyId: distributor, contactId: dispatcher,
+  severityId: inList("severity", "Minor"), productId: inList("product", "Demonstration product A"), values: answers("Supplier or service problem", { "Order, contract or reference": "Delivery note DN-DEMO-24, Demonstration product A, batch DEMO-24" }),
 }, addDays(today, -2));
-writeEntry(db, nadia, late, { comment: "Called the pharmacy", detail: "The two cartons are kept apart until the distributor answers.", statusId: listItems(db, "status").find((s) => s.title === "Waiting for an Answer")!.id });
+writeEntry(db, nadia, late, { comment: "Called the distributor", detail: "The pharmacy keeps the two cartons apart until the distributor answers.", statusId: listItems(db, "status").find((s) => s.title === "Waiting for an Answer")!.id });
 
 const done = raiseIssue(db, nadia, {
-  ...blank, typeId: typeNamed("Deviation").id, subject: "Training record signed one day late", details: "One reading confirmation was signed the day after its due date.", severityId: inList("severity", "Minor"), categoryId: inList("category", "Training"),
-  values: answers("Deviation", { "Day it happened": addDays(today, -40) }),
+  ...blank, typeId: typeNamed("Quality problem").id, subject: "Training record signed one day late", details: "One reading confirmation was signed the day after its due date.", severityId: inList("severity", "Minor"), categoryId: inList("category", "Training"),
+  values: answers("Quality problem", { "Day it was found": addDays(today, -40) }),
 }, addDays(today, -39));
 doNext(done, "DEMO-003", "The person read and confirmed the document the next morning.");
 doNext(done, "DEMO-003", "The person was on leave on the due date and nobody covers that case.");
 doNext(done, "DEMO-003", "The due date of a person on leave is now moved to the day they return.");
-editIssue(db, nadia, done, { ...asRaised(getQualityIssue(db, done)!), values: answers("Deviation", { "Day it happened": addDays(today, -40), "Root cause": "Leave is not taken into account when a due date is set.", "Is a product affected?": "No" }) }, "The answers found in the investigation.");
+editIssue(db, nadia, done, { ...asRaised(getQualityIssue(db, done)!), values: answers("Quality problem", { "Day it was found": addDays(today, -40), "Root cause": "Leave is not taken into account when a due date is set.", "Is a product affected?": "No" }) }, "The answers found in the investigation.");
 doNext(done, "DEMO-004", "The cause and the action are clear. No product is affected.");
 clearIssue(db, hossam, done, "One late confirmation, with its cause found and corrected. Nothing else was late.");
 
@@ -371,7 +372,7 @@ await sign(hossam, () => closeCapa(db, hossam, trained, "The due date follows th
 
 const fridge = openCapa(db, nadia, {
   ...capaStart, title: "Nobody reads the sample temperature log at the weekend", details: "The sample refrigerator of the district office stood open overnight, and the log shows no reading for two days.", touches: "Sample refrigerators of the district offices", department: "QA",
-  ownerId: district.id, issueId: cold, source: "deviation", sourceRef: "Issue 1", foundOn: addDays(today, -24), priority: "major", priorityReason: "Samples may have been outside 2 to 8 degrees.",
+  ownerId: district.id, issueId: cold, source: "other", sourceRef: getQualityIssue(db, cold)!.number, foundOn: addDays(today, -24), priority: "major", priorityReason: "Samples may have been outside 2 to 8 degrees.",
 } satisfies CapaInput, addDays(today, -22));
 act("capa", fridge, district, { kind: "correction", text: "Replace the worn door seal", proof: "The service report", owner: district, due: addDays(today, -6) });
 act("capa", fridge, district, { kind: "corrective", text: "Name the person who reads the log on each day of the week, the weekend included", proof: "The signed duty list", owner: nadia, due: addDays(today, 3) });
@@ -555,7 +556,7 @@ stepOf(pale, nadia, "replied", addHours(decidedAt, 20), { customers: [nile.id], 
 counted(pale, addHours(decidedAt, 21), [[0, 1900, 1900, 0, 0], [3, 2400, 0, 700, 1500]]);
 
 openRecall(db, nadia, {
-  ...recallStart, type: "voluntary", source: "complaint", sourceRef: "Issue 2", issueId: late, foundOn: addDays(today, -2), title: "Torn seals on outer cartons", details: "Two of six cartons arrived with a torn outer seal. The boxes inside were closed.", product: "Demonstration product A", strength: "500 mg",
+  ...recallStart, type: "voluntary", source: "other", sourceRef: getQualityIssue(db, late)!.number, issueId: late, foundOn: addDays(today, -2), title: "Torn seals on outer cartons", details: "Two of six cartons arrived with a torn outer seal. The boxes inside were closed.", product: "Demonstration product A", strength: "500 mg",
 } satisfies RecallInput, addHours(clockNow, -1));
 
 // ── Internal audits: the plan of the year, and an audit at each of its stages ──

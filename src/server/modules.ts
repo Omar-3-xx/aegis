@@ -1,4 +1,5 @@
 import { readsProgramme } from "@/lib/audit-record";
+import { issueNames } from "@/lib/issue-manager";
 import { canRaise } from "@/lib/issue-workflow";
 import { isQuality } from "@/lib/quality-record";
 import { reportsFor } from "@/lib/reports";
@@ -21,8 +22,8 @@ export type ModuleDef = {
   alone?: boolean;
   /** What is set once and rarely touched again: shown folded, under the everyday links. */
   setUp?: ModuleLink[];
-  /** The open record is shown in the menu, under this link, with a cross that closes it: a document by its code, an issue as "Issue 19". */
-  record?: { prefix: string; under: string; label?: string; close: string };
+  /** The open record is shown in the menu, under this link, with a cross that closes it: a document by its code, an issue by its number, ISS-2026-001. */
+  record?: { prefix: string; under: string; label?: string; close: string; names?: Record<string, string> };
 };
 
 /** IM-03: the Issue Manager is in no menu, since every kind of record Quality follows has a log of its own. Its screens still open by their address, from To Do and from a record that came from an issue. */
@@ -72,13 +73,13 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Issue Manager", alone: true, paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES },
+      name: "Issue Manager", alone: true, paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES, names: issueNames(db, user) },
       menu: [
         ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New Issue" }] : []),
         { href: ISSUES, label: "Issues" },
         { href: `${ISSUES}/reports`, label: "Reports" },
       ],
-      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Contacts/Companies" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
+      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and Contacts" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
     {
       name: "CAPA", alone: true, paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },

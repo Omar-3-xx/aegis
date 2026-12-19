@@ -38,6 +38,12 @@ export const RELEASES = [
     notes: "The fourth fix of the ease-of-use audit of 19 December 2026: a printed copy is named with its issue. Each issue numbers its copies from 01 (PC-01), so once a new issue started, \"Copy 01\" named two different papers on the same page. Every screen now names a copy \"Copy 01, issue 02\": the copies of a document and of all documents, a document's page, the papers to print, collect, stamp and destroy, and the messages. The To Do says \"Hand printed copy 01, issue 01, back\" and \"Sign that you have printed copy 01, issue 02\", and a lost copy's notice names its issue too. The number on the paper itself is unchanged.",
   },
   {
+    version: "1.30.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The third fix of the ease-of-use audit of 19 December 2026: the Issue Manager is for the problems that have no log of their own. Its first-day set-up now offers a Quality problem, and a Supplier or service problem, instead of Complaint and Deviation, which have their own logs. No issue type may be added, renamed or brought back under the name of a record that has a log of its own (a complaint, a deviation, a CAPA, a recall, an audit, a non-conformance, a change or a batch release), and none is raised: the type is shown as having a log of its own. Report a problem points to the complaint log and to the deviation log. Every issue has a number like every other record, ISS-2026-001, the next of its year in Cairo, given when it is raised and locked by the store; it names the issue on its screen and in the menu beside it, in the To Do, the reports and the audit trail, and an issue is found by it. Schema 21 numbers the issues already in a store in the order they were raised in their year. Contacts/Companies is now Companies and Contacts.",
+  },
+  {
     version: "1.29.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

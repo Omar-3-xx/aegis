@@ -38,6 +38,9 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
         <p>
           A patient, a doctor or a pharmacy is not satisfied with a product? <Link href="/navigator/complaints/new">Report a complaint</Link>
         </p>
+        <p>
+          Something was not done as its procedure says? <Link href="/navigator/deviations/new">Report a deviation</Link>
+        </p>
         <p className="small muted">An adverse event is never raised here. Tell Pharmacovigilance the same working day.</p>
       </Section>
     );

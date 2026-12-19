@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import {
-  areasOf, attachDocument, documentsOf, editIssue, getQualityIssue, issueFor, journalOfIssue, listIssues, openAttached, peopleOf, seenIssue, setAreas, setFavouriteIssue, setPrivacy, valuesOf, writeEntry,
+  areasOf, attachDocument, documentsOf, editIssue, getQualityIssue, issueFor, issueName, issueNames, journalOfIssue, listIssues, openAttached, peopleOf, seenIssue, setAreas, setFavouriteIssue, setPrivacy, valuesOf, writeEntry,
   type EditInput, type View,
 } from "../src/lib/issue-manager.ts";
 import {
@@ -12,16 +12,17 @@ import {
   type IssueTypeInput,
 } from "../src/lib/issue-setup.ts";
 import {
-  actionsOf, addAction, cancelIssue, clearIssue, completeAction, currentRound, raiseIssue, redirectAction, reopenIssue, returnAction, startWorkflow, withdrawAction, type RaiseInput,
+  actionsOf, addAction, cancelIssue, canRaiseType, clearIssue, completeAction, currentRound, raiseIssue, redirectAction, reopenIssue, returnAction, startWorkflow, withdrawAction, type RaiseInput,
 } from "../src/lib/issue-workflow.ts";
 import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
 import { screensFor } from "../src/lib/screens.ts";
+import { modulesFor } from "../src/server/modules.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { todoFor, waitingCount } from "../src/lib/todo.ts";
 import { actorOf, disableUser, getUser, grantRole, type User } from "../src/lib/users.ts";
-import { beforeSchema8, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema21, beforeSchema8, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 const WHY = "Asked for by Quality.";
 const NOT_YOURS = /not in your Issue Manager/;
@@ -40,7 +41,7 @@ const blank = { companyId: null, contactId: null, severityId: null, categoryId: 
 
 function raise(w: World, by: User = w.rep, over: Partial<RaiseInput> = {}) {
   return raiseIssue(w.db, by, {
-    typeId: typeOf(w, "Deviation").id, subject: "Sample fridge left open", details: "The fridge was found open at 08:30.", ...blank, values: { [field(w, "Deviation", "Day it happened")]: TODAY }, ...over,
+    typeId: typeOf(w, "Quality problem").id, subject: "Sample fridge left open", details: "The fridge was found open at 08:30.", ...blank, values: { [field(w, "Quality problem", "Day it was found")]: TODAY }, ...over,
   }, TODAY);
 }
 
@@ -54,7 +55,7 @@ function asItIs(w: World, id: number, over: Partial<EditInput> = {}): EditInput 
 }
 
 const answered = (w: World, id: number) => editIssue(w.db, w.controller, id, asItIs(w, id, {
-  values: { [field(w, "Deviation", "Day it happened")]: TODAY, [field(w, "Deviation", "Root cause")]: "The seal is worn.", [field(w, "Deviation", "Is a product affected?")]: "No" },
+  values: { [field(w, "Quality problem", "Day it was found")]: TODAY, [field(w, "Quality problem", "Root cause")]: "The seal is worn.", [field(w, "Quality problem", "Is a product affected?")]: "No" },
 }), "The answers of the investigation.");
 
 const out = (w: World, id: number) => actionsOf(w.db, id).filter((a) => a.status === "issued");
@@ -72,19 +73,68 @@ describe("IM-01 raising an issue", () => {
     const w = await quality();
     const id = raise(w);
     expect(getQualityIssue(w.db, id)).toMatchObject({
-      id: 1, type: "Deviation", raiser: "Ahmed Samir", handler: "Mona Adel", status: "Raised", state: "open", priority: "medium", target_on: addDays(TODAY, 30), follow_up_on: addDays(TODAY, 10), path: "Investigate and correct",
+      id: 1, number: "ISS-2026-001", type: "Quality problem", raiser: "Ahmed Samir", handler: "Mona Adel", status: "Raised", state: "open", priority: "medium", target_on: addDays(TODAY, 30), follow_up_on: addDays(TODAY, 10), path: "Investigate and correct",
     });
     expect(out(w, id)).toMatchObject([{ title: "Immediate correction", owner: "Mona Adel", due_on: "2026-12-15" }]);
     expect(raise(w, w.rep2)).toBe(2);
     expect(w.db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'Issue raised'").get()).toEqual({ n: 2 });
   });
 
+  it("IM-03 an issue is numbered like every other record, the next of its year, and its number never changes", async () => {
+    const w = await quality();
+    const first = raise(w);
+    const second = raise(w, w.rep2);
+    const issue = getQualityIssue(w.db, first)!;
+    expect([issue.number, getQualityIssue(w.db, second)!.number]).toEqual(["ISS-2026-001", "ISS-2026-002"]);
+    expect(issueName(issue)).toBe("ISS-2026-001");
+    // Its number is its name in the audit trail and the journal's records, never a bare id.
+    expect(w.db.prepare("SELECT entity_ref, summary FROM audit_events WHERE action = 'Issue raised' ORDER BY seq").all()).toEqual([
+      { entity_ref: "ISS-2026-001", summary: "Ahmed Samir raised ISS-2026-001, Quality problem: Sample fridge left open. It is handled by Mona Adel." },
+      { entity_ref: "ISS-2026-002", summary: "Rania Fathy raised ISS-2026-002, Quality problem: Sample fridge left open. It is handled by Mona Adel." },
+    ]);
+    expect(todoFor(w.db, w.controller, TODAY).some((t) => t.title.startsWith("ISS-2026-001 "))).toBe(true);
+    // The menu names the open issue by its number, never "Issue 1", from the issues its reader sees.
+    const names = (u: User) => modulesFor(w.db, u, []).find((m) => m.name === "Issue Manager")!.record!.names;
+    expect(names(w.controller)).toEqual({ [first]: "ISS-2026-001", [second]: "ISS-2026-002" });
+    expect(names(w.rep)).toEqual({ [first]: "ISS-2026-001" });
+    expect(issueNames(w.db, w.rep)).toEqual(names(w.rep));
+    // A new year starts again at 001.
+    const next = raiseIssue(w.db, w.rep, { typeId: typeOf(w, "Quality problem").id, subject: "Logger battery flat", details: "The data logger stopped on 1 January.", ...blank, values: { [field(w, "Quality problem", "Day it was found")]: "2027-01-02" } }, "2027-01-02");
+    expect(getQualityIssue(w.db, next)!.number).toBe("ISS-2027-001");
+    expect(() => w.db.prepare("UPDATE im_issues SET number = 'ISS-2026-009' WHERE id = ?").run(first)).toThrow(/never changes/);
+    expect(() => w.db.prepare("UPDATE im_issues SET number = NULL WHERE id = ?").run(first)).toThrow(/never changes/);
+    const row = "INSERT INTO im_issues (number, type_id, subject, details, priority, raised_by, raised_at, handler_id, target_on, follow_up_on) VALUES (?, 1, 'A subject', 'Some details', 'low', 1, ?, 1, ?, ?)";
+    expect(() => w.db.prepare(row).run(null, "2026-12-14T08:00:00.000Z", TODAY, TODAY)).toThrow(/raised with its number/);
+    expect(() => w.db.prepare(row).run("Issue 4", "2026-12-14T08:00:00.000Z", TODAY, TODAY)).toThrow(/raised with its number/);
+    expect(() => w.db.prepare(row).run("iss-2026-001", "2026-12-14T08:00:00.000Z", TODAY, TODAY)).toThrow();
+  });
+
+  it("IM-02 a complaint, a deviation or any record with a log of its own is never an issue type, and is never raised here", async () => {
+    const w = await quality();
+    for (const [name, log] of [["Customer complaint", "the complaint log"], ["Deviation", "the deviation log"], ["CAPA", "the CAPA log"], ["Product recall", "the recall log"], ["Non-conformance", "the non-conformance log"], ["Change request", "change control"], ["Supplier audit", "the audit programme"], ["Batch release check", "the release register"]]) {
+      expect(() => saveIssueType(w.db, w.approver, null, input(w, { name }), WHY), name).toThrow(new RegExp(`has a log of its own, ${log}\\.`));
+    }
+    const problem = typeOf(w, "Quality problem");
+    expect(() => saveIssueType(w.db, w.approver, problem.id, input(w, { name: "Deviation" }), WHY)).toThrow(/another name/);
+    // A store from before keeps the types it had: one named for a complaint is shown, never raised, and once out of use stays out.
+    w.db.prepare("INSERT INTO im_types (name, about, target_days, follow_days, handler_id, priority, company, raised_by, clears, added_at) VALUES ('Complaint', '', 30, 10, ?, 'high', 'no', 'everyone', 'approver', ?)").run(w.controller.id, TODAY);
+    const old = typeOf(w, "Complaint");
+    expect(canRaiseType(w.rep, old)).toBe(false);
+    expect(canRaiseType(w.rep, problem)).toBe(true);
+    expect(() => raise(w, w.rep, { typeId: old.id, values: {} })).toThrow(/A complaint has a log of its own, the complaint log/);
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM im_issues").get()).toEqual({ n: 0 });
+    saveIssueType(w.db, w.approver, old.id, input(w, { name: "Complaint", about: "Out of use: complaints have their own log." }), WHY);
+    setRetired(w.db, w.approver, "im_types", old.id, true, WHY);
+    expect(() => setRetired(w.db, w.approver, "im_types", old.id, false, WHY)).toThrow(/log of its own.*stays out of use/);
+    expect(typeOf(w, "Complaint").retired).toBe(1);
+  });
+
   it("IM-01 what the type requires is asked for, and a refused issue leaves nothing behind", async () => {
     const w = await quality();
-    expect(() => raise(w, w.rep, { values: {} })).toThrow(/Day it happened/);
-    expect(() => raise(w, w.rep, { values: { [field(w, "Deviation", "Day it happened")]: "yesterday" } })).toThrow(/needs a date/);
+    expect(() => raise(w, w.rep, { values: {} })).toThrow(/Day it was found/);
+    expect(() => raise(w, w.rep, { values: { [field(w, "Quality problem", "Day it was found")]: "yesterday" } })).toThrow(/needs a date/);
     expect(() => raise(w, w.rep, { subject: " " })).toThrow(/subject/);
-    expect(() => raise(w, w.rep, { typeId: typeOf(w, "Complaint").id, values: {} })).toThrow(/choose the company/);
+    expect(() => raise(w, w.rep, { typeId: typeOf(w, "Supplier or service problem").id, values: {} })).toThrow(/choose the company/);
     expect(() => raise(w, w.rep, { document: { title: "", url: "javascript:alert(1)" } })).toThrow(/https/);
     expect(w.db.prepare("SELECT COUNT(*) AS n FROM im_issues").get()).toEqual({ n: 0 });
   });
@@ -94,7 +144,7 @@ describe("IM-01 raising an issue", () => {
     expect(() => raise(w, w.inspector)).toThrow(/reads only/);
     leaves(w, w.rep2);
     expect(() => raise(w, w.fresh(w.rep2))).toThrow(/reads only/);
-    const finding = saveIssueType(w.db, w.approver, null, input(w, { name: "Audit finding", raisedBy: "quality" }), WHY);
+    const finding = saveIssueType(w.db, w.approver, null, input(w, { name: "Inspection observation", raisedBy: "quality" }), WHY);
     expect(() => raise(w, w.rep, { typeId: finding, values: {} })).toThrow(/choose the type/);
     expect(raise(w, w.controller, { typeId: finding, values: {} })).toBeGreaterThan(0);
   });
@@ -113,7 +163,9 @@ describe("IM-02 what Quality sets up", () => {
     expect(issueTypes(w.db)).toEqual([]);
     for (const u of [w.rep, w.admin, w.inspector, w.reviewer]) expect(() => loadStart(w.db, u, w.controller.id), u.name).toThrow(/role does not allow/);
     loadStart(w.db, w.controller, w.controller.id);
-    expect(issueTypes(w.db).map((t) => t.name).sort()).toEqual(["Complaint", "Deviation"]);
+    expect(issueTypes(w.db).map((t) => t.name).sort()).toEqual(["Quality problem", "Supplier or service problem"]);
+    expect(paths(w.db).map((p) => p.code)).toEqual(["INVESTIGATE"]);
+    expect(actionTypes(w.db).map((t) => t.code).sort()).toEqual(["CAUSE", "CHECK", "CONTAIN", "PLAN"]);
     expect(canLoadStart(w.db)).toBe(false);
     expect(() => loadStart(w.db, w.controller, w.controller.id)).toThrow(/already has its own types/);
   });
@@ -157,11 +209,11 @@ describe("IM-02 what Quality sets up", () => {
   it("IM-02 a question is never reworded under the issues that answered it", async () => {
     const w = await quality();
     const id = raise(w);
-    const day = field(w, "Deviation", "Day it happened");
-    expect(() => w.db.prepare("UPDATE im_fields SET label = 'Day it was found' WHERE id = ?").run(day)).toThrow(/never changed/);
+    const day = field(w, "Quality problem", "Day it was found");
+    expect(() => w.db.prepare("UPDATE im_fields SET label = 'Day it was seen' WHERE id = ?").run(day)).toThrow(/never changed/);
     setRetired(w.db, w.controller, "im_fields", day, true, WHY);
-    addField(w.db, w.controller, typeOf(w, "Deviation").id, { label: "Place", kind: "text", choices: "", needed: "no" }, WHY);
-    expect(valuesOf(w.db, getQualityIssue(w.db, id)!).filter((v) => v.value).map((v) => [v.label, v.value])).toEqual([["Day it happened", TODAY]]);
+    addField(w.db, w.controller, typeOf(w, "Quality problem").id, { label: "Place", kind: "text", choices: "", needed: "no" }, WHY);
+    expect(valuesOf(w.db, getQualityIssue(w.db, id)!).filter((v) => v.value).map((v) => [v.label, v.value])).toEqual([["Day it was found", TODAY]]);
   });
 });
 
@@ -185,11 +237,11 @@ describe("IM-03 the record of an issue", () => {
     editIssue(w.db, w.controller, id, asItIs(w, id, { priority: "high", statusId: waiting, handlerId: w.approver.id, targetOn: addDays(TODAY, 10), followUpOn: addDays(TODAY, 3) }), WHY);
     const issue = getQualityIssue(w.db, id)!;
     expect(issue).toMatchObject({
-      type: "Deviation", subject: "Sample fridge left open", details: "The fridge was found open at 08:30.", priority: "high", status: "Waiting for an Answer",
+      type: "Quality problem", subject: "Sample fridge left open", details: "The fridge was found open at 08:30.", priority: "high", status: "Waiting for an Answer",
       handler: w.approver.name, raiser: w.rep.name, raised_at: raisedAt, target_on: addDays(TODAY, 10), follow_up_on: addDays(TODAY, 3),
     });
     expect(Object.fromEntries(valuesOf(w.db, issue).filter((v) => v.value).map((v) => [v.label, v.value]))).toEqual({
-      "Day it happened": TODAY, "Root cause": "The seal is worn.", "Is a product affected?": "No",
+      "Day it was found": TODAY, "Root cause": "The seal is worn.", "Is a product affected?": "No",
     });
   });
 
@@ -218,7 +270,7 @@ describe("IM-03 the record of an issue", () => {
     expect(ids(w.controller, "late")).toEqual([]);
     expect(ids(w.controller, "late", "", "2026-12-16")).toEqual([a]);
     expect(ids(w.controller, "all", "0%")).toEqual([b]);
-    expect(ids(w.controller, "all", `Issue ${a}`)).toEqual([a]);
+    expect(ids(w.controller, "all", getQualityIssue(w.db, a)!.number.toLowerCase())).toEqual([a]);
   });
 
   it("IM-03 a store of schema 7 gets the Issue Manager and keeps every record", () => {
@@ -234,6 +286,36 @@ describe("IM-03 the record of an issue", () => {
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(db.prepare("SELECT code FROM departments").all()).toEqual([{ code: "QA" }]);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
+    db.close();
+  });
+
+  it("IM-03 a store of schema 20 numbers each issue it has in the order it was raised in its year, keeps every row, and ends as a new one begins", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "aegis-schema20-")), "aegis.db");
+    const sqlite = process.getBuiltinModule("node:sqlite");
+    const old = new sqlite.DatabaseSync(path);
+    old.exec(beforeSchema21(SCHEMA));
+    old.exec("PRAGMA user_version = 20");
+    old.prepare("INSERT INTO users (hr_id, name, job_title, status, created_at) VALUES ('T-01', 'Mona Adel', 'Quality', 'active', ?)").run(TODAY);
+    old.prepare("INSERT INTO im_types (name, about, target_days, follow_days, handler_id, priority, company, raised_by, clears, added_at) VALUES ('Deviation', '', 30, 10, 1, 'medium', 'no', 'everyone', 'handler', ?)").run(TODAY);
+    const issue = old.prepare("INSERT INTO im_issues (type_id, subject, details, priority, raised_by, raised_at, handler_id, target_on, follow_up_on) VALUES (1, ?, 'Some details', 'low', 1, ?, 1, ?, ?)");
+    // 31 December at 23:30 in Cairo is still 2025 there, though it is 21:30 UTC; 1 January at 00:30 in Cairo is 2026, though it is 2025 in UTC.
+    for (const [subject, at] of [["First of 2025", "2025-06-01T08:00:00.000Z"], ["Last of 2025", "2025-12-31T21:30:00.000Z"], ["First of 2026", "2025-12-31T22:30:00.000Z"], ["Second of 2026", "2026-03-01T08:00:00.000Z"]]) {
+      issue.run(subject, at, TODAY, TODAY);
+    }
+    old.prepare("UPDATE im_issues SET state = 'cleared', closed_at = ?, closed_by = 1, conclusion = 'Cleared before the step.' WHERE id = 1").run(TODAY);
+    const rows = (d: typeof old) => d.prepare("SELECT * FROM im_issues ORDER BY id").all().map((r) => ({ ...r, number: undefined }));
+    const was = rows(old);
+    old.close();
+    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
+    const db = openDb(path);
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
+    expect(rows(db)).toEqual(was);
+    expect(db.prepare("SELECT subject, number FROM im_issues ORDER BY id").all()).toEqual([
+      { subject: "First of 2025", number: "ISS-2025-001" }, { subject: "Last of 2025", number: "ISS-2025-002" },
+      { subject: "First of 2026", number: "ISS-2026-001" }, { subject: "Second of 2026", number: "ISS-2026-002" },
+    ]);
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
+    expect(() => db.prepare("UPDATE im_issues SET number = 'ISS-2026-009' WHERE id = 4").run()).toThrow(/never changes/);
     db.close();
   });
 });
@@ -309,14 +391,14 @@ describe("IM-05 the workflow", () => {
     redirectAction(w.db, w.controller, first.id, w.dm.id, "The district knows the place.");
     expect(() => completeAction(w.db, w.controller, first.id, "Done by me.", null, TODAY)).toThrow(/Only the person/);
     expect(seenIssue(w.db, w.dm, id)).not.toBeNull();
-    const reply = actionTypes(w.db).find((t) => t.code === "REPLY")!.id;
+    const reply = actionTypes(w.db).find((t) => t.code === "PLAN")!.id;
     expect(() => addAction(w.db, w.rep, id, { actionTypeId: reply, ownerId: w.rep.id }, WHY, TODAY)).toThrow(/Only the handler/);
     addAction(w.db, w.controller, id, { actionTypeId: reply, ownerId: w.rep.id, seq: 1 }, "Two people work on step 1.", TODAY);
     expect(out(w, id).map((a) => a.owner)).toEqual(["Laila Mansour", "Ahmed Samir"]);
     completeAction(w.db, w.dm, first.id, "The samples were moved.", null, TODAY);
-    expect(out(w, id).map((a) => a.title)).toEqual(["Answer to the complainant"]);
+    expect(out(w, id).map((a) => a.title)).toEqual(["Corrective and preventive action"]);
     expect(() => withdrawAction(w.db, w.controller, out(w, id)[0].id, "", TODAY)).toThrow(/reason/);
-    withdrawAction(w.db, w.controller, out(w, id)[0].id, "It is not a complaint.", TODAY);
+    withdrawAction(w.db, w.controller, out(w, id)[0].id, "It is not needed yet.", TODAY);
     expect(out(w, id).map((a) => a.title)).toEqual(["Root cause"]);
     expect(() => addAction(w.db, w.controller, id, { actionTypeId: reply, ownerId: w.rep.id, seq: 1 }, WHY, TODAY)).toThrow(/That step is over/);
   });
@@ -385,7 +467,7 @@ describe("IM-06 closing an issue and opening it again", () => {
 
   it("IM-06 Document Control cannot take the Quality Approver's closing away from a type", async () => {
     const w = await quality();
-    const t = typeOf(w, "Deviation");
+    const t = typeOf(w, "Quality problem");
     const loosened = input(w, { name: t.name, pathId: t.path_id, clears: "handler" });
     expect(() => saveIssueType(w.db, w.controller, t.id, loosened, WHY)).toThrow(/Only a Quality Approver/);
     saveIssueType(w.db, w.approver, t.id, loosened, WHY);
@@ -569,7 +651,7 @@ describe("IM-10 companies and contacts", () => {
     const delta = saveCompany(w.db, w.controller, null, { ...one, name: "Delta Stores" }, WHY);
     expect(() => saveCompany(w.db, w.controller, null, { ...one, name: "nile distribution" }, WHY)).toThrow(/already/);
     const contact = saveContact(w.db, w.controller, null, { companyId: nile, name: "Sara Adly", phone: "", email: "sara@example.test" }, WHY);
-    const complaint = { typeId: typeOf(w, "Complaint").id, values: {} };
+    const complaint = { typeId: typeOf(w, "Supplier or service problem").id, values: {} };
     expect(() => raise(w, w.rep, { ...complaint, companyId: delta, contactId: contact })).toThrow(/does not belong/);
     const id = raise(w, w.rep, { ...complaint, companyId: nile, contactId: contact });
     setRetired(w.db, w.controller, "im_companies", nile, true, WHY);
@@ -586,16 +668,16 @@ describe("IM-11 the reports of issues", () => {
     raise(w, w.rep2);
     const day = cairoDay(getQualityIssue(w.db, id)!.raised_at);
     const rows = (u: User, report: string, from = "", to = "") => runReport(w.db, u, report, "", TODAY, { from, to })?.rows.map((r) => r.cells[0]);
-    expect(rows(w.controller, "issues")).toEqual(["Issue 2", "Issue 1"]);
-    expect(rows(w.rep, "issues")).toEqual(["Issue 1"]);
+    expect(rows(w.controller, "issues")).toEqual(["ISS-2026-002", "ISS-2026-001"]);
+    expect(rows(w.rep, "issues")).toEqual(["ISS-2026-001"]);
     expect(rows(w.controller, "issues", "", addDays(day, -1))).toEqual([]);
     expect(rows(w.controller, "issues", day, day)).toHaveLength(2);
-    expect(rows(w.rep, "issue-actions")).toEqual(["Issue 1"]);
+    expect(rows(w.rep, "issue-actions")).toEqual(["ISS-2026-001"]);
     expect(rows(w.rep, "issue-analysis")).toBeUndefined();
     expect(reportsFor(w.db, w.inspector, "Issue Manager").map((r) => r.id)).toEqual(["issues", "issue-actions", "issue-analysis"]);
     const { csv } = exportReport(w.db, w.rep, "issues", "", TODAY);
-    expect(csv).toContain("Issue 1");
-    expect(csv).not.toContain("Issue 2");
+    expect(csv).toContain("ISS-2026-001");
+    expect(csv).not.toContain("ISS-2026-002");
     expect(lastAudit(w.db)).toMatchObject({ action: "Report exported", entity_ref: "Issues" });
   });
 
@@ -605,6 +687,6 @@ describe("IM-11 the reports of issues", () => {
     cancelIssue(w.db, w.approver, raise(w, w.rep2), "Raised twice by mistake.");
     const report = runReport(w.db, w.approver, "issue-analysis", "", addDays(TODAY, 60))!;
     expect(report.rows[0].cells).toEqual(["All", "Every issue", "2", "1", "0", "1", "1", ""]);
-    expect(report.rows.find((r) => r.cells[0] === "Issue type")!.cells.slice(1, 3)).toEqual(["Deviation", "2"]);
+    expect(report.rows.find((r) => r.cells[0] === "Issue type")!.cells.slice(1, 3)).toEqual(["Quality problem", "2"]);
   });
 });

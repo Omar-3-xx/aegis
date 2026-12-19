@@ -20,7 +20,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addHours, cairoDay, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
 import { getUser, type User } from "../src/lib/users.ts";
-import { beforeSchema16, beforeSchema17, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema16, beforeSchema17, beforeSchema21, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
 const T0 = "2026-12-14T08:00:00.000Z";
@@ -797,7 +797,7 @@ describe("DV-11 the step from schema 15 to 16", () => {
 const CAIRO_CHECK = "CHECK (happened_on <= date(found_at, '+3 hours') OR planned = 1)";
 const UTC_CHECK = "CHECK (happened_on <= substr(found_at, 1, 10) OR planned = 1)";
 function beforeSchema20(sql: string): string {
-  const out = sql.replace(CAIRO_CHECK, UTC_CHECK);
+  const out = beforeSchema21(sql).replace(CAIRO_CHECK, UTC_CHECK);
   if (out.includes(CAIRO_CHECK) || !out.includes(UTC_CHECK)) throw new Error("beforeSchema20 left part of schema 20 behind.");
   return out;
 }
@@ -823,7 +823,7 @@ describe("DV-01 the step from schema 19 to 20", () => {
     const was = rows(old);
     old.close();
     expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(20);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(20);
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(rows(db)).toEqual(was);

@@ -18,7 +18,7 @@ import { RELEASE_RULES } from "../src/lib/store/release-schema.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION, TRAINING_SUPERSEDED_LOCKED } from "../src/lib/store/schema.ts";
 import { addHours, cairoMinute } from "../src/lib/time.ts";
 import { addToMatrix, completeByQuality, getTraining, supersedeOpenTraining, trainingOf } from "../src/lib/training.ts";
-import { effectiveDocument, makeWorld, shapeOf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema21, effectiveDocument, makeWorld, shapeOf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
 const T0 = "2026-12-14T08:00:00.000Z";
@@ -41,7 +41,7 @@ const DUE_FROM_18 = "CASE (SELECT c.class FROM dv_classes c WHERE c.record_id = 
 
 /** The schema as it was before 19: the locks of the minor findings were not there, or were looser. */
 function beforeSchema19(sql: string): string {
-  const out = sql
+  const out = beforeSchema21(sql)
     .replace(TRAINING_SUPERSEDED_LOCKED, "")
     .replace(triggerOf(RELEASE_RULES, "br_releases_receipt_locked"), () => RECEIPT_LOCKED_18)
     .replace(triggerOf(RELEASE_RULES, "nc_lines_assessed_locked"), "")

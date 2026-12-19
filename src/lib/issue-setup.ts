@@ -1,6 +1,7 @@
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
 import { isDay, nowIso } from "./time.ts";
+import type { Kind } from "./quality-record.ts";
 import { actorOf, assertCan, can, getUser, has, listUsers, type User } from "./users.ts";
 
 /**
@@ -40,6 +41,27 @@ export type Company = { id: number; name: string; address: string; phone: string
 export type Contact = { id: number; company_id: number; company: string; name: string; phone: string; email: string; retired: number };
 
 const ENTITY = "issue manager";
+
+/**
+ * The records that have a log of their own. The Issue Manager is for a problem that has none, so an issue type never stands
+ * for one of them: none is added or brought back under such a name, and none is raised (the ease-of-use audit of 19 December
+ * 2026, which found Complaint and Deviation offered in both places).
+ */
+export const OWN_LOGS: { kind: Kind; what: string; log: string; words: RegExp }[] = [
+  { kind: "complaint", what: "A complaint", log: "the complaint log", words: /complain/i },
+  { kind: "deviation", what: "A deviation", log: "the deviation log", words: /deviat/i },
+  { kind: "capa", what: "A CAPA", log: "the CAPA log", words: /\bcapa\b|corrective (?:and|or) preventive/i },
+  { kind: "recall", what: "A recall", log: "the recall log", words: /\brecall/i },
+  { kind: "nonconformance", what: "A non-conformance", log: "the non-conformance log", words: /non[- ]?conform/i },
+  { kind: "change", what: "A change", log: "change control", words: /change control|change request/i },
+  { kind: "audit", what: "An audit", log: "the audit programme", words: /\baudit/i },
+  { kind: "release", what: "A batch release", log: "the release register", words: /batch release/i },
+];
+
+/** The log of its own that an issue type's name stands for, or null when it has none. */
+export const ownLogOf = (name: string) => OWN_LOGS.find((l) => l.words.test(name)) ?? null;
+
+export const ownLogRefusal = (l: (typeof OWN_LOGS)[number]) => `${l.what} has a log of its own, ${l.log}. The Issue Manager is for a problem that has none.`;
 
 export function words(value: string, what: string, min: number, max: number): string {
   const text = value.replace(/\s+/g, " ").trim();
@@ -124,6 +146,8 @@ export function setRetired(db: Db, quality: User, table: Retirable, id: number, 
   const row = db.prepare(`SELECT ${name} AS name, retired FROM ${table} WHERE id = ?`).get(id) as { name: string; retired: number } | undefined;
   if (!row) throw new AegisError("Unknown entry.");
   if (!!row.retired === retired) return;
+  const own = !retired && table === "im_types" ? ownLogOf(row.name) : null;
+  if (own) throw new AegisError(`${ownLogRefusal(own)} This type stays out of use.`);
   if (retired && table === "im_paths") unique(db, "SELECT 1 FROM im_types WHERE path_id = ? AND retired = 0", [id], "An issue type still starts with this workflow. Give that type another one first.");
   if (retired && table === "im_action_types") unique(db, "SELECT 1 FROM im_path_steps s JOIN im_paths p ON p.id = s.path_id WHERE s.action_type_id = ? AND s.removed = 0 AND p.retired = 0", [id], "A workflow still uses this action type. Take it out of the workflow first.");
   tx(db, () => {
@@ -261,6 +285,8 @@ export function saveIssueType(db: Db, quality: User, id: number | null, input: I
   unique(db, "SELECT 1 FROM im_types WHERE name = ? AND id IS NOT ?", [row.name, id ?? 0], `There is already an issue type named ${row.name}.`);
   const old = id ? issueType(db, id) : null;
   if (id && !old) throw new AegisError("Unknown issue type.");
+  const own = ownLogOf(row.name);
+  if (own && old?.name.toLowerCase() !== row.name.toLowerCase()) throw new AegisError(`${ownLogRefusal(own)} Please give this type another name.`);
   if (old?.clears === "approver" && row.clears !== "approver" && !can(quality, "approveQuality")) throw new AegisError("Only a Quality Approver changes who closes this type.");
   const before = old
     ? {
@@ -383,9 +409,10 @@ export function canLoadStart(db: Db): boolean {
 }
 
 /**
- * A proposal for the first day, loaded by Quality and by no one else: severities, statuses, five action types, two
- * workflows and two issue types. A CAPA is not one of them: it has a log of its own (CA-01). QAS006 and QAS009 are still to be written; until they are Effective every
- * number here is a proposal, which Quality changes on the screen.
+ * A proposal for the first day, loaded by Quality and by no one else: severities, statuses, four action types, one
+ * workflow and two issue types, for the problems that have no log of their own. A complaint, a deviation and a CAPA are
+ * not among them: each has its own log (CP-01, DV-01, CA-01). QAS006 and QAS009 are still to be written; until they are
+ * Effective every number here is a proposal, which Quality changes on the screen.
  */
 export function loadStart(db: Db, quality: User, handlerId: number) {
   assertCan(quality, "manageIssues");
@@ -405,7 +432,6 @@ export function loadStart(db: Db, quality: User, handlerId: number) {
     const contain = action("CONTAIN", "Immediate correction", "Say what was done at once to contain the problem, when, and by whom.", 1);
     const cause = action("CAUSE", "Root cause", "Find the cause behind the problem, not only what happened. Say how you found it and what shows it.", 10);
     const plan = action("PLAN", "Corrective and preventive action", "Write each action, who does it and by when, so that the cause does not return.", 5);
-    const reply = action("REPLY", "Answer to the complainant", "Write the answer that was sent and the day it was sent.", 5);
     const check = action("CHECK", "Quality review", "Read the cause and the actions against the evidence. Send it back if something is missing.", 5, true);
     const road = (c: string, title: string, description: string, steps: number[]) => {
       const id = addPath(db, quality, { code: c, title, description }, why);
@@ -413,17 +439,16 @@ export function loadStart(db: Db, quality: User, handlerId: number) {
       return id;
     };
     const investigate = road("INVESTIGATE", "Investigate and correct", "Contain it, find its cause, correct it, then Quality reviews it.", [contain, cause, plan, check]);
-    const complaint = road("COMPLAINT", "Complaint", "Contain it, find its cause, answer the complainant, then Quality reviews it.", [contain, cause, reply, check]);
     const type = (name: string, about: string, days: number, pathId: number, company: string, priority = "medium") => saveIssueType(db, quality, null, {
       name, about, targetDays: days, followDays: Math.round(days / 3), handlerId: handler.id, priority, pathId, autoStart: true, company, raisedBy: "everyone", clears: "approver", lockCleared: true,
     }, why);
     const field = (typeId: number, label: string, kind: string, needed: string, choices = "") => addField(db, quality, typeId, { label, kind, choices, needed }, why);
-    const deviation = type("Deviation", "Something was not done as its procedure says. Report it the same day.", 30, investigate, "no");
-    field(deviation, "Day it happened", "date", "raise");
-    field(deviation, "Root cause", "long", "clear");
-    field(deviation, "Is a product affected?", "yes_no", "clear");
-    const complained = type("Complaint", "A customer, a pharmacy or a distributor is not satisfied with a product or a service.", 30, complaint, "required", "high");
-    field(complained, "Product and batch number", "text", "no");
-    field(complained, "Is the complaint justified?", "yes_no", "clear");
+    const problem = type("Quality problem", "A problem with quality that has no log of its own: a mistake in a record, a document or a computerised system, or an observation to follow up. Something not done as its procedure says is a deviation: report it in the deviation log.", 30, investigate, "no");
+    field(problem, "Day it was found", "date", "raise");
+    field(problem, "Root cause", "long", "clear");
+    field(problem, "Is a product affected?", "yes_no", "clear");
+    const supplier = type("Supplier or service problem", "A supplier, a distributor or a service provider did not deliver what was agreed: late, wrong or incomplete. A complaint about a product goes to the complaint log.", 30, investigate, "required");
+    field(supplier, "Order, contract or reference", "text", "no");
+    field(supplier, "Was the company told?", "yes_no", "clear");
   });
 }

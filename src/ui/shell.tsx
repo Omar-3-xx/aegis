@@ -130,7 +130,7 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
     ?? [...m.menu, ...folded].find((l) => l.href !== m.record?.under && !l.href.includes("?") && path.startsWith(`${l.href}/`));
   const at = m.record && path.startsWith(m.record.prefix) ? decodeURIComponent(path.slice(m.record.prefix.length).split("/")[0]) : "";
   const record = !best && m.record && at && (!m.record.label || /^\d+$/.test(at)) ? m.record : null;
-  const name = record?.label ? `${record.label} ${at}` : at;
+  const name = record?.names?.[at] ?? (record?.label ? `${record.label} ${at}` : at);
   return (
     <nav className="modmenu" aria-label={m.name}>
       <h2>{m.name}</h2>
