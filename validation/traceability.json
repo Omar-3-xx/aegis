@@ -206,6 +206,10 @@
       "method": "test",
       "meets": "Writing a form in AEGIS (src/ui/sop-writer.tsx in its Form mode; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (formBlocks in src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
     },
+    "DC-26": {
+      "method": "test",
+      "meets": "Start the SOP (or the form) from a file (importWordAction; fileKind, readSource, excelText, slidesText, csvText, htmlText, checksFor, readAnyDocument and startReading in src/lib/sop-reader.ts; wordAsText in src/lib/sop-import.ts; asJpeg in src/ui/sop-writer.tsx): a Word file in the template still read by AEGIS itself; any other file placed by Claude, its tables kept as rows and a PDF or picture sent whole; the text compared with the file and every line, figure and web address not in it listed, never refused; a scan said to be unchecked; nothing saved until Save, which records the file, its fingerprint and with: Claude; an older Office file, a HEIC photo the browser cannot open, a missing key, a refusal or an over-long answer refused in plain words; one reading at a time and twenty an hour for each person."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."

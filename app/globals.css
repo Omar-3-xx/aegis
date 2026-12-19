@@ -673,6 +673,24 @@ fieldset.plain {
   align-items: center;
 }
 
+/* A document read on its own page (NV-03). */
+.reader iframe {
+  display: block;
+  margin-top: 14px;
+  width: 100%;
+  height: max(560px, calc(100vh - 220px));
+  border: 1px solid var(--hair);
+  background: var(--white);
+}
+.reader > .btn {
+  margin-top: 14px;
+}
+@media (max-width: 720px) {
+  .reader iframe {
+    height: 70vh;
+  }
+}
+
 .msg {
   margin: 0;
   padding: 6px 0 6px 12px;
@@ -1106,6 +1124,21 @@ ul.sq li::before {
 .sop-import .fld small {
   display: block;
   max-width: 68ch;
+}
+/* DC-26: what to check before saving a text Claude placed: a ruled list, the signal colour on its left edge only. */
+.sop-checks {
+  max-width: 760px;
+  border-left: 3px solid var(--sig);
+}
+.sop-checks p {
+  margin: 0 0 6px;
+}
+.sop-checks ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
 }
 /* DC-25: the forms of an SOP still to write, each with its own way in. */
 .form-todo {

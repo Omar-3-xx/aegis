@@ -1,6 +1,6 @@
 {
   "name": "aegis",
-  "version": "1.34.0",
+  "version": "1.37.0",
   "private": true,
   "description": "AEGIS, the Sato Pharma Quality Management System. Independent of Phoenix.",
   "packageManager": "pnpm@10.33.2",
@@ -20,6 +20,7 @@
     "bootstrap-admin": "node scripts/bootstrap-admin.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
     "@fontsource/barlow-semi-condensed": "5.3.1",
     "@fontsource/source-serif-4": "5.3.2",
     "@pdf-lib/fontkit": "1.1.1",

@@ -100,7 +100,7 @@ export default async function FolderPage({ searchParams }: { searchParams: Promi
               keyOf={(d) => d.code}
               empty="No document is linked into this folder yet."
               columns={[
-                { label: "Code", width: "11rem", cell: (d) => <Link className="id" href={`/navigator?doc=${d.code}`}>{d.shownCode}</Link> },
+                { label: "Code", width: "11rem", cell: (d) => <Link className="id" href={`/documents/${d.code}`}>{d.shownCode}</Link> },
                 { label: "Title", cell: (d) => d.title },
                 {
                   label: "Link",

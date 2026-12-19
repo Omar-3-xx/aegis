@@ -23,6 +23,8 @@ vi.mock("../src/server/context.ts", async (original) => ({
 
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
 vi.mock("../src/ui/refresh.tsx", () => ({ RefreshButton: () => null }));
+// So does the reader of a document, which asks it to refresh once the file is shown; redirects stay the real ones.
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }) }));
 
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
@@ -177,21 +179,78 @@ describe("the screens", () => {
     const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
     const sent = (u: User, q: Record<string, string>) => screen(w.db, u, Navigator, { searchParams: Promise.resolve(q) }).then(() => "", (e: { digest?: string }) => e.digest ?? String(e));
     expect(await sent(w.rep, {})).toContain(";/documents;");
-    expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code};`);
+    expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code}?read=1#read;`);
     expect(await sent(w.rep, { folder: "nothing-here" })).toBe("");
     expect(await sent(w.controller, {})).toBe("");
 
-    // Search leads to the document's page; Document Control's still opens it in the Navigator.
+    // Search leads everyone to the document's page, Document Control too.
     const { default: Search } = await import("../app/(app)/navigator/search/page.tsx");
     const found = (u: User) => screen(w.db, u, Search, { searchParams: Promise.resolve({ q: document.code }) });
     expect(await found(w.rep)).toContain(`href="/documents/${document.code}"`);
-    expect(await found(w.controller)).toContain(`href="/navigator?doc=${document.code}"`);
+    expect(await found(w.controller)).toContain(`href="/documents/${document.code}"`);
+    expect(await found(w.controller)).not.toContain("/navigator?doc=");
 
     // Feedback, given before from the Navigator's preview, is given from the document's own page; never by the Inspector.
     const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
     const page = (u: User) => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code: document.code }) });
     expect(await page(w.rep)).toContain(`href="/navigator/feedback?doc=${document.code}"`);
     expect(await page(w.inspector)).not.toContain("/navigator/feedback");
+  });
+
+  it("NV-03 DC-08 DC-11 a document has one page: it is read there, says who sees it, and the Navigator's preview and record lead to it", async () => {
+    const w = await makeWorld();
+    const { document, issue } = effectiveDocument(w);
+    const sent = (e: { digest?: string }) => e.digest ?? String(e);
+
+    // The Navigator's preview opens the document on its page, read there, for Document Control and for everyone else.
+    const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
+    for (const u of [w.controller, w.approver, w.rep]) {
+      const went = await screen(w.db, u, Navigator, { searchParams: Promise.resolve({ doc: document.code.toLowerCase() }) }).then(() => "", sent);
+      expect(went, u.name).toContain(`;/documents/${document.code}?read=1#read;`);
+    }
+    // The Navigator's second record of the document leads to its page too, so an old link still opens it.
+    const { default: Record } = await import("../app/(app)/navigator/document/[code]/page.tsx");
+    expect(await screen(w.db, w.approver, Record, { params: Promise.resolve({ code: document.code.toLowerCase() }) }).then(() => "", sent)).toContain(`;/documents/${document.code};`);
+
+    // The page offers the reading, and reads the issue in use on the page itself when asked.
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = (u: User, read = "") => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve(read ? { read } : {}) });
+    const plain = await page(w.rep);
+    expect(plain).toContain(`href="/documents/${document.code}?read=1#read"`);
+    expect(words(plain)).toContain("Add to Favourites");
+    expect(plain).not.toContain("Close the document");
+    const reading = await page(w.rep, "1");
+    expect(reading).toContain('id="read"');
+    expect(words(reading)).toContain("Issue 01, Effective Close the document Save a copy Print, or open in its own window");
+    expect(reading).toContain(`href="/files/${issue.id}/file?download=1"`);
+    expect(reading).not.toContain(`href="/documents/${document.code}?read=1#read"`);
+
+    // Who sees it, once kept on a tab of the Navigator's record, is on the page; the job titles and folders for Quality.
+    expect(words(plain)).toContain("Who sees it The Effective issue Every person with an AEGIS account.");
+    expect(words(plain)).not.toContain("Job titles that need it");
+    expect(words(await page(w.approver))).toContain("Job titles that need it");
+    expect(words(await page(w.approver))).toContain("Limited folders that link to it None");
+
+    // Read on its page, the opening is a read in the audit trail, never a print, and the journal of changes leaves it out.
+    const { openingOf, readHref } = await import("../src/lib/openings.ts");
+    const { recordPrint, getDocument } = await import("../src/lib/documents.ts");
+    const { journalOf } = await import("../src/lib/journal.ts");
+    const asked = (href: string) => new URL(href, "http://aegis").searchParams;
+    expect(openingOf("file", asked(readHref(issue.id)))).toBe("read");
+    expect(openingOf("file", asked(`/files/${issue.id}/file`))).toBe("file");
+    expect(openingOf("file", asked(`${readHref(issue.id)}&download=1`))).toBe("file");
+    expect(openingOf("scan", asked(readHref(issue.id)))).toBe("scan");
+    recordPrint(w.db, w.rep, getDocument(w.db, document.code)!, issue, "read");
+    const last = w.db.prepare("SELECT action, summary FROM audit_events ORDER BY seq DESC LIMIT 1").get() as { action: string; summary: string };
+    expect(last.action).toBe("Document read on its page");
+    expect(last.summary).toMatch(/^Ahmed Samir read .* \(Effective\) on its page in AEGIS\.$/);
+    expect(journalOf(w.db, document.code).map((e) => e.comment)).not.toContain("Document read on its page");
+
+    // Every report row, To Do line and list leads to the one page, never to the Navigator's record.
+    const { runReport } = await import("../src/lib/reports.ts");
+    const hrefs = (runReport(w.db, w.approver, "register", "", TODAY)?.rows ?? []).map((r) => r.href);
+    expect(hrefs).toContain(`/documents/${document.code}`);
+    expect(hrefs.join(" ")).not.toContain("/navigator/document/");
   });
 
   it("PC-01 PC-04 a printed copy is named with its issue: copy 01 of the old issue and copy 01 of the new one are told apart on the same page", async () => {

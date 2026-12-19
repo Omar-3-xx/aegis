@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { recentChanges } from "@/lib/changes";
-import { canGiveFeedback } from "@/lib/feedback";
 import { favourites, findFolder, navigatorTree, quickLinks, recentlyViewed, visibleDocuments, type SeenDocument, type Shortcut, type TreeDocument, type TreeFolder } from "@/lib/navigator";
 import { runReport } from "@/lib/reports";
-import { departments } from "@/lib/settings";
 import { cairoDay, showDate } from "@/lib/time";
 import { todoFor, waitingCount } from "@/lib/todo";
 import { can } from "@/lib/users";
@@ -12,9 +10,8 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { RefreshButton } from "@/ui/refresh";
 import { Icon } from "@/ui/icons";
-import { Section, TitleBlock } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { Table, Tag } from "@/ui/ui";
-import { DocumentViewer } from "@/ui/viewer";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ doc?: string }> }) {
   const { doc } = await searchParams;
@@ -26,41 +23,12 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const store = db();
   const { doc, folder } = await searchParams;
-  // The Navigator's home is Document Control's. Everyone else opens a document on its own page, and the Navigator's
-  // home is Documents; a folder still opens, as an AEGIS screen (the ease-of-use audit of 19 December 2026).
-  if (!can(user, "manageDocuments")) {
-    if (typeof doc === "string" && doc.trim()) redirect(`/documents/${encodeURIComponent(doc.trim().toUpperCase())}`);
-    if (typeof folder !== "string" || !folder) redirect("/documents");
-  }
+  // A document has one page, where it is read too: the Navigator's preview leads there, for everyone. The Navigator's
+  // home is Document Control's; everyone else's is Documents, and a folder still opens, as an AEGIS screen (the
+  // ease-of-use audit of 19 December 2026).
+  if (typeof doc === "string" && doc.trim()) redirect(`/documents/${encodeURIComponent(doc.trim().toUpperCase())}?read=1#read`);
+  if (!can(user, "manageDocuments") && (typeof folder !== "string" || !folder)) redirect("/documents");
   const docs = visibleDocuments(store, user);
-  const deptOf = new Map(departments(store).map((d) => [d.code, d.name]));
-
-  if (typeof doc === "string" && doc) {
-    const d = docs.find((x) => x.code === doc.trim().toUpperCase());
-    if (!d) return <Nothing title="Not in your Navigator" text="No document you may open has that code. It may have been withdrawn, or it is not Effective yet." />;
-    return (
-      <DocumentViewer
-        key={d.issueId}
-        code={d.code}
-        title={`${d.shownCode} ${d.title}`}
-        issueId={d.issueId}
-        hasFile={!!d.fileHash}
-        favourite={favourites(store, user, docs).some((f) => f.code === d.code)}
-        feedback={canGiveFeedback(user)}
-      >
-        <TitleBlock
-          cells={[
-            ["Kind", d.type],
-            ["Department", deptOf.get(d.department) ?? d.department],
-            ["Issue", String(d.issueNo).padStart(2, "0")],
-            ["Status", <Tag key="s" kind={d.status}>{d.statusLabel}</Tag>],
-            [d.status === "approved" ? "Takes effect" : "Effective from", d.effectiveDate ? showDate(d.effectiveDate) : "Not yet"],
-            ["Process owner", d.processOwner],
-          ]}
-        />
-      </DocumentViewer>
-    );
-  }
 
   const tree = navigatorTree(store, user, docs);
   if (typeof folder === "string" && folder) {
@@ -135,7 +103,7 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
                 {changes.slice(0, 5).map((c) => (
                   <li key={c.key}>
                     <span className="id">{c.shownCode}</span>
-                    {c.opens ? <Link href={c.kind === "withdrawn" || c.kind === "coming" ? `/navigator/document/${c.code}` : `/navigator?doc=${c.code}`}>{c.title}</Link> : <span style={{ flex: 1 }}>{c.title}</span>}
+                    {c.opens ? <Link href={`/documents/${c.code}`}>{c.title}</Link> : <span style={{ flex: 1 }}>{c.title}</span>}
                     <span className="at">{showDate(c.on)}</span>
                   </li>
                 ))}
@@ -174,7 +142,7 @@ function Shortcuts({ list, empty }: { list: Shortcut[]; empty: string }) {
       {list.map((s) => (
         <li key={s.code}>
           <span className="id">{s.shownCode}</span>
-          <Link href={`/navigator?doc=${s.code}`}>{s.title}</Link>
+          <Link href={`/documents/${s.code}`}>{s.title}</Link>
         </li>
       ))}
     </ul>
@@ -204,8 +172,8 @@ function Register({ rows, dates }: { rows: Row[]; dates: Map<string, string | nu
       keyOf={(r) => r.d.code}
       empty="This folder is empty."
       columns={[
-        { label: "Code", width: "11rem", cell: ({ d, under }) => <Link className="id" style={under ? { paddingLeft: 14 } : undefined} href={`/navigator?doc=${d.code}`}>{d.shownCode}</Link> },
-        { label: "Title", cell: ({ d }) => <Link className="plain" href={`/navigator?doc=${d.code}`}>{d.title}</Link> },
+        { label: "Code", width: "11rem", cell: ({ d, under }) => <Link className="id" style={under ? { paddingLeft: 14 } : undefined} href={`/documents/${d.code}`}>{d.shownCode}</Link> },
+        { label: "Title", cell: ({ d }) => <Link className="plain" href={`/documents/${d.code}`}>{d.title}</Link> },
         { label: "Kind", width: "7rem", cell: ({ d }) => d.type },
         { label: "Status", width: "8.5rem", cell: ({ d }) => <Tag kind={d.status}>{d.statusLabel}</Tag> },
         { label: "Effective", width: "8rem", cell: ({ d }) => showDate(dates.get(d.code)) },
