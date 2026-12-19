@@ -192,8 +192,10 @@ export default async function DeviationPage({ params, searchParams }: { params: 
     const leadOptions = people(store);
     const form = (
       <ActionForm action={classifyAction.bind(null, r.id)} confirm={first ? (d.planned ? "Approve it with this class?" : "Record the class?") : "Change its class? The earlier one stays in sight."}>
-        <ClassTable />
-        <div style={{ height: 12 }} />
+        <details className="panel">
+          <summary>What each class means, with examples</summary>
+          <ClassTable />
+        </details>
         <Pick name="class" label="Its class" value={r.class?.class ?? null} options={options(CLASSES)} required />
         <Long name="reason" label={first ? "Why it has this class" : "Why the class changes"} rows={2} required />
         <Long name="impact" label="Its possible impact on product quality, patient safety and data" rows={2} required />
