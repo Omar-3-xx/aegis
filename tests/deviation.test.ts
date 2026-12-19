@@ -73,6 +73,8 @@ describe("DV-01 the report", () => {
     expect(getRecord(w.db, kept)!.number).toBe("DEV-2026-050");
     expect(() => report(w, { number: "DEV-2026-050" }, w.controller)).toThrow(/never used twice/);
     expect(() => report(w, { ownerId: w.rep2.id })).toThrow(/not in Quality/);
+    // GEN-06: nor is it given to somebody outside Quality afterwards.
+    expect(() => changeOwner(w.db, w.controller, "deviation", kept, w.rep2.id, "Sales follows it now.")).toThrow(`${w.rep2.name} is not in Quality. Please choose the person of Quality who follows it.`);
     expect(() => report(w, {}, w.inspector)).toThrow(/reads only/);
     expect(() => report(w, { foundAt: typed(5) })).toThrow(/has not come yet/);
     expect(() => report(w, { happenedOn: "2026-12-15" })).toThrow(/on or before the day it was found/);

@@ -7,7 +7,7 @@ import { RELEASES } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { Pick, Reason } from "@/ui/issue-forms";
-import { Lines, Long, people, Send } from "@/ui/quality-forms";
+import { Lines, Long, qualityPeople, Send } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
 import { clock } from "@/ui/step-parts";
 import { Table } from "@/ui/ui";
@@ -59,7 +59,7 @@ export default async function Delegates() {
       {writes ? (
         <Section title="Name a QA Delegate">
           <ActionForm action={nameDelegateAction}>
-            <Pick name="person" label="Who" hint="A person of Quality, trained in QAS012, who did not complete the batch's checklist when they decide on it." value={null} options={people(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id)} required />
+            <Pick name="person" label="Who" hint="A person of Quality, trained in QAS012, who did not complete the batch's checklist when they decide on it." value={null} options={qualityPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id)} required />
             <Long name="letter" label="The letter that names them" hint="Its reference, and when they may sign: such as during the QA Manager's leave." rows={2} max={2000} required />
             <Send>Name the delegate</Send>
           </ActionForm>

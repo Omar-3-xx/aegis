@@ -247,4 +247,37 @@ describe("the screens", () => {
     expect(cell(list, "Logger stopped overnight", "No.")).toBe("ISS-2026-001");
     expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
   });
+
+  it("GEN-06 RL-06 DV-01 RL-09 a list of people offers only those whose role may hold the step, each under their department", async () => {
+    const w = await makeWorld();
+    const { OwnerForm } = await import("../src/ui/quality-forms.tsx");
+    const { default: Delegates } = await import("../app/(app)/navigator/release/delegates/page.tsx");
+    const { default: NewComplaint } = await import("../app/(app)/navigator/complaints/new/page.tsx");
+    w.db.prepare("UPDATE users SET department = 'Quality Assurance' WHERE id IN (?, ?)").run(w.approver.id, w.controller.id);
+    w.db.prepare("UPDATE users SET department = 'Sales' WHERE id IN (?, ?, ?)").run(w.rep.id, w.rep2.id, w.dm.id);
+    w.db.prepare("UPDATE users SET department = 'Human Resources' WHERE id = ?").run(w.reviewer.id);
+    /** The names a list offers, each with the group it is shown under. */
+    const offered = (html: string, name: string) => {
+      const select = html.match(new RegExp(`<select name="${name}"[^>]*>(.*?)</select>`))?.[1] ?? "";
+      return [...select.matchAll(/<optgroup label="([^"]+)">(.*?)<\/optgroup>/g)].flatMap((g) => [...g[2].matchAll(/<option value="\d+">([^<]+)</g)].map((o) => `${g[1]}: ${o[1].split(",")[0]}`));
+    };
+    const quality = [`Quality Assurance: ${w.controller.name}`].sort();
+
+    // A QA delegate signs in the QA Manager's place: only Quality is offered, never the manager naming them.
+    signedIn.user = w.approver;
+    expect(offered(await screen(w.db, w.approver, Delegates, {}), "person")).toEqual(quality);
+
+    // A deviation, a non-conformance report and a batch release stay with Quality when given to another owner; a complaint may go to anybody.
+    const record = (kind: "deviation" | "complaint") => ({ kind, id: 0, owner_id: w.approver.id, state: "open" }) as never;
+    const owners = (kind: "deviation" | "complaint") => offered(renderToStaticMarkup(OwnerForm({ store: w.db, user: w.approver, r: record(kind) }) as never), "owner");
+    expect(owners("deviation")).toEqual(quality);
+    expect(owners("complaint")).toContain(`Sales: ${w.dm.name}`);
+    expect(owners("complaint")).toContain(`Human Resources: ${w.reviewer.name}`);
+    // The groups come in the order of their names, and everybody without a department last.
+    const groups = [...new Set(owners("complaint").map((o) => o.split(":")[0]))];
+    expect(groups).toEqual(["Human Resources", "Quality Assurance", "Sales", "No department"]);
+    const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
+    expect(offered(complaint, "owner")).toContain(`Sales: ${w.rep.name}`);
+    expect(offered(complaint, "receiver")).toContain(`Quality Assurance: ${w.approver.name}`);
+  });
 });

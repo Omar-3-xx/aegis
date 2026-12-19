@@ -1,19 +1,16 @@
 import { CLASS_MEANS, CLASSES, DECISIONS, ORIGINS, productsKnown, TYPES, type BatchLine, type Deviation, type DevClass, type DvLine } from "@/lib/deviation";
-import { isQuality, type QaRecord } from "@/lib/quality-record";
+import type { QaRecord } from "@/lib/quality-record";
 import { departments } from "@/lib/settings";
 import type { Db } from "@/lib/store/db";
 import { cairoMinute } from "@/lib/time";
-import { getUser } from "@/lib/users";
 import type { Step } from "./bar";
 import { Optional, Pick } from "./issue-forms";
-import { Choose, Long, options, people, Short } from "./quality-forms";
+import { Choose, Long, options, qualityPeople, Short } from "./quality-forms";
 import { day, When } from "./step-parts";
 import { Table } from "./ui";
 
 /** What the screens and the paper of a deviation share (DV-01 to DV-12). Server components: no script reaches the browser from here. */
 
-/** Only a person of Quality follows a deviation. */
-const quality = (store: Db) => people(store).filter((o) => { const u = getUser(store, Number(o.value)); return u ? isQuality(u) : false; });
 const YES_NO = [{ value: "no", label: "No" }, { value: "yes", label: "Yes" }];
 
 /** DV-01: Part A, as the department writes it and corrects it until it is classified. A planned deviation asks what it is for and how it is kept safe. */
@@ -69,7 +66,7 @@ export function DeviationFields({ store, r, d, planned, asks }: { store: Db; r?:
       <Optional open={!!r?.own_ref}>
         <Short name="ownRef" label="Another reference" value={r?.own_ref} />
       </Optional>
-      {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. A Quality Approver who does not own it classifies it and decides on its batches." value={null} options={quality(store)} required /> : null}
+      {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. A Quality Approver who does not own it classifies it and decides on its batches." value={null} options={qualityPeople(store)} required /> : null}
     </>
   );
 }
