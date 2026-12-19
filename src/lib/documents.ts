@@ -294,6 +294,33 @@ export function correctChangeSummary(db: Db, actor: User, issueId: number, summa
   });
 }
 
+/**
+ * DC-22: the title of a document that has never been approved is corrected by Document Control or the author of its
+ * open issue, with a reason; the audit trail keeps the old and the new title. Once any issue of it is approved, the
+ * title is on a signed paper and stays as it is.
+ */
+export function correctTitle(db: Db, actor: User, issueId: number, title: string, reason: string) {
+  const { issue, doc } = needIssue(db, issueId);
+  if (!(can(actor, "manageDocuments") || actor.id === issue.author_id)) throw new AegisError("Only Document Control or the author can correct the title.");
+  if (doc.cancelled) throw new AegisError("This document is cancelled.");
+  if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("The title is corrected while the issue is Draft or In Review.");
+  if (issuesOf(db, doc.id).some((i) => !["draft", "in_review", "cancelled"].includes(i.status))) {
+    throw new AegisError(`${doc.code} has an approved issue, so its title is on a signed paper and stays as it is.`);
+  }
+  const wording = (title ?? "").replace(/\s+/g, " ").trim();
+  if (wording.length < 3) throw new AegisError("Please give the document's title.");
+  if (wording.length > 200) throw new AegisError("The title is longer than 200 characters.");
+  if (wording === doc.title) throw new AegisError("The title already says that.");
+  const why = requireReason(reason);
+  tx(db, () => {
+    db.prepare("UPDATE documents SET title = ? WHERE id = ?").run(wording, doc.id);
+    audit(db, actorOf(actor), {
+      action: "Title corrected", entity: "document", ref: doc.code,
+      summary: `Title of ${doc.code} corrected to ${wording}.`, before: { title: doc.title }, after: { title: wording }, reason: why,
+    });
+  });
+}
+
 /** DC-06: Document Control names the reviewers. None may be the author (AC-08). */
 export function sendForReview(db: Db, controller: User, issueId: number, reviewerIds: number[], today = cairoDay()) {
   assertCan(controller, "manageDocuments");

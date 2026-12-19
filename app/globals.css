@@ -1041,6 +1041,24 @@ ul.sq li::before {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* The buttons that write a numbered step, a bullet or a table into a long field. */
+.sop-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Writing kept in the browser and not yet saved, offered back when the page opens. */
+.sop-kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.sop-kept p {
+  margin: 0;
+}
 .sop-forms {
   list-style: none;
   margin: 0;

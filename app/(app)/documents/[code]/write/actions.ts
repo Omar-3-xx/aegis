@@ -1,16 +1,16 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { AegisError } from "@/lib/audit";
 import { getIssue } from "@/lib/documents";
 import { addForm, draftSource } from "@/lib/pack";
-import { latestSopText, makeSopPdf, missingParts, saveSopText } from "@/lib/sop-text";
+import { makeSopPdf, saveSopText } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import type { User } from "@/lib/users";
 import { sopPaperHtml } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, text, type ActState } from "@/server/act";
+import { currentUser } from "@/server/context";
 
 const paths = (code: string) => [`/documents/${code}`, `/documents/${code}/write`, "/documents", "/"];
 
@@ -37,22 +37,18 @@ async function keep(store: Db, user: User, issueId: number, form: FormData): Pro
 export async function saveSopAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(paths(code), async (store, user) => {
     const r = await keep(store, user, issueId, form);
-    if (!r.saved) return "Nothing has changed since the last save.";
-    return r.missing.length ? `Saved. Still to write: ${r.missing.join("; ")}.` : "Saved. Every section is written.";
+    if (!r.saved) return r.missing.length ? `Nothing has changed since the last save. Still to write: ${r.missing.join("; ")}.` : "Nothing has changed since the last save. Every section is written.";
+    return r.missing.length ? `Saved. Still to write: ${r.missing.join("; ")}.` : `Saved. Every section is written: the next step is on ${code}'s page.`;
   });
 }
 
-/** Saves and, when every section is written, goes on to the SOP's page, where the next step waits. */
-export async function finishSopAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  let done = false;
-  const state = await act(paths(code), async (store, user) => {
-    await keep(store, user, issueId, form);
-    const missing = missingParts(latestSopText(store, issueId)!.text);
-    done = !missing.length;
-    return `Saved. Still to write: ${missing.join("; ")}.`;
-  });
-  if (state?.ok && done) redirect(`/documents/${code}`);
-  return state;
+/**
+ * AC-06: typing is activity. The writer sends this while the author types, so a session ends after 15 minutes with
+ * no key pressed, never in the middle of writing. Nothing is recorded; it only says the session is still in use.
+ * The 12-hour limit on any session is unchanged.
+ */
+export async function stillWritingAction(): Promise<boolean> {
+  return !!(await currentUser());
 }
 
 /** DC-21: saves what is written, then adds a form to the SOP from its title. */
