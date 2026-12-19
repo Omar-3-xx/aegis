@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.35.0",
-  "commit": "656571a71c076b4c2522bc35e5b249b55f91beb8",
-  "ranAt": "2026-12-19T20:05:22.585Z",
-  "total": 194,
-  "proven": 194,
+  "release": "1.36.0",
+  "commit": "4a02b88421c562bf0662b6f1811a95de51b177d2",
+  "ranAt": "2026-12-19T20:24:40.281Z",
+  "total": 202,
+  "proven": 202,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -1018,6 +1018,51 @@
           "protection": "Every requirement has a risk or a reason",
           "result": "its test failed, as it must",
           "tests": "1 failed | 17 skipped (18)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/writing.mjs",
+      "breaks": [
+        {
+          "protection": "Enter in a numbered line starts the next number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "Enter in a bulleted line starts the next bullet",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "Enter in an empty item ends the list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "The items after a new one are numbered on",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "Numbering stops at the end of its list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "Enter outside a list is an ordinary new line",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "Numbering on several lines numbers each",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
+        },
+        {
+          "protection": "A table row is never marked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 skipped (8)"
         }
       ]
     }
