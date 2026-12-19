@@ -465,6 +465,8 @@ describe("the screens", () => {
     const opened = (html: string) => [...html.matchAll(/<details id="([^"]+)" class="fold" open="">/g)].map((m) => m[1]);
     expect(opened(await help(w.rep, "deviations"))).toEqual(["deviations"]);
     expect(opened(rep)).toEqual(["read"]);
+    expect(opened(await help(w.rep, "navigator"))).toEqual(["read"]);
+    expect(opened(await help(w.controller, "navigator"))).toEqual(["navigator"]);
 
     // Every word in «» is a word on a screen.
     const { globSync, readFileSync } = await import("node:fs");

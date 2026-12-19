@@ -14,7 +14,8 @@ const B = [
   ["A problem is reported from Home", H, `On Home, press «Report a problem»: choose the kind,`, `Press Quality, then Report a problem: choose the type,`],
   ["The Navigator's screen is explained to Document Control only", H, `id: "navigator", title: "The Document Navigator", for: controller,`, `id: "navigator", title: "The Document Navigator",`],
   ["A folder of your own is explained to Document Control only", H, `the link always opens the Effective issue.", for: controller },`, `the link always opens the Effective issue." },`],
-  ["A part asked for is drawn open", P, `open={p.id === open}`, `open={false}`],
+  ["A part asked for is drawn open", P, `open={p.id === first}`, `open={false}`],
+  ["A part this person has not got opens the first task instead", P, "[...tasks, ...parts].some((x) => x.id === open) ? open : tasks[0]?.id", "open ?? tasks[0]?.id"],
   ["The Navigator's help sends to How to", "app/(app)/navigator/help/page.tsx", `redirect("/how-to?open=navigator#navigator");`, `redirect("/navigator");`],
   ["The Navigator's strip links to How to", "src/ui/shell.tsx", `{ href: "/how-to", label: "How to" }`, `{ href: "/navigator/help", label: "Help" }`],
 ];

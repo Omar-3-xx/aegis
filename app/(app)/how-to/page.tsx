@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { helpFor } from "@/lib/help";
 import { canReport } from "@/lib/home";
 import { howToFor } from "@/lib/how-to";
@@ -36,7 +37,8 @@ export default async function HowTo({ searchParams }: { searchParams: Promise<{ 
   const { open } = await searchParams;
   const tasks = howToFor(user, canReport(db(), user));
   const parts = helpFor(user);
-  const first = open ?? tasks[0]?.id;
+  // The fold asked for, if this person has it; otherwise the first task.
+  const first = [...tasks, ...parts].some((x) => x.id === open) ? open : tasks[0]?.id;
   return (
     <>
       <PageHead
@@ -106,9 +108,9 @@ export default async function HowTo({ searchParams }: { searchParams: Promise<{ 
       <h2 className="help-head">How each part works</h2>
       <div className="howto">
         {parts.map((p) => (
-          <details key={p.id} id={p.id} className="fold" open={p.id === open}>
+          <details key={p.id} id={p.id} className="fold" open={p.id === first}>
             <summary>{p.title}</summary>
-            <Facts items={p.lines.map((l) => [l.term, <Words key={l.term} text={l.text} />])} />
+            <Facts items={p.lines.map((l): [string, ReactNode] => [l.term, <Words key={l.term} text={l.text} />])} />
           </details>
         ))}
       </div>
