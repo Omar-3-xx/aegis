@@ -4,11 +4,12 @@ import { codeWithVersion, pad } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
 import { copyPaper } from "@/server/copy-paper";
 import { currentUser, db } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /** PC-02: the stamped paper, for the person who recorded the print, for ten minutes. Every copy asked for is of one issue. */
-export async function GET(_: Request, { params }: { params: Promise<{ ids: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ ids: string }> }) {
   const user = await currentUser();
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   const { ids } = await params;
   if (!/^\d{1,9}(-\d{1,9}){0,99}$/.test(ids)) return new Response("Not found.", { status: 404 });
   const store = db();

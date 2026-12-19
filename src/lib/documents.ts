@@ -146,11 +146,34 @@ export type NewDocument = {
   changeSummary?: string;
 };
 
+/**
+ * The mark a Word list puts before a line when it is copied: a bullet of any shape (Word's own Symbol and Wingdings
+ * bullets arrive as private characters), or a dash, an "o", a number or a letter followed by the list's tab.
+ */
+const LIST_MARK = /^(?:[•‣⁃∙▪▫■□●○◦·◆◇❖➢➤►✓✔\uF06E\uF076\uF0A7\uF0A8\uF0B7\uF0D8\uF0FC]+|[-*–—>§](?=\s)|o(?=\t)|(?:\d{1,3}|[A-Za-z]|[ivxlcIVXLC]{2,6})[.)](?=\t))/u;
+
+/**
+ * DC-01, DC-22: a title is one line of words. A title pasted from a Word list loses the list's mark and tab
+ * ("•<tab>Risk Study Register" is kept as "Risk Study Register"), and every tab, line break or non-breaking space in it
+ * becomes one space (Quality's first forms, 19 December 2026).
+ */
+export function plainTitle(typed: string): string {
+  let title = (typed ?? "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/^\s+/, "");
+  for (let mark = LIST_MARK.exec(title); mark; mark = LIST_MARK.exec(title)) title = title.slice(mark[0].length).replace(/^\s+/, "");
+  return title.replace(/\s+/g, " ").trim();
+}
+
+function documentTitle(typed: string): string {
+  const title = plainTitle(typed);
+  if (title.length < 3) throw new AegisError("Please give the document's title.");
+  if (title.length > 200) throw new AegisError("The title is longer than 200 characters.");
+  return title;
+}
+
 /** A new document starts as issue 01, Draft, from a request under QAS001-F01. */
 export function createDocument(db: Db, controller: User, input: NewDocument): { document: DocumentRow; issue: IssueRow } {
   assertCan(controller, "manageDocuments");
-  const title = input.title.trim();
-  if (title.length < 3) throw new AegisError("Please give the document's title.");
+  const title = documentTitle(input.title);
   if (!input.processOwner.trim()) throw new AegisError("Please name the process owner.");
   if (!input.requestRef.trim()) throw new AegisError("Please give the QAS001-F01 request reference.");
   if (!(input.retention in RETENTION_LABELS)) throw new AegisError("Please choose the retention class.");
@@ -308,9 +331,7 @@ export function correctTitle(db: Db, actor: User, issueId: number, title: string
   if (issuesOf(db, doc.id).some((i) => !["draft", "in_review", "cancelled"].includes(i.status))) {
     throw new AegisError(`${doc.code} has an approved issue, so its title is on a signed paper and stays as it is.`);
   }
-  const wording = (title ?? "").replace(/\s+/g, " ").trim();
-  if (wording.length < 3) throw new AegisError("Please give the document's title.");
-  if (wording.length > 200) throw new AegisError("The title is longer than 200 characters.");
+  const wording = documentTitle(title);
   if (wording === doc.title) throw new AegisError("The title already says that.");
   const why = requireReason(reason);
   tx(db, () => {
@@ -516,6 +537,65 @@ export function cancelDocument(db: Db, approver: User, code: string, requestRef:
   });
 }
 
+/** A document none of whose issues was ever approved: it is still a draft as a whole (DC-22, DC-24). */
+export function neverApproved(db: Db, documentId: number): boolean {
+  return issuesOf(db, documentId).every((i) => i.status === "draft" || i.status === "in_review" || i.status === "cancelled");
+}
+
+/** DC-24: was this document deleted as a draft (rather than cancelled under DC-14)? */
+export function wasDeleted(db: Db, doc: DocumentRow): boolean {
+  return !!doc.cancelled && !!db.prepare("SELECT 1 FROM audit_events WHERE action = 'Draft deleted' AND entity_ref = ? LIMIT 1").get(doc.code);
+}
+
+/** May this person delete this draft? The same test deleteDraft runs, for the screens. */
+export function canDeleteDraft(db: Db, user: User, doc: DocumentRow): boolean {
+  if (doc.cancelled || !neverApproved(db, doc.id)) return false;
+  const open = openIssue(db, doc.id);
+  if (!open || open.status !== "draft" || underReview(db, doc)) return false;
+  return can(user, "manageDocuments") || can(user, "approveQuality") || open.author_id === user.id;
+}
+
+/** A form or appendix whose SOP is out for review is being reviewed with it, so it is not deleted on its own. */
+function underReview(db: Db, doc: DocumentRow): boolean {
+  const parent = doc.parent_id ? getDocumentById(db, doc.parent_id) : null;
+  return !!parent && openIssue(db, parent.id)?.status === "in_review";
+}
+
+/**
+ * DC-24: a draft that was never approved is deleted by its author, by Document Control or by the Quality Approver,
+ * with a reason (Quality, 19 December 2026). It leaves every list and every To Do; the forms and appendices it
+ * introduced go with it. Nothing GxP is erased: the documents, their texts and files stay in the store, the audit
+ * trail records who deleted it, when and why, and the code is never given to another document (QAS001). A document
+ * that was ever approved is not a draft: it is cancelled under DC-14.
+ */
+export function deleteDraft(db: Db, user: User, code: string, reason: string): DocumentRow[] {
+  const why = requireReason(reason);
+  const doc = getDocument(db, code);
+  if (!doc) throw new AegisError("Unknown document.");
+  if (doc.cancelled) throw new AegisError(`${doc.code} is already deleted or cancelled.`);
+  if (!neverApproved(db, doc.id)) throw new AegisError(`${doc.code} has been approved, so it is no longer a draft. The Quality Approver cancels it with a QAS001-F01 request (Cancel this document).`);
+  if (openIssue(db, doc.id)?.status === "in_review" || underReview(db, doc)) {
+    throw new AegisError(`${doc.code} is under review. Open ${doc.parent_id && underReview(db, doc) ? "its SOP" : "it"} for changes again first, then delete the draft.`);
+  }
+  if (!canDeleteDraft(db, user, doc)) throw new AegisError("Only its author, Document Control or the Quality Approver can delete this draft.");
+  // The forms and appendices it introduced were never approved either: they are deleted with it.
+  const children = [...formsOf(db, doc.id), ...appendicesOf(db, doc.id)].filter((c) => !c.cancelled && neverApproved(db, c.id));
+  const at = nowIso();
+  return tx(db, () => {
+    for (const d of [doc, ...children]) {
+      const ended = issuesOf(db, d.id).filter((i) => i.status === "draft" || i.status === "in_review");
+      for (const issue of ended) db.prepare("UPDATE issues SET status = 'cancelled' WHERE id = ?").run(issue.id);
+      db.prepare("UPDATE documents SET cancelled = 1 WHERE id = ?").run(d.id);
+      audit(db, actorOf(user), {
+        action: "Draft deleted", entity: "document", ref: d.code,
+        summary: `The draft ${d.code} ${d.title} was deleted${d.id === doc.id ? "" : ` with ${doc.code}`}. It leaves every list; its record stays here and its code is never given again.`,
+        before: { issues: ended.map((i) => ({ issue: i.issue_no, status: i.status })) }, after: { cancelled: true }, reason: why,
+      }, at);
+    }
+    return [doc, ...children];
+  });
+}
+
 export type RegisterRow = DocumentRow & {
   issue_id: number | null;
   issue_no: number | null;
@@ -524,6 +604,8 @@ export type RegisterRow = DocumentRow & {
   effective_date: string | null;
   next_review_date: string | null;
   open_status: IssueStatus | null;
+  /** DC-24: a draft deleted before it was ever approved. It was never a controlled document. */
+  deleted: number;
 };
 
 /** DC-01 and DC-12: the register and master list. Each document shows its working issue and any issue in progress. */
@@ -531,7 +613,8 @@ export function register(db: Db): RegisterRow[] {
   return db.prepare(
     `SELECT d.*, e.id AS issue_id, e.issue_no, COALESCE(e.status, CASE WHEN d.cancelled THEN 'cancelled' END) AS status,
             e.issue_date, e.effective_date, e.next_review_date,
-            (SELECT o.status FROM issues o WHERE o.document_id = d.id AND o.status IN ('draft','in_review','approved')) AS open_status
+            (SELECT o.status FROM issues o WHERE o.document_id = d.id AND o.status IN ('draft','in_review','approved')) AS open_status,
+            (d.cancelled = 1 AND EXISTS (SELECT 1 FROM audit_events a WHERE a.action = 'Draft deleted' AND a.entity_ref = d.code)) AS deleted
      FROM documents d
      LEFT JOIN issues e ON e.document_id = d.id AND e.status = 'effective'
      ORDER BY d.department, d.code`,
@@ -542,8 +625,9 @@ export function register(db: Db): RegisterRow[] {
  * DC-01, AC-07, CM-02: the register as this person may read it. Without `readOpenIssues` (the Inspector) a document
  * still in preparation, with no Effective or Obsolete issue, is left out, and no issue in progress is named.
  */
-export function registerFor(db: Db, user: User): RegisterRow[] {
-  const rows = register(db);
+export function registerFor(db: Db, user: User, { deleted = false } = {}): RegisterRow[] {
+  // DC-24: a deleted draft was never a controlled document, so the master list leaves it out unless it is asked for.
+  const rows = register(db).filter((r) => deleted || !r.deleted);
   if (can(user, "readOpenIssues")) return rows;
   const released = new Set((db.prepare("SELECT DISTINCT document_id FROM issues WHERE status IN ('effective', 'obsolete')").all() as { document_id: number }[]).map((r) => r.document_id));
   return rows.filter((r) => released.has(r.id)).map((r) => ({ ...r, open_status: null }));

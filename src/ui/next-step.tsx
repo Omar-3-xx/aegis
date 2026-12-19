@@ -4,7 +4,7 @@ import { addFormAction, approvalAction, attachAction, attachFormsAction, returnA
 import { codeWithVersion, effectiveIssue, formsOf, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
 import { draftSource, latestRound, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
 import { num } from "@/lib/settings";
-import { canWriteSop, latestSopText } from "@/lib/sop-text";
+import { canWriteSop, isWritten, latestSopText } from "@/lib/sop-text";
 import type { Db } from "@/lib/store/db";
 import { addDays, cairoDay, showDate } from "@/lib/time";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
@@ -52,8 +52,10 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     );
   }
 
-  // DC-21: a form needs only its PDF here. Everything after that happens on its SOP's page.
+  // DC-21: a form needs only its PDF, or its text written in AEGIS (DC-25), here. Everything after that happens on its
+  // SOP's page.
   if (parent && !(stage === "write" && !issue.file_sha256)) {
+    const written = issue.status === "draft" && draftSource(store, issue) === "text" && canWriteSop(store, user, issue.id);
     return (
       <>
         <Do>
@@ -64,8 +66,16 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
             Open {parent.code}
           </Link>
           {issue.file_sha256 ? <Draft issue={issue} label={`Read the ${kind}`} /> : null}
+          {written ? (
+            <>
+              <Link className="btn ghost" href={`/documents/${doc.code}/write`}>
+                Change the text
+              </Link>
+              <Preview code={doc.code} />
+            </>
+          ) : null}
         </p>
-        {issue.status === "draft" && (controller || mine) ? <ReplacePdf code={doc.code} issue={issue} /> : null}
+        {issue.status === "draft" && (controller || mine) && !written ? <ReplacePdf code={doc.code} issue={issue} /> : null}
       </>
     );
   }
@@ -73,8 +83,9 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   if (stage === "write") {
     if (!controller && !mine) return <Do>{author} is writing it</Do>;
     const left = stillToDo(store, issue.id);
-    const writable = doc.type === "SOP" && canWriteSop(store, user, issue.id);
+    const writable = isWritten(doc.type) && canWriteSop(store, user, issue.id);
     const started = !!latestSopText(store, issue.id);
+    const what = doc.type === "Form" ? "form" : "SOP";
     if (!writable) {
       return (
         <>
@@ -86,21 +97,42 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     if (!left.text.length) {
       return (
         <>
-          <Do>Attach the PDF of {left.forms.length === 1 ? "its form" : "each form"}</Do>
-          <p className="small muted">Save the form as a PDF from Word and attach it here. It then goes for review with the SOP.</p>
-          <ActionForm action={attachFormsAction.bind(null, doc.code, issue.id)}>
-            {left.forms.map((f) => (
-              <label className="fld form-pdf" key={f.doc.id}>
-                <span>
-                  {f.doc.code} · {f.doc.title}
-                </span>
-                <input type="file" name={`form-${f.issue.id}`} accept="application/pdf" />
-              </label>
-            ))}
-            <button className="btn" type="submit">
-              Attach
-            </button>
-          </ActionForm>
+          <Do>{left.forms.length === 1 ? "Write its form" : "Write each form"}</Do>
+          <p className="small muted">Write {left.forms.length === 1 ? "the form" : "each form"} in AEGIS, as you wrote the SOP. It then goes for review with the SOP.</p>
+          <ul className="form-todo">
+            {left.forms.map((f) => {
+              const begun = latestSopText(store, f.issue.id);
+              return (
+                <li key={f.doc.id}>
+                  <span>
+                    <b className="id">{f.doc.code}</b> {f.doc.title}
+                    {begun ? <span className="small muted"> · still to write: {stillToDo(store, f.issue.id).text.join("; ")}</span> : null}
+                  </span>
+                  {canWriteSop(store, user, f.issue.id) ? (
+                    <Link className="btn" href={`/documents/${f.doc.code}/write`}>
+                      {begun ? "Continue writing" : "Write it in AEGIS"}
+                    </Link>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <details className="panel">
+            <summary>A form is already written in Word: attach its PDF instead</summary>
+            <ActionForm action={attachFormsAction.bind(null, doc.code, issue.id)}>
+              {left.forms.map((f) => (
+                <label className="fld form-pdf" key={f.doc.id}>
+                  <span>
+                    {f.doc.code} · {f.doc.title}
+                  </span>
+                  <input type="file" name={`form-${f.issue.id}`} accept="application/pdf" />
+                </label>
+              ))}
+              <button className="btn" type="submit">
+                Attach
+              </button>
+            </ActionForm>
+          </details>
           <p className="acts">
             <Link className="btn ghost" href={`/documents/${doc.code}/write`}>
               Change the text
@@ -112,7 +144,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     }
     return (
       <>
-        <Do>{started ? "Finish writing the SOP" : "Write the SOP"}</Do>
+        <Do>{started ? `Finish writing the ${what}` : `Write the ${what}`}</Do>
         {started ? <p className="small muted">Still to write: {left.text.join("; ")}.</p> : null}
         <p className="acts">
           <Link className="btn" href={`/documents/${doc.code}/write`}>
@@ -406,7 +438,11 @@ export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc
               cell: (f) => {
                 const now = openIssue(store, f.id);
                 if (f.cancelled) return <Tag kind="cancelled">{STATUS_LABELS.cancelled}</Tag>;
-                if (now?.status === "draft" && !now.file_sha256) return <Tag kind="open">PDF needed</Tag>;
+                if (now?.status === "draft" && !now.file_sha256) {
+                  // DC-25: a form written in AEGIS needs no PDF; its paper is made when its SOP is sent.
+                  if (draftSource(store, now) !== "text") return <Tag kind="open">To write</Tag>;
+                  return stillToDo(store, now.id).text.length ? <Tag kind="open">Being written</Tag> : <Tag kind="draft">Written</Tag>;
+                }
                 const status = effectiveIssue(store, f.id) ? "effective" : (now?.status ?? "draft");
                 return <Tag kind={status}>{STATUS_LABELS[status]}</Tag>;
               },

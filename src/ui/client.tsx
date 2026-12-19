@@ -109,3 +109,24 @@ export function NavLinks({ main, more }: { main: NavLink[]; more: NavLink[] }) {
     </>
   );
 }
+
+/**
+ * AC-06: opens, once, the link a person had opened when the session ended. React runs an effect twice while it is being
+ * developed, and each opening of a file is recorded, so a ref keeps it to one.
+ */
+export function OpenOnce({ href }: { href: string }) {
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    window.location.replace(href);
+  }, [href]);
+  return (
+    <>
+      <p className="msg" role="status">You are signed in again. What you opened is opening now.</p>
+      <p className="note small">
+        If it does not open, <a href={href}>open it here</a>. A Word copy or a CSV goes to your downloads; <Link href="/">back to AEGIS</Link>.
+      </p>
+    </>
+  );
+}

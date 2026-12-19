@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
+  appendicesOf, canDeleteDraft, canSeeIssue, codeWithVersion, formsOf, wasDeleted, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
 import { fileInfo } from "@/lib/files";
 import { travelsWith } from "@/lib/pack";
-import { approvedPaperText, canWriteSop, needsEffectiveCopy } from "@/lib/sop-text";
+import { approvedPaperText, canWriteSop, isWritten, needsEffectiveCopy } from "@/lib/sop-text";
 import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { accessText, folderAccess, folderPath, seenDocument } from "@/lib/navigator";
@@ -22,7 +22,8 @@ import { FormsOf, NextStep } from "@/ui/next-step";
 import { FavouriteButton, Reader } from "@/ui/viewer";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, effectiveCopyAction, periodicAction, returnAction, revisionAction,
+  attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, deleteDraftAction, effectiveCopyAction, periodicAction, returnAction,
+  revisionAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -77,7 +78,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const shown = eff ?? (seeOpen ? open : null);
   const displayCode = shown ? codeWithVersion(doc, shown.issue_no) : doc.code;
   const parentOnItsWay = travelsWith(store, doc);
-  const writable = !!open && seeOpen && doc.type === "SOP" && canWriteSop(store, user, open.id);
+  const writable = !!open && seeOpen && isWritten(doc.type) && canWriteSop(store, user, open.id);
   // The issue read on this page: the one in use, or the one in progress for those who may see it.
   const readable = shown && (shown.effective_sha256 ?? shown.file_sha256) && !doc.cancelled ? shown : null;
   const reading = !!readable && (await searchParams)?.read === "1";
@@ -89,6 +90,29 @@ export default async function DocumentPage({ params, searchParams }: { params: P
     : [];
   const titles = readAll ? (store.prepare("SELECT job_title FROM matrix WHERE document_id = ? ORDER BY job_title").all(doc.id) as { job_title: string }[]).map((r) => r.job_title) : [];
   const roles = CAN.readAllIssues.map((r) => ROLE_LABELS[r]).join(", ");
+  // DC-24: a draft never approved is deleted, not cancelled. Its author may delete it too.
+  const forms = formsOf(store, doc.id).filter((f) => !f.cancelled);
+  const deletion = canDeleteDraft(store, user, doc) ? (
+    <details className="panel" id="delete">
+      <summary>Delete this draft</summary>
+      <ActionForm
+        action={deleteDraftAction.bind(null, doc.code)}
+        confirm={`Delete the draft ${doc.code}? It leaves every list${forms.length ? ", with its forms" : ""}. Its record stays in the audit trail and its code is never given again.`}
+      >
+        <p className="small muted">
+          {doc.code} was never approved, so it is deleted rather than cancelled{forms.length ? `, with its ${forms.length === 1 ? "form" : "forms"}` : ""}. It leaves every list and To
+          Do. What was written stays in the audit trail, as every quality record must, and the code {doc.code} is never given to another document (QAS001).
+        </p>
+        <label className="fld">
+          <span>Why it is deleted</span>
+          <textarea name="reason" required />
+        </label>
+        <button className="btn warn" type="submit">
+          Delete the draft
+        </button>
+      </ActionForm>
+    </details>
+  ) : null;
 
   const changes = (controller || quality) && !doc.cancelled ? (
     <Section title="Changes to this document">
@@ -142,9 +166,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </ActionForm>
         </details>
       ) : null}
-      {quality ? (
+      {quality && !neverApproved ? (
         <details className="panel">
-          <summary>{neverApproved ? "Cancel this draft" : "Cancel this document"}</summary>
+          <summary>Cancel this document</summary>
           <ActionForm action={cancelAction.bind(null, doc.code)} confirm={`Cancel ${doc.code}? Its code is retired for ever.`}>
             <div className="row">
               <label className="fld">
@@ -162,7 +186,10 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </ActionForm>
         </details>
       ) : null}
+      {deletion}
     </Section>
+  ) : deletion ? (
+    <Section title="Changes to this document">{deletion}</Section>
   ) : null;
 
   return (
@@ -200,7 +227,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </Section>
       ) : null}
 
-      {doc.cancelled ? <p className="note">This document is cancelled. Its code is retired and will never be given to another document.</p> : null}
+      {doc.cancelled ? (
+        <p className="note">
+          {wasDeleted(store, doc)
+            ? "This draft was deleted before it was ever approved. Its record stays here and in the audit trail, and its code will never be given to another document."
+            : "This document is cancelled. Its code is retired and will never be given to another document."}
+        </p>
+      ) : null}
 
       {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} /> : null}
 

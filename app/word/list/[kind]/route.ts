@@ -5,6 +5,7 @@ import { isDay } from "@/lib/time";
 import { can, sessionUser } from "@/lib/users";
 import { DOCX_MIME } from "@/lib/word";
 import { db, SESSION_COOKIE } from "@/server/context";
+import { signInFirst } from "@/server/sign-in-first";
 
 /**
  * DC-18: the uncontrolled Word copy of a list or record: master-list, access-report, training-record (?hr=) or
@@ -15,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ kind
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const store = db();
   const user = token ? sessionUser(store, token) : null;
-  if (!user) return new Response("Please sign in.", { status: 401 });
+  if (!user) return signInFirst(request);
   if (!can(user, "exportCopies")) return new Response("Not found.", { status: 404 });
   const q = new URL(request.url).searchParams;
   const day = (v: string | null) => (v && isDay(v) ? v : undefined);

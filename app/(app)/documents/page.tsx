@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { copiesHeldBy, seesCopies } from "@/lib/copies";
 import { parseQuery, searchDocuments } from "@/lib/doc-search";
-import { codeWithVersion, myDocuments, registerFor, STATUS_LABELS } from "@/lib/documents";
+import { codeWithVersion, getDocument, myDocuments, registerFor, STATUS_LABELS, wasDeleted } from "@/lib/documents";
 import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
 import { departments } from "@/lib/settings";
+import { canWriteSop, isWritten, latestSopText } from "@/lib/sop-text";
 import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -14,19 +15,23 @@ import { recordListPrint } from "./actions";
 
 export const metadata = { title: "Documents" };
 
-export default async function Documents({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; dept?: string }> }) {
+export default async function Documents({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; dept?: string; deleted?: string }> }) {
   const user = await requireUser();
   const store = db();
-  const { q = "", status = "", dept = "" } = await searchParams;
+  const { q = "", status = "", dept = "", deleted = "" } = await searchParams;
   const mine = myDocuments(store, user);
   const moving = onTheirWay(store, user);
   const found = q.trim() ? searchDocuments(store, user, parseQuery(new URLSearchParams({ q }))) : null;
   const all = can(user, "readAllIssues");
   const names = new Map(departments(store).map((d) => [d.code, d.name]));
   const rows = all
-    ? registerFor(store, user).filter((r) => (!dept || r.department === dept) && (!status || (status === "in_progress" ? !!r.open_status : r.status === status)))
+    ? registerFor(store, user, { deleted: status === "deleted" }).filter(
+        (r) => (!dept || r.department === dept) && (!status || (status === "in_progress" ? !!r.open_status : status === "deleted" ? !!r.deleted : r.status === status)),
+      )
     : [];
   const printList = recordListPrint.bind(null, "master list");
+  const goneDoc = deleted ? getDocument(store, deleted) : null;
+  const gone = goneDoc && wasDeleted(store, goneDoc) ? goneDoc : null;
 
   return (
     <>
@@ -49,6 +54,12 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       </PageHead>
 
       <div className="noprint">
+        {gone ? (
+          <p className="note" role="status">
+            The draft {gone.code} {gone.title} is deleted. It has left every list and To Do; who deleted it, when and why are kept in the audit trail, and its code is never given to another
+            document.
+          </p>
+        ) : null}
         <form className="find" role="search" method="get" style={{ marginTop: 0 }}>
           <input type="search" name="q" defaultValue={q} maxLength={200} placeholder="Its code, its title or words inside it" aria-label="Find a document" />
           <button className="btn" type="submit">
@@ -105,7 +116,16 @@ export default async function Documents({ searchParams }: { searchParams: Promis
               columns={[
                 { label: "Code", width: "11rem", cell: (m) => <Link className="id" href={`/documents/${m.doc.code}`}>{codeWithVersion(m.doc, m.issue.issue_no)}</Link> },
                 { label: "Title", cell: (m) => m.doc.title },
-                { label: "Next", width: "16rem", cell: (m) => STAGE_LABELS[m.stage] },
+                {
+                  label: "Next",
+                  width: "16rem",
+                  cell: (m) =>
+                    m.stage === "write" && isWritten(m.doc.type) && canWriteSop(store, user, m.issue.id) ? (
+                      <Link href={`/documents/${m.doc.code}/write`}>{latestSopText(store, m.issue.id) ? "Continue writing" : "Start writing"}</Link>
+                    ) : (
+                      STAGE_LABELS[m.stage]
+                    ),
+                },
               ]}
             />
           </Section>
@@ -160,6 +180,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                   <option value="effective">Effective</option>
                   {can(user, "readOpenIssues") ? <option value="in_progress">A new issue in progress</option> : null}
                   <option value="cancelled">Cancelled</option>
+                  {can(user, "readOpenIssues") ? <option value="deleted">Deleted drafts</option> : null}
                 </select>
               </label>
             </div>

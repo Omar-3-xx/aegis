@@ -32,10 +32,22 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.32.0",
+    version: "1.35.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "The fifth fix of the ease-of-use audit of 19 December 2026: a document has one page. It lived on three: its page under Documents, a preview in the Navigator, and a second record of it in the Navigator with its own tabs, each leading to the others. Now its page under Documents is the only one. It is read there (Read it here shows the issue in use, or the one in progress for those who may see it, inside the page), it is added to Favourites there, and it says who sees it, the part found before only on the Navigator's Access tab; for Quality it also names the job titles that need it and the folders that link to it. The Navigator's preview, its record, search, the Navigator's lists and folders, the reports, To Do, feedback and the records that point to a document all lead to that page, and the old addresses still open it. A document read inside its page is recorded in the audit trail as read on its page, no longer as printed or downloaded; a saved copy, or one opened in its own window, is still recorded as a print or download (DC-11).",
+  },
+  {
+    version: "1.34.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Quality's brief on the first SOP, 19 December 2026. An SOP or a form already written in Word is read into AEGIS: Read the SOP from a Word file finds each section by its heading, keeps its numbering, bullets and tables, fills the rows of Abbreviations, Definitions and Responsibilities, numbers the Procedure's statements 7.1.1, 7.1.2, and lists the forms the file names for Document Control to add; the header and the change history are left to AEGIS. Nothing is saved until Save, and the save records the Word file's name and fingerprint (DC-23, new). A form is written in AEGIS like its SOP: how to fill it in, then its parts, with tables whose empty rows print tall enough to write in and lines to fill in; its paper is the form itself, with no cover or signature page, made with the SOP's when the pack is sent and made again as its Effective copy on approval; a form may still be attached as a PDF (DC-25, new). A draft never approved is deleted, not cancelled: its author, Document Control or the Quality Approver deletes it with a reason, its forms go with it, it leaves the master list and every To Do, its record stays in the audit trail and its code is never given again; an approved document is still cancelled under DC-14 (DC-24, new). The change history is the SOP's last section, after the Appendices, as in QAS001's template. Numbering, bullets and tables can be written in Purpose, Scope and Responsibilities too. The date of the signed request is typed, day first, with today filled in, never picked from a list of past dates (DC-21). A form read from Word prints as the form: a row of choices gets one box per label, a line of dots becomes ruled lines to write on, as many as Word gave it, a line of ===== becomes a rule, and a form title read from the file loses Word's closing full stop.",
+  },
+  {
+    version: "1.33.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "What Quality met on 19 December 2026. A file, a paper or a download opened after the session ended (15 minutes without activity, or 12 hours) goes to the sign-in page, which says the session ended; once signed in, the browser opens it, once, so its opening is recorded once. It used to answer a bare 401 page with no way on (AC-06). A title pasted from a Word list keeps its words only: the list's bullet, number and tab are left out, and a tab, a line break or a non-breaking space inside it becomes one space, when a document is created and when its title is corrected. A new document's title, like a corrected one, is at most 200 characters (DC-01, DC-22).",
   },
   {
     version: "1.31.0",

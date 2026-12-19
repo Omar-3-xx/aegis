@@ -194,6 +194,18 @@
       "method": "test",
       "meets": "Writing the SOP (section 00) and the document page, Details and history: Correct the title (correctTitle in src/lib/documents.ts), Document Control or the author of the open issue only, with a reason, audited with the old and the new title; refused once any issue of the document is approved, also while a later issue is open."
     },
+    "DC-23": {
+      "method": "test",
+      "meets": "Writing the SOP or the form: Read the SOP (or the form) from a Word file (sopFromWord and formFromWord in src/lib/sop-import.ts, importWordAction): sections by their headings, tables, roles and numbered steps; the forms it lists offered with Use this title; nothing saved until Save, which records the file's name and fingerprint (readFromWord in saveSopText); zipRead stops a part over its limit; a damaged, non-Word or over-15-MB file is refused in plain words."
+    },
+    "DC-24": {
+      "method": "test",
+      "meets": "Delete this draft, on the writing page and on the document page (deleteDraft, canDeleteDraft and wasDeleted in src/lib/documents.ts): the author, Document Control or the Quality Approver, with a reason; its forms and appendices go with it; its issues Cancelled and its code retired, Draft deleted audited; left out of the master list (registerFor) unless Deleted drafts is asked for; refused while under review and once approved (DC-14 cancels)."
+    },
+    "DC-25": {
+      "method": "test",
+      "meets": "Writing a form in AEGIS (src/ui/sop-writer.tsx in its Form mode; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (formBlocks in src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."

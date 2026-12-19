@@ -50,3 +50,6 @@ export function nextNumber(before: string): string {
 
 /** An empty table to fill in: a heading row and two rows. */
 export const EMPTY_TABLE = "| Heading | Heading | Heading |\n|  |  |  |\n|  |  |  |";
+
+/** A line a form leaves to be filled in by hand: its label, then the space to write in (DC-25). */
+export const BLANK_LINE = "Label: ________________________________________";
