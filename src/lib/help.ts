@@ -1,0 +1,161 @@
+import { can, type User } from "./users.ts";
+
+/**
+ * GEN-06: how each part of AEGIS works, read under the tasks on the one help page, How to. The ease-of-use audit of
+ * 19 December 2026 found two help places, How to and the Navigator's own help, that said different things; the
+ * Navigator's help is now these parts, with the parts it left out (documents, training, deviations, non-conformance).
+ * A word in «» is a word on a screen. A part or a line with `for` is shown only to those it is for.
+ */
+export type HelpLine = { term: string; text: string; for?: (user: User) => boolean };
+export type HelpPart = { id: string; title: string; lines: HelpLine[]; for?: (user: User) => boolean };
+
+const controller = (u: User) => can(u, "manageDocuments");
+
+export const HELP: HelpPart[] = [
+  {
+    id: "documents", title: "Documents",
+    lines: [
+      { term: "The issue in use", text: "You are shown the Effective issue only. A draft is open to its author, its reviewers and Quality." },
+      { term: "How an issue is made", text: "Document Control writes a draft and sends it for review. When the reviewers have answered, it is signed and approved, and it becomes Effective on its day. The issue before it then becomes Obsolete." },
+      { term: "The paper period", text: "The signed paper original is the official record. Document Control scans it, and AEGIS keeps the scan exactly as it was signed." },
+      { term: "Its review", text: "Every document is reviewed at set intervals. Its page shows the date of the next review." },
+      { term: "A print", text: "A print or a saved copy says For Information, with your name and the time. Only a numbered printed copy is worked from." },
+      { term: "Something unclear or wrong", text: "Open the document and press «Give feedback» to tell Document Control. The answer comes to your To Do list." },
+      { term: "An adverse event", text: "It is never reported through a document's feedback. Tell Pharmacovigilance the same working day." },
+      { term: "A folder of your own", text: "It holds links. The document stays in its department, kept once, and the link always opens the Effective issue.", for: controller },
+    ],
+  },
+  {
+    id: "printed-copies", title: "Printed Copies",
+    lines: [
+      { term: "What it is", text: "A printed copy of the issue in use, with a number, a place and one person who keeps it. Its blue stamp and its number are on the front of every page. Any other print says For Information, and nobody works from it." },
+      { term: "The code on the paper", text: "Scan it with a phone before you work from the paper. Green means that it is the issue in use. Red means: do not work from it, hand it to Document Control." },
+      { term: "When you keep a copy", text: "Sign for it on your Home once the paper is in your hands. When a new issue starts, hand the old one back. Never photocopy it, and tell Document Control at once if you cannot find it." },
+      { term: "A new issue", text: "Every copy of the old one is to be collected from that moment. Document Control gives each place its new copy, takes the old one back and destroys it." },
+      { term: "The forms", text: "QAS001-F02 and QAS001-F04 are written from the register: who got each copy and signed for it, and what was destroyed, when and how." },
+    ],
+  },
+  {
+    id: "training", title: "Training",
+    lines: [
+      { term: "What you are given", text: "The documents your job title needs. A new issue comes to you before it takes effect. A new joiner has the induction in the first month, a new job title brings the documents it needs, and once a year everything is read again." },
+      { term: "Read and sign", text: "Open the document, read it, and confirm with your own password that you have read and understood it. It is your signature: never sign for anybody else." },
+      { term: "A test", text: "Some documents have a test, and you sign only after you pass it. AEGIS marks it at once. After a fail, the next attempt waits for your retraining." },
+      { term: "Late training", text: "It waits on your Home until it is done. Once its day has passed, Quality and your line manager see it on the list of overdue training." },
+      { term: "Training outside AEGIS", text: "The induction, a session of the year's plan or a course elsewhere is recorded by Quality, with the day it was held. Nobody records their own." },
+      { term: "Your record", text: "It is never changed or deleted. A wrong entry is corrected by a new one with its reason, and the first one stays in view." },
+    ],
+  },
+  {
+    id: "deviations", title: "Deviations",
+    lines: [
+      { term: "What it is", text: "A departure from an approved procedure or standard: found after it happened, or planned before it happens." },
+      { term: "When you find one", text: "Make it safe first: stop the work, and hold and label any batch it touches. Report it the same working day; one found on a Friday or a Saturday by the end of Sunday." },
+      { term: "Its class", text: "A Quality Approver classifies it by its risk within one working day: minor, major or critical. The Chief Executive Officer is told of a critical one within 24 hours." },
+      { term: "The batches", text: "Every batch it touches is held at once, and stays held until it is decided on: released, kept on hold until more data come, returned or destroyed." },
+      { term: "How it ends", text: "It is investigated to its root cause in proportion to its risk, corrected, its CAPA settled and every batch decided on. It closes within 15 calendar days if it is minor, 30 if it is major or critical." },
+      { term: "A planned deviation", text: "Ask for it first, with «Ask for a Planned Deviation». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
+    ],
+  },
+  {
+    id: "nonconformance", title: "Non-conformance",
+    lines: [
+      { term: "What it is", text: "A product, a batch or a delivery that fails a requirement, found at receipt, in storage, on return or anywhere else." },
+      { term: "When you find one", text: "Set it apart first, labelled Not for sale, in its area. Report it the same working day." },
+      { term: "The risk", text: "A Quality Approver assesses it, and holds any other stock it may touch." },
+      { term: "The stock", text: "Within thirty days of the report the QA Manager decides what happens to it. Damaged or expired stock is kept no more than a year." },
+      { term: "How it ends", text: "The decision is carried out, the quantities are reconciled, its CAPA is settled, and it is closed." },
+    ],
+  },
+  {
+    id: "complaints", title: "Complaints",
+    lines: [
+      { term: "New Complaint", text: "Anybody who hears one writes it here the same day, in the words of the person who complains. It goes to Quality at once, and you follow it from there." },
+      { term: "Somebody was harmed, or it did not work", text: "Say so in the complaint, and tell Pharmacovigilance the same day too." },
+      { term: "The sample", text: "Ask for the pack and what is left in it. Keep it sealed in a bag with the date and the name of the person who gave it. Nobody opens it, tests it or throws it away." },
+      { term: "What to tell them", text: "That it is received, its number, and when to expect an answer. Never a cause, a fault or a result before the investigation." },
+      { term: "Clock", text: "Everything that is due, by when and with whom, from the minute it was received. If you are in its team, the steps of your part come to your To Do list." },
+      { term: "How it ends", text: "A Quality Approver who does not own it decides it and closes it: answered, the stock decided, and a CAPA open for what went wrong." },
+    ],
+  },
+  {
+    id: "capa", title: "CAPA",
+    lines: [
+      { term: "What it is", text: "A problem serious enough to find its root cause, correct it, and prove that it stays corrected. Quality opens it, from a deviation, a complaint, an audit or a trend." },
+      { term: "Root Cause and Plan", text: "Its owner writes why it happened, what will be done and how we will know that it worked. A Quality Approver who does not own it approves the plan." },
+      { term: "Actions", text: "Each has one person and one date. Yours is in your To Do list. Attach the evidence and report it done; Quality verifies it. Ask for more time before the date passes, not after." },
+      { term: "Did It Work?", text: "Three months after the last action, somebody who did none of them checks. If the problem is still there, the same CAPA goes back to its root cause." },
+    ],
+  },
+  {
+    id: "change-control", title: "Change Control",
+    lines: [
+      { term: "Propose a Change", text: "Anyone proposes one: what is done today, what would be done, and why. Nothing is changed before it is approved." },
+      { term: "Impact", text: "The people the change touches each say what it would do to their part of the work. Every effect they find needs an action." },
+      { term: "Decision and Effect", text: "Approved by a Quality Approver, made when everything before it is done, then reviewed to see that it did what it was meant to." },
+      { term: "An emergency", text: "When a patient, a product or a record has to be protected at once, a Quality Approver may let it be made first. Its papers follow within 5 working days." },
+    ],
+  },
+  {
+    id: "recall", title: "Recall",
+    lines: [
+      { term: "What it is", text: "Taking a batch back from the market, or warning of a falsified product. Anybody who learns of a defect that may need it tells Quality at once, by phone, and then reports it." },
+      { term: "Clock", text: "Everything that is due, by when and with whom, from the minute it was decided. Each step is written with the time it was really taken. A step written by mistake is struck out, never deleted." },
+      { term: "Your part", text: "If you are in its team, its steps of your part come to your To Do list. Record a step when it is done, not before." },
+      { term: "Quantities", text: "Every pack sent is recovered, still held, sold or used, or not known. Write the totals so far at each customer; the earlier counts are kept." },
+      { term: "The mock recall", text: "Once a year one real batch is traced to everyone who received it, within 24 hours. The gaps it finds become a CAPA." },
+    ],
+  },
+  {
+    id: "internal-audit", title: "Internal Audit",
+    lines: [
+      { term: "What it is", text: "Somebody with no part in the work checks that a process does what its procedures say. Quality plans the year by risk; nobody audits their own work." },
+      { term: "If your work is audited", text: "You are told ten working days before, with the records to have ready. Hear the findings at the closing meeting, and say there what you do not agree with." },
+      { term: "Findings", text: "Critical, major, minor, or a recommendation. Answer each within thirty days of the report: why it happened, and what else it may affect. Quality opens its CAPA." },
+      { term: "If you are an auditor", text: "Say first that you have no part in the work. Then prepare, hold the meetings, and write each finding with its evidence and the requirement it breaks." },
+      { term: "How it ends", text: "A finding closes on evidence, checked by somebody who did not answer it. A critical one is checked by a follow-up audit." },
+      { term: "An inspection by the Authority", text: "It is kept here too: what was asked, what was handed over and what is still owed, then its findings, followed like any other." },
+    ],
+  },
+  {
+    id: "batch-release", title: "Batch Release",
+    lines: [
+      { term: "What it is", text: "Every batch a manufacturer delivers goes into quarantine on arrival. Nothing of it is sold until Quality releases it." },
+      { term: "If you receive a delivery", text: "Enter it the same day, and check it on its receiving form: against the order and the delivery note, the packs and seals, and the transport temperatures." },
+      { term: "The release", text: "Quality completes the nine checks of the checklist on the batch file. The QA Manager, or the QA delegate the QA Manager names in writing, releases it, rejects it or holds it until what is missing arrives. There is no conditional release." },
+      { term: "Into stock", text: "The store moves a released batch into saleable stock on the signed certificate. Released stock whose quality comes into doubt is put on hold at once." },
+      { term: "A pack that may be falsified", text: "It is locked away at once, its sale is suspended and the Authority is told the same day. It never returns to the market." },
+    ],
+  },
+  {
+    id: "issue-manager", title: "The Issue Manager",
+    lines: [
+      { term: "What it is for", text: "A problem with no log of its own: a quality problem, or a problem with a supplier or a service. A complaint, a deviation, a non-conformance and the rest each have their own log." },
+      { term: "Report a problem", text: "On Home, press «Report a problem»: choose the kind, say what happened, and it goes to the person who handles it." },
+      { term: "Issues", text: "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue." },
+      { term: "Journals List", text: "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted." },
+      { term: "Workflow", text: "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date." },
+    ],
+  },
+  {
+    id: "navigator", title: "The Document Navigator", for: controller,
+    lines: [
+      { term: "The sidebar", text: "The documents by department, then by kind. Press a folder to open it, and a document to open its page, where it is read. The button beside the module list hides or shows the sidebar." },
+      { term: "The small arrow", text: "Point at a folder or a document in the sidebar and press the arrow beside it for its menu. The right mouse button opens the same menu." },
+      { term: "The box at the top", text: "Finds a document from any screen of the Navigator, by its code or by words inside it." },
+      { term: "Quick Links", text: "Folders you use often. Add one from the folder's menu." },
+      { term: "Favourites", text: "Documents you use often. Press Add to Favourites on its page, or use its menu." },
+      { term: "Recently Viewed", text: "The last 20 documents you opened. Emptying the list does not touch the audit trail." },
+      { term: "To Do", text: "What waits for you, what you sent and others still hold, what AEGIS tells you, and your own reminders. Work leaves the list when it is done." },
+      { term: "Search", text: "By code, title and the words inside the documents. Every word you type must be found. Save a search to run it again." },
+      { term: "Document Changes", text: "The documents that took effect, were reviewed or were withdrawn. It is not the audit trail, which has its own screen." },
+      { term: "Reports", text: "Lists read from the records at that moment, to print or export." },
+      { term: "Tools", text: "Reminders and backup, and Document Control's folders, batch upload and broadcasts." },
+    ],
+  },
+];
+
+/** The parts this person is shown, each with the lines that are for them. */
+export function helpFor(user: User): HelpPart[] {
+  return HELP.filter((p) => !p.for || p.for(user)).map((p) => ({ ...p, lines: p.lines.filter((l) => !l.for || l.for(user)) }));
+}

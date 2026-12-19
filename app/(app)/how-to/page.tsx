@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { helpFor } from "@/lib/help";
 import { canReport } from "@/lib/home";
 import { howToFor } from "@/lib/how-to";
 import { db, requireUser } from "@/server/context";
-import { PageHead } from "@/ui/ui";
+import { Facts, PageHead } from "@/ui/ui";
 
 export const metadata = { title: "How to" };
 
-/** A step with the words of the screen set apart. The names of buttons are English, so inside an Arabic step each one stays whole. */
-function Step({ text }: { text: string }) {
+/** Text with the words of the screen set apart. The names of buttons are English, so inside an Arabic step each one stays whole. */
+function Words({ text }: { text: string }) {
   return (
-    <li>
+    <>
       {text.split(/[«»]/).map((part, i) =>
         i % 2 ? (
           <bdi key={i} className="key" lang="en" dir="ltr">
@@ -19,13 +20,23 @@ function Step({ text }: { text: string }) {
           part
         ),
       )}
-    </li>
+    </>
   );
 }
 
-/** GEN-06: short steps for the everyday tasks of this person's role, in English and in Arabic side by side. */
-export default async function HowTo() {
+/** A link of the contents: it opens its fold, which the page draws open, and goes to it. */
+const opening = (id: string) => `/how-to?open=${id}#${id}`;
+
+/**
+ * GEN-06: the one help of AEGIS. Short steps for the everyday tasks of this person's role, in English and in Arabic side
+ * by side, then how each part of AEGIS works, with a contents list over both (the ease-of-use audit of 19 December 2026).
+ */
+export default async function HowTo({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const user = await requireUser();
+  const { open } = await searchParams;
+  const tasks = howToFor(user, canReport(db(), user));
+  const parts = helpFor(user);
+  const first = open ?? tasks[0]?.id;
   return (
     <>
       <PageHead
@@ -36,9 +47,32 @@ export default async function HowTo() {
           </>
         }
       />
+      <nav className="help-contents" aria-label="Contents">
+        <div>
+          <h2 className="micro">Step by step</h2>
+          <ol>
+            {tasks.map((h) => (
+              <li key={h.id}>
+                <a href={opening(h.id)}>{h.en}</a>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div>
+          <h2 className="micro">How each part works</h2>
+          <ol>
+            {parts.map((p) => (
+              <li key={p.id}>
+                <a href={opening(p.id)}>{p.title}</a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </nav>
+      <h2 className="help-head">Step by step</h2>
       <div className="howto">
-        {howToFor(user, canReport(db(), user)).map((h, i) => (
-          <details key={h.id} id={h.id} className="fold" open={i === 0}>
+        {tasks.map((h) => (
+          <details key={h.id} id={h.id} className="fold" open={h.id === first}>
             <summary>
               {h.en}
               <span lang="ar" dir="rtl">
@@ -48,12 +82,16 @@ export default async function HowTo() {
             <div className="two">
               <ol>
                 {h.steps.map((s) => (
-                  <Step key={s.en} text={s.en} />
+                  <li key={s.en}>
+                    <Words text={s.en} />
+                  </li>
                 ))}
               </ol>
               <ol lang="ar" dir="rtl">
                 {h.steps.map((s) => (
-                  <Step key={s.en} text={s.ar} />
+                  <li key={s.en}>
+                    <Words text={s.ar} />
+                  </li>
                 ))}
               </ol>
             </div>
@@ -62,6 +100,15 @@ export default async function HowTo() {
                 Go there
               </Link>
             </p>
+          </details>
+        ))}
+      </div>
+      <h2 className="help-head">How each part works</h2>
+      <div className="howto">
+        {parts.map((p) => (
+          <details key={p.id} id={p.id} className="fold" open={p.id === open}>
+            <summary>{p.title}</summary>
+            <Facts items={p.lines.map((l) => [l.term, <Words key={l.term} text={l.text} />])} />
           </details>
         ))}
       </div>
