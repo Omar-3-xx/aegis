@@ -2061,6 +2061,7 @@ details.fold[open] > summary::before {
   font-family: var(--tech);
   font-size: 12px;
   color: var(--grey);
+}
 /* GEN-07: a field filled from a file is marked until the person changes it. */
 .fill-file {
   display: grid;
