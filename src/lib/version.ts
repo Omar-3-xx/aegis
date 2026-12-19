@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.31.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The fourth fix of the ease-of-use audit of 19 December 2026: a printed copy is named with its issue. Each issue numbers its copies from 01 (PC-01), so once a new issue started, \"Copy 01\" named two different papers on the same page. Every screen now names a copy \"Copy 01, issue 02\": the copies of a document and of all documents, a document's page, the papers to print, collect, stamp and destroy, and the messages. The To Do says \"Hand printed copy 01, issue 01, back\" and \"Sign that you have printed copy 01, issue 02\", and a lost copy's notice names its issue too. The number on the paper itself is unchanged.",
+  },
+  {
     version: "1.30.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

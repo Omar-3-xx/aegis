@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { COPY_EVENTS, copyNo, eventsOf, getCopy, lastEvent, needsReviewStamp, seesCopies, seesCopy, verdict } from "@/lib/copies";
+import { COPY_EVENTS, copyLabel, copyNo, eventsOf, getCopy, lastEvent, needsReviewStamp, seesCopies, seesCopy, verdict } from "@/lib/copies";
 import { codeWithVersion, pad } from "@/lib/documents";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -147,7 +147,7 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
           {c.stand !== "lost" ? (
             <details className="panel">
               <summary>It is lost</summary>
-              <ActionForm action={loseCopyAction.bind(null, c.id)} confirm={`Report copy ${copyNo(c)} lost?`}>
+              <ActionForm action={loseCopyAction.bind(null, c.id)} confirm={`Report ${copyLabel(c).toLowerCase()} lost?`}>
                 <Short name="day" type="date" label="Found missing on" value={today} required />
                 <Reason hint="What happened, and where it was looked for. The Quality Approver is told. Decide with them whether a deviation is needed." />
                 <Send warn>Report it lost</Send>
