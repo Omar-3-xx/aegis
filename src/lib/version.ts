@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.39.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The seventh fix of the ease-of-use audit of 19 December 2026: a list of people offers those whose role may hold the step. Name a QA delegate offered medical representatives and IT staff; now it offers only Quality, and says so when every other person of Quality is a delegate already. Give it to another owner offered everybody for a deviation, a non-conformance report and a batch release, which only Quality follows; now it offers only Quality. Both rules hold without the screen too: AEGIS refuses a QA delegate, or a new owner of those records, who is not in Quality. A complaint, a CAPA, a change, a recall and an audit may be followed by anybody who works here, and anybody may have received a complaint, so those lists still offer everybody; every list of people now shows each person under their department, the departments in the order of their names. The QA delegates page says when the QA Manager is back, no longer when he is back (GEN-06, RL-06).",
+  },
+  {
     version: "1.38.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

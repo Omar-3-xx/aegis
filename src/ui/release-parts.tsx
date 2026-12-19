@@ -1,17 +1,13 @@
 import {
   DISPOSITIONS, PLACES, STAGE_EXAMPLES, STAGES, type NcLine, type Report, type Stage, type StockLine,
 } from "@/lib/nonconformance";
-import { isQuality, type QaRecord } from "@/lib/quality-record";
+import type { QaRecord } from "@/lib/quality-record";
 import { batchName, makersKnown, productsKnown, type Batch, type ReleaseLine } from "@/lib/release";
 import type { Db } from "@/lib/store/db";
 import { cairoMinute } from "@/lib/time";
-import { getUser } from "@/lib/users";
 import type { Step } from "./bar";
 import { Optional, Pick } from "./issue-forms";
-import { Long, options, people, Short } from "./quality-forms";
-
-/** Only a person of Quality follows a release or a non-conformance report. */
-const quality = (store: Db) => people(store).filter((o) => { const u = getUser(store, Number(o.value)); return u ? isQuality(u) : false; });
+import { Long, options, qualityPeople, Short } from "./quality-forms";
 import { day, When } from "./step-parts";
 import { Table } from "./ui";
 
@@ -61,7 +57,7 @@ export function BatchFields({ store, r, b, asks }: { store: Db; r?: QaRecord; b?
       </div>
       <div className="row">
         <Short name="deliveryRef" label="Delivery note" hint="Its number, as the manufacturer wrote it." value={b?.delivery_ref} />
-        {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. They complete the checklist; the QA Manager, or the QA delegate, decides." value={null} options={quality(store)} required /> : null}
+        {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. They complete the checklist; the QA Manager, or the QA delegate, decides." value={null} options={qualityPeople(store)} required /> : null}
       </div>
       <Optional open={!!r?.own_ref}>
         <Short name="ownRef" label="Another reference" hint="The order number, or the manufacturer's own reference for the delivery." value={r?.own_ref} />
@@ -118,7 +114,7 @@ export function ReportFields({ store, r, n, release, start, asks }: { store: Db;
           <Short name="ownRef" label="Another reference" hint="Such as the manufacturer's own." value={r?.own_ref} />
         </div>
       </Optional>
-      {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. A Quality Approver who does not own it assesses it and decides on the stock." value={null} options={quality(store)} required /> : null}
+      {asks === "new" ? <Pick name="owner" label="Who follows it for Quality" hint="A person of Quality. A Quality Approver who does not own it assesses it and decides on the stock." value={null} options={qualityPeople(store)} required /> : null}
     </>
   );
 }

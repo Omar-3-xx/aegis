@@ -5,7 +5,29 @@ import { ActionForm } from "./client";
 
 /** The parts the forms of the Issue Manager share (IM-01 to IM-03). Server components: no script reaches the browser from here. */
 
-export type Option = { value: string | number; label: string };
+/** One choice. Choices with a group are shown under it, such as people under their department. */
+export type Option = { value: string | number; label: string; group?: string };
+
+const choice = (o: Option) => (
+  <option key={o.value} value={o.value}>
+    {o.label}
+  </option>
+);
+
+/** The choices, under their groups in the order the groups first come. */
+function Choices({ options }: { options: Option[] }) {
+  if (!options.some((o) => o.group)) return <>{options.map(choice)}</>;
+  const groups = [...new Set(options.map((o) => o.group ?? ""))];
+  return (
+    <>
+      {groups.map((g) => (
+        <optgroup key={g} label={g || "Other"}>
+          {options.filter((o) => (o.group ?? "") === g).map(choice)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 export function Pick({ name, label, hint, value, options, empty, required }: {
   name: string; label: string; hint?: ReactNode; value?: string | number | null; options: Option[]; empty?: string; required?: boolean;
@@ -15,11 +37,7 @@ export function Pick({ name, label, hint, value, options, empty, required }: {
       <span>{label}</span>
       <select name={name} defaultValue={value ?? ""} required={required}>
         {empty !== undefined || value === undefined || value === null ? <option value="">{empty ?? "Choose"}</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        <Choices options={options} />
       </select>
       {hint ? <small>{hint}</small> : null}
     </label>

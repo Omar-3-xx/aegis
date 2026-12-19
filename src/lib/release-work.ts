@@ -357,6 +357,7 @@ export function withdrawRelease(db: Db, user: User, id: number, reason: string, 
 export function nameDelegate(db: Db, user: User, userId: number, letter: string, now = nowIso()) {
   assertCan(user, "approveQuality");
   const person = worker(db, userId, "the QA delegate");
+  if (!isQuality(person)) throw new AegisError(`${person.name} is not in Quality. A QA delegate is a person of Quality, trained in QAS012.`);
   if (person.id === user.id) throw new AegisError("Somebody else is named as your delegate.");
   if (isDelegate(db, person.id)) throw new AegisError(`${person.name} is already a QA delegate.`);
   const text = lines(letter, "the letter that names them: its reference, and when they may sign", 3, 2000);
