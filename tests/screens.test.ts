@@ -52,6 +52,26 @@ function cell(html: string, row: string, column: string): string {
   return words(td[1]);
 }
 
+/**
+ * The boxes a person meets before opening anything: every named box outside a closed fold, and outside a part that
+ * only one answer shows (class "if-…", hidden by the style sheet until that answer is chosen). A box hidden from
+ * everyone (type="hidden") is not a box. Each name is counted once: two radio buttons are one question.
+ */
+function boxesAtFirst(html: string): string[] {
+  const hidden: boolean[] = [];
+  let out = "";
+  let at = 0;
+  for (const m of html.matchAll(/<(\/?)(details|div)\b([^>]*)>/g)) {
+    if (!hidden.includes(true)) out += html.slice(at, m.index);
+    at = m.index + m[0].length;
+    if (m[1]) hidden.pop();
+    else hidden.push((m[2] === "details" && !/\sopen=""/.test(m[3])) || /class="[^"]*\bif-/.test(m[3]));
+  }
+  out += html.slice(at);
+  const names = [...out.matchAll(/<(input|select|textarea)\b([^>]*)>/g)].filter((m) => !/type="hidden"/.test(m[2])).map((m) => /name="([^"]+)"/.exec(m[2])?.[1] ?? "");
+  return [...new Set(names.filter(Boolean))];
+}
+
 describe("the screens", () => {
   it("CA-08 a CAPA past its date is called late in the CAPA Log, in words as well as in red, and one in time is not", async () => {
     const w = await makeWorld();
@@ -305,5 +325,44 @@ describe("the screens", () => {
     const list = await screen(w.db, w.approver, Issues, { searchParams: Promise.resolve({ view: "all" }) });
     expect(cell(list, "Logger stopped overnight", "No.")).toBe("ISS-2026-001");
     expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
+  });
+
+  it("GEN-06 DV-01 RL-09 CP-01 a new report asks first for what it needs: the rest is folded under the names it holds, a box for one answer comes with that answer, and batches are added one at a time", async () => {
+    const w = await makeWorld();
+    const { default: NewDeviation } = await import("../app/(app)/navigator/deviations/new/page.tsx");
+    const { default: NewReport } = await import("../app/(app)/navigator/nonconformance/new/page.tsx");
+    const { default: NewComplaint } = await import("../app/(app)/navigator/complaints/new/page.tsx");
+    const deviation = await screen(w.db, w.approver, NewDeviation, { searchParams: Promise.resolve({}) });
+    // 32 boxes before, with four rows of batches: now the ones it cannot be saved without, the batch held and who follows it.
+    expect(boxesAtFirst(deviation)).toEqual(["title", "details", "department", "type", "against", "registered", "origin", "foundAt", "finder", "immediate", "owner", "product_0", "batch_0", "quantity_0", "expiry_0"]);
+    // Each answer reads on its own beside its question; one fold, named for what it holds, where there were two of the same name.
+    expect(words(deviation)).toContain("No, it touches no registered detail");
+    expect(words(deviation)).toContain("Yes, it touches a registered detail");
+    expect(words(deviation).match(/More details, if you have them/g)).toHaveLength(1);
+    expect(words(deviation)).toContain("More details, if you have them : the day it happened, another reference");
+    // The excursion's readings come with an excursion, the supplier's names with a supplier; nothing of them is lost.
+    for (const name of ["lasted", "highest", "lowest", "condition", "maker", "extRef", "happenedOn", "ownRef", "product_3", "batch_3", "quantity_3", "expiry_3"]) expect(deviation).toContain(`name="${name}"`);
+    expect(deviation.match(/<details class="add-row"><summary>Add another batch<\/summary>/g)).toHaveLength(3);
+
+    const report = await screen(w.db, w.approver, NewReport, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(report)).toEqual(["title", "stage", "placed", "product", "foundAt", "failed", "against", "owner", "batch_0", "quantity_0", "unit_0", "expiry_0"]);
+    expect(words(report)).toContain("More details, if you have them : strength, manufacturer, its batch release, linked records, another reference");
+    expect(report.match(/<details class="add-row">/g)).toHaveLength(3);
+
+    const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(complaint)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "owner", "urgent"]);
+    expect(words(complaint)).toContain("More details, if you have them : strength, expiry, where it was found, the manufacturer, their reference, who received it");
+    // What happened to the person is asked with a yes, never before.
+    expect(complaint).toMatch(/<div class="if-harm"><label class="fld"><span>What happened to the person<\/span><textarea name="safetyDetail"/);
+    const passedOn = await screen(w.db, w.rep, NewComplaint, { searchParams: Promise.resolve({}) });
+    expect(boxesAtFirst(passedOn)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "urgent"]);
+
+    // The style sheet shows each of those boxes only with its answer.
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(css).toContain('form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm');
+    expect(css).toContain('form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion');
+    expect(css).toContain('form:has(select[name="origin"] option[value="internal"]:checked) .if-outside');
+    expect(css).toContain("details.add-row[open] > summary {\n  display: none;");
   });
 });
