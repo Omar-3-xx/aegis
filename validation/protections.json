@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
   "release": "1.30.0",
-  "commit": "67cf33c43674778b471378557e395478b7023d26",
-  "ranAt": "2026-12-19T18:16:16.821Z",
-  "total": 155,
-  "proven": 155,
+  "commit": "14238894d04c9cb4d7c4ad3dc120edf51c398f17",
+  "ranAt": "2026-12-19T18:34:52.301Z",
+  "total": 156,
+  "proven": 156,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -373,6 +373,11 @@
           "protection": "An issue's number is its name on its screen and in the To Do",
           "result": "its test failed, as it must",
           "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "The menu names the open issue by its number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "The list of issues names each by its number",
