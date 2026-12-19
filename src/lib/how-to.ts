@@ -5,7 +5,11 @@ import { can, has, type User } from "./users.ts";
  * GEN-06: the everyday tasks, step by step, in English and in Arabic. The words in «» are the words on the screen, so
  * they stay in English in both. A step that changes on a screen is changed here in the same release.
  */
-export type HowTo = { id: string; href: string; en: string; ar: string; steps: { en: string; ar: string }[]; for?: (user: User) => boolean };
+export type HowTo = {
+  id: string; href: string; en: string; ar: string; steps: { en: string; ar: string }[]; for?: (user: User) => boolean;
+  /** The kind of Home item this task is. When one waits for this person, «Go there» opens it rather than the general place. */
+  waiting?: string;
+};
 
 const controller = (u: User) => can(u, "manageDocuments");
 const staff = (u: User) => !has(u, "inspector");
@@ -25,7 +29,7 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "sign", href: "/documents", en: "Have a reviewed SOP signed", ar: "توقيع التعليمة بعد المراجعة واعتمادها", for: controller,
+    id: "sign", href: "/documents", waiting: "approve", en: "Have a reviewed SOP signed", ar: "توقيع التعليمة بعد المراجعة واعتمادها", for: controller,
     steps: [
       { en: "When the reviewers have answered, the SOP is on your Home. Press «Sign and scan».", ar: "بعد رد المراجعين تظهر التعليمة في صفحتك الرئيسية. اضغط «Sign and scan»." },
       { en: "Print the SOP and its forms. The author, the reviewers and the Quality Approver sign by hand.", ar: "اطبع التعليمة ونماذجها، ويوقّع عليها بخط اليد المُعِدّ والمراجعون ومسؤول اعتماد الجودة." },
@@ -68,7 +72,7 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "review", href: "/", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
+    id: "review", href: "/", waiting: "review", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
     steps: [
       { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review»." },
       { en: "Read the SOP and its forms.", ar: "اقرأ التعليمة ونماذجها." },

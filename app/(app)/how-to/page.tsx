@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { helpFor } from "@/lib/help";
-import { canReport } from "@/lib/home";
+import { canReport, homeFor } from "@/lib/home";
 import { howToFor } from "@/lib/how-to";
 import { db, requireUser } from "@/server/context";
 import { Facts, PageHead } from "@/ui/ui";
@@ -25,6 +25,18 @@ function Words({ text }: { text: string }) {
   );
 }
 
+/** «Go there»: to the item of this task that waits for this person, named, or else to the place where such items are. */
+function GoThere({ href, item }: { href: string; item?: { href: string; title: string } }) {
+  return (
+    <p>
+      <Link className="btn ghost small" href={item?.href ?? href}>
+        Go there
+      </Link>
+      {item ? <span className="small"> {item.title}</span> : null}
+    </p>
+  );
+}
+
 /** A link of the contents: it opens its fold, which the page draws open, and goes to it. */
 const opening = (id: string) => `/how-to?open=${id}#${id}`;
 
@@ -35,7 +47,11 @@ const opening = (id: string) => `/how-to?open=${id}#${id}`;
 export default async function HowTo({ searchParams }: { searchParams: Promise<{ open?: string }> }) {
   const user = await requireUser();
   const { open } = await searchParams;
-  const tasks = howToFor(user, canReport(db(), user));
+  const store = db();
+  const tasks = howToFor(user, canReport(store, user));
+  // The soonest item of each task that waits for this person now: its «Go there» opens it.
+  const now = homeFor(store, user).now;
+  const itemOf = (kind?: string) => (kind ? now.find((i) => i.key.startsWith(`${kind}:`)) : undefined);
   const parts = helpFor(user);
   // The fold asked for, if this person has it; otherwise the first task.
   const first = [...tasks, ...parts].some((x) => x.id === open) ? open : tasks[0]?.id;
@@ -97,11 +113,7 @@ export default async function HowTo({ searchParams }: { searchParams: Promise<{ 
                 ))}
               </ol>
             </div>
-            <p>
-              <Link className="btn ghost small" href={h.href}>
-                Go there
-              </Link>
-            </p>
+            <GoThere href={h.href} item={itemOf(h.waiting)} />
           </details>
         ))}
       </div>

@@ -11,6 +11,7 @@ import { showDate, showTime } from "@/lib/time";
 import { db, requireUser } from "@/server/context";
 import { Section, TitleBlock } from "@/ui/bar";
 import { PrintButton } from "@/ui/client";
+import { ChoosePaper } from "@/ui/choose-paper";
 import { Lines } from "@/ui/quality-forms";
 import { BalanceTable, number, productOf } from "@/ui/recall-parts";
 import { Blank, Clock, clock, Sign, Written } from "@/ui/step-parts";
@@ -30,6 +31,8 @@ export default async function RecallPaper({ params, searchParams }: { params: Pr
   const c = r.recall;
   const asked = await searchParams;
   const form = papersOf(r).find((p) => p === asked.form) as PaperForm | undefined;
+  // An address with no form asks which of this recall's papers; a form it does not have is not here.
+  if (!asked.form) return <ChoosePaper what="paper" of={`${r.number}, ${productOf(c)}`} choices={papersOf(r).map((p) => ({ href: `${recordHref(r)}/paper?form=${p}`, label: PAPERS[p].name, note: PAPERS[p].code }))} back={{ href: recordHref(r), label: "Back to the recall" }} />;
   if (!form) notFound();
   const customer = form === "notice" ? r.customers.find((x) => x.id === Number(asked.customer)) : undefined;
   const { name, code } = PAPERS[form];

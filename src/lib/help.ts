@@ -150,7 +150,7 @@ export const HELP: HelpPart[] = [
       { term: "Search", text: "By code, title and the words inside the documents. Every word you type must be found. Save a search to run it again." },
       { term: "Document Changes", text: "The documents that took effect, were reviewed or were withdrawn. It is not the audit trail, which has its own screen." },
       { term: "Reports", text: "Lists read from the records at that moment, to print or export." },
-      { term: "Tools", text: "Reminders and backup, and Document Control's folders, batch upload and broadcasts." },
+      { term: "Tools", text: "Reminders, and Document Control's folders, batch upload and broadcasts. A backup is taken from Backup, under More." },
     ],
   },
 ];
