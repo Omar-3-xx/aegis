@@ -1,4 +1,4 @@
-import { searchAudit, type AuditQuery } from "@/lib/audit";
+import { countAudit, searchAudit, type AuditQuery } from "@/lib/audit";
 import { isDay, showDate, showTime, datesIn } from "@/lib/time";
 import { accessEvents, can } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
@@ -8,7 +8,10 @@ import { recordAuditPrint, reviewAction, verifyAction } from "./actions";
 
 export const metadata = { title: "Audit trail" };
 
-type Q = { person?: string; ref?: string; action?: string; from?: string; to?: string };
+type Q = { person?: string; ref?: string; action?: string; from?: string; to?: string; page?: string };
+
+/** Records on one page of the trail: the newest first, and the next fifty one click away. */
+const PER_PAGE = 50;
 
 function pretty(json: string | null): string {
   if (!json) return "";
@@ -34,15 +37,41 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
     action: q.action?.trim() || undefined,
     from: q.from && isDay(q.from) ? q.from : undefined,
     to: q.to && isDay(q.to) ? q.to : undefined,
-    limit: 300,
   };
-  const rows = searchAudit(store, query);
-  const params = new URLSearchParams(Object.entries(q).filter(([, v]) => typeof v === "string" && v.trim()) as [string, string][]).toString();
+  const total = countAudit(store, query);
+  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(q.page)) || 1));
+  const rows = searchAudit(store, { ...query, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
+  // The search, without the page: the export, the Word copy and every page link carry the same search.
+  const search = Object.entries(q).filter(([k, v]) => k !== "page" && typeof v === "string" && v.trim()) as [string, string][];
+  const params = new URLSearchParams(search).toString();
+  const pageHref = (n: number) => `/audit?${new URLSearchParams([...search, ...(n > 1 ? [["page", String(n)]] : [])]).toString()}`.replace(/\?$/, "");
+  const first = total ? (page - 1) * PER_PAGE + 1 : 0;
+  const last = (page - 1) * PER_PAGE + rows.length;
   const reviews = store
     .prepare("SELECT r.period_from, r.period_to, r.outcome, r.reviewed_at, u.name FROM audit_reviews r JOIN users u ON u.id = r.reviewer_id ORDER BY r.id DESC LIMIT 10")
     .all() as { period_from: string; period_to: string; outcome: string; reviewed_at: string; name: string }[];
   // C4: who was given a way in, and who used it, over the last 90 days: checked at every review.
   const access = accessEvents(store, new Date(Date.now() - 90 * 86_400_000).toISOString());
+
+  const pager =
+    pages > 1 ? (
+      <nav className="acts noprint" aria-label="Pages of the audit trail">
+        {page > 1 ? (
+          <a className="btn ghost" href={pageHref(page - 1)}>
+            Newer records
+          </a>
+        ) : null}
+        <span className="small">
+          Page {page} of {pages}
+        </span>
+        {page < pages ? (
+          <a className="btn ghost" href={pageHref(page + 1)}>
+            Older records
+          </a>
+        ) : null}
+      </nav>
+    ) : null;
 
   return (
     <>
@@ -64,6 +93,44 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
           </button>
         </ActionForm>
       </div>
+
+      {/* AT-06: the review is recorded at the top, not under every record of the trail. */}
+      <Section title="Reviews of the audit trail" count={reviews.length}>
+        <Table
+          rows={reviews}
+          keyOf={(r) => r.reviewed_at}
+          empty="No review recorded yet."
+          columns={[
+            { label: "Period", width: "14rem", cell: (r) => `${showDate(r.period_from)} to ${showDate(r.period_to)}` },
+            { label: "Outcome", cell: (r) => r.outcome },
+            { label: "Reviewed by", width: "16rem", cell: (r) => (<>{r.name}<div className="small muted">{showTime(r.reviewed_at)}</div></>) },
+          ]}
+        />
+        {can(user, "reviewAudit") ? (
+          <details className="panel noprint">
+            <summary>Record a review</summary>
+            <ActionForm action={reviewAction}>
+              <div className="row">
+                <label className="fld">
+                  <span>Period from</span>
+                  <input type="date" name="from" required />
+                </label>
+                <label className="fld">
+                  <span>Period to</span>
+                  <input type="date" name="to" required />
+                </label>
+              </div>
+              <label className="fld">
+                <span>Outcome</span>
+                <textarea name="outcome" required />
+              </label>
+              <button className="btn" type="submit">
+                Record the review
+              </button>
+            </ActionForm>
+          </details>
+        ) : null}
+      </Section>
 
       <Section title="Search">
         <form className="f wide noprint" method="get">
@@ -106,7 +173,11 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
         </form>
       </Section>
 
-      <Section title={query.from || query.to ? `${query.from ? showDate(query.from) : "The start"} to ${query.to ? showDate(query.to) : "today"}` : "Latest records"} count={`${rows.length}${rows.length === 300 ? " shown, the newest" : ""}`}>
+      <Section
+        title={query.from || query.to ? `${query.from ? showDate(query.from) : "The start"} to ${query.to ? showDate(query.to) : "today"}` : "Latest records"}
+        count={total ? `${first} to ${last} of ${total}, the newest first` : 0}
+      >
+        {pager}
         <Table
           rows={rows}
           keyOf={(a) => a.seq}
@@ -129,6 +200,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
             },
           ]}
         />
+        {pager}
       </Section>
 
       <Section title="Access to check at every review: the last 90 days" count={access.length}>
@@ -156,43 +228,6 @@ export default async function Audit({ searchParams }: { searchParams: Promise<Q>
             },
           ]}
         />
-      </Section>
-
-      <Section title="Reviews of the audit trail" count={reviews.length}>
-        <Table
-          rows={reviews}
-          keyOf={(r) => r.reviewed_at}
-          empty="No review recorded yet."
-          columns={[
-            { label: "Period", width: "14rem", cell: (r) => `${showDate(r.period_from)} to ${showDate(r.period_to)}` },
-            { label: "Outcome", cell: (r) => r.outcome },
-            { label: "Reviewed by", width: "16rem", cell: (r) => (<>{r.name}<div className="small muted">{showTime(r.reviewed_at)}</div></>) },
-          ]}
-        />
-        {can(user, "reviewAudit") ? (
-          <details className="panel noprint">
-            <summary>Record a review</summary>
-            <ActionForm action={reviewAction}>
-              <div className="row">
-                <label className="fld">
-                  <span>Period from</span>
-                  <input type="date" name="from" required />
-                </label>
-                <label className="fld">
-                  <span>Period to</span>
-                  <input type="date" name="to" required />
-                </label>
-              </div>
-              <label className="fld">
-                <span>Outcome</span>
-                <textarea name="outcome" required />
-              </label>
-              <button className="btn" type="submit">
-                Record the review
-              </button>
-            </ActionForm>
-          </details>
-        ) : null}
       </Section>
     </>
   );

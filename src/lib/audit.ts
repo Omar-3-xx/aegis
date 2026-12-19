@@ -146,10 +146,22 @@ export function verifyChainAgainst(db: Db, anchors: ChainAnchor[]): ChainResult 
   return chain;
 }
 
-export type AuditQuery = { person?: string; entity?: string; ref?: string; action?: string; from?: string; to?: string; limit?: number };
+export type AuditQuery = { person?: string; entity?: string; ref?: string; action?: string; from?: string; to?: string; limit?: number; offset?: number };
 
 /** Search for the periodic audit-trail review (AT-06). Dates are Cairo calendar days, inclusive. */
 export function searchAudit(db: Db, q: AuditQuery): AuditRow[] {
+  const [where, args] = matching(q);
+  const sql = `SELECT * FROM audit_events ${where} ORDER BY seq DESC LIMIT ? OFFSET ?`;
+  return db.prepare(sql).all(...args, q.limit ?? 500, q.offset ?? 0) as AuditRow[];
+}
+
+/** How many records a search finds, so the audit trail is read a page at a time and says how many there are. */
+export function countAudit(db: Db, q: AuditQuery): number {
+  const [where, args] = matching(q);
+  return (db.prepare(`SELECT COUNT(*) AS n FROM audit_events ${where}`).get(...args) as { n: number }).n;
+}
+
+function matching(q: AuditQuery): [string, (string | number)[]] {
   const where: string[] = [];
   const args: (string | number)[] = [];
   if (q.person) { where.push("actor_name LIKE ?"); args.push(`%${q.person}%`); }
@@ -158,8 +170,7 @@ export function searchAudit(db: Db, q: AuditQuery): AuditRow[] {
   if (q.action) { where.push("action LIKE ?"); args.push(`%${q.action}%`); }
   if (q.from) { where.push("at >= ?"); args.push(cairoDayStartUtc(q.from)); }
   if (q.to) { where.push("at < ?"); args.push(cairoDayStartUtc(nextDay(q.to))); }
-  const sql = `SELECT * FROM audit_events ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY seq DESC LIMIT ?`;
-  return db.prepare(sql).all(...args, q.limit ?? 500) as AuditRow[];
+  return [where.length ? `WHERE ${where.join(" AND ")}` : "", args];
 }
 
 function nextDay(day: string): string {

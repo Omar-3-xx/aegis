@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.27.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The first fix of the ease-of-use audit of 19 December 2026. The audit trail printed up to 300 records on one page, about 160 screens on a phone, with the form to record a review under the last of them. It now shows 50 records at a time, the newest first, says which ones and how many there are (\"1 to 50 of 344\"), and moves to newer and older records with the search kept; the export and the Word copy still carry every record the search finds. The reviews of the audit trail and the form to record one are now at the top of the page (AT-06).",
+  },
+  {
     version: "1.26.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
