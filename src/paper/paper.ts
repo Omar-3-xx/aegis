@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "../lib/sop-format.ts";
-import type { SopFacts, SopText } from "../lib/sop-text.ts";
+import { SOP_SECTIONS, type SopFacts, type SopText } from "../lib/sop-text.ts";
 
 /**
  * DC-19: the SOP as a controlled paper, in the AEGIS identity ("the controlled record"): a dark cover, the control
@@ -70,11 +70,13 @@ function stamp(c: string) {
 /**
  * Written text to blocks the paginator can place one by one. A blank line starts a new paragraph. Lines that start
  * with "-" are a list; lines that start with "1." are numbered steps; lines that start with "|" are the rows of a table,
- * the first its heading (src/lib/sop-format.ts). Nothing else is read as formatting.
+ * the first its heading (src/lib/sop-format.ts). Nothing else is read as formatting, except on a form (DC-25), where a
+ * one-row table with empty cells is a choice to tick, a line of "=====" is a rule, a line only of dots or underscores
+ * is ruled lines to write on, and every line is its own row.
  * When any step number in the text is seven characters or longer ("7.15.10"), every step of that text gets the wider
  * number column, so the number never touches its words and the steps of one section stay aligned.
  */
-export function prose(text: string): string[] {
+export function prose(text: string, form = false): string[] {
   const out: string[] = [];
   const wide = text.split("\n").some((l) => (l.match(NUMBERED)?.[1].length ?? 0) >= 7);
   const np = wide ? "np w" : "np";
@@ -88,7 +90,10 @@ export function prose(text: string): string[] {
       run = [];
     };
     const flushRows = () => {
-      if (rows.length) out.push(written(tableOf(rows)));
+      if (rows.length) {
+        const t = tableOf(rows);
+        out.push(form && t.length === 1 && t[0].some((c) => !c.trim()) ? choices(t[0]) : written(t));
+      }
       rows = [];
     };
     for (const line of lines) {
@@ -98,7 +103,17 @@ export function prose(text: string): string[] {
         continue;
       }
       flushRows();
-      if (BULLET.test(line)) {
+      if (form && SEPARATOR.test(line)) {
+        flushRun();
+        out.push(`<hr class="fsep">`);
+      } else if (form && WRITE_SPACE.test(line) && line.trim().length >= 10) {
+        flushRun();
+        for (let i = writingLines(line); i > 0; i--) out.push(`<div class="wl"></div>`);
+      } else if (form && !BULLET.test(line) && !NUMBERED.test(line)) {
+        // On a form each line is its own row, so the page can break between any two and nothing is pushed over whole.
+        flushRun();
+        out.push(`<p class="pp fl">${esc(line.trim())}</p>`);
+      } else if (BULLET.test(line)) {
         flushRun();
         out.push(`<ul class="sq"><li>${esc(line.replace(BULLET, ""))}</li></ul>`);
       } else if (NUMBERED.test(line)) {
@@ -111,6 +126,34 @@ export function prose(text: string): string[] {
     flushRows();
   }
   return out;
+}
+
+/** On a form, a line that only separates ("=====", as Quality's F1 has before the QA decision) prints as a rule. */
+const SEPARATOR = /^\s*[=~*#-]{5,}\s*$/;
+/** On a form, a line that is only a space to write in ("......" or "______") prints as ruled lines to write on. */
+const WRITE_SPACE = /^[\s.…_·]+$/;
+
+/**
+ * How many lines to write on a run of dots or underscores stands for: a line of the page holds about 170 dots or 85
+ * underscores, as in Word, so a justification Quality gave six lines in Word keeps six.
+ */
+function writingLines(line: string): number {
+  const units = [...line].reduce((n, c) => n + (c === "." || c === "·" ? 1 : c === "…" ? 3 : c === "_" ? 2 : 0), 0);
+  return Math.max(1, Math.round(units / 170));
+}
+
+/**
+ * On a form, a table of one row with empty cells is a choice to tick ("Creation ☐ Modification ☐ Cancellation ☐"):
+ * each label gets one box, however many empty cells Word put after it.
+ */
+function choices(cells: string[]): string {
+  const marks: { label: string; box: boolean }[] = [];
+  for (const c of cells) {
+    if (c.trim()) marks.push({ label: c.trim(), box: false });
+    else if (!marks.length) marks.push({ label: "", box: true });
+    else marks[marks.length - 1].box = true;
+  }
+  return `<div class="fx">${marks.map((m) => `<span class="fc">${esc(m.label)}${m.box ? `<i class="bx"></i>` : ""}</span>`).join("")}</div>`;
 }
 
 /** Written text inside a table cell: lines kept, list lines marked. */
@@ -139,7 +182,10 @@ function section(no: number, name: string): string {
 
 const none = (what: string) => `<p class="pp none">${esc(what)}</p>`;
 
-/** The sections of the SOP template, in order (QAS001, Appendix II; Abbreviations before Definitions, Quality, 19 December 2026). */
+/**
+ * The sections of the SOP template, in order (QAS001, Appendix II; Abbreviations before Definitions, and the change
+ * history at the end, Quality, 19 December 2026).
+ */
 function contentBlocks(f: SopFacts, t: SopText): string[] {
   const b: string[] = [];
   b.push(section(1, "Purpose"), ...prose(t.purpose));
@@ -163,6 +209,10 @@ function contentBlocks(f: SopFacts, t: SopText): string[] {
   t.appendices.forEach((a, i) => {
     b.push(`<h3 class="sh2"><span class="no">Appendix ${ROMAN[i] ?? i + 1}</span><span>${esc(a.title)}</span></h3>`, ...prose(a.text));
   });
+  // The change history closes the SOP, as in Quality's template (QAS001, Appendix II). AEGIS fills it in: one line
+  // per issue, from the change each issue was opened for.
+  b.push(section(10, "Change history"));
+  b.push(table([["Issue No.", 20], ["Issue date", 42], ["List of changes"]], f.history.map((h) => [`<span class="id">${esc(h.issue)}</span>`, esc(h.date), cell(h.change)])));
   return b;
 }
 
@@ -185,17 +235,39 @@ function controlBlocks(f: SopFacts, savedOn: string): string[] {
     ]),
     `<div class="sh tech"><i class="tie"></i>Signatures</div>`,
     table([["Step", 26], ["Name and title", 62], ["Signature"], ["Date", 26]], signRows, "sig"),
-    `<div class="sh tech"><i class="tie"></i>Change history</div>`,
-    table([["Issue", 16], ["Date", 42], ["What changed"]], f.history.map((h) => [`<span class="id">${esc(h.issue)}</span>`, esc(h.date), cell(h.change)])),
     f.copy === "effective"
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
       : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
-    `<nav class="toc">${[...["Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities"].map((n, i) => [i + 1, n]), ...["Forms", "Procedure", "References", "Appendices"].map((n, i) => [i + 6, n]), [0, ""]]
-      .map(([no, name]) => (no ? `<a><span class="tn">${String(no).padStart(2, "0")}</span><span>${name}</span><span class="tp" data-for="${String(no).padStart(2, "0")}"></span></a>` : `<a class="nil"></a>`))
-      .join("")}</nav>`,
+    `<nav class="toc">${SOP_SECTIONS.map((name, i) => {
+      const no = String(i + 1).padStart(2, "0");
+      return `<a><span class="tn">${no}</span><span>${name}</span><span class="tp" data-for="${no}"></span></a>`;
+    }).join("")}</nav>`,
     `<div class="br"></div>`,
   ];
+}
+
+/**
+ * DC-25: a form written in AEGIS, as the paper people fill in. No cover and no signature page: a form is approved on
+ * the signed original of its SOP (DC-21). Its head names the form, its SOP, its code and its issue; then how to fill it
+ * in, then its parts, each a heading and its lines, tables and blanks to fill in.
+ */
+function formBlocks(f: SopFacts, t: SopText, savedOn: string): string[] {
+  const ctl = (items: [string, string][]) =>
+    `<div class="ctl">${items.map(([k, v]) => `<div><span class="k tech">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}</div>`;
+  const b: string[] = [
+    `<h2 class="s fh" data-sec="00" data-name="Form"><span class="no">F</span><span>${esc(f.title)}</span></h2>`,
+    `<p class="pp fof">Form of ${f.parent ? `<b>${esc(f.parent.code)}</b> ${esc(f.parent.title)}` : "its SOP"}.</p>`,
+    ctl([["Form code", f.code], ["Issue", f.issueNo], ["Status", f.statusLabel], ["Department", f.department], ["Issue date", f.issueDate], ["Effective date", f.effective]]),
+  ];
+  if (t.purpose) b.push(`<div class="sh tech"><i class="tie"></i>How to fill it in</div>`, ...prose(t.purpose));
+  // A form of one part named as the form (as a form read from Word is) prints its title once, at the head.
+  const sole = t.appendices.length === 1 && t.appendices[0].title.trim().toLowerCase() === f.title.trim().toLowerCase();
+  t.appendices.forEach((part, i) => b.push(...(sole ? [] : [section(i + 1, part.title)]), ...prose(part.text, true)));
+  if (f.copy !== "effective") {
+    b.push(`<div class="note"><span class="k tech">Status of this copy</span><p>This form was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved with ${esc(f.parent?.code ?? "its SOP")} it is a <b>draft, not for use</b>.</p></div>`);
+  }
+  return b;
 }
 
 function css(a: Assets): string {
@@ -315,12 +387,27 @@ function css(a: Assets): string {
   .cv-tb .v { display: block; margin-top: 1mm; font-size: 9pt; color: ${D.text}; line-height: 1.3; overflow-wrap: anywhere; }
   .cv-tb .v small { display: block; font-size: 7.4pt; color: ${D.soft}; }
   #flow { position: absolute; left: -9999mm; top: 0; width: 164mm; }
+  .form-paper .t.wt td { height: 8.5mm; }
+  .form-paper .s.fh { font-size: 19pt; }
+  .form-paper .s.fh .no { font-size: 19pt; }
+  .form-paper .pp.fof { margin-top: 1.6mm; font-size: 9pt; color: ${K.grey}; }
+  .form-paper .ctl { grid-template-columns: repeat(6, 1fr); }
+  .form-paper .ctl div:nth-child(3n+1) { padding-left: 3mm; border-left: .4pt solid ${K.hair}; }
+  .form-paper .ctl div:first-child { padding-left: 0; border-left: 0; }
+  .form-paper .ctl .v { font-size: 10pt; }
+  .form-paper .pp.fl { margin-top: 1.4mm; line-height: 1.55; }
+  .form-paper .wl { height: 6.2mm; border-bottom: .5pt dotted ${K.grey}; }
+  .form-paper hr.fsep { margin: 4.2mm 0 1.4mm; border: 0; border-top: .7pt solid ${K.ink}; }
+  .form-paper .fx { display: flex; flex-wrap: wrap; gap: 2mm 11mm; margin-top: 2.4mm; font-size: 9.6pt; line-height: 1.5; color: ${K.ink2}; }
+  .form-paper .fx .fc { display: inline-flex; align-items: center; gap: 2.4mm; }
+  .form-paper .fx .bx { display: inline-block; width: 4.2mm; height: 4.2mm; border: .7pt solid ${K.ink}; }
 `;
 }
 
 /** The pagination and the page furniture, run in the page once its fonts are ready. */
-function script(micro: string): string {
+function script(micro: string, cover: boolean): string {
   return `
+const COVER = ${cover ? "true" : "false"};
 const MICRO = ${JSON.stringify(micro).replace(/</g, "\\u003c")};
 const K = ${JSON.stringify(K)}, D = ${JSON.stringify(D)};
 const n = (v) => Number(v.toFixed(3));
@@ -391,18 +478,20 @@ for (const el of items) {
   }
 }
 const pages = Array.from(root.children);
-const total = pages.length + 1;
+const first = COVER ? 2 : 1;
+const total = pages.length + first - 1;
 pages.forEach((pg, i) => {
   const s = pg._sec || sec;
   pg.querySelector(".rail .cn").textContent = s.no;
   pg.querySelector(".rail .ct").textContent = s.name;
   pg.querySelector(".secname").textContent = s.name;
-  pg.querySelector(".pn").textContent = String(i + 2).padStart(2, "0");
+  pg.querySelector(".pn").textContent = String(i + first).padStart(2, "0");
   pg.querySelector(".pt").textContent = "/ " + total;
-  pg.querySelector(".chrome").innerHTML = chrome((i + 1) / (total - 1), false);
+  pg.querySelector(".chrome").innerHTML = chrome((i + 1) / pages.length, false);
 });
-pages.forEach((pg, i) => pg.querySelectorAll(".s[data-sec]").forEach((h) => { const t = document.querySelector('.tp[data-for="' + h.dataset.sec + '"]'); if (t && !t.textContent) t.textContent = String(i + 2).padStart(2, "0"); }));
-document.querySelector(".cv-chrome").innerHTML = chrome(0, true);
+pages.forEach((pg, i) => pg.querySelectorAll(".s[data-sec]").forEach((h) => { const t = document.querySelector('.tp[data-for="' + h.dataset.sec + '"]'); if (t && !t.textContent) t.textContent = String(i + first).padStart(2, "0"); }));
+const cv = document.querySelector(".cv-chrome");
+if (cv) cv.innerHTML = chrome(0, true);
 flow.remove();
 document.body.dataset.pages = String(total);
 `;
@@ -412,7 +501,9 @@ document.body.dataset.pages = String(total);
 export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = process.cwd(), screenNote?: string): string {
   const a = assets(root);
   const micro = `AEGIS · SATO QUALITY MANAGEMENT SYSTEM · ${f.code} · ISSUE ${f.issueNo} · CONTROLLED IN AEGIS · INDEPENDENT · TRACEABLE · SECURE · INSPECTION-READY · `;
-  const flow = [...controlBlocks(f, savedOn), ...contentBlocks(f, t)].join("\n");
+  const form = f.kind === "Form";
+  const flow = (form ? formBlocks(f, t, savedOn) : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]).join("\n");
+  const docType = form ? "Form" : "Standard Operating Procedure";
   const reviewers = f.signatories.filter((s) => s.step === "Reviewed by");
   const approver = f.signatories.find((s) => s.step === "Approved by")!;
   const named = (list: typeof reviewers) => list.filter((s) => s.name).map((s) => esc(s.name)).join("<br>");
@@ -425,7 +516,7 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
     ["Approved by", approver.name ? esc(approver.name) : "Quality Approver", approver.name ? esc(approver.title) : "Quality Assurance"],
   ];
   const head = `<header class="hd"><div class="brand"><img class="mono" src="${a.mark}" alt="AEGIS"><div><b>AEGIS</b><span class="tech">Sato Quality Management System</span></div></div>
-  <div class="doc"><b class="tech">Standard Operating Procedure</b><span>${esc(f.code)} · Issue ${esc(f.issueNo)} · <em>${esc(f.statusLabel)}</em></span></div></header>`;
+  <div class="doc"><b class="tech">${docType}</b><span>${esc(f.code)} · Issue ${esc(f.issueNo)} · <em>${esc(f.statusLabel)}</em></span></div></header>`;
   const titleBlock = `<footer class="tb"><div><img src="${a.logo}" alt="Sato Pharma"></div>
   <div><span class="k tech">Document · Section</span><span class="v${f.title.length > 70 ? " long" : ""}">${esc(f.title)}<small class="secname"></small></span></div>
   <div><span class="k tech">Reference</span><span class="v">${esc(f.code)}<small>Issue ${esc(f.issueNo)} · ${esc(f.printedOn)}</small></span></div>
@@ -451,9 +542,9 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
     // DC-11: a preview is never a printed copy. Only the PDF, stamped with the reader's name, is printed.
     screenNote ? `<style>@media print { body > * { display: none !important; } body::before { content: "This preview is not for printing. Open the PDF in AEGIS: it carries your name and the time."; font: 12pt ${TECH}; } }</style>` : ""
   }</head>
-<body>
+<body${form ? ' class="form-paper"' : ""}>
 ${screenNote ? `<p class="screen-note">${esc(screenNote)}</p>` : ""}
-${cover}
+${form ? "" : cover}
 <div id="pages"></div>
 <template id="tpl"><section class="page">
   <img class="wm" src="${a.arabicInk}" alt="">
@@ -464,6 +555,6 @@ ${cover}
   ${titleBlock}
 </section></template>
 <div id="flow">${flow}</div>
-<script>document.fonts.ready.then(() => {${script(micro)}});</script>
+<script>document.fonts.ready.then(() => {${script(micro, !form)}});</script>
 </body></html>`;
 }

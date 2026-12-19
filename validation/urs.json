@@ -521,6 +521,40 @@
       ]
     },
     {
+      "id": "DC-23",
+      "group": "Document control",
+      "text": "An SOP or a form already written in Word (.docx) shall be readable into AEGIS: the SOP's sections found by their headings, with their numbering, bullets and tables, and the forms it lists shown for Document Control to add. Reading the file shall save nothing: the author checks the text and saves it, and the save shall record the file's name and fingerprint. A file that is not a Word file, is damaged or is too large shall be refused in plain words.",
+      "source": "Quality request (Dr Nour El-Din), 19/12/2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-24",
+      "group": "Document control",
+      "text": "Until a document is approved for the first time, its author, Document Control or the Quality Approver shall be able to delete its draft, giving a reason, together with the forms and appendices it introduced. A deleted draft shall leave the master list, the documents on their way and every To Do; its texts, files and audit trail shall be kept, and its code shall never be given to another document. A draft under review shall be opened for changes before it is deleted. A document approved once shall be cancelled under DC-14, never deleted.",
+      "source": "Quality request (Dr Nour El-Din), 19/12/2026; QAS001",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-07",
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-25",
+      "group": "Document control",
+      "text": "A form of an SOP shall be writable in AEGIS as the SOP is: how it is filled in, and its parts with their lines, tables and boxes to fill in. Its paper shall be made with the SOP's when the pack is sent for review, laid out as the form itself, with no cover or signature page because it is approved on its SOP's signed original, and made again as its Effective copy when the pack is approved. A form may still be attached as a PDF instead.",
+      "source": "Quality request (Dr Nour El-Din), 19/12/2026; QAS001",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",

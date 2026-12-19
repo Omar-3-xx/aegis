@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { typedOf } from "@/lib/time";
 import type { ActState } from "@/server/act";
 import { ActionForm } from "./client";
 
@@ -87,8 +88,19 @@ export function NewDocumentForm({ action, start, departments, parents, people, j
       <div className="row">
         <label className="fld">
           <span>Request (QAS001-F01) signed on</span>
-          <input type="date" name="requested" max={today} required />
-          <small>The date on the signed paper request: today or a day before it, never a later day.</small>
+          {/* Typed, never picked from a calendar: today is filled in, and another day is typed over it (Quality, 19 December 2026). */}
+          <input
+            name="requested"
+            defaultValue={typedOf(today)}
+            placeholder="DD/MM/YYYY"
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="\d{1,2}(/|\.|-)\d{1,2}(/|\.|-)\d{4}"
+            title="Day first: 19/12/2026"
+            maxLength={10}
+            required
+          />
+          <small>Today is filled in. If the paper request was signed on another day, type its date over it, day first. Never a later day.</small>
         </label>
         <label className="fld">
           <span>Process owner</span>

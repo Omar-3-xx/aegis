@@ -3,11 +3,11 @@
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, getIssue, openRevision, recordPeriodicReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
-import { addForm, assertReady, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, titlesOf } from "@/lib/pack";
-import { approvedPaperText, canWriteSop, makeEffectiveCopy, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
+import { addForm, assertReady, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, titlesOf, writtenForms } from "@/lib/pack";
+import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import { actorOf, type User } from "@/lib/users";
@@ -34,8 +34,8 @@ export async function createDocumentAction(_: ActState, form: FormData): Promise
       requestRef: requestSigned(text(form, "requested")),
       changeSummary: text(form, "summary"),
     }, titlesOf(text(form, "forms")));
-    // The next thing to do is open at once: an SOP opens on its writing page, anything else on its own page.
-    next = `/documents/${made.document.code}${made.document.type === "SOP" && canWriteSop(store, user, made.issue.id) ? "/write" : ""}`;
+    // The next thing to do is open at once: an SOP or a form opens on its writing page, anything else on its own page.
+    next = `/documents/${made.document.code}${isWritten(made.document.type) && canWriteSop(store, user, made.issue.id) ? "/write" : ""}`;
     return `${made.document.code} created as issue 01, Draft.`;
   });
   if (state?.ok) redirect(next);
@@ -94,6 +94,8 @@ export async function sendForReviewAction(code: string, issueId: number, _: ActS
     const reviewers = [...new Set(form.getAll("reviewer").map(Number))];
     assertReady(store, user, issueId, reviewers);
     if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf, reviewers);
+    // DC-25: a form written in AEGIS gets its paper here too, with the same reviewers on it.
+    for (const f of writtenForms(store, issueId)) await makeSopPdf(store, user, f.issue.id, dataDir(), paper, printPdf, reviewers);
     const forms = sendPack(store, user, issueId, reviewers);
     return `Sent for review${forms.length ? `, with ${countOf(forms.length, "form or appendix", "forms and appendices")}` : ""}. Each reviewer sees it on their home screen.`;
   });
@@ -131,16 +133,19 @@ export async function returnAction(code: string, issueId: number, _: ActState, f
 export async function approvalAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), async (store, user) => {
     const scanHash = await keepUpload(store, upload(form, "scan"), "pdf-or-image");
-    recordPackApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
+    const pack = recordPackApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
     const done = "Approval recorded. Training is assigned and the issue becomes Effective on its effective date.";
-    const issue = getIssue(store, issueId);
-    if (!issue || !approvedPaperText(store, issue)) return done;
-    // DC-19: the SOP was written in AEGIS, so its paper is made again from the approved text and says Effective.
+    // DC-19, DC-25: what was written in AEGIS (the SOP, its forms) is made again from the approved text and says Effective.
+    const made = [{ id: issueId }, ...pack.map((p) => ({ id: p.issue.id }))].filter((p) => {
+      const issue = getIssue(store, p.id);
+      return !!issue && !!approvedPaperText(store, issue);
+    });
+    if (!made.length) return done;
     try {
-      await effectiveCopy(store, user, issueId);
-      return `${done} The Effective copy of the paper is made: it is the copy people open.`;
+      for (const p of made) await effectiveCopy(store, user, p.id);
+      return `${done} The Effective copy of the paper is made${made.length > 1 ? ", for each one written in AEGIS" : ""}: it is the copy people open.`;
     } catch (e) {
-      return `${done} The Effective copy could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from this page, under Details and history.`;
+      return `${done} The Effective copy could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from each page, under Details and history.`;
     }
   });
 }
@@ -184,6 +189,16 @@ export async function cancelAction(code: string, _: ActState, form: FormData): P
     cancelDocument(store, user, code, text(form, "request"), text(form, "justification"));
     return `${code} is cancelled. Its code is retired and will never be given again.`;
   });
+}
+
+/** DC-24: deletes a draft that was never approved, with a reason; its record stays in the audit trail. */
+export async function deleteDraftAction(code: string, _: ActState, form: FormData): Promise<ActState> {
+  const state = await act(page(code), (store, user) => {
+    const gone = deleteDraft(store, user, code, text(form, "reason"));
+    return `${gone.map((d) => d.code).join(", ")} deleted.`;
+  });
+  if (state?.ok) redirect(`/documents?deleted=${encodeURIComponent(code)}`);
+  return state;
 }
 
 /** AT-01: a printed list is recorded like any other print. */
