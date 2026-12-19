@@ -9,9 +9,8 @@ import {
   prepareOverdueNotices, recordAssessment, removeFromMatrix, runRefresher, showCompleted, trainingOf,
 } from "../src/lib/training.ts";
 import { getUser } from "../src/lib/users.ts";
-import { zipRead } from "../src/lib/word.ts";
 import { unzip } from "../src/lib/zip.ts";
-import { approve, auditActions, documentInReview, effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, documentInReview, docxPart, effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
 
 function pvSop(w: World) {
   const doc = effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports", retention: "pv_document" });
@@ -207,7 +206,7 @@ describe("training", () => {
     // The same reading on every paper that shows the record: the report, the Word copy and the person's own copy.
     const cells = runReport(w.db, w.rep, "my-training", "", TODAY)!.rows.map((r) => r.cells);
     for (const [start, text] of Object.entries(shown)) expect(cells.find((c) => c[0].startsWith(start))![3], start).toBe(text);
-    const word = zipRead(listWordCopy(w.db, w.approver, { kind: "training-record", hrId: w.rep.hr_id }).bytes).find((e) => e.name === "word/document.xml")!.data.toString("utf8");
+    const word = docxPart(listWordCopy(w.db, w.approver, { kind: "training-record", hrId: w.rep.hr_id }).bytes, "word/document.xml");
     const words = [...word.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
     for (const text of Object.values(shown)) expect(words, text).toContain(text);
     expect(word).not.toMatch(/(Nov|Jul|Dec) 2026, 00:00|Oct 2026, 02:00/);

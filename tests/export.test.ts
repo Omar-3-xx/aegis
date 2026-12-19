@@ -7,8 +7,8 @@ import { issueWordCopy, listWordCopy, wordBanner } from "../src/lib/exports.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { DOCX_MIME, markUncontrolled, tableDocx, zipRead, zipWrite } from "../src/lib/word.ts";
-import { auditActions, beforeSchema5, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
+import { DOCX_MIME, markUncontrolled, tableDocx, zipWrite } from "../src/lib/word.ts";
+import { auditActions, beforeSchema5, docxPart, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, type World } from "./helpers.ts";
 
 const AT = "2026-12-14T10:00:00.000Z"; // 12:00 Cairo time
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
@@ -35,8 +35,6 @@ function storeDocx(w: World, bytes: Buffer, name = "QAS001.docx"): string {
   return storeFile(w.db, filesDir(w.dataDir), name, DOCX_MIME, bytes);
 }
 
-const part = (docx: Buffer, name: string) => zipRead(docx).find((e) => e.name === name)?.data.toString("utf8") ?? "";
-
 describe("export as PDF or Word (DC-18)", () => {
   it("DC-18 a Word copy of an issue says Uncontrolled copy and the issue on every page, and the export is recorded", async () => {
     const w = await makeWorld();
@@ -48,18 +46,18 @@ describe("export as PDF or Word (DC-18)", () => {
     expect(copy.name).toBe("QAS001 issue 01 uncontrolled copy.docx");
 
     // The company header keeps its words, with the banner as its first line.
-    const header = part(copy.bytes, "word/header1.xml");
+    const header = docxPart(copy.bytes, "word/header1.xml");
     expect(header.indexOf(banner)).toBeGreaterThan(0);
     expect(header.indexOf(banner)).toBeLessThan(header.indexOf("SATO PHARMA · QAS001"));
     // The first page had no header of its own: AEGIS gives it one that holds only the banner.
-    const doc = part(copy.bytes, "word/document.xml");
+    const doc = docxPart(copy.bytes, "word/document.xml");
     const sections = [...doc.matchAll(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g)].map((m) => m[0]);
     expect(sections).toHaveLength(2);
     expect(sections[0]).toMatch(/^<w:sectPr><w:headerReference w:type="first" r:id="rIdAegisUncontrolled"\/><w:headerReference w:type="default" r:id="rId7"\/>/);
     expect(sections[1]).not.toContain("headerReference"); // the second section inherits both, as in Word
-    expect(part(copy.bytes, "word/headerAegisUncontrolled.xml")).toContain(banner);
-    expect(part(copy.bytes, "word/_rels/document.xml.rels")).toContain('Target="headerAegisUncontrolled.xml"');
-    expect(part(copy.bytes, "[Content_Types].xml")).toContain('PartName="/word/headerAegisUncontrolled.xml"');
+    expect(docxPart(copy.bytes, "word/headerAegisUncontrolled.xml")).toContain(banner);
+    expect(docxPart(copy.bytes, "word/_rels/document.xml.rels")).toContain('Target="headerAegisUncontrolled.xml"');
+    expect(docxPart(copy.bytes, "[Content_Types].xml")).toContain('PartName="/word/headerAegisUncontrolled.xml"');
     expect(doc).toContain("1. Purpose");
 
     expect(lastAudit(w.db)).toMatchObject({
@@ -71,7 +69,7 @@ describe("export as PDF or Word (DC-18)", () => {
     // A draft's copy says so on every page.
     const rev = openRevision(w.db, w.controller, document.code, w.author.id, "Second issue.");
     attachWordSource(w.db, w.author, rev.id, storeDocx(w, sopDocx(), "QAS001 issue 02.docx"));
-    expect(part(issueWordCopy(w.db, filesDir(w.dataDir), w.approver, rev.id, AT).bytes, "word/header1.xml")).toContain("QAS001 issue 02 (Draft, not for use)");
+    expect(docxPart(issueWordCopy(w.db, filesDir(w.dataDir), w.approver, rev.id, AT).bytes, "word/header1.xml")).toContain("QAS001 issue 02 (Draft, not for use)");
   });
 
   it("DC-18 only the roles holding the export right take a Word copy, and only of what they can open", async () => {
@@ -149,7 +147,7 @@ describe("export as PDF or Word (DC-18)", () => {
   it("DC-12 the master list prints on a landscape page with every column QAS001-F03 asks for, filled from the register", async () => {
     const w = await makeWorld();
     effectiveDocument(w);
-    const doc = part(listWordCopy(w.db, w.inspector, { kind: "master-list" }, AT).bytes, "word/document.xml");
+    const doc = docxPart(listWordCopy(w.db, w.inspector, { kind: "master-list" }, AT).bytes, "word/document.xml");
     const cells = [...doc.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
     for (const column of ["CODE", "TITLE", "ISSUE", "ISSUE DATE", "EFFECTIVE", "NEXT REVIEW", "PROCESS OWNER", "STATUS"]) expect(cells, column).toContain(column);
     for (const value of ["QAS001", "Preparation and control of SOPs", "01", "10 Dec 2026", "14 Dec 2026", "14 Dec 2029", "Quality Assurance", "Effective"]) expect(cells, value).toContain(value);
@@ -161,7 +159,7 @@ describe("export as PDF or Word (DC-18)", () => {
     const w = await makeWorld();
     effectiveDocument(w);
     documentInReview(w, { title: "Handling of returned goods", department: "PU" });
-    const text = (u: typeof w.inspector) => part(listWordCopy(w.db, u, { kind: "master-list" }, AT).bytes, "word/document.xml");
+    const text = (u: typeof w.inspector) => docxPart(listWordCopy(w.db, u, { kind: "master-list" }, AT).bytes, "word/document.xml");
     expect(text(w.controller)).toContain("Handling of returned goods");
     expect(text(w.controller)).toContain("in progress");
     expect(text(w.inspector)).not.toContain("Handling of returned goods");
@@ -180,15 +178,15 @@ describe("export as PDF or Word (DC-18)", () => {
     ] as const;
     for (const [list, what, shows] of lists) {
       const file = listWordCopy(w.db, w.inspector, list, AT);
-      const doc = part(file.bytes, "word/document.xml");
+      const doc = docxPart(file.bytes, "word/document.xml");
       expect(doc, what).toContain(shows);
       expect(doc, what).toMatch(/^<\?xml[^>]*\?><w:document [^>]*><w:body>[\s\S]*<w:sectPr><w:headerReference w:type="default" r:id="rIdAegisUncontrolled"\/>[\s\S]*<\/w:sectPr><\/w:body><\/w:document>$/);
-      expect(part(file.bytes, "word/headerAegisUncontrolled.xml"), what).toContain(`Uncontrolled copy · ${what} · exported by Sherif Nabil on 14 Dec 2026, 12:00 Cairo time`);
+      expect(docxPart(file.bytes, "word/headerAegisUncontrolled.xml"), what).toContain(`Uncontrolled copy · ${what} · exported by Sherif Nabil on 14 Dec 2026, 12:00 Cairo time`);
       expect(file.name, what).toMatch(/^AEGIS .+ 2026-12-14 uncontrolled copy\.docx$/);
       expect(lastAudit(w.db), what).toMatchObject({ action: "Exported as Word", entity: "report", entity_ref: list.kind, actor_name: "Sherif Nabil" });
     }
     // A copy of a copy: the Word file AEGIS wrote can be marked again, as any Word file can.
     const twice = markUncontrolled(listWordCopy(w.db, w.inspector, { kind: "master-list" }, AT).bytes, "second line");
-    expect(part(twice, "word/headerAegisUncontrolled.xml")).toMatch(/second line[\s\S]*Uncontrolled copy/);
+    expect(docxPart(twice, "word/headerAegisUncontrolled.xml")).toMatch(/second line[\s\S]*Uncontrolled copy/);
   });
 });

@@ -18,6 +18,7 @@ import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
+import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
@@ -215,6 +216,11 @@ export function auditActions(db: Db): string[] {
 
 export function lastAudit(db: Db) {
   return db.prepare("SELECT * FROM audit_events ORDER BY seq DESC LIMIT 1").get() as Record<string, unknown>;
+}
+
+/** One part of a Word file (word/document.xml, word/header1.xml ...) as text; "" when the file has no such part. */
+export function docxPart(docx: Buffer, name: string): string {
+  return zipRead(docx).find((e) => e.name === name)?.data.toString("utf8") ?? "";
 }
 
 /** Removes the record-protecting triggers, as someone editing the database file directly could. */
