@@ -1,4 +1,4 @@
-// One page for a document (1.35.0, the ease-of-use audit of 19 December 2026): the Navigator's preview and its record
+// One page for a document (1.36.0, the ease-of-use audit of 19 December 2026): the Navigator's preview and its record
 // lead to the document's own page, which reads the document, says who sees it, and records a read as a read.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";

@@ -32,10 +32,16 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.35.0",
+    version: "1.36.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "The fifth fix of the ease-of-use audit of 19 December 2026: a document has one page. It lived on three: its page under Documents, a preview in the Navigator, and a second record of it in the Navigator with its own tabs, each leading to the others. Now its page under Documents is the only one. It is read there (Read it here shows the issue in use, or the one in progress for those who may see it, inside the page), it is added to Favourites there, and it says who sees it, the part found before only on the Navigator's Access tab; for Quality it also names the job titles that need it and the folders that link to it. The Navigator's preview, its record, search, the Navigator's lists and folders, the reports, To Do, feedback and the records that point to a document all lead to that page, and the old addresses still open it. A document read inside its page is recorded in the audit trail as read on its page, no longer as printed or downloaded; a saved copy, or one opened in its own window, is still recorded as a print or download (DC-11).",
+  },
+  {
+    version: "1.35.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "An SOP or a form is started from any document it already exists in (DC-26): a PDF, a scan or a photograph of the paper, an Excel or PowerPoint file, a text, CSV or web page, or a Word file not in Quality's template. A Word file in the template is still read by AEGIS itself, word for word (DC-23). Any other file is placed in the template's sections by Claude (Anthropic), which copies its words, numbering and tables; tables reach it as rows and cells, and a PDF or a picture is sent whole, so its columns are seen. AEGIS then compares the text with the words it read from the file and lists every line not found word for word, and every figure or web address not in the file, for the author to check before saving: nothing is refused for what it contains. A scan or a photograph says it could not be compared. An iPhone photo is turned into a JPEG by the browser where it can be. The save records the file, its fingerprint and that Claude placed it. The panel closes once a file is read, so the sections it filled are what the author sees.",
   },
   {
     version: "1.34.0",

@@ -1,4 +1,4 @@
-// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0, 1.31.0, 1.35.0), each broken on purpose.
+// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0, 1.31.0, 1.36.0), each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [

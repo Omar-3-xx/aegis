@@ -555,6 +555,17 @@
       ]
     },
     {
+      "id": "DC-26",
+      "group": "Document control",
+      "text": "An SOP or a form shall be startable from any document it already exists in: a PDF, a scan or a photograph of the paper, an Excel or PowerPoint file, a text, CSV or web page, or a Word file not in Quality's template (a Word file in the template is read under DC-23). Claude (Anthropic) shall place the document in the template's sections by copying its words, numbering and tables, never writing them. AEGIS shall then compare the text with the words it read from the file itself and list, for the author to check, every line not found word for word and every figure or web address not in the file; a scan or a photograph, which cannot be compared, shall say so. Nothing shall be saved until the author saves, and the save shall record the file's name, its fingerprint and that Claude placed it. An older Office file, an unreadable picture or a missing key shall be refused in plain words.",
+      "source": "Owner's request, 19/12/2026, for Quality (Dr Nour El-Din); DC-23",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
