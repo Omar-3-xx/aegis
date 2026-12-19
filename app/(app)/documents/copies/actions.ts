@@ -1,7 +1,7 @@
 "use server";
 
 import { AegisError, recordEvent } from "@/lib/audit";
-import { getCopy } from "@/lib/copies";
+import { copyLabel, getCopy } from "@/lib/copies";
 import {
   destroyCopies, handCopy, issueCopy, issueSamePlaces, loseCopy, receiveCopy, recordCopyPrint, recordCopyPrints, returnCopies, stampReviewed, voidCopy,
 } from "@/lib/copy-work";
@@ -21,7 +21,7 @@ const copiesText = (n: number) => countOf(n, "copy", "copies");
 export async function giveCopyAction(issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
     const c = issueCopy(store, user, issueId, { department: text(form, "department"), place: text(form, "place"), holderId: id(form, "holder") });
-    return `Copy ${String(c.copy_no).padStart(2, "0")} is for ${c.holder}. Print it next.`;
+    return `${copyLabel(c)} is for ${c.holder}. Print it next.`;
   });
 }
 

@@ -1,4 +1,4 @@
-// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0), each broken on purpose.
+// The screens run by tests/screens.test.ts (1.24.0, 1.25.0, 1.26.0, 1.27.0, 1.28.0, 1.31.0), each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
@@ -19,6 +19,9 @@ const B = [
   ["Feedback is given from the document's own page", "app/(app)/documents/[code]/page.tsx", "{canGiveFeedback(user) ? (\n              <Link", "{false ? (\n              <Link", "tests/screens.test.ts", "NV-01 GEN-06"],
   ["The To Do count never counts a notice, as Home", "src/lib/todo.ts", `return items.filter((i) => i.group === "incoming" || (i.group === "reminders"`, `return items.filter((i) => i.group === "incoming" || i.group === "notifications" || (i.group === "reminders"`, "tests/navigator.test.ts", "as Home counts it"],
   ["The Navigator is in Document Control's menu only", "src/lib/screens.ts", `...(can(user, "manageDocuments") ? [{ href: "/navigator", label: "Navigator" }] : []),`, `{ href: "/navigator", label: "Navigator" },`, "tests/navigator.test.ts", "for Document Control only"],
+  ["A printed copy is named with its issue on the screens", "src/ui/copy-parts.tsx", "style={{ whiteSpace: \"nowrap\" }}>{copyLabel(c)}</Link>;", "style={{ whiteSpace: \"nowrap\" }}>Copy {copyNo(c)}</Link>;", "tests/screens.test.ts", "PC-01 PC-04"],
+  ["A copy to hand back is named with its issue in To Do", "src/lib/copies.ts", "detail: `Hand printed ${inWords(c)} back to Document Control.", "detail: `Hand printed copy ${copyNo(c)} back to Document Control.", "tests/copies.test.ts", "PC-04 the day a new issue starts"],
+  ["A copy to sign for is named with its issue in To Do", "src/lib/copies.ts", "detail: `Sign that you have printed ${inWords(c).slice(0, -1)}`,", "detail: `Sign that you have printed copy ${copyNo(c)}`,", "tests/copies.test.ts", "PC-03 the person who keeps it signs"],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

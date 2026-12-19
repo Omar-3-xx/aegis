@@ -40,7 +40,7 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
   const ended = all.filter((c) => inView(c, "ended"));
   const stop = whyNotIssue(store, issue);
   const today = cairoDay();
-  const of = (c: CopyRow) => `Issue ${pad(c.issue_no, 2)}, ${c.holder}`;
+  const of = (c: CopyRow) => c.holder;
   const giving = !now.length && !places.length;
 
   return (
@@ -117,7 +117,7 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
               <Send>Record that they are back</Send>
             </ActionForm>
           ) : null}
-          {others.length ? <CopyTable store={store} rows={others} empty="" issue /> : null}
+          {others.length ? <CopyTable store={store} rows={others} empty="" /> : null}
           <p className="small muted">They are due back within {countOf(num(store, "P-09"), "working day")} of the day the new issue starts. One that cannot be found is reported lost on its own page.</p>
         </Section>
       ) : null}
@@ -167,7 +167,7 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
           <summary>
             Ended <span className="small muted">{countOf(ended.length, "copy", "copies")}</span>
           </summary>
-          <CopyTable store={store} rows={ended} empty="" issue />
+          <CopyTable store={store} rows={ended} empty="" />
         </details>
       ) : null}
     </>
