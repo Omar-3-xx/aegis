@@ -195,7 +195,7 @@ function withLinks(store: Db, user: User, docs: Evidence[]): (Evidence & { opens
   const seen = docs.some((d) => d.code) ? new Set(visibleDocuments(store, user).map((d) => d.code)) : new Set<string>();
   return docs.map((d) => ({
     ...d,
-    opens: d.sha256 ? { href: `/files/evidence/${d.id}`, label: d.title, away: true } : d.url ? { href: d.url, label: d.title, away: true } : d.code && seen.has(d.code) ? { href: `/navigator?doc=${d.code}`, label: d.title, away: false } : null,
+    opens: d.sha256 ? { href: `/files/evidence/${d.id}`, label: d.title, away: true } : d.url ? { href: d.url, label: d.title, away: true } : d.code && seen.has(d.code) ? { href: `/documents/${d.code}`, label: d.title, away: false } : null,
   }));
 }
 

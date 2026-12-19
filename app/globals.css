@@ -673,6 +673,24 @@ fieldset.plain {
   align-items: center;
 }
 
+/* A document read on its own page (NV-03). */
+.reader iframe {
+  display: block;
+  margin-top: 14px;
+  width: 100%;
+  height: max(560px, calc(100vh - 220px));
+  border: 1px solid var(--hair);
+  background: var(--white);
+}
+.reader > .btn {
+  margin-top: 14px;
+}
+@media (max-width: 720px) {
+  .reader iframe {
+    height: 70vh;
+  }
+}
+
 .msg {
   margin: 0;
   padding: 6px 0 6px 12px;

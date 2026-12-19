@@ -36,7 +36,7 @@ export default async function Changes({ searchParams }: { searchParams: Promise<
           columns={[
             { label: "On", width: "8rem", cell: (r) => showDate(r.on) },
             { label: "Change", width: "11rem", cell: (r) => <Tag kind={r.kind === "withdrawn" ? "open" : r.on > today ? "approved" : "done"}>{CHANGE_LABELS[r.kind]}</Tag> },
-            { label: "Document", cell: (r) => (<>{r.opens ? <Link className="id" href={r.kind === "withdrawn" || r.kind === "coming" ? `/navigator/document/${r.code}` : `/navigator?doc=${r.code}`}>{r.shownCode}</Link> : <span className="id">{r.shownCode}</span>}<div>{r.title}</div></>) },
+            { label: "Document", cell: (r) => (<>{r.opens ? <Link className="id" href={`/documents/${r.code}`}>{r.shownCode}</Link> : <span className="id">{r.shownCode}</span>}<div>{r.title}</div></>) },
             { label: "Issue", width: "4.5rem", cell: (r) => String(r.issueNo).padStart(2, "0") },
             { label: "What changed", cell: (r) => r.what },
           ]}

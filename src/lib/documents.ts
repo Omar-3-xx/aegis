@@ -7,6 +7,7 @@ import { assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
 import { DOCX_MIME } from "./word.ts";
 import { countOf } from "./words.ts";
+import type { Opening } from "./openings.ts";
 
 /**
  * Document control (DC-01 to DC-18), following QAS001: codes, the issue lifecycle of Appendix I of
@@ -671,10 +672,13 @@ export function printStamp(user: User, doc: DocumentRow, issue: IssueRow, at = n
   return `${state} · ${codeWithVersion(doc, issue.issue_no)} issue ${pad(issue.issue_no, 2)} · printed by ${user.name} on ${showTime(at)}`;
 }
 
-export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: "file" | "scan", at = nowIso()) {
+/** DC-11: every opening is recorded; one read on the document's own page is called a read, never a print. */
+export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: Opening, at = nowIso()) {
   recordEvent(db, actorOf(user), {
-    action: what === "scan" ? "Signed original viewed" : "Document printed or downloaded", entity: "document", ref: doc.code,
-    summary: `${user.name} opened ${label(doc, issue)} (${STATUS_LABELS[issue.status]}) for print or download.`,
+    action: what === "scan" ? "Signed original viewed" : what === "read" ? "Document read on its page" : "Document printed or downloaded", entity: "document", ref: doc.code,
+    summary: what === "read"
+      ? `${user.name} read ${label(doc, issue)} (${STATUS_LABELS[issue.status]}) on its page in AEGIS.`
+      : `${user.name} opened ${label(doc, issue)} (${STATUS_LABELS[issue.status]}) for print or download.`,
   }, at);
 }
 
