@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { auditsOfPlan, changesOf, EVERY_SAID, LEVELS, planMissing, planOf, ratingsOf } from "@/lib/audit-plan";
+import { auditsOfPlan, changesOf, EVERY_SAID, LEVELS, planMissing, planOf, plans, ratingsOf } from "@/lib/audit-plan";
 import { monthName, PLAN_PAPER, readsProgramme } from "@/lib/audit-record";
 import { STATES } from "@/lib/quality-record";
 import { showDate, showTime } from "@/lib/time";
@@ -10,6 +10,7 @@ import { AUDITS } from "@/server/modules";
 import { Section, TitleBlock } from "@/ui/bar";
 import { PrintButton } from "@/ui/client";
 import { Lines } from "@/ui/quality-forms";
+import { ChoosePaper } from "@/ui/choose-paper";
 import { Sign } from "@/ui/step-parts";
 import { Facts, PrintHead, Table } from "@/ui/ui";
 import { recordPlanPrint } from "../../actions";
@@ -21,7 +22,10 @@ export default async function PlanPaper({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   if (!readsProgramme(user)) redirect(AUDITS);
   const store = db();
-  const year = Number((await searchParams).year);
+  const asked = (await searchParams).year;
+  // An address with no year asks which plan; a year with no plan is not here.
+  if (!asked) return <ChoosePaper what="plan" of={PLAN_PAPER.name} choices={plans(store).map((p) => ({ href: `${AUDITS}/plan/paper?year=${p.year}`, label: `${PLAN_PAPER.name} ${p.year}`, note: p.approved_at ? "Approved" : "Not approved yet" }))} back={{ href: `${AUDITS}/plan`, label: "Back to the plan" }} />;
+  const year = Number(asked);
   const plan = planOf(store, year);
   if (!plan) notFound();
   const ratings = ratingsOf(store, plan.id);

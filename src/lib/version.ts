@@ -32,10 +32,16 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.44.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Any form that takes a file is filled from that file, the owner's request of 19 December 2026 (\"not only SOPs, any document I upload\"). Beside every file box (an issue, a CAPA check, a change, a complaint, a deviation, a nonconformance, an audit, a recall or a release step, the attendance sheet of a training session, a certificate of outside training, the signed approval of a document) the button Fill this form from the file reads the file with Claude and fills the empty fields of the form in the file's own words: a subject, what happened, the dates, a choice from the form's own list, the people whose names are on an attendance sheet. Nothing is saved: each filled field is marked until it is changed, every text is compared with the file and what is not word for word in it is listed, and the person saves the form as always. A field already written in is never written over, a password or a reason never filled (GEN-07). A short PDF is compared with its own words, and the PDF note shows only when something is listed (DC-26).",
+  },
+  {
     version: "1.43.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
-    notes: "Any form that takes a file is filled from that file, the owner's request of 19 December 2026 (\"not only SOPs, any document I upload\"). Beside every file box (an issue, a CAPA check, a change, a complaint, a deviation, a nonconformance, an audit, a recall or a release step, the attendance sheet of a training session, a certificate of outside training, the signed approval of a document) the button Fill this form from the file reads the file with Claude and fills the empty fields of the form in the file's own words: a subject, what happened, the dates, a choice from the form's own list, the people whose names are on an attendance sheet. Nothing is saved: each filled field is marked until it is changed, every text is compared with the file and what is not word for word in it is listed, and the person saves the form as always. A field already written in is never written over, a password or a reason never filled (GEN-07). A short PDF is compared with its own words, and the PDF note shows only when something is listed (DC-26).",
+    notes: "The quick fixes of the ease-of-use audit of 19 December 2026. Recording a retraining says which attempt is now open and for whom, and the tests page keeps saying so until it is taken. Every password box has Show. The account page lists the latest sign-ins and says what to do if one was not you. Disabling an account is folded, says what it does and asks once more. The backups of the host, Back up now and the restore test are on the Backup screen only, for the System Administrators. A person whose next step is the test sees Take the test on Home. A paper address with no year or form asks which paper, listing them. In How to, Go there opens the draft that waits for the person, or the SOP that waits for its signature (GEN-06, TR-17, AC-03, BR-06).",
   },
   {
     version: "1.42.0",

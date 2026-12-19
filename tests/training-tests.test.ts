@@ -10,7 +10,7 @@ import { cairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { addToMatrix, completeByQuality, confirmRead, getTraining, outbox, recordAssessment, trainingOf } from "../src/lib/training.ts";
 import {
-  attemptsOf, certificateState, getCertificate, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainingAfter, startAttempt,
+  attemptsOf, certificateState, getCertificate, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainedLately, retrainingAfter, startAttempt,
   testFigures, turnOf, waitingRetraining, withdrawCertificate, type Attempt,
 } from "../src/lib/training-attempts.ts";
 import {
@@ -336,10 +336,13 @@ describe("TR-17 after a fail", () => {
     expect(() => recordRetraining(w.db, w.controller, failed.id, { ...retrain, trainer: "" })).toThrow(/who gave/);
     expect(() => recordRetraining(w.db, w.controller, failed.id, { ...retrain, covered: "" })).toThrow(/what it covered/);
     expect(() => recordRetraining(w.db, w.controller, failed.id, { ...retrain, givenOn: "2026-01-01" })).toThrow(/day of the retraining/);
-    recordRetraining(w.db, w.controller, failed.id, retrain);
+    // Its form is gone once recorded, so Quality is told what is open now, by name, until that attempt is taken.
+    expect(recordRetraining(w.db, w.controller, failed.id, retrain)).toEqual({ name: "Ahmed Samir", next: 2 });
+    expect(retrainedLately(w.db)).toMatchObject([{ name: "Ahmed Samir", next: 2, trainer: "Salma Hegazy" }]);
     expect(retrainingAfter(w.db, failed.id)).toMatchObject({ trainer: "Salma Hegazy", recorder: "Mona Adel", raised_on: null });
     expect(() => recordRetraining(w.db, w.controller, failed.id, retrain)).toThrow(/already on record/);
     expect(sit(w, w.rep, mine.id, 0)).toMatchObject({ no: 2, passed: 1 });
+    expect(retrainedLately(w.db)).toEqual([]);
     expect(attemptsOf(w.db, mine.id).map((a) => a.passed)).toEqual([0, 1]);
   });
 

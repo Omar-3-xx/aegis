@@ -1,14 +1,13 @@
-import { listBackups, restoreTests } from "@/lib/backup";
+import Link from "next/link";
+import { restoreTests } from "@/lib/backup";
 import { getParam, PARAMETERS, departments, type ParamId } from "@/lib/settings";
-import { dataDir } from "@/lib/store/db";
 import { showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { APP_VERSION, releases } from "@/lib/version";
-import { countOf } from "@/lib/words";
 import { db, requireAny } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Section, Table, Tag } from "@/ui/ui";
-import { backupAction, departmentAction, paramAction, restoreTestAction } from "./actions";
+import { departmentAction, paramAction } from "./actions";
 
 export const metadata = { title: "System" };
 
@@ -17,7 +16,6 @@ export default async function System() {
   const store = db();
   const ops = can(user, "runOperations");
   const quality = can(user, "manageSettings");
-  const backups = ops ? listBackups(dataDir()).slice(0, 10) : [];
   const tests = restoreTests(store, 12);
   const params = (Object.keys(PARAMETERS) as ParamId[]).map((id) => ({ id, ...PARAMETERS[id], current: getParam(store, id) }));
 
@@ -30,7 +28,7 @@ export default async function System() {
             The system, <em>on the record.</em>
           </>
         }
-        lead="Its version and releases, the parameters the SOPs set, the department codes, and the backups with their weekly restore tests."
+        lead="Its version and releases, the parameters the SOPs set, the department codes, and the weekly restore tests of the backups."
       />
 
       <Section title="Releases">
@@ -115,6 +113,11 @@ export default async function System() {
       </Section>
 
       <Section title="Restore tests" count={tests.length}>
+        {ops ? (
+          <p className="small">
+            The backups, Back up now and Run a restore test now are on the <Link href="/backup">Backup</Link> page.
+          </p>
+        ) : null}
         <Table
           rows={tests}
           keyOf={(t) => t.id}
@@ -128,29 +131,6 @@ export default async function System() {
         />
       </Section>
 
-      {ops ? (
-        <Section title="Backups" count={backups.length}>
-          <div className="acts" style={{ marginBottom: 12 }}>
-            <ActionForm action={backupAction} className="acts">
-              <button className="btn ghost" type="submit">Back up now</button>
-            </ActionForm>
-            <ActionForm action={restoreTestAction} className="acts">
-              <button className="btn ghost" type="submit">Run a restore test now</button>
-            </ActionForm>
-          </div>
-          <Table
-            rows={backups}
-            keyOf={(b) => b.name}
-            empty="No backup yet. The daily job writes one every night."
-            columns={[
-              { label: "Backup", width: "14rem", cell: (b) => <span className="small">{b.name}</span> },
-              { label: "Written", width: "12rem", cell: (b) => <span className="small">{showTime(b.createdAt)}</span> },
-              { label: "Holds", cell: (b) => `${countOf(Object.values(b.counts).reduce((a, c) => a + c, 0), "record")}, ${countOf(b.files.length, "file")}, audit chain to record ${b.chainHead?.seq ?? 0}` },
-            ]}
-          />
-          <p className="small muted">Backups are written read-only. The off-platform weekly copy is set up at hosting (docs/operations.md).</p>
-        </Section>
-      ) : null}
     </>
   );
 }

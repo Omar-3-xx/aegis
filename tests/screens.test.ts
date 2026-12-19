@@ -520,4 +520,71 @@ describe("the screens", () => {
     expect(read).not.toContain('type="checkbox"');
     expect(read).not.toContain('name="reason"');
   });
+
+  it("GEN-06 the quick fixes of the ease-of-use audit: How to opens the draft that waits, a paper address cut short asks which paper, the account shows its sign-ins, disabling is folded, the backups are in one place", async () => {
+    const w = await makeWorld();
+    const { createDocument, attachDraftFile, sendForReview } = await import("../src/lib/documents.ts");
+    const { storePdf } = await import("./helpers.ts");
+
+    // How to: «Go there» of Review a draft opens the draft that waits for this reviewer, named; with none, it goes Home.
+    const { default: HowTo } = await import("../app/(app)/how-to/page.tsx");
+    const goThere = async (u: User) => (await screen(w.db, u, HowTo, { searchParams: Promise.resolve({ open: "review" }) })).match(/<details id="review"[^]*?<\/details>/)?.[0] ?? "";
+    expect(await goThere(w.reviewer)).toContain('href="/"');
+    const { document, issue } = createDocument(w.db, w.controller, { type: "SOP", department: "QA", title: "Handling of returned goods", processOwner: "Quality Assurance", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01 request 2026-009" });
+    attachDraftFile(w.db, w.controller, issue.id, storePdf(w, `${document.code} draft`));
+    sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
+    const review = await goThere(w.reviewer);
+    expect(review).toContain(`href="/documents/${document.code}"`);
+    expect(words(review)).toContain("Handling of returned goods");
+
+    // A paper address with no year asks which plan, and lists the plans; a year with no plan is still not here.
+    const { startPlan } = await import("../src/lib/audit-plan.ts");
+    const { default: PlanPaper } = await import("../app/(app)/navigator/audits/plan/paper/page.tsx");
+    const plan = (year?: string) => screen(w.db, w.approver, PlanPaper, { searchParams: Promise.resolve(year ? { year } : {}) });
+    expect(words(await plan())).toContain("There is no plan to print yet.");
+    startPlan(w.db, w.controller, 2027, "2026-12-14T08:00:00.000Z");
+    const which = await plan();
+    expect(words(which)).toContain("Which plan do you want to print?");
+    expect(which).toContain("/navigator/audits/plan/paper?year=2027");
+    await expect(plan("2031")).rejects.toThrow();
+    // So does a recall paper with no form: it lists the papers of this recall, and a form it has not got is not here.
+    const { openRecall } = await import("../src/lib/recall-work.ts");
+    const { getRecord } = await import("../src/lib/quality-record.ts");
+    const recallId = openRecall(w.db, w.controller, {
+      title: "Tablets that do not dissolve", details: "Twelve-month stability: 61 per cent dissolved.", touches: "", department: "QA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
+      type: "voluntary", source: "stability", sourceRef: "Stability report 12 of 2026", foundOn: TODAY, product: "Satocal", strength: "500 mg", form: "Tablet", pack: "30 tablets", maker: "Delta Pharma", letterRef: "", letterAt: "", startedAt: "", number: "",
+      class: "", level: "", tellHours: "", doneDays: "",
+    }, "2026-12-14T08:00:00.000Z");
+    const { number } = getRecord(w.db, recallId)!;
+    const { default: RecallPaper } = await import("../app/(app)/navigator/recall/[number]/paper/page.tsx");
+    const recall = (form?: string) => screen(w.db, w.controller, RecallPaper, { params: Promise.resolve({ number }), searchParams: Promise.resolve(form ? { form } : {}) });
+    const papers = await recall();
+    expect(words(papers)).toContain("Which paper do you want to print?");
+    expect(papers).toContain("/paper?form=record");
+    expect(words(papers)).toContain("Recall Record");
+    await expect(recall("mock")).rejects.toThrow();
+
+    // The account names the latest sign-in and the ones before it.
+    const { completeSignIn } = await import("../src/lib/users.ts");
+    for (const at of ["2026-12-12T07:00:00.000Z", "2026-12-13T07:00:00.000Z", "2026-12-14T07:00:00.000Z"]) completeSignIn(w.db, w.rep, Date.parse(at));
+    const { default: Account } = await import("../app/(app)/account/page.tsx");
+    const account = words(await screen(w.db, w.fresh(w.rep), Account));
+    expect(account).toContain("Latest sign-in 14 Dec 2026");
+    expect(account).toContain("The ones before 13 Dec 2026");
+    expect(account).toContain("Not you at one of those times?");
+    // Every box for a password has its Show button: the account, the sign-in.
+    expect((await screen(w.db, w.fresh(w.rep), Account)).match(/aria-label="Show the password"/g)).toHaveLength(3);
+    const { default: SignIn } = await import("../app/sign-in/page.tsx");
+    expect(await screen(w.db, w.rep, SignIn, { searchParams: Promise.resolve({}) })).toContain('aria-label="Show the password"');
+
+    // Disabling an account is folded and asked once more.
+    const { default: Person } = await import("../app/(app)/people/[id]/page.tsx");
+    const person = await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.rep.id) }) });
+    expect(person).toMatch(/<details class="fold"><summary>Disable the account<\/summary>/);
+
+    // The backups of the host are on the Backup screen, for a System Administrator only.
+    const { default: Backup } = await import("../app/(app)/backup/page.tsx");
+    expect(words(await screen(w.db, w.admin, Backup))).toContain("Backups on the host");
+    expect(words(await screen(w.db, w.rep, Backup))).not.toContain("Backups on the host");
+  });
 });
