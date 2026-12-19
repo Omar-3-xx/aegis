@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.30.0",
-  "commit": "14238894d04c9cb4d7c4ad3dc120edf51c398f17",
-  "ranAt": "2026-12-19T18:34:52.301Z",
-  "total": 156,
-  "proven": 156,
+  "release": "1.32.0",
+  "commit": "9763ddf3a2e2abb688f53d4adf79c6860be9b835",
+  "ranAt": "2026-12-19T19:11:35.201Z",
+  "total": 170,
+  "proven": 170,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -353,6 +353,76 @@
           "protection": "The title of an approved document is fixed while a later issue is open",
           "result": "its test failed, as it must",
           "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A draft is deleted only by its author, Document Control or the Quality Approver",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "Deleting a draft needs a reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A document approved once is never deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A deleted draft leaves the master list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A Word part is stopped at its limit",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A damaged Word file is refused in plain words",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form in AEGIS goes only once its text is complete",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form changed after its paper stops the approval",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "The request date is never a later day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form title read from Word loses its closing full stop",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A choice on a form gets one box per label",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A line of dots on a form prints as lines to write on",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A line of ===== on a form prints as a rule",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "A form's title is printed once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
         }
       ]
     },
