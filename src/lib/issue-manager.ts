@@ -84,6 +84,13 @@ export function seenIssue(db: Db, user: User, id: number): QualityIssue | null {
   return (db.prepare(`${SELECT} WHERE i.id = ? AND ${seen.sql}`).get(id, ...seen.args) as QualityIssue | undefined) ?? null;
 }
 
+/** The numbers of the issues this person sees, by their address: the menu names the open issue by it, ISS-2026-001, never "Issue 1". */
+export function issueNames(db: Db, user: User): Record<string, string> {
+  const seen = seenBy(user);
+  const rows = db.prepare(`SELECT i.id, i.number FROM im_issues i WHERE ${seen.sql}`).all(...seen.args) as { id: number; number: string }[];
+  return Object.fromEntries(rows.map((r) => [String(r.id), r.number]));
+}
+
 /** An issue this person sees, or a refusal in words. */
 export function issueFor(db: Db, user: User, id: number): QualityIssue {
   const issue = seenIssue(db, user, id);

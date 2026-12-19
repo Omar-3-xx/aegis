@@ -11,6 +11,7 @@ const B = [
   ["An issue takes the next number of its year, never one already given", "src/lib/issue-manager.ts", "  while (taken.has(n)) n += 1;\n  return `${start}", "  return `${start}", T, NUMBERED],
   ["An issue's number is its name in the audit trail", "src/lib/issue-manager.ts", `ref: issueNumber(db, id), summary`, "ref: `Issue ${id}`, summary", T, NUMBERED],
   ["An issue's number is its name on its screen and in the To Do", "src/lib/issue-manager.ts", `export const issueName = (i: Pick<QualityIssue, "number">) => i.number;`, "export const issueName = (i: Pick<QualityIssue, \"number\">) => `Issue ${(i as unknown as { id: number }).id}`;", S, SCREEN],
+  ["The menu names the open issue by its number", "src/server/modules.ts", "close: ISSUES, names: issueNames(db, user) }", "close: ISSUES }", T, NUMBERED],
   ["The list of issues names each by its number", "app/(app)/navigator/issues/page.tsx", "{issueName(r)}</Link> },", "{r.id}</Link> },", S, SCREEN],
   ["An issue is found by its number", "src/lib/issue-manager.ts", "(i.number = ? COLLATE NOCASE OR i.subject LIKE", "(i.id = ? OR i.subject LIKE", T, "IM-03 the lists show"],
   ["An issue is raised with its number, by the store's own rule", "src/lib/store/issue-schema.ts", "WHEN NEW.number IS NULL OR NEW.number NOT GLOB 'ISS-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9]*'", "WHEN NEW.number IS NULL AND 0", T, NUMBERED],

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import {
-  areasOf, attachDocument, documentsOf, editIssue, getQualityIssue, issueFor, issueName, journalOfIssue, listIssues, openAttached, peopleOf, seenIssue, setAreas, setFavouriteIssue, setPrivacy, valuesOf, writeEntry,
+  areasOf, attachDocument, documentsOf, editIssue, getQualityIssue, issueFor, issueName, issueNames, journalOfIssue, listIssues, openAttached, peopleOf, seenIssue, setAreas, setFavouriteIssue, setPrivacy, valuesOf, writeEntry,
   type EditInput, type View,
 } from "../src/lib/issue-manager.ts";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../src/lib/issue-workflow.ts";
 import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
 import { screensFor } from "../src/lib/screens.ts";
+import { modulesFor } from "../src/server/modules.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
@@ -92,6 +93,11 @@ describe("IM-01 raising an issue", () => {
       { entity_ref: "ISS-2026-002", summary: "Rania Fathy raised ISS-2026-002, Quality problem: Sample fridge left open. It is handled by Mona Adel." },
     ]);
     expect(todoFor(w.db, w.controller, TODAY).some((t) => t.title.startsWith("ISS-2026-001 "))).toBe(true);
+    // The menu names the open issue by its number, never "Issue 1", from the issues its reader sees.
+    const names = (u: User) => modulesFor(w.db, u, []).find((m) => m.name === "Issue Manager")!.record!.names;
+    expect(names(w.controller)).toEqual({ [first]: "ISS-2026-001", [second]: "ISS-2026-002" });
+    expect(names(w.rep)).toEqual({ [first]: "ISS-2026-001" });
+    expect(issueNames(w.db, w.rep)).toEqual(names(w.rep));
     // A new year starts again at 001.
     const next = raiseIssue(w.db, w.rep, { typeId: typeOf(w, "Quality problem").id, subject: "Logger battery flat", details: "The data logger stopped on 1 January.", ...blank, values: { [field(w, "Quality problem", "Day it was found")]: "2027-01-02" } }, "2027-01-02");
     expect(getQualityIssue(w.db, next)!.number).toBe("ISS-2027-001");
