@@ -64,7 +64,7 @@ export function getQualityIssue(db: Db, id: number): QualityIssue | null {
 
 /**
  * The one rule of who sees an issue, used by every list, screen, file, report and count: the people it involves, the
- * people named on it, the people of its Organisational Areas unless it is private, and the roles that read every issue.
+ * people named on it, the people of its departments unless it is private, and the roles that read every issue.
  */
 function seenBy(user: User): { sql: string; args: (string | number)[] } {
   if (can(user, "readEveryIssue")) return { sql: "1 = 1", args: [] };
@@ -375,7 +375,7 @@ export function openAttached(db: Db, user: User, documentId: number): { sha256: 
   return { sha256: row.sha256, name: row.name, mime: row.mime };
 }
 
-// ── Organisational Areas and Privacy (IM-07) ──
+// ── Departments and Privacy (IM-07) ──
 
 export function areasOf(db: Db, id: number): { code: string; name: string }[] {
   return db.prepare("SELECT d.code, d.name FROM im_areas a JOIN departments d ON d.code = a.department WHERE a.issue_id = ? ORDER BY d.name").all(id) as { code: string; name: string }[];
@@ -404,8 +404,8 @@ export function setAreas(db: Db, user: User, id: number, codes: string[], reason
     db.prepare("DELETE FROM im_areas WHERE issue_id = ?").run(id);
     for (const c of next) db.prepare("INSERT INTO im_areas (issue_id, department, added_at) VALUES (?, ?, ?)").run(id, c, at);
     const names = next.map((c) => known.get(c) as string).sort();
-    note(db, id, actorOf(user), "Organisational Areas changed", { detail: `${names.length ? names.join(", ") : "None"}. ${why}` }, at);
-    log(db, actorOf(user), id, "Issue areas changed", `The Organisational Areas of ${issueNumber(db, id)} were changed.`, { before: { areas: before.map((b) => b.name) }, after: { areas: names }, reason: why }, at);
+    note(db, id, actorOf(user), "Departments changed", { detail: `${names.length ? names.join(", ") : "None"}. ${why}` }, at);
+    log(db, actorOf(user), id, "Issue areas changed", `The departments of ${issueNumber(db, id)} were changed.`, { before: { areas: before.map((b) => b.name) }, after: { areas: names }, reason: why }, at);
   });
 }
 
@@ -423,7 +423,7 @@ export function setPrivacy(db: Db, user: User, id: number, isPrivate: boolean, u
     db.prepare("DELETE FROM im_people WHERE issue_id = ?").run(id);
     for (const p of people) db.prepare("INSERT INTO im_people (issue_id, user_id, added_at) VALUES (?, ?, ?)").run(id, p.id, at);
     const names = people.map((p) => p.name).sort();
-    note(db, id, actorOf(user), "Privacy changed", { detail: `${isPrivate ? "Private" : "Open to its Organisational Areas"}${names.length ? `, and named: ${names.join(", ")}` : ""}. ${why}` }, at);
+    note(db, id, actorOf(user), "Privacy changed", { detail: `${isPrivate ? "Private" : "Open to its departments"}${names.length ? `, and named: ${names.join(", ")}` : ""}. ${why}` }, at);
     log(db, actorOf(user), id, "Issue privacy changed", `Who sees ${issueNumber(db, id)} was changed.`, { before: { private: !!issue.private, people: before.map((b) => b.name) }, after: { private: isPrivate, people: names }, reason: why }, at);
   });
 }

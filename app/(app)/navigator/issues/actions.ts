@@ -63,7 +63,7 @@ export async function attachAction(no: number, _: ActState, form: FormData): Pro
 export async function areasAction(no: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
     setAreas(store, user, no, form.getAll("area").map(String), text(form, "reason"));
-    return "The Organisational Areas are saved.";
+    return "The departments are saved.";
   });
 }
 
