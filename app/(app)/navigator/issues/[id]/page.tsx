@@ -6,14 +6,14 @@ import {
 } from "@/lib/issue-manager";
 import { isLate } from "@/lib/issue-reports";
 import { isQuality, KIND, recordHref, recordsOfIssue } from "@/lib/quality-record";
-import { actionTypes, CLEARS, companies, contacts, fieldsOf, issueType, listItems, paths, PRIORITIES, stepsOf, workers, type IssueType } from "@/lib/issue-setup";
+import { actionTypes, CLEARS, companies, contacts, fieldsOf, issueType, listItems, ownLogOf, paths, PRIORITIES, stepsOf, workers, type IssueType } from "@/lib/issue-setup";
 import { ACTION_LABELS, actionsOf, canRaise, canRedirect, currentRound, stepsBack, whyNotClose, type Action } from "@/lib/issue-workflow";
 import { visibleDocuments } from "@/lib/navigator";
 import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { countOf } from "@/lib/words";
-import { db, requireUser } from "@/server/context";
+import { currentUser, db, requireUser } from "@/server/context";
 import { Road, Section, type Step } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, IssueFields, keep, Pick, Reason } from "@/ui/issue-forms";
@@ -26,8 +26,11 @@ import {
   withdrawActionAction,
 } from "../actions";
 
+/** Its number names the tab, for the people who see it; for anyone else it stays "Issue", as the screen says not found. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  return { title: issueName(Number((await params).id) || 0) };
+  const user = await currentUser();
+  const issue = user ? seenIssue(db(), user, Number((await params).id) || 0) : null;
+  return { title: issue ? issueName(issue) : "Issue" };
 }
 
 const TABS = [
@@ -143,6 +146,8 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   function Followed() {
     const records = recordsOfIssue(store, user, i.id);
     const may = canRaise(user);
+    // An issue raised under an older type named for a complaint is not offered a complaint of its own again (the ease-of-use audit).
+    const already = ownLogOf(i.type)?.kind;
     if (!records.length && !may) return null;
     return (
       <Section title="CAPA, Changes, Complaints, Recalls and Audits" count={records.length || undefined}>
@@ -160,7 +165,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         ) : null}
         {may ? (
           <div className="acts noprint" style={{ marginTop: records.length ? 14 : 0 }}>
-            {isQuality(user) ? (
+            {isQuality(user) && already !== "capa" ? (
               <Link className="btn ghost" href={`${KIND.capa.path}/new?issue=${i.id}`}>
                 Open a CAPA from it
               </Link>
@@ -170,9 +175,11 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             </Link>
             {isQuality(user) ? (
               <>
-                <Link className="btn ghost" href={`${KIND.complaint.path}/new?issue=${i.id}`}>
-                  Open a complaint from it
-                </Link>
+                {already !== "complaint" ? (
+                  <Link className="btn ghost" href={`${KIND.complaint.path}/new?issue=${i.id}`}>
+                    Open a complaint from it
+                  </Link>
+                ) : null}
                 <Link className="btn ghost" href={`${KIND.recall.path}/new?issue=${i.id}`}>
                   Open a recall from it
                 </Link>

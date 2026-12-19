@@ -97,7 +97,7 @@ describe("CA-01 opening a CAPA", () => {
   it("CA-01 a CAPA opened for an issue is named in the journal of that issue, and the issue lists it", async () => {
     const w = await makeWorld();
     loadStart(w.db, w.approver, w.controller.id);
-    const type = issueTypes(w.db).find((t) => t.name === "Deviation")!;
+    const type = issueTypes(w.db).find((t) => t.name === "Quality problem")!;
     const fields = Object.fromEntries((w.db.prepare("SELECT id, kind FROM im_fields WHERE type_id = ?").all(type.id) as { id: number; kind: string }[]).map((f) => [f.id, f.kind === "date" ? TODAY : ""]));
     const issue = raiseIssue(w.db, w.rep, { typeId: type.id, subject: "Sample fridge left open", details: "Found open at 08:30.", companyId: null, contactId: null, severityId: null, categoryId: null, productId: null, values: fields }, TODAY);
     const id = capa(w, { issueId: issue });

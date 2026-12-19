@@ -1,8 +1,8 @@
 import { AegisError, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import {
-  canChange, checkIssue, getQualityIssue, issueFor, issueName, issueToChange, keepDocument, log, missingToClear, note, readyDocument, saveValue, type DocumentInput, type IssueInput, type QualityIssue,
+  canChange, checkIssue, getQualityIssue, issueFor, issueName, issueNumber, issueToChange, keepDocument, log, missingToClear, nextIssueNumber, note, readyDocument, saveValue, type DocumentInput, type IssueInput, type QualityIssue,
 } from "./issue-manager.ts";
-import { actionTypes, issueType, lines, paths, PRIORITIES, stepsOf, wholeNumber, worker, type IssueType, type PathStep } from "./issue-setup.ts";
+import { actionTypes, issueType, lines, ownLogOf, ownLogRefusal, paths, PRIORITIES, stepsOf, wholeNumber, worker, type IssueType, type PathStep } from "./issue-setup.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, addWorkingDays, cairoDay, nowIso, showDate } from "./time.ts";
 import { actorOf, assertCan, can, getUser, has, listUsers, userByHrId, type User } from "./users.ts";
@@ -39,8 +39,9 @@ export function canRaise(user: User): boolean {
   return user.status === "active" && !has(user, "inspector");
 }
 
-export function canRaiseType(user: User, type: Pick<IssueType, "raised_by" | "retired">): boolean {
-  return canRaise(user) && !type.retired && (type.raised_by === "everyone" || can(user, "manageIssues"));
+/** A type is raised while it is in use, by whom it says, and never when its name stands for a record with a log of its own. */
+export function canRaiseType(user: User, type: Pick<IssueType, "name" | "raised_by" | "retired">): boolean {
+  return canRaise(user) && !type.retired && !ownLogOf(type.name) && (type.raised_by === "everyone" || can(user, "manageIssues"));
 }
 
 /** A problem can always be reported: when the handler of a type has left, Document Control receives it, then any of Quality. */
@@ -58,6 +59,8 @@ export type RaiseInput = Omit<IssueInput, "priority"> & { typeId: number; priori
 export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoDay()): number {
   if (!canRaise(user)) throw new AegisError("The Inspector role reads only.");
   const type = issueType(db, input.typeId);
+  const own = type ? ownLogOf(type.name) : null;
+  if (own) throw new AegisError(ownLogRefusal(own));
   if (!type || !canRaiseType(user, type)) throw new AegisError("Please choose the type of the issue.");
   const { row, values } = checkIssue(db, type, { ...input, priority: input.priority || type.priority }, null);
   const doc = input.document ? readyDocument(db, user, input.document) : null;
@@ -66,13 +69,13 @@ export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoD
   return tx(db, () => {
     const at = nowIso();
     const id = Number(db.prepare(
-      `INSERT INTO im_issues (type_id, subject, details, company_id, contact_id, priority, severity_id, category_id, product_id, raised_by, raised_at, handler_id, target_on, follow_up_on, path_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(type.id, row.subject, row.details, row.company_id, row.contact_id, row.priority, row.severity_id, row.category_id, row.product_id, user.id, at, handler.id, target, addDays(today, type.follow_days), type.path_id).lastInsertRowid);
+      `INSERT INTO im_issues (number, type_id, subject, details, company_id, contact_id, priority, severity_id, category_id, product_id, raised_by, raised_at, handler_id, target_on, follow_up_on, path_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(nextIssueNumber(db, today), type.id, row.subject, row.details, row.company_id, row.contact_id, row.priority, row.severity_id, row.category_id, row.product_id, user.id, at, handler.id, target, addDays(today, type.follow_days), type.path_id).lastInsertRowid);
     for (const [field, value] of values) if (value) saveValue(db, id, field, value);
     const entry = note(db, id, actorOf(user), "Issue raised", { detail: row.subject, passedTo: handler.id }, at);
     if (doc) keepDocument(db, user, id, doc, entry, at);
-    log(db, actorOf(user), id, "Issue raised", `${user.name} raised ${issueName(id)}, ${type.name}: ${row.subject}. It is handled by ${handler.name}.`, {
+    log(db, actorOf(user), id, "Issue raised", `${user.name} raised ${issueNumber(db, id)}, ${type.name}: ${row.subject}. It is handled by ${handler.name}.`, {
       after: { type: type.name, subject: row.subject, details: row.details, priority: PRIORITIES[row.priority], handler: handler.name, target, ...(doc ? { document: doc.title } : {}) },
     }, at);
     if (type.auto_start && type.path_id && stepsOf(db, type.path_id).length) start(db, SYSTEM, id, type.path_id, today, at);
@@ -141,7 +144,7 @@ function start(db: Db, by: Actor, id: number, pathId: number, today: string, at:
     const t = types.get(s.action_type_id);
     if (t) addRow(db, id, { seq: Math.min(99, before + s.seq), action_type_id: t.id, title: t.title, instructions: t.instructions, days: t.days, may_redirect: t.may_redirect, may_return: t.may_return, owner_id: ownerOf(db, s, issue) });
   }
-  log(db, by, id, "Issue workflow started", `The workflow ${path.title} of ${issueName(id)} was started, ${countOf(steps.length, "action")}.`, { after: { workflow: path.title, actions: steps.map((s) => s.title) } }, at);
+  log(db, by, id, "Issue workflow started", `The workflow ${path.title} of ${issueNumber(db, id)} was started, ${countOf(steps.length, "action")}.`, { after: { workflow: path.title, actions: steps.map((s) => s.title) } }, at);
   moveOn(db, id, by, "Workflow started", path.title, today, at);
 }
 
@@ -170,7 +173,7 @@ export function addAction(db: Db, user: User, id: number, input: { actionTypeId:
     const rowId = addRow(db, id, { seq, action_type_id: type.id, title: type.title, instructions: type.instructions, days: type.days, may_redirect: type.may_redirect, may_return: type.may_return, owner_id: owner.id });
     if (now === seq) db.prepare("UPDATE im_actions SET status = 'issued', issued_at = ?, due_on = ? WHERE id = ?").run(at, addWorkingDays(today, type.days), rowId);
     moveOn(db, id, actorOf(user), `Action added: ${type.title}`, `Step ${seq}, ${owner.name}. ${why}`, today, at);
-    log(db, actorOf(user), id, "Issue action added", `${type.title} was added to ${issueName(id)} for ${owner.name}.`, { after: { action: type.title, step: seq, owner: owner.name, handler: issue.handler }, reason: why }, at);
+    log(db, actorOf(user), id, "Issue action added", `${type.title} was added to ${issueNumber(db, id)} for ${owner.name}.`, { after: { action: type.title, step: seq, owner: owner.name, handler: issue.handler }, reason: why }, at);
   });
 }
 
@@ -198,7 +201,7 @@ export function completeAction(db: Db, user: User, actionId: number, result: str
   tx(db, () => {
     const at = nowIso();
     end(db, action, "done", text, at);
-    log(db, actorOf(user), issue.id, "Issue action completed", `${user.name} completed ${action.title} of ${issueName(issue.id)}.`, { after: { action: action.title, step: action.seq, result: text, ...(doc ? { document: doc.title } : {}) } }, at);
+    log(db, actorOf(user), issue.id, "Issue action completed", `${user.name} completed ${action.title} of ${issueName(issue)}.`, { after: { action: action.title, step: action.seq, result: text, ...(doc ? { document: doc.title } : {}) } }, at);
     const entry = moveOn(db, issue.id, actorOf(user), `Done: ${action.title}`, text, today, at);
     if (doc) keepDocument(db, user, issue.id, doc, entry, at);
   });
@@ -230,7 +233,7 @@ export function returnAction(db: Db, user: User, actionId: number, toSeq: number
     for (const a of all) if (a.status === "issued") end(db, a, a.id === action.id ? "returned" : "withdrawn", a.id === action.id ? why : `Sent back to ${back.title}.`, at);
     for (const a of again) addRow(db, issue.id, { ...a, owner_id: a.owner_active ? a.owner_id : issue.handler_id });
     moveOn(db, issue.id, actorOf(user), `Sent back to ${back.title}`, why, today, at);
-    log(db, actorOf(user), issue.id, "Issue sent back", `${user.name} sent ${issueName(issue.id)} back from ${action.title} to ${back.title}.`, { after: { from: action.title, to: back.title }, reason: why }, at);
+    log(db, actorOf(user), issue.id, "Issue sent back", `${user.name} sent ${issueName(issue)} back from ${action.title} to ${back.title}.`, { after: { from: action.title, to: back.title }, reason: why }, at);
   });
 }
 
@@ -249,7 +252,7 @@ export function redirectAction(db: Db, user: User, actionId: number, ownerId: nu
     const at = nowIso();
     db.prepare("UPDATE im_actions SET owner_id = ? WHERE id = ?").run(next.id, action.id);
     note(db, issue.id, actorOf(user), `Redirected: ${action.title}`, { detail: `From ${action.owner} to ${next.name}${action.due_on ? `, still due ${showDate(action.due_on)}` : ""}. ${why}`, passedTo: action.status === "issued" ? next.id : null }, at);
-    log(db, actorOf(user), issue.id, "Issue action redirected", `${action.title} of ${issueName(issue.id)} was given to ${next.name}.`, { before: { owner: action.owner }, after: { owner: next.name }, reason: why }, at);
+    log(db, actorOf(user), issue.id, "Issue action redirected", `${action.title} of ${issueName(issue)} was given to ${next.name}.`, { before: { owner: action.owner }, after: { owner: next.name }, reason: why }, at);
   });
 }
 
@@ -261,7 +264,7 @@ export function withdrawAction(db: Db, user: User, actionId: number, reason: str
     const at = nowIso();
     end(db, action, "withdrawn", why, at);
     moveOn(db, issue.id, actorOf(user), `Withdrawn: ${action.title}`, why, today, at);
-    log(db, actorOf(user), issue.id, "Issue action withdrawn", `${action.title} of ${issueName(issue.id)} was withdrawn.`, { before: { action: action.title, owner: action.owner, status: ACTION_LABELS[action.status] }, reason: why }, at);
+    log(db, actorOf(user), issue.id, "Issue action withdrawn", `${action.title} of ${issueName(issue)} was withdrawn.`, { before: { action: action.title, owner: action.owner, status: ACTION_LABELS[action.status] }, reason: why }, at);
   });
 }
 
@@ -280,7 +283,7 @@ function close(db: Db, by: Actor, issue: QualityIssue, state: "cleared" | "cance
   db.prepare("UPDATE im_issues SET state = ?, closed_at = ?, closed_by = ?, conclusion = ? WHERE id = ?").run(state, at, by.id, conclusion, issue.id);
   const done = state === "cleared" ? "cleared" : "cancelled";
   note(db, issue.id, by, `Issue ${done}`, { detail: conclusion }, at);
-  log(db, by, issue.id, `Issue ${done}`, `${issueName(issue.id)}, ${issue.subject}, was ${done} by ${by.name}.`, { before: { status: issue.status }, after: { status: state === "cleared" ? "Cleared" : "Cancelled", conclusion } }, at);
+  log(db, by, issue.id, `Issue ${done}`, `${issueName(issue)}, ${issue.subject}, was ${done} by ${by.name}.`, { before: { status: issue.status }, after: { status: state === "cleared" ? "Cleared" : "Cancelled", conclusion } }, at);
 }
 
 export function clearIssue(db: Db, user: User, id: number, conclusion: string) {
@@ -322,6 +325,6 @@ export function reopenIssue(db: Db, quality: User, id: number, countAgain: boole
     db.prepare("UPDATE im_issues SET state = 'open', closed_at = NULL, closed_by = NULL, conclusion = NULL, target_on = ?, follow_up_on = ? WHERE id = ?").run(target, follow, id);
     for (const a of stopped) addRow(db, id, { ...a, owner_id: a.owner_active ? a.owner_id : issue.handler_id });
     moveOn(db, id, actorOf(quality), "Issue opened again", why, today, at, false);
-    log(db, actorOf(quality), id, "Issue opened again", `${issueName(id)} was opened again by ${quality.name}.`, { before: { status: issue.status, conclusion: issue.conclusion, closedBy: issue.closer, target: issue.target_on }, after: { target }, reason: why }, at);
+    log(db, actorOf(quality), id, "Issue opened again", `${issueNumber(db, id)} was opened again by ${quality.name}.`, { before: { status: issue.status, conclusion: issue.conclusion, closedBy: issue.closer, target: issue.target_on }, after: { target }, reason: why }, at);
   });
 }

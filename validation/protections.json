@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.29.0",
-  "commit": "c440ac79cc5a5aefe29504eb03dbbffcd75714b9",
-  "ranAt": "2026-12-19T17:50:57.612Z",
-  "total": 140,
-  "proven": 140,
+  "release": "1.30.0",
+  "commit": "14238894d04c9cb4d7c4ad3dc120edf51c398f17",
+  "ranAt": "2026-12-19T18:34:52.301Z",
+  "total": 156,
+  "proven": 156,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -357,6 +357,91 @@
       ]
     },
     {
+      "script": "scripts/breaks/issues.mjs",
+      "breaks": [
+        {
+          "protection": "An issue takes the next number of its year, never one already given",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "An issue's number is its name in the audit trail",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "An issue's number is its name on its screen and in the To Do",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "The menu names the open issue by its number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "The list of issues names each by its number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "An issue is found by its number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "An issue is raised with its number, by the store's own rule",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "An issue's number never changes, by the store's own rule",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "A store of schema 20 numbers its issues by the year in Cairo",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "No issue type is added or renamed for a record with a log of its own",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "No issue type for a record with a log of its own is brought back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "No issue is raised under a type for a record with a log of its own",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "A type for a record with a log of its own is never offered to raise",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "Report a problem points to the deviation log",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "Issue Types marks a type that has a log of its own",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        },
+        {
+          "protection": "An issue of a complaint type is not offered a complaint of its own again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 skipped (7)"
+        }
+      ]
+    },
+    {
       "script": "scripts/breaks/quality.mjs",
       "breaks": [
         {
@@ -527,77 +612,77 @@
         {
           "protection": "In Progress shown only to those who read issues in progress",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Training screen shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Training record shows a day held as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Training screen shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Word copy of a training record shows a date inside a stored statement as a date",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "A late date in a log is called late in words, not by colour alone",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "The audit trail shows fifty records a page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "The audit trail search reads from the page asked for",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "A page of the audit trail keeps the search",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "A page past the end of the audit trail shows the last one",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Every part of the Navigator stands alone for all but Document Control",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "The Navigator's home sends everyone else to Documents",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Search leads everyone else to the document's page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "Feedback is given from the document's own page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 5 skipped (6)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "The To Do count never counts a notice, as Home",

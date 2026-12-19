@@ -19,7 +19,7 @@ export default async function IssueAdmin() {
       {edits && canLoadStart(store) ? (
         <Section title="Set Up Problem Reports">
           <p>
-            Choose one person and press the button. Everyone can then report a deviation or a complaint. Quality can change every part of it afterwards: it is a proposal until QAS006 and QAS009 are Effective.
+            Choose one person and press the button. Everyone can then report a quality problem, or a problem with a supplier or a service: the problems with no log of their own. Quality can change every part of it afterwards: it is a proposal until QAS006 and QAS009 are Effective.
           </p>
           <ActionForm action={startSetAction} confirm="Set up problem reports now?">
             <Pick name="handler" label="Who receives the reports" value={null} options={workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }))} required hint="Each type can have its own handler afterwards." />

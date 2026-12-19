@@ -1,7 +1,7 @@
 import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
-import { ISSUE_MANAGER } from "./issue-schema.ts";
+import { ISSUE_MANAGER, ISSUE_NUMBERS } from "./issue-schema.ts";
 import { DEVIATION_RULES, DEVIATIONS, DEVIATIONS_FOUND_IN_CAIRO } from "./deviation-schema.ts";
 import { HANDS, HANDS_17, replaceTriggers } from "./hands-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
@@ -15,7 +15,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 export const ROLES = [
   "system_admin",
@@ -595,6 +595,8 @@ ${NAVIGATOR}
 
 ${ISSUE_MANAGER}
 
+${ISSUE_NUMBERS}
+
 ${QUALITY_RECORDS}
 
 ${TRAINING_TESTS}
@@ -736,4 +738,7 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   // summer time) was refused, because Part A compared the Cairo day it happened with the UTC date it was found. The table
   // of Part A is rebuilt with the Cairo reading (DV-01); every row and every trigger comes back as it was.
   20: DEVIATIONS_FOUND_IN_CAIRO,
+  // 21: the ease-of-use audit of 19 December 2026. An issue is numbered like every other record, ISS-2026-001 (IM-03).
+  // The number is a new column, given to each issue already raised in the order it was raised in its year, and locked.
+  21: ISSUE_NUMBERS,
 };
