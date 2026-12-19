@@ -76,11 +76,15 @@ describe("SOP writing", () => {
     expect(startingText(w.db, rev)).toEqual({ text: FULL, from: "previous" });
   });
 
-  it("DC-19 only an SOP is written in AEGIS", async () => {
+  it("DC-19 DC-25 an SOP or a form is written in AEGIS; a policy, manual or report is attached as a PDF", async () => {
     const w = await makeWorld();
     const { document } = draftSop(w);
     const form = createDocument(w.db, w.controller, { type: "Form", department: "QA", parentCode: document.code, title: "Change request form", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
-    expect(() => saveSopText(w.db, w.author, form.issue.id, FULL)).toThrow(/Only an SOP/);
+    const part = { ...normaliseSopText({}), appendices: [{ title: "Request", text: "Requested by: ________\n| Item | Yes | No |\n| Impact assessed | | |" }] };
+    expect(saveSopText(w.db, w.author, form.issue.id, part)).toMatchObject({ saved: true, missing: [] });
+    expect(JSON.parse(lastAudit(w.db).after_json as string)).toMatchObject({ formParts: 1, stillToWrite: [] });
+    const policy = createDocument(w.db, w.controller, { type: "Policy", department: "QA", title: "Quality policy", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
+    expect(() => saveSopText(w.db, w.author, policy.issue.id, FULL)).toThrow(/Only an SOP or a form/);
   });
 
   it("DC-19 the screen's text is checked and tidied: empty rows dropped, sizes bounded, every part named when missing", () => {
@@ -126,6 +130,8 @@ describe("SOP writing", () => {
     for (const name of ["Purpose", "Scope", "Definitions", "Abbreviations", "Responsibilities", "Forms", "Procedure", "References", "Appendices", "Signatures", "Change history"]) {
       expect(html, name).toContain(name);
     }
+    // QAS001's own template keeps the change history at the end, after the Appendices (Quality, 19 December 2026).
+    expect(html.indexOf('data-name="Appendices"')).toBeLessThan(html.indexOf('data-sec="10" data-name="Change history"'));
     expect(html).not.toMatch(/(?:src|href)="https?:/); // the page needs nothing from outside
     expect(prose("Intro\n- one\n- two\n\n1. first\n2. second")).toEqual([
       '<p class="pp">Intro</p>', '<ul class="sq"><li>one</li></ul>', '<ul class="sq"><li>two</li></ul>',
@@ -173,7 +179,7 @@ describe("SOP writing", () => {
   it("DC-19 the paper is made only from a complete saved text; its PDF becomes the draft and records the text's fingerprint", async () => {
     const w = await makeWorld();
     const { document, issue } = draftSop(w);
-    await expect(makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/Save the SOP's text first/);
+    await expect(makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/Save the text of QAS\d{3} first/);
     saveSopText(w.db, w.author, issue.id, { ...FULL, scope: "" });
     await expect(makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint)).rejects.toThrow(/please write: Scope/);
     const { sha256: text } = saveSopText(w.db, w.author, issue.id, FULL);

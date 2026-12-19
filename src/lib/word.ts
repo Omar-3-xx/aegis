@@ -14,8 +14,11 @@ export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordproc
 
 export type ZipEntry = { name: string; data: Buffer };
 
-/** Reads every file in a zip (stored or deflated, as Word writes them). */
-export function zipRead(bytes: Uint8Array): ZipEntry[] {
+/**
+ * Reads every file in a zip (stored or deflated, as Word writes them). `only` reads just the parts named; `maxBytes`
+ * refuses a part that unpacks to more than that, so a crafted file cannot fill the server's memory.
+ */
+export function zipRead(bytes: Uint8Array, limits: { only?: (name: string) => boolean; maxBytes?: number } = {}): ZipEntry[] {
   const buf = Buffer.from(bytes);
   let end = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65_535); i--) {
@@ -38,12 +41,20 @@ export function zipRead(bytes: Uint8Array): ZipEntry[] {
     const local = buf.readUInt32LE(at + 42);
     const name = buf.subarray(at + 46, at + 46 + nameLen).toString("utf8");
     at += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith("/")) continue;
+    if (name.endsWith("/") || (limits.only && !limits.only(name))) continue;
     if (buf.readUInt32LE(local) !== 0x04034b50) throw new AegisError("That Word file is damaged.");
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + size);
     if (method !== 0 && method !== 8) throw new AegisError("That Word file uses a compression AEGIS cannot read.");
-    entries.push({ name, data: method === 0 ? Buffer.from(raw) : inflateRawSync(raw) });
+    const max = limits.maxBytes;
+    if (max && method === 0 && raw.length > max) throw new AegisError("That Word file is too large for AEGIS to read.");
+    let data: Buffer;
+    try {
+      data = method === 0 ? Buffer.from(raw) : inflateRawSync(raw, max ? { maxOutputLength: max } : {});
+    } catch {
+      throw new AegisError(max ? "That Word file is too large for AEGIS to read, or it is damaged." : "That Word file is damaged.");
+    }
+    entries.push({ name, data });
   }
   return entries;
 }

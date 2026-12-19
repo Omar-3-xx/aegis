@@ -2,35 +2,47 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
-import { EMPTY_TABLE, nextNumber, tableFromPaste } from "@/lib/sop-format";
-import type { SopText } from "@/lib/sop-text";
+import { BLANK_LINE, EMPTY_TABLE, nextNumber, tableFromPaste } from "@/lib/sop-format";
+import type { ImportState } from "@/lib/sop-import";
+import type { SopText, TextSource } from "@/lib/sop-text";
 import type { ActState } from "@/server/act";
 
 type Action = (state: ActState, form: FormData) => Promise<ActState>;
+type ImportAction = (state: ImportState, form: FormData) => Promise<ImportState>;
 type Row = Record<string, string>;
 type ListKey = "definitions" | "abbreviations" | "responsibilities" | "procedure" | "appendices";
-type Field = { name: string; label: string; long?: boolean; hint?: string; formatted?: boolean };
+type Tool = "number" | "bullet" | "table" | "blank";
+type Field = { name: string; label: string; long?: boolean; hint?: string; tools?: Tool[] };
 
-const FORMAT_HINT = "A line starting with 1. is a numbered step, with - a bullet, with | a table row (| between the columns, the first row is the heading). A table pasted from Word or Excel becomes table rows.";
+const FORMAT_HINT = "The buttons write numbering, bullets and tables. By hand: a line starting with 1. is numbered, with - a bullet, with | a table row (| between the columns, the first row is the heading). A table pasted from Word or Excel stays a table.";
+const FORM_HINT = "Table writes a grid to fill in, its empty rows printed tall enough to write in. Line to fill in writes a label and its space. Numbering and bullets as in an SOP.";
+const ALL: Tool[] = ["number", "bullet", "table"];
 
 const LISTS: Record<ListKey, { fields: Field[]; add: string; empty: Row }> = {
   definitions: { fields: [{ name: "term", label: "Term" }, { name: "meaning", label: "Meaning", long: true }], add: "Add a term", empty: { term: "", meaning: "" } },
   abbreviations: { fields: [{ name: "term", label: "Abbreviation" }, { name: "meaning", label: "Meaning" }], add: "Add an abbreviation", empty: { term: "", meaning: "" } },
   responsibilities: {
-    fields: [{ name: "role", label: "Role" }, { name: "duties", label: "Responsibilities", long: true, hint: "One per line, each starting with -" }],
+    fields: [{ name: "role", label: "Role" }, { name: "duties", label: "Responsibilities", long: true, hint: "One per line. The buttons write numbering and bullets.", tools: ["number", "bullet"] }],
     add: "Add a role",
     empty: { role: "", duties: "" },
   },
   procedure: {
-    fields: [{ name: "heading", label: "Step heading" }, { name: "text", label: "What is done", long: true, hint: FORMAT_HINT, formatted: true }],
+    fields: [{ name: "heading", label: "Step heading" }, { name: "text", label: "What is done", long: true, hint: FORMAT_HINT, tools: ALL }],
     add: "Add a step",
     empty: { heading: "", text: "" },
   },
   appendices: {
-    fields: [{ name: "title", label: "Appendix title" }, { name: "text", label: "Content", long: true, hint: FORMAT_HINT, formatted: true }],
+    fields: [{ name: "title", label: "Appendix title" }, { name: "text", label: "Content", long: true, hint: FORMAT_HINT, tools: ALL }],
     add: "Add an appendix",
     empty: { title: "", text: "" },
   },
+};
+
+/** A form's parts are kept as its appendices (src/lib/sop-text.ts): each a heading and the lines to fill in. */
+const FORM_PARTS = {
+  fields: [{ name: "title", label: "Part heading" }, { name: "text", label: "What the form asks for", long: true, hint: FORM_HINT, tools: ["table", "blank", "number", "bullet"] as Tool[] }],
+  add: "Add a part",
+  empty: { title: "", text: "" },
 };
 
 const noForm: Action = async (state) => state;
@@ -38,29 +50,96 @@ const noForm: Action = async (state) => state;
 const PING_MS = 4 * 60_000;
 
 type Kept = { at: number; text: SopText; refs: string };
+type FormLink = { code: string; title: string; href: string | null; note: string };
 
 /**
- * DC-19: the SOP template as a form. The text is sent whole on each save; AEGIS keeps every saved version. Leaving
- * the page with unsaved changes asks first. What is typed and not yet saved is also kept in this browser, so a
- * session that ended or a page that closed loses nothing: the page offers it back when it opens again.
+ * A long text with the buttons that write numbering, bullets and tables (and, in a form, lines to fill in) where the
+ * cursor is. A table pasted from Word or Excel arrives with tabs between its cells: it becomes table rows.
  */
-export function SopWriter({ code, issueId, initial, forms, save, addForm, stillWriting }: {
+function Formatted({ id, label, value, onChange, rows, tools, hint }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; rows: number; tools: Tool[]; hint?: string;
+}) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Where the cursor goes once a button has written into the box: set as soon as the new text is on the screen.
+  const caret = useRef<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    const c = caret.current;
+    if (!c || !box.current) return;
+    caret.current = null;
+    box.current.focus();
+    box.current.setSelectionRange(c[0], c[1]);
+  });
+  const insert = (what: Tool) => {
+    const at = box.current ? box.current.selectionStart : value.length;
+    const before = value.slice(0, at);
+    const lead = before && !before.endsWith("\n") ? "\n" : "";
+    const piece = what === "number" ? `${nextNumber(before)}. ` : what === "bullet" ? "- " : what === "blank" ? `${BLANK_LINE}\n` : `${EMPTY_TABLE}\n`;
+    onChange(`${before}${lead}${piece}${value.slice(at)}`);
+    // After a number or a bullet the cursor waits to type; in a new table its first heading, on a new line its label, is selected.
+    const from = before.length + lead.length + (what === "table" ? 2 : what === "blank" ? 0 : piece.length);
+    caret.current = [from, what === "table" ? from + "Heading".length : what === "blank" ? from + "Label".length : from];
+  };
+  const pasted = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const table = tableFromPaste(e.clipboardData.getData("text/plain"));
+    if (table === null) return;
+    e.preventDefault();
+    const b = e.currentTarget;
+    const before = value.slice(0, b.selectionStart);
+    const lead = before && !before.endsWith("\n") ? "\n" : "";
+    onChange(`${before}${lead}${table}\n${value.slice(b.selectionEnd)}`);
+  };
+  const labels: Record<Tool, string> = { number: "1. Numbering", bullet: "• Bullets", table: "Table", blank: "Line to fill in" };
+  return (
+    <div className="fld">
+      <span id={`${id}-label`}>{label}</span>
+      <div className="sop-tools" role="group" aria-label={`Write in ${label}`}>
+        {tools.map((t) => (
+          <button key={t} type="button" className="btn ghost small" onClick={() => insert(t)}>
+            {labels[t]}
+          </button>
+        ))}
+      </div>
+      <textarea id={id} ref={box} aria-labelledby={`${id}-label`} value={value} onChange={(e) => onChange(e.target.value)} onPaste={pasted} rows={rows} />
+      {hint ? <small>{hint}</small> : null}
+    </div>
+  );
+}
+
+/**
+ * DC-19: the SOP template as a form; DC-25: a form of an SOP, written the same way. The text is sent whole on each
+ * save; AEGIS keeps every saved version. Leaving the page with unsaved changes asks first. What is typed and not yet
+ * saved is also kept in this browser, so a session that ended or a page that closed loses nothing: the page offers it
+ * back when it opens again. DC-23: the text can be read from a Word file, put on the page to be checked, and saved.
+ */
+export function SopWriter({ kind, code, issueId, issueNo, initial, forms, history, changeSummary, save, addForm, correctLine, importWord, stillWriting }: {
+  kind: "SOP" | "Form";
   code: string;
   issueId: number;
+  issueNo: string;
   initial: SopText;
-  forms: { code: string; title: string }[];
+  /** The SOP's forms, each with where it is written or attached. */
+  forms: FormLink[];
+  /** The change history AEGIS fills in, printed at the end of the SOP (QAS001, Appendix II). */
+  history: { issue: string; date: string; change: string }[];
+  changeSummary: string;
   save: Action;
   /** Only Document Control adds a form, and only while the SOP is a Draft. */
   addForm: Action | null;
+  /** The author or Document Control corrects this issue's line while it is a Draft or In Review (DC-20). */
+  correctLine: Action | null;
+  importWord: ImportAction;
   /** Says the session is in use; false once it has ended. */
   stillWriting: () => Promise<boolean>;
 }) {
-  // The two lists every SOP needs start with a row to fill in. An empty row is never saved.
-  const start = (t: SopText): SopText => ({
-    ...t,
-    responsibilities: t.responsibilities.length ? t.responsibilities : [{ role: "", duties: "" }],
-    procedure: t.procedure.length ? t.procedure : [{ heading: "", text: "" }],
-  });
+  // The lists every SOP needs start with a row to fill in, and a form with one part. An empty row is never saved.
+  const start = (t: SopText): SopText =>
+    kind === "Form"
+      ? { ...t, appendices: t.appendices.length ? t.appendices : [{ title: "", text: "" }] }
+      : {
+          ...t,
+          responsibilities: t.responsibilities.length ? t.responsibilities : [{ role: "", duties: "" }],
+          procedure: t.procedure.length ? t.procedure : [{ heading: "", text: "" }],
+        };
   const [text, setText] = useState<SopText>(() => start(initial));
   const [refs, setRefs] = useState(initial.references.join("\n"));
   const [dirty, setDirty] = useState(false);
@@ -68,22 +147,18 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
   const [ended, setEnded] = useState(false);
   const [saveState, runSave, saving] = useActionState(save, null);
   const [formState, runAddForm, adding] = useActionState(addForm ?? noForm, null);
+  const [lineState, runLine, correcting] = useActionState(correctLine ?? noForm, null);
+  const [readState, runRead, reading] = useActionState(importWord, null);
   const [formTitle, setFormTitle] = useState("");
-  const busy = saving || adding;
-  const state = [saveState, formState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
-  const lastAt = useRef(0);
+  const [source, setSource] = useState<TextSource | null>(null);
+  const [listed, setListed] = useState<{ code: string; title: string }[]>([]);
+  const [hasFile, setHasFile] = useState(false);
+  const fileBox = useRef<HTMLInputElement>(null);
+  const busy = saving || adding || correcting || reading;
+  const state = [saveState, formState, lineState, readState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
+  const seen = useRef<Set<number>>(new Set());
   const lastPing = useRef(Date.now());
   const key = `aegis:sop-text:${issueId}`;
-  // Where the cursor goes once a button has written into a box: set as soon as the new text is on the screen.
-  const caret = useRef<{ id: string; from: number; to: number } | null>(null);
-  useLayoutEffect(() => {
-    const c = caret.current;
-    if (!c) return;
-    caret.current = null;
-    const box = document.getElementById(c.id) as HTMLTextAreaElement | null;
-    box?.focus();
-    box?.setSelectionRange(c.from, c.to);
-  });
 
   // Unsaved writing kept in this browser from an earlier visit is offered back, unless it is what was saved.
   useEffect(() => {
@@ -113,17 +188,35 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
     return () => window.clearTimeout(t);
   }, [dirty, text, refs, key]);
 
+  // A save (on its own, before a form is added, or before a line is corrected) leaves nothing unsaved.
   useEffect(() => {
-    if (state && state.at !== lastAt.current) {
-      lastAt.current = state.at;
-      if (state.ok) {
-        setDirty(false);
-        setEnded(false);
-        window.localStorage.removeItem(key);
-      }
-      if (state.ok && state === formState) setFormTitle("");
+    for (const s of [saveState, formState, lineState]) {
+      if (!s || seen.current.has(s.at)) continue;
+      seen.current.add(s.at);
+      if (!s.ok) continue;
+      setDirty(false);
+      setEnded(false);
+      setSource(null);
+      window.localStorage.removeItem(key);
+      if (s === formState) setFormTitle("");
     }
-  }, [state, formState, key]);
+  }, [saveState, formState, lineState, key]);
+
+  // DC-23: a Word file that was read puts its text on the page, unsaved, to be checked and saved.
+  useEffect(() => {
+    const r = readState;
+    if (!r || seen.current.has(r.at)) return;
+    seen.current.add(r.at);
+    if (!r.ok || !r.read) return;
+    setText(start(r.read.text));
+    setRefs(r.read.text.references.join("\n"));
+    setSource(r.read.file);
+    setListed(r.read.forms);
+    setDirty(true);
+    setKept(null);
+    if (fileBox.current) fileBox.current.value = "";
+    setHasFile(false);
+  }, [readState]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -142,54 +235,31 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
   };
 
   const payload: SopText = { ...text, references: refs.split("\n").map((r) => r.trim()).filter(Boolean) };
-  const set = <K extends keyof SopText>(key: K, value: SopText[K]) => {
-    setText((t) => ({ ...t, [key]: value }));
+  // Anything typed at all on the page: reading a Word file over it asks first.
+  const written = Object.values(payload).some((v) =>
+    typeof v === "string" ? !!v.trim() : (v as unknown[]).some((r) => (typeof r === "string" ? !!r.trim() : Object.values(r as Row).some((x) => !!x.trim()))),
+  );
+  const set = <K extends keyof SopText>(name: K, value: SopText[K]) => {
+    setText((t) => ({ ...t, [name]: value }));
     typed();
   };
-  const list = (key: ListKey) => text[key] as unknown as Row[];
-  const setRow = (key: ListKey, i: number, name: string, value: string) => set(key, list(key).map((r, j) => (j === i ? { ...r, [name]: value } : r)) as never);
-  const addRow = (key: ListKey) => set(key, [...list(key), { ...LISTS[key].empty }] as never);
-  const removeRow = (key: ListKey, i: number) => set(key, list(key).filter((_, j) => j !== i) as never);
-  const moveRow = (key: ListKey, i: number, by: -1 | 1) => {
-    const rows = [...list(key)];
+  const spec = (k: ListKey) => (kind === "Form" && k === "appendices" ? FORM_PARTS : LISTS[k]);
+  const list = (k: ListKey) => text[k] as unknown as Row[];
+  const setRow = (k: ListKey, i: number, name: string, value: string) => set(k, list(k).map((r, j) => (j === i ? { ...r, [name]: value } : r)) as never);
+  const addRow = (k: ListKey) => set(k, [...list(k), { ...spec(k).empty }] as never);
+  const removeRow = (k: ListKey, i: number) => set(k, list(k).filter((_, j) => j !== i) as never);
+  const moveRow = (k: ListKey, i: number, by: -1 | 1) => {
+    const rows = [...list(k)];
     const j = i + by;
     if (j < 0 || j >= rows.length) return;
     [rows[i], rows[j]] = [rows[j], rows[i]];
-    set(key, rows as never);
-  };
-
-  /** Writes a numbered step, a bullet or a table on a line of its own where the cursor is. */
-  const insert = (key: ListKey, i: number, name: string, what: "number" | "bullet" | "table") => {
-    const box = document.getElementById(`${key}-${i}-${name}`) as HTMLTextAreaElement | null;
-    const value = list(key)[i][name] ?? "";
-    const at = box ? box.selectionStart : value.length;
-    const before = value.slice(0, at);
-    const after = value.slice(at);
-    const lead = before && !before.endsWith("\n") ? "\n" : "";
-    const piece = what === "number" ? `${nextNumber(before)}. ` : what === "bullet" ? "- " : `${EMPTY_TABLE}\n`;
-    const next = `${before}${lead}${piece}${after}`;
-    setRow(key, i, name, next);
-    // The cursor waits after a number or a bullet; in a new table, its first heading is selected, ready to be typed over.
-    const from = before.length + lead.length + (what === "table" ? 2 : piece.length);
-    caret.current = { id: `${key}-${i}-${name}`, from, to: what === "table" ? from + "Heading".length : from };
-  };
-
-  /** A table pasted from Word or Excel arrives with tabs between its cells: it becomes table rows. */
-  const pasted = (key: ListKey, i: number, name: string) => (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const rows = tableFromPaste(e.clipboardData.getData("text/plain"));
-    if (rows === null) return;
-    e.preventDefault();
-    const box = e.currentTarget;
-    const value = list(key)[i][name] ?? "";
-    const before = value.slice(0, box.selectionStart);
-    const lead = before && !before.endsWith("\n") ? "\n" : "";
-    setRow(key, i, name, `${before}${lead}${rows}\n${value.slice(box.selectionEnd)}`);
+    set(k, rows as never);
   };
 
   // A section the SOP may not need is one line until it is opened: nothing to fill in, nothing to skip.
-  const optional = (key: ListKey, no: string, title: string, numbered?: (i: number) => string) =>
-    list(key).length ? (
-      rows(key, no, title, "", numbered)
+  const optional = (k: ListKey, no: string, title: string, numbered?: (i: number) => string) =>
+    list(k).length ? (
+      rows(k, no, title, "", numbered)
     ) : (
       <section className="sop-sec closed">
         <h2 className="sop-h">
@@ -197,73 +267,59 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
           {title}
           <span className="small muted">None</span>
         </h2>
-        <button type="button" className="btn ghost small" onClick={() => addRow(key)}>
-          {LISTS[key].add}
+        <button type="button" className="btn ghost small" onClick={() => addRow(k)}>
+          {spec(k).add}
         </button>
       </section>
     );
 
-  const rows = (key: ListKey, no: string, title: string, intro: string, numbered?: (i: number) => string) => (
+  const rows = (k: ListKey, no: string, title: string, intro: string, numbered?: (i: number) => string) => (
     <section className="sop-sec">
       <h2 className="sop-h">
         <span className="no">{no}</span>
         {title}
       </h2>
       {intro ? <p className="small muted">{intro}</p> : null}
-      {list(key).map((row, i) => (
+      {list(k).map((row, i) => (
         <div className="sop-row" key={i}>
           <div className="sop-row-head">
             <span className="tech-label">{numbered ? numbered(i) : `${i + 1}`}</span>
             <span className="acts">
-              {list(key).length > 1 ? (
+              {list(k).length > 1 ? (
                 <>
-                  <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, -1)} disabled={i === 0} aria-label="Move up">
+                  <button type="button" className="btn ghost small" onClick={() => moveRow(k, i, -1)} disabled={i === 0} aria-label="Move up">
                     Up
                   </button>
-                  <button type="button" className="btn ghost small" onClick={() => moveRow(key, i, 1)} disabled={i === list(key).length - 1} aria-label="Move down">
+                  <button type="button" className="btn ghost small" onClick={() => moveRow(k, i, 1)} disabled={i === list(k).length - 1} aria-label="Move down">
                     Down
                   </button>
                 </>
               ) : null}
-              <button type="button" className="btn ghost small" onClick={() => removeRow(key, i)}>
+              <button type="button" className="btn ghost small" onClick={() => removeRow(k, i)}>
                 Remove
               </button>
             </span>
           </div>
-          <div className={LISTS[key].fields.some((f) => f.long) ? "sop-pair" : "row"}>
-            {LISTS[key].fields.map((f) =>
-              f.formatted ? (
-                // A field that takes steps, bullets and tables carries the buttons that write them, above its box.
-                <div className="fld" key={f.name}>
-                  <span id={`${key}-${i}-${f.name}-label`}>{f.label}</span>
-                  <div className="sop-tools" role="group" aria-label={`Write in ${f.label}`}>
-                    <button type="button" className="btn ghost small" onClick={() => insert(key, i, f.name, "number")}>
-                      1. Numbered step
-                    </button>
-                    <button type="button" className="btn ghost small" onClick={() => insert(key, i, f.name, "bullet")}>
-                      – Bullet
-                    </button>
-                    <button type="button" className="btn ghost small" onClick={() => insert(key, i, f.name, "table")}>
-                      Table
-                    </button>
-                  </div>
-                  <textarea
-                    id={`${key}-${i}-${f.name}`}
-                    aria-labelledby={`${key}-${i}-${f.name}-label`}
-                    value={row[f.name] ?? ""}
-                    onChange={(e) => setRow(key, i, f.name, e.target.value)}
-                    onPaste={pasted(key, i, f.name)}
-                    rows={key === "procedure" ? 7 : 4}
-                  />
-                  {f.hint && i === 0 ? <small>{f.hint}</small> : null}
-                </div>
+          <div className={spec(k).fields.some((f) => f.long) ? "sop-pair" : "row"}>
+            {spec(k).fields.map((f) =>
+              f.tools ? (
+                <Formatted
+                  key={f.name}
+                  id={`${k}-${i}-${f.name}`}
+                  label={f.label}
+                  value={row[f.name] ?? ""}
+                  onChange={(v) => setRow(k, i, f.name, v)}
+                  rows={k === "procedure" || kind === "Form" ? 7 : 4}
+                  tools={f.tools}
+                  hint={i === 0 ? f.hint : undefined}
+                />
               ) : (
                 <label className="fld" key={f.name}>
                   <span>{f.label}</span>
                   {f.long ? (
-                    <textarea value={row[f.name] ?? ""} onChange={(e) => setRow(key, i, f.name, e.target.value)} rows={3} />
+                    <textarea value={row[f.name] ?? ""} onChange={(e) => setRow(k, i, f.name, e.target.value)} rows={3} />
                   ) : (
-                    <input value={row[f.name] ?? ""} onChange={(e) => setRow(key, i, f.name, e.target.value)} />
+                    <input value={row[f.name] ?? ""} onChange={(e) => setRow(k, i, f.name, e.target.value)} />
                   )}
                   {f.hint && i === 0 ? <small>{f.hint}</small> : null}
                 </label>
@@ -272,15 +328,25 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
           </div>
         </div>
       ))}
-      <button type="button" className="btn ghost small" onClick={() => addRow(key)}>
-        {LISTS[key].add}
+      <button type="button" className="btn ghost small" onClick={() => addRow(k)}>
+        {spec(k).add}
       </button>
     </section>
   );
 
+  const word = kind === "SOP" ? "SOP" : "form";
+
   return (
-    <form className="f wide sop-writer" action={runSave}>
+    <form
+      className="f wide sop-writer"
+      action={runSave}
+      // Enter in a one-line box never sends the page: Save, Read the Word file and Add the form are pressed, never implied.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
+      }}
+    >
       <input type="hidden" name="content" value={JSON.stringify(payload)} />
+      <input type="hidden" name="importedFrom" value={source ? JSON.stringify(source) : ""} />
       {kept ? (
         <div className="note sop-kept" role="status">
           <p>
@@ -313,97 +379,214 @@ export function SopWriter({ code, issueId, initial, forms, save, addForm, stillW
           </span>
         </div>
       ) : null}
-      <section className="sop-sec">
-        <h2 className="sop-h">
-          <span className="no">01</span>Purpose
-        </h2>
+
+      <details className="panel sop-import">
+        <summary>Read the {word} from a Word file</summary>
         <label className="fld">
-          <span>Why this SOP exists</span>
-          <textarea value={text.purpose} onChange={(e) => set("purpose", e.target.value)} rows={3} />
-        </label>
-      </section>
-
-      <section className="sop-sec">
-        <h2 className="sop-h">
-          <span className="no">02</span>Scope
-        </h2>
-        <label className="fld">
-          <span>What and who it applies to, and what it does not cover</span>
-          <textarea value={text.scope} onChange={(e) => set("scope", e.target.value)} rows={4} />
-        </label>
-      </section>
-
-      {optional("abbreviations", "03", "Abbreviations")}
-      {optional("definitions", "04", "Definitions")}
-      {rows("responsibilities", "05", "Responsibilities", "Who does what.")}
-
-      <section className="sop-sec">
-        <h2 className="sop-h">
-          <span className="no">06</span>Forms
-        </h2>
-        {forms.length ? (
-          <ul className="sop-forms">
-            {forms.map((f) => (
-              <li key={f.code}>
-                <span className="id">{f.code}</span> {f.title}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="small muted">No forms yet.</p>
-        )}
-        {addForm ? (
-          <div className="sop-add">
-            <label className="fld">
-              <span>Add a form by its title</span>
-              <input
-                name="formTitle"
-                value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.preventDefault(); // Enter here would save the page, not add the form
-                }}
-              />
-              <small>What is written is saved first, then the form gets its code and is linked to this SOP.</small>
-            </label>
-            <button className="btn ghost" type="submit" formAction={runAddForm} disabled={busy || formTitle.trim().length < 3}>
-              {adding ? "Adding…" : "Add the form"}
-            </button>
-          </div>
-        ) : null}
-      </section>
-
-      {rows("procedure", "07", "Procedure", "The steps, in order.", (i) => `7.${i + 1}`)}
-
-      <section className="sop-sec">
-        <h2 className="sop-h">
-          <span className="no">08</span>References
-        </h2>
-        <label className="fld">
-          <span>One per line (leave empty if there are none)</span>
-          <textarea
-            value={refs}
-            onChange={(e) => {
-              setRefs(e.target.value);
-              typed();
-            }}
-            rows={2}
+          <span>The Word file (.docx)</span>
+          <input
+            ref={fileBox}
+            type="file"
+            name="wordFile"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={(e) => setHasFile(!!e.target.files?.length)}
           />
+          <small>
+            {kind === "SOP"
+              ? "AEGIS finds the sections by their headings (Purpose, Scope, Abbreviations, Definitions, Responsibilities, Forms, Procedure, References, Appendices) and puts their text, numbering, bullets and tables on this page. The header and the change history are filled in by AEGIS."
+              : "AEGIS puts the form's lines, tables and boxes on this page as one part, under the form's title."}{" "}
+            Nothing is saved until you press Save. An older .doc file: open it in Word, choose File, Save As, Word Document (.docx).
+          </small>
         </label>
-      </section>
+        <button
+          className="btn ghost"
+          type="submit"
+          formAction={runRead}
+          formNoValidate
+          disabled={busy || !hasFile}
+          onClick={(e) => {
+            if (written && !window.confirm(`The text of the Word file will replace what is on this page. Nothing is saved until you press Save. Go on?`)) e.preventDefault();
+          }}
+        >
+          {reading ? "Reading…" : "Read the Word file"}
+        </button>
+      </details>
 
-      {optional("appendices", "09", "Appendices", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
+      {kind === "Form" ? (
+        <>
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">01</span>How to fill it in
+              <span className="small muted">Optional, printed above the form</span>
+            </h2>
+            <Formatted id="sop-purpose" label="Instructions for the person who fills it in" value={text.purpose} onChange={(v) => set("purpose", v)} rows={3} tools={["number", "bullet"]} />
+          </section>
+          {rows("appendices", "02", "The form", "Each part has a heading and what it asks for: lines to fill in, tables, boxes. The paper prints them as the form people fill in.", (i) => `Part ${i + 1}`)}
+        </>
+      ) : (
+        <>
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">01</span>Purpose
+            </h2>
+            <Formatted id="sop-purpose" label="Why this SOP exists" value={text.purpose} onChange={(v) => set("purpose", v)} rows={3} tools={ALL} />
+          </section>
+
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">02</span>Scope
+            </h2>
+            <Formatted id="sop-scope" label="What and who it applies to, and what it does not cover" value={text.scope} onChange={(v) => set("scope", v)} rows={4} tools={ALL} />
+          </section>
+
+          {optional("abbreviations", "03", "Abbreviations")}
+          {optional("definitions", "04", "Definitions")}
+          {rows("responsibilities", "05", "Responsibilities", "Who does what.")}
+
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">06</span>Forms
+            </h2>
+            {forms.length ? (
+              <ul className="sop-forms">
+                {forms.map((f) => (
+                  <li key={f.code}>
+                    <span className="id">{f.code}</span> {f.title}
+                    {f.href ? (
+                      <>
+                        {" · "}
+                        <Link href={f.href}>{f.note}</Link>
+                      </>
+                    ) : f.note ? (
+                      <span className="small muted"> · {f.note}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small muted">No forms yet.</p>
+            )}
+            {listed.length ? (
+              <div className="note" role="status">
+                <p>The Word file lists {listed.length === 1 ? "this form" : `these ${listed.length} forms`}. Each one is added here, so it gets its own code, then written in AEGIS or attached.</p>
+                <ul className="sop-forms">
+                  {listed.map((f) => (
+                    <li key={`${f.code}${f.title}`}>
+                      {f.code ? <span className="id">{f.code}</span> : null} {f.title}
+                      {addForm ? (
+                        <>
+                          {" "}
+                          <button type="button" className="btn ghost small" onClick={() => setFormTitle(f.title.replace(/\.$/, ""))}>
+                            Use this title
+                          </button>
+                        </>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {addForm ? (
+              <div className="sop-add">
+                <label className="fld">
+                  <span>Add a form by its title</span>
+                  <input name="formTitle" value={formTitle} onChange={(e) => setFormTitle(e.target.value)} />
+                  <small>What is written is saved first, then the form gets its code and is linked to this SOP. Then write it in AEGIS, or attach it.</small>
+                </label>
+                <button className="btn ghost" type="submit" formAction={runAddForm} formNoValidate disabled={busy || formTitle.trim().length < 3}>
+                  {adding ? "Adding…" : "Add the form"}
+                </button>
+              </div>
+            ) : null}
+          </section>
+
+          {rows("procedure", "07", "Procedure", "The steps, in order.", (i) => `7.${i + 1}`)}
+
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">08</span>References
+            </h2>
+            <label className="fld">
+              <span>One per line (leave empty if there are none)</span>
+              <textarea
+                value={refs}
+                onChange={(e) => {
+                  setRefs(e.target.value);
+                  typed();
+                }}
+                rows={2}
+              />
+            </label>
+          </section>
+
+          {optional("appendices", "09", "Appendices", (i) => `Appendix ${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][i] ?? i + 1}`)}
+
+          <section className="sop-sec">
+            <h2 className="sop-h">
+              <span className="no">10</span>Change history
+              <span className="small muted">Filled in by AEGIS: one line for each issue, at the end of the paper</span>
+            </h2>
+            <div className="tw">
+              <table className="t">
+                <colgroup>
+                  <col style={{ width: "90px" }} />
+                  <col style={{ width: "190px" }} />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Issue No.</th>
+                    <th scope="col">Issue date</th>
+                    <th scope="col">List of changes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((h) => (
+                    <tr key={h.issue}>
+                      <td data-label="Issue No.">
+                        <div className="id">{h.issue}</div>
+                      </td>
+                      <td data-label="Issue date">
+                        <div>{h.date}</div>
+                      </td>
+                      <td data-label="List of changes">
+                        <div>{h.change}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {correctLine ? (
+              <details className="panel">
+                <summary>Correct the line of issue {issueNo}</summary>
+                <label className="fld">
+                  <span>What this issue changes</span>
+                  <textarea name="summary" defaultValue={changeSummary} maxLength={500} rows={2} />
+                  <small>What is written on this page is saved first. The old wording stays in the audit trail.</small>
+                </label>
+                <label className="fld">
+                  <span>Reason for the correction</span>
+                  <input name="reason" />
+                </label>
+                <button className="btn ghost" type="submit" formAction={runLine} formNoValidate disabled={busy}>
+                  {correcting ? "Correcting…" : "Correct the line"}
+                </button>
+              </details>
+            ) : null}
+          </section>
+        </>
+      )}
 
       <div className="sop-bar">
         <span className="acts">
-          {/* Save comes first in the page, so Enter in a one-line field saves and stays here. */}
           <button className="btn" type="submit" disabled={busy}>
             {saving ? "Saving…" : "Save"}
           </button>
           <Link className="btn ghost" href={`/documents/${code}`}>
             Back to {code}
           </Link>
-          <span className="small muted">{dirty ? "Unsaved changes, kept in this browser until saved" : ""}</span>
+          <span className="small muted">{dirty ? `Unsaved changes, kept in this browser until saved${source ? `. Read from ${source.file}` : ""}` : ""}</span>
         </span>
         {ended ? (
           <p className="msg err" role="alert">

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.34.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Quality's brief on the first SOP, 19 December 2026. An SOP or a form already written in Word is read into AEGIS: Read the SOP from a Word file finds each section by its heading, keeps its numbering, bullets and tables, fills the rows of Abbreviations, Definitions and Responsibilities, numbers the Procedure's statements 7.1.1, 7.1.2, and lists the forms the file names for Document Control to add; the header and the change history are left to AEGIS. Nothing is saved until Save, and the save records the Word file's name and fingerprint (DC-23, new). A form is written in AEGIS like its SOP: how to fill it in, then its parts, with tables whose empty rows print tall enough to write in and lines to fill in; its paper is the form itself, with no cover or signature page, made with the SOP's when the pack is sent and made again as its Effective copy on approval; a form may still be attached as a PDF (DC-25, new). A draft never approved is deleted, not cancelled: its author, Document Control or the Quality Approver deletes it with a reason, its forms go with it, it leaves the master list and every To Do, its record stays in the audit trail and its code is never given again; an approved document is still cancelled under DC-14 (DC-24, new). The change history is the SOP's last section, after the Appendices, as in QAS001's template. Numbering, bullets and tables can be written in Purpose, Scope and Responsibilities too. The date of the signed request is typed, day first, with today filled in, never picked from a list of past dates (DC-21).",
+  },
+  {
     version: "1.33.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
