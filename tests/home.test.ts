@@ -58,7 +58,7 @@ describe("GEN-06 what a person may start", () => {
       saveIssueType(w.db, w.approver, null, { ...TYPE, name, raisedBy, handlerId: w.controller.id }, "Set up for AEGIS.");
     expect([quality(w.rep), quality(w.controller)]).toEqual([["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"], ["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change", "Open a CAPA", "Start a recall", "Receive a batch"]]);
     expect([startsFor(w.db, w.rep).documents.length, startsFor(w.db, w.controller).documents.length]).toEqual([0, 1]);
-    kind("Audit finding", "quality");
+    kind("Inspection observation", "quality");
     expect([quality(w.rep)[0], quality(w.controller)[0]]).toEqual(["Report a complaint", "Report a problem"]);
     kind("Supplier problem", "everyone");
     expect(quality(w.rep)).toEqual(["Report a problem", "Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"]);
