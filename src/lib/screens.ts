@@ -23,7 +23,7 @@ export function additionalModules(user: User): ModuleLink[] {
 export function screensFor(user: User): ModuleLink[] {
   const links = [
     { href: "/", label: "Home" },
-    { href: "/navigator", label: "Navigator" },
+    ...(can(user, "manageDocuments") ? [{ href: "/navigator", label: "Navigator" }] : []),
     { href: "/documents", label: "Documents" },
     { href: "/training", label: "Training" },
   ];

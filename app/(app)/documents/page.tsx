@@ -125,7 +125,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
         </Section>
 
         <p className="acts">
-          <Link href="/navigator">Browse every document by department</Link>
+          {can(user, "manageDocuments") ? <Link href="/navigator">Browse every document by department</Link> : <Link href="/navigator/search">Find a document by department or by the words in it</Link>}
           {seesCopies(user) || copiesHeldBy(store, user.id).length ? (
             <>
               <span className="muted">·</span>

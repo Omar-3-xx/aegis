@@ -7,6 +7,7 @@ import {
   appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
+import { canGiveFeedback } from "@/lib/feedback";
 import { fileInfo } from "@/lib/files";
 import { travelsWith } from "@/lib/pack";
 import { approvedPaperText, canWriteSop, needsEffectiveCopy } from "@/lib/sop-text";
@@ -184,6 +185,11 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               <a className="btn ghost" href={`/word/issue/${eff.id}`}>
                 Word copy
               </a>
+            ) : null}
+            {canGiveFeedback(user) ? (
+              <Link className="btn ghost" href={`/navigator/feedback?doc=${doc.code}`}>
+                Give feedback
+              </Link>
             ) : null}
           </p>
           <Facts
