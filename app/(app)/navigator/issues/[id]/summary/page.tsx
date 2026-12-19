@@ -46,7 +46,7 @@ export default async function Summary({ params }: { params: Promise<{ id: string
             ["Severity", i.severity],
             ["Issue category", i.category],
             ["Product or asset", i.product],
-            ["Organisational Areas", areasOf(store, i.id).map((a) => a.name).join(", ") || "None"],
+            ["Departments", areasOf(store, i.id).map((a) => a.name).join(", ") || "None"],
             ["Raised by", `${i.raiser}, ${showTime(i.raised_at)}`],
             ["Handler", i.handler],
             ["Target date", showDate(i.target_on)],

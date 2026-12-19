@@ -547,6 +547,10 @@ describe("IM-07 who sees an issue", () => {
     expect(() => setAreas(w.db, w.rep, id, [sales], WHY)).toThrow(/Only the handler/);
     setAreas(w.db, w.controller, id, [sales], WHY);
     expect(areasOf(w.db, id)).toEqual([{ code: sales, name: "Sales" }]);
+    // The journal says it in the reader's words: departments, not the system's "Organisational Areas".
+    expect(journalOfIssue(w.db, id).map((e) => e.comment)).toContain("Departments changed");
+    const { analysisRows } = await import("../src/lib/issue-reports.ts");
+    expect(analysisRows(w.db, w.controller, { from: "2026-01-01", to: "2027-12-31" }, TODAY).filter((r) => r.cells[1] === "Sales").map((r) => r.cells[0])).toEqual(["Department"]);
     expect([sees(w.rep2), sees(w.dm), sees(w.reviewer)]).toEqual([true, true, false]);
     expect(() => setPrivacy(w.db, w.fresh(w.rep2), id, true, [], WHY)).toThrow(/Only the handler/);
     setPrivacy(w.db, w.controller, id, true, [w.dm.id, w.reviewer.id], "It names a customer.");

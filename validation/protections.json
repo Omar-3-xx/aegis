@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.43.0",
-  "commit": "746db9de749b00d060222f5b11173e47e5595a73",
-  "ranAt": "2026-12-19T22:07:08.895Z",
-  "total": 281,
-  "proven": 281,
+  "release": "1.46.0",
+  "commit": "1a6ddc189e8ab547e5c5005b5bcce9256e804eda",
+  "ranAt": "2026-12-19T23:09:12.900Z",
+  "total": 288,
+  "proven": 288,
   "areas": [
     {
       "script": "scripts/breaks/accounts.mjs",
@@ -527,107 +527,107 @@
         {
           "protection": "An older Office file is refused in plain words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "An iPhone photo (HEIC) is refused in plain words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A zip that is no Office file is refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A Word table reaches Claude as rows, never one cell a line",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "An empty Excel column is left out",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Slides are read in their own order",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Nothing that runs in a web page is read",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A PDF with no words is read as a scan",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Claude is told never to rephrase",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A line not word for word in the file is listed",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A figure not in the file is listed",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A web address not in the file is listed, never refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A scan says in one line that it cannot be compared",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A form keeps only how it is filled in and its parts",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "A file that is not a document is refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "With no key, reading says so plainly",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "One reading at a time for each person",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Twenty readings an hour",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "The audit trail names Claude when Claude placed the text",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Only Claude is recorded as Claude",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "Numbering and bullets are not differences",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         }
       ]
     },
@@ -1313,6 +1313,46 @@
           "protection": "A copy to sign for is named with its issue in To Do",
           "result": "its test failed, as it must",
           "tests": "1 failed | 29 skipped (30)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/tabs.mjs",
+      "breaks": [
+        {
+          "protection": "The journal tab is called Journal",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "The departments tab is called Departments",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "The journal's heading is Journal",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "The departments' heading says what they do",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "Privacy speaks of departments",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "The journal says Departments changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "The report groups by Department",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
         }
       ]
     },

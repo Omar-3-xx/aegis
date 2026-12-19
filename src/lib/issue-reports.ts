@@ -70,7 +70,7 @@ export function analysisRows(db: Db, user: User, p: Period, today: string): Row[
     ...grouped("Severity", (i) => [i.severity ?? "Not set"]),
     ...grouped("Issue category", (i) => [i.category ?? "Not set"]),
     ...grouped("Product or asset", (i) => (i.product ? [i.product] : [])),
-    ...grouped("Organisational Area", (i) => areas.get(i.id) ?? []),
+    ...grouped("Department", (i) => areas.get(i.id) ?? []),
     ...grouped("Month raised", (i) => [cairoDay(i.raised_at).slice(0, 7)]).sort((a, b) => a.cells[1].localeCompare(b.cells[1])),
   ];
 }

@@ -133,7 +133,7 @@ export const HELP: HelpPart[] = [
       { term: "What it is for", text: "A problem with no log of its own: a quality problem, or a problem with a supplier or a service. A complaint, a deviation, a non-conformance and the rest each have their own log." },
       { term: "Report a problem", text: "On Home, press «Report a problem»: choose the kind, say what happened, and it goes to the person who handles it." },
       { term: "Issues", text: "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue." },
-      { term: "Journals List", text: "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted." },
+      { term: "Journal", text: "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted." },
       { term: "Workflow", text: "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date." },
     ],
   },

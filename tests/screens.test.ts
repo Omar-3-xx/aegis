@@ -319,6 +319,16 @@ describe("the screens", () => {
     expect(words(shown)).toContain("ISS-2026-001 Logger stopped overnight");
     expect(words(shown)).not.toMatch(/Issue 1\b/);
     expect(words(shown)).toContain("Open a complaint from it");
+    // GEN-06: its tabs are named in the reader's words, the journal as on every other record (the ease-of-use audit of 19 December 2026).
+    const tabOf = (html: string, tab: string) => html.match(new RegExp(`href="/navigator/issues/${id}\\?tab=${tab}"[^>]*>([^<]+)<`))?.[1];
+    expect([tabOf(shown, "journal"), tabOf(shown, "areas")]).toEqual(["Journal", "Departments"]);
+    const tabPage = (tab: string) => screen(w.db, w.approver, IssuePage, { params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({ tab }) });
+    for (const tab of ["journal", "areas", "privacy"]) {
+      const html = words(await tabPage(tab));
+      expect(html, tab).not.toContain("Journals List");
+      expect(html, tab).not.toContain("Organisational Area");
+    }
+    expect(words(await tabPage("areas"))).toContain("Departments that see it");
     // An issue raised under the old type is never offered a complaint of its own again.
     w.db.prepare("INSERT INTO im_issues (number, type_id, subject, details, priority, raised_by, raised_at, handler_id, target_on, follow_up_on) VALUES ('ISS-2026-002', ?, 'Cartons torn', 'Two cartons arrived torn.', 'high', ?, ?, ?, ?, ?)").run(old.id, w.rep.id, "2026-12-14T08:00:00.000Z", w.controller.id, TODAY, TODAY);
     const complained = await issue(w.approver, id + 1);

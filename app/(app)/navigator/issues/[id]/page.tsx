@@ -35,10 +35,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const TABS = [
   { id: "details", label: "Issue Details" },
-  { id: "journal", label: "Journals List" },
+  { id: "journal", label: "Journal" },
   { id: "documents", label: "Documents" },
   { id: "workflow", label: "Workflow" },
-  { id: "areas", label: "Organisational Areas" },
+  { id: "areas", label: "Departments" },
   { id: "privacy", label: "Privacy" },
 ] as const;
 
@@ -325,7 +325,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
     const docs = attached();
     return (
       <JournalList
-        title="Journals List"
+        title="Journal"
         record="issue"
         addLabel="Write a journal entry"
         addHref={mayAdd ? `${here}?tab=journal&add=1` : null}
@@ -569,7 +569,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   function Areas() {
     const linked = areasOf(store, i.id);
     return (
-      <Section title="Organisational Areas" count={linked.length} tools={<RefreshButton />}>
+      <Section title="Departments that see it" count={linked.length} tools={<RefreshButton />}>
         <p>{i.private ? "This issue is private, so the people of these departments do not see it." : "Every person of these departments sees this issue."}</p>
         {canShare(user, i) ? (
           <ActionForm action={areasAction.bind(null, i.id)}>
@@ -584,7 +584,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
             <Reason />
             <div className="acts">
               <button className="btn" type="submit">
-                Save the areas
+                Save the departments
               </button>
             </div>
           </ActionForm>
@@ -614,7 +614,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
               <div className="checks">
                 <label className="check">
                   <input type="radio" name="private" value="0" defaultChecked={!i.private} />
-                  <span>Open to the people of its Organisational Areas</span>
+                  <span>Open to the people of its departments</span>
                 </label>
                 <label className="check">
                   <input type="radio" name="private" value="1" defaultChecked={!!i.private} />
