@@ -18,7 +18,7 @@ import { Road, Section, type Step } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, IssueFields, keep, Pick, Reason } from "@/ui/issue-forms";
 import { JournalList } from "@/ui/journal";
-import { StateTag } from "@/ui/quality-forms";
+import { Day, StateTag } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table, Tag } from "@/ui/ui";
 import {
@@ -440,7 +440,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
               {
                 label: "Due",
                 width: "7.5rem",
-                cell: (a) => (a.status === "issued" && a.due_on && a.due_on < today ? <b style={{ color: "var(--sig)" }}>{showDate(a.due_on)}</b> : a.due_on ? showDate(a.due_on) : countOf(a.days, "working day")),
+                cell: (a) => (a.due_on ? <Day on={a.due_on} late={a.status === "issued" && a.due_on < today} /> : countOf(a.days, "working day")),
               },
               { label: "Ended", width: "7.5rem", cell: (a) => (a.ended_at ? showDate(cairoDay(a.ended_at)) : "") },
             ]}

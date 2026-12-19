@@ -9,6 +9,7 @@ import { db, requireUser } from "@/server/context";
 import { Section } from "@/ui/bar";
 import { Icon } from "@/ui/icons";
 import { RefreshButton } from "@/ui/refresh";
+import { Day } from "@/ui/quality-forms";
 import { Table, Tag } from "@/ui/ui";
 
 export const metadata = { title: "Issues" };
@@ -100,7 +101,7 @@ export default async function Issues({ searchParams }: { searchParams: Promise<{
               { label: "Raised", cell: (r) => <span className="day">{showDate(cairoDay(r.raised_at))}</span> },
               {
                 label: "Target",
-                cell: (r) => (r.state === "open" && isLate(r, today) ? <b className="day" style={{ color: "var(--sig)" }}>{showDate(r.target_on)}</b> : <span className="day">{showDate(r.target_on)}</span>),
+                cell: (r) => <Day on={r.target_on} late={r.state === "open" && isLate(r, today)} />,
               },
             ]}
           />

@@ -9,7 +9,7 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { NONCONFORMANCE, RELEASES } from "@/server/modules";
 import { ActionForm } from "@/ui/client";
-import { Long, Send } from "@/ui/quality-forms";
+import { Day, Long, Send } from "@/ui/quality-forms";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
 import { quantityOf } from "@/ui/release-parts";
 import { clock } from "@/ui/step-parts";
@@ -70,7 +70,7 @@ export default async function Releases({ searchParams }: { searchParams: Promise
       <>
         <p>
           {last ? `The report was last reviewed on ${showDate(last.on)}, by ${last.by}. ` : "The report of releases and non-conformances is reviewed every month. "}
-          {due ? <>The next review is due on {due < today ? <b style={{ color: "var(--sig)" }}>{showDate(due)}</b> : showDate(due)}. </> : null}
+          {due ? <>The next review is due on <Day on={due} late={due < today} />. </> : null}
           <Link href="/navigator/reports/release-log">Print the register</Link>
         </p>
         {due ? (

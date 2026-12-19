@@ -15,10 +15,14 @@ vi.mock("../src/server/context.ts", async (original) => ({
   requireUser: async () => signedIn.user,
 }));
 
+// The refresh button of a log asks the browser's router, which a page rendered here has not got.
+vi.mock("../src/ui/refresh.tsx", () => ({ RefreshButton: () => null }));
+
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
 const { modulesFor } = await import("../src/server/modules.ts");
-const { docxPart, makeWorld } = await import("./helpers.ts");
+const { docxPart, makeWorld, TODAY } = await import("./helpers.ts");
+const { openCapa } = await import("../src/lib/capa.ts");
 
 /** The HTML the page sends to this person. */
 async function screen(store: Db, user: User, page: (props: never) => Promise<unknown>, props: unknown = {}): Promise<string> {
@@ -39,6 +43,27 @@ function cell(html: string, row: string, column: string): string {
 }
 
 describe("the screens", () => {
+  it("CA-08 a CAPA past its date is called late in the CAPA Log, in words as well as in red, and one in time is not", async () => {
+    const w = await makeWorld();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T10:00:00.000Z"));
+    try {
+      const opened = (title: string, foundOn: string) => openCapa(w.db, w.controller, {
+        title, details: "The sample fridge read 11 degrees for nine hours.", touches: "", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
+        source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+      }, TODAY);
+      // Its plan is due 30 days after it was found: 1 December, which has passed, and 13 January, which has not.
+      opened("A plan already late", "2026-11-01");
+      opened("A plan still in time", TODAY);
+      const { default: Capas } = await import("../app/(app)/navigator/capa/page.tsx");
+      const log = await screen(w.db, w.approver, Capas, { searchParams: Promise.resolve({}) });
+      expect(cell(log, "A plan already late", "Due")).toBe("01 Dec 2026 Late");
+      expect(cell(log, "A plan still in time", "Due")).toBe("13 Jan 2027");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("NV-01 AC-07 the In Progress link is in the Documents menu only for the roles that read issues in progress", async () => {
     const w = await makeWorld();
     const documentsMenu = (u: User) => modulesFor(w.db, u, []).find((m) => m.name === "Documents")!.menu.map((l) => l.label);

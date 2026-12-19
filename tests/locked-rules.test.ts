@@ -225,7 +225,7 @@ describe("TR-10 RL-02 RC-04 RL-10 DV-08 the step from schema 18 to 19", () => {
     const was = rows(old);
     old.close();
     expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(19);
+    expect(Object.keys(MIGRATIONS).map(Number)).toContain(19);
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
     expect(rows(db)).toEqual(was);

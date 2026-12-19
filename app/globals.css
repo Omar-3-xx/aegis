@@ -490,6 +490,19 @@ a.id:hover {
 .tag.applied::before {
   background: currentColor;
 }
+/* A day that has passed: red, and called late in words, so it reads without colour too. In a table the word sits under the date. */
+.day.late {
+  color: var(--sig);
+}
+.day.late .tag {
+  margin-left: 4px;
+}
+td .day.late .tag {
+  display: flex;
+  width: max-content;
+  margin: 3px 0 0;
+}
+
 .tag.in_review,
 .tag.open,
 .tag.held,

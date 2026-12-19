@@ -85,6 +85,19 @@ describe("DV-01 the report", () => {
     expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "Deviation reported", by_name: "Ahmed Samir" });
   });
 
+  it("DV-01 a deviation found just after midnight in Cairo is reported for that day, though it is still the day before in UTC", async () => {
+    const w = await makeWorld();
+    // 00:30 on Tuesday 15 December in Cairo is 22:30 on Monday 14 December in UTC.
+    const found = h(14.5);
+    expect([cairoMinute(found), found.slice(0, 10)]).toEqual(["2026-12-15T00:30", "2026-12-14"]);
+    const id = report(w, { foundAt: typed(14.5) }, w.rep, 15);
+    const said = report(w, { foundAt: typed(14.5), happenedOn: "2026-12-15", title: "The same store, said in full" }, w.rep, 15);
+    for (const one of [id, said]) expect(w.db.prepare("SELECT found_at, happened_on FROM dv_deviations WHERE record_id = ?").get(one)).toEqual({ found_at: found, happened_on: "2026-12-15" });
+    // The next Cairo day is still refused, by the screen's rule and by the store's own.
+    expect(() => report(w, { foundAt: typed(14.5), happenedOn: "2026-12-16" }, w.rep, 15)).toThrow(/on or before the day it was found/);
+    expect(() => w.db.prepare("UPDATE dv_deviations SET happened_on = '2026-12-16' WHERE record_id = ?").run(id)).toThrow(/CHECK/);
+  });
+
   it("DV-01 a number typed in from the paper log never pushes up the numbers AEGIS gives, and a number taken is skipped", async () => {
     const w = await makeWorld();
     const numbers = (...ids: number[]) => ids.map((id) => getRecord(w.db, id)!.number);
@@ -776,6 +789,51 @@ describe("DV-11 the step from schema 15 to 16", () => {
     db.prepare("UPDATE qa_records SET owner_id = 2 WHERE id = 9").run();
     expect(db.prepare("SELECT part FROM qa_hands WHERE user_id = 2 ORDER BY part").all()).toEqual([{ part: "lead" }, { part: "owner" }]);
     expect(() => db.prepare("DELETE FROM qa_hands").run()).toThrow(/never forgotten/);
+    db.close();
+  });
+});
+
+/** Part A as it was before 20: the day it happened compared with the UTC date it was found. */
+const CAIRO_CHECK = "CHECK (happened_on <= date(found_at, '+3 hours') OR planned = 1)";
+const UTC_CHECK = "CHECK (happened_on <= substr(found_at, 1, 10) OR planned = 1)";
+function beforeSchema20(sql: string): string {
+  const out = sql.replace(CAIRO_CHECK, UTC_CHECK);
+  if (out.includes(CAIRO_CHECK) || !out.includes(UTC_CHECK)) throw new Error("beforeSchema20 left part of schema 20 behind.");
+  return out;
+}
+
+describe("DV-01 the step from schema 19 to 20", () => {
+  it("DV-01 a store of schema 19 takes a deviation found after midnight in Cairo, keeps every row and rule, and ends as a new one begins", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "aegis-schema19-")), "aegis.db");
+    const sqlite = process.getBuiltinModule("node:sqlite");
+    const old = new sqlite.DatabaseSync(path);
+    old.exec(beforeSchema20(SCHEMA));
+    old.exec("PRAGMA user_version = 19");
+    old.prepare("INSERT INTO departments (code, name, created_at) VALUES ('QA', 'Quality Assurance', ?)").run(TODAY);
+    for (const [hr, name] of [["T-01", "Mona Adel"], ["T-02", "Rania Fathy"], ["T-03", "Omar Saleh"]]) old.prepare("INSERT INTO users (hr_id, name, job_title, status, created_at) VALUES (?, ?, 'Quality', 'active', ?)").run(hr, name, TODAY);
+    const record = old.prepare("INSERT INTO qa_records (id, kind, number, title, details, department, state, owner_id, opened_by, opened_at, opened_on) VALUES (?, 'deviation', ?, 'A title', 'Some details', 'QA', 'investigate', 1, 1, ?, ?)");
+    const partA = old.prepare("INSERT INTO dv_deviations (record_id, planned, origin, type, found_at, happened_on, finder, against, immediate, registered, lead_id) VALUES (?, 0, 'internal', 'procedure', ?, ?, 'Ahmed Samir', 'QAS015', 'Stock checked.', 0, 2)");
+    record.run(9, "DEV-2026-001", T0, TODAY);
+    partA.run(9, T0, TODAY);
+    // Found at 00:30 on 15 December in Cairo: schema 19 refused it.
+    const afterMidnight = "2026-12-14T22:30:00.000Z";
+    record.run(10, "DEV-2026-002", afterMidnight, "2026-12-15");
+    expect(() => partA.run(10, afterMidnight, "2026-12-15")).toThrow(/CHECK/);
+    const rows = (d: typeof old) => ["qa_records", "dv_deviations", "qa_hands"].map((t) => d.prepare(`SELECT * FROM ${t} ORDER BY 1`).all());
+    const was = rows(old);
+    old.close();
+    expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
+    expect(SCHEMA_VERSION).toBe(20);
+    const db = openDb(path);
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
+    expect(rows(db)).toEqual(was);
+    expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
+    db.prepare("INSERT INTO dv_deviations (record_id, planned, origin, type, found_at, happened_on, finder, against, immediate, registered, lead_id) VALUES (10, 0, 'internal', 'procedure', ?, '2026-12-15', 'Ahmed Samir', 'QAS015', 'Stock checked.', 0, 2)").run(afterMidnight);
+    expect(() => db.prepare("UPDATE dv_deviations SET happened_on = '2026-12-16' WHERE record_id = 10").run()).toThrow(/CHECK/);
+    // The rules that name Part A came back: it is never deleted, and a new lead is kept among those who had a hand in it.
+    expect(() => db.prepare("DELETE FROM dv_deviations WHERE record_id = 9").run()).toThrow(/never deleted/);
+    db.prepare("UPDATE dv_deviations SET lead_id = 3 WHERE record_id = 9").run();
+    expect(db.prepare("SELECT user_id, part FROM qa_hands WHERE record_id = 9 ORDER BY user_id").all()).toEqual([{ user_id: 1, part: "owner" }, { user_id: 2, part: "lead" }, { user_id: 3, part: "lead" }]);
     db.close();
   });
 });
