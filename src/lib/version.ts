@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.43.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The quick fixes of the ease-of-use audit of 19 December 2026. Recording a retraining says which attempt is now open and for whom, and the tests page keeps saying so until it is taken. Every password box has Show. The account page lists the latest sign-ins and says what to do if one was not you. Disabling an account is folded, says what it does and asks once more. The backups of the host, Back up now and the restore test are on the Backup screen only, for the System Administrators. A person whose next step is the test sees Take the test on Home. A paper address with no year or form asks which paper, listing them. In How to, Go there opens the draft that waits for the person, or the SOP that waits for its signature (GEN-06, TR-17, AC-03, BR-06).",
+  },
+  {
     version: "1.42.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
