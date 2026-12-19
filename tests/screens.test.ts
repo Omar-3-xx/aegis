@@ -359,7 +359,7 @@ describe("the screens", () => {
 
     // The style sheet shows each of those boxes only with its answer.
     const { readFileSync } = await import("node:fs");
-    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     expect(css).toContain('form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm');
     expect(css).toContain('form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion');
     expect(css).toContain('form:has(select[name="origin"] option[value="internal"]:checked) .if-outside');

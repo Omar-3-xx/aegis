@@ -1,4 +1,4 @@
-// The short report forms (the ease-of-use audit of 19 December 2026): a new deviation, non-conformance report or complaint asks
+// The short report forms (1.38.0, the ease-of-use audit of 19 December 2026): a new deviation, non-conformance report or complaint asks
 // first for what it needs, folds the rest under the names it holds, shows a box for one answer only with that answer, and
 // adds its batches one at a time. Each fix is broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";

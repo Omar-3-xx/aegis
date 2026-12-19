@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.38.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The sixth fix of the ease-of-use audit of 19 December 2026: a new report asks first for what it needs. A new deviation showed 32 boxes, a non-conformance report 27 and a complaint up to 21; now 15, 12 and 13: the boxes it cannot be saved without, the batch it holds and who follows it. What it can be saved without is in one fold, More details, if you have them, which names what it holds; the deviation had two folds of the same name. What happened to the person is asked with a yes to Was anybody harmed, the excursion's readings with an excursion, and the supplier's name and reference when it happened at a supplier; each is shown with its answer, never lost. The batches it touches are added one at a time with Add another batch, up to four, as before. The answers on a registered detail read on their own: No, it touches no registered detail; Yes, it touches a registered detail. The facts can still be corrected on the record afterwards (GEN-06).",
+  },
+  {
     version: "1.37.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
