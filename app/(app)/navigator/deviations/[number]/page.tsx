@@ -55,7 +55,8 @@ export default async function DeviationPage({ params, searchParams }: { params: 
   const r = dvLine(store, found, nowIso());
   const d = r.dev;
   const asked = await searchParams;
-  const tabs = d.planned ? TABS.filter((t) => t.id !== "investigation") : TABS;
+  // A planned deviation is approved or refused, both on one tab named for it; it is never investigated.
+  const tabs = d.planned ? TABS.filter((t) => t.id !== "investigation").map((t) => (t.id === "class" ? { ...t, label: "Approval" } : t)) : TABS;
   const tab = tabs.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
@@ -110,13 +111,9 @@ export default async function DeviationPage({ params, searchParams }: { params: 
               </details>
             ) : null}
             {approver && d.planned && !r.classes.length ? (
-              <details className="panel">
-                <summary>It is not approved: refuse it</summary>
-                <ActionForm action={refuseAction.bind(null, r.id)} confirm={`Refuse ${r.number}?`}>
-                  <Long name="reason" label="Why it is not approved" rows={2} required />
-                  <Send warn>Refuse it</Send>
-                </ActionForm>
-              </details>
+              <p className="panel-plain">
+                <Link href={recordHref(r, "class")}>Approve it or refuse it</Link>: both are on its Approval tab.
+              </p>
             ) : null}
             {approver && !stops ? (
               <details className="panel">
@@ -234,10 +231,27 @@ export default async function DeviationPage({ params, searchParams }: { params: 
             />
           </Section>
         ) : null}
-        {ended ? null : first ? (
-          <Section title={d.planned ? "Approve It" : "Classify It"}>
-            <p>{d.planned ? `It is approved before it starts, on ${showTime(d.starts_at)}.` : "By its risk, within one working day of the report. A major or critical deviation is investigated in depth; the QA Manager hears of a critical one at once."}</p>
-            {approver ? form : other(d.planned ? "approves" : "classifies")}
+        {ended ? null : first && d.planned ? (
+          <Section title="Approve or Refuse It">
+            <p>It is decided before it starts, on {showTime(d.starts_at)}: approved with its class, or refused with the reason. Nothing of it is done until it is approved.</p>
+            {approver ? (
+              <>
+                <h3>Approve it</h3>
+                {form}
+                <h3 style={{ marginTop: 28 }}>Or refuse it</h3>
+                <ActionForm action={refuseAction.bind(null, r.id)} confirm={`Refuse ${r.number}? It is then never carried out.`}>
+                  <Long name="reason" label="Why it is not approved" hint="Such as: the risk is too high, or it is a change to a registered detail and goes through change control." rows={2} required />
+                  <Send warn>Refuse it</Send>
+                </ActionForm>
+              </>
+            ) : (
+              other("approves or refuses")
+            )}
+          </Section>
+        ) : first ? (
+          <Section title="Classify It">
+            <p>By its risk, within one working day of the report. A major or critical deviation is investigated in depth; the QA Manager hears of a critical one at once.</p>
+            {approver ? form : other("classifies")}
           </Section>
         ) : approver ? (
           <details className="panel noprint" style={{ marginTop: 22 }}>
