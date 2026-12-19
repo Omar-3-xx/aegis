@@ -4,7 +4,8 @@ import { AegisError } from "@/lib/audit";
 import { correctChangeSummary, getDocument, getIssue } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
 import { addForm, draftSource } from "@/lib/pack";
-import { formFromWord, sopFromWord, wordFileName, type ImportState } from "@/lib/sop-import";
+import { formFromWord, sopFromWord, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
+import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
 import { canWriteSop, makeSopPdf, saveSopText, type TextSource } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
@@ -28,7 +29,7 @@ function content(form: FormData): unknown {
 function source(form: FormData): TextSource | undefined {
   try {
     const v = JSON.parse(text(form, "importedFrom") || "null") as TextSource | null;
-    return v && typeof v.file === "string" && typeof v.sha256 === "string" ? v : undefined;
+    return v && typeof v.file === "string" && typeof v.sha256 === "string" ? { file: v.file, sha256: v.sha256, ...(v.with === "Claude" ? { with: "Claude" as const } : {}) } : undefined;
   } catch {
     return undefined;
   }
@@ -75,8 +76,11 @@ export async function addFormWhileWritingAction(code: string, issueId: number, _
 }
 
 /**
- * DC-23: reads an SOP (or a form) from a Word file and gives its text back to the page, to be checked and saved.
- * Nothing is saved or recorded here: the save that follows records the file's name and fingerprint.
+ * DC-23 and DC-26: reads an SOP (or a form) from a file and gives its text back to the page, to be checked and saved.
+ * A Word file in Quality's template is read by AEGIS itself, word for word (DC-23). Any other document (a PDF, a scan
+ * or a photograph, Excel, PowerPoint, a text or web page, a Word file in another layout) is placed in the template by
+ * Claude, and what it wrote is checked against the file (DC-26). Nothing is saved or recorded here: the save that
+ * follows records the file's name and fingerprint, and whether Claude placed it.
  */
 export async function importWordAction(code: string, issueId: number, _: ImportState, form: FormData): Promise<ImportState> {
   const at = Date.now();
@@ -86,13 +90,36 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
     const store = db();
     const doc = getDocument(store, code);
     if (!doc || !canWriteSop(store, user, issueId) || getIssue(store, issueId)?.document_id !== doc.id) throw new AegisError("Only Document Control or the author can write this document.");
-    const file = form.get("wordFile");
-    if (!(file instanceof File) || !file.size) throw new AegisError("Choose the Word file (.docx) first.");
+    const file = form.get("sourceFile");
+    if (!(file instanceof File) || !file.size) throw new AegisError("Choose the file first.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const name = wordFileName(file.name);
-    const read = doc.type === "Form" ? formFromWord(bytes, name, doc.title) : sopFromWord(bytes, name);
+    const kind = doc.type === "Form" ? "Form" : "SOP";
+    let read: Imported | null = null;
+    if (fileKind(bytes, name).kind === "docx") {
+      if (kind === "Form") read = formFromWord(bytes, name, doc.title);
+      else {
+        try {
+          const exact = sopFromWord(bytes, name);
+          // Three of the template's sections found by their headings: the file is in Quality's template.
+          if (exact.found.length >= 3) read = exact;
+        } catch (error) {
+          if (!(error instanceof AegisError)) throw error;
+        }
+      }
+    }
+    if (read) {
+      const missing = read.notFound.length ? ` Not in the file: ${read.notFound.join(", ")}.` : "";
+      return { ok: true, message: `Read from ${name}: ${read.found.join(", ")}.${missing} Check each section, then press Save. Nothing is saved until you do.`, at, read };
+    }
+    const done = startReading(user.id);
+    try {
+      read = await readAnyDocument(bytes, name, kind);
+    } finally {
+      done();
+    }
     const missing = read.notFound.length ? ` Not in the file: ${read.notFound.join(", ")}.` : "";
-    return { ok: true, message: `Read from ${name}: ${read.found.join(", ")}.${missing} Check each section, then press Save. Nothing is saved until you do.`, at, read };
+    return { ok: true, message: `Claude placed ${name} in the template: ${read.found.join(", ")}.${missing} Check what is listed below against the file, then press Save. Nothing is saved until you do.`, at, read };
   } catch (error) {
     return { ok: false, message: publicMessage(error), at };
   }

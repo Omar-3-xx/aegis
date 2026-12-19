@@ -1,8 +1,8 @@
 // Codes of documents still in preparation, named only to those who may open them (1.22.0), the title of a document
 // never approved (DC-22, 1.29.0), and Quality's brief of 19 December 2026 (1.34.0): a Word file read safely (DC-23), a
 // draft deleted (DC-24), a form written in AEGIS (DC-25) and the request date typed by hand; then what the screen check
-// of Quality's own QAS001 and F1 found (a form title's full stop, the form paper's boxes, lines and rule), each broken
-// on purpose.
+// of Quality's own QAS001 and F1 found (a form title's full stop, the form paper's boxes, lines and rule); and (1.35.0) any
+// document read into the template with Claude and checked against its file (DC-26); each broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const B = [
@@ -27,6 +27,27 @@ const B = [
   ["A line of dots on a form prints as lines to write on", "src/paper/paper.ts", "  } else if (form && WRITE_SPACE.test(line)", "  } else if (false && WRITE_SPACE.test(line)", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
   ["A line of ===== on a form prints as a rule", "src/paper/paper.ts", "      if (form && SEPARATOR.test(line)) {", "      if (false && SEPARATOR.test(line)) {", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
   ["A form's title is printed once", "src/paper/paper.ts", "b.push(...(sole ? [] : [section(i + 1, part.title)])", "b.push(...(false ? [] : [section(i + 1, part.title)])", "tests/sop-brief.test.ts", "DC-25 a form read from Word prints as the form"],
+  ["An older Office file is refused in plain words","src/lib/sop-reader.ts","  if (starts(bytes, 0xd0, 0xcf, 0x11, 0xe0)) throw new AegisError(OLD_OFFICE);\n","","tests/sop-reader.test.ts","DC-26 a file is known"],
+  ["An iPhone photo (HEIC) is refused in plain words","src/lib/sop-reader.ts","  if (ascii(bytes, 4, 8) === \"ftyp\" && /^(heic|heix|hevc|mif1|msf1|heim|heis)$/.test(ascii(bytes, 8, 12))) throw new AegisError(HEIC);\n","","tests/sop-reader.test.ts","DC-26 a file is known"],
+  ["A zip that is no Office file is refused","src/lib/sop-reader.ts","    if (names.includes(\"ppt/presentation.xml\")) return { kind: \"pptx\" };\n    throw new AegisError(UNKNOWN);","    if (names.includes(\"ppt/presentation.xml\")) return { kind: \"pptx\" };\n    return { kind: \"docx\" };","tests/sop-reader.test.ts","DC-26 a file is known"],
+  ["A Word table reaches Claude as rows, never one cell a line","src/lib/sop-import.ts","      out.push(...tableLines(b));","      out.push(...tableLines(b).flatMap((l) => l.split(\"|\").map((c) => c.trim()).filter(Boolean)));","tests/sop-reader.test.ts","DC-26 a Word file not in the template"],
+  ["An empty Excel column is left out","src/lib/sop-reader.ts","(u ? g[i] ?? \"\" : null)","(g[i] ?? \"\")","tests/sop-reader.test.ts","DC-26 an Excel file"],
+  ["Slides are read in their own order","src/lib/sop-reader.ts","[...p.keys()].sort((a, b) => Number(/(\\d+)\\.xml$/.exec(a)![1]) - Number(/(\\d+)\\.xml$/.exec(b)![1]))","[...p.keys()].sort()","tests/sop-reader.test.ts","DC-26 a PowerPoint file"],
+  ["Nothing that runs in a web page is read","src/lib/sop-reader.ts","for (const tag of [\"script\", \"style\", \"head\", \"template\", \"noscript\", \"svg\"])","for (const tag of [\"style\", \"head\", \"template\", \"noscript\", \"svg\"])","tests/sop-reader.test.ts","DC-26 a CSV file and a web page"],
+  ["A PDF with no words is read as a scan","src/lib/sop-reader.ts","words: readable ? found : \"\"","words: found","tests/sop-reader.test.ts","DC-26 a PDF goes to Claude whole"],
+  ["Claude is told never to rephrase","src/lib/sop-reader.ts","Never summarise, shorten, rephrase, correct, complete or translate anything, and add nothing of your own. ","","tests/sop-reader.test.ts","DC-26 Claude is asked to copy"],
+  ["A line not word for word in the file is listed","src/lib/sop-reader.ts","if (w.length >= 8 && !whole.includes(` ${w} `)) notWord.push","if (false) notWord.push","tests/sop-reader.test.ts","DC-26 what Claude wrote is compared"],
+  ["A figure not in the file is listed","src/lib/sop-reader.ts","if (!figures.has(f)) notFigure.push","if (false) notFigure.push","tests/sop-reader.test.ts","DC-26 what Claude wrote is compared"],
+  ["A web address not in the file is listed, never refused","src/lib/sop-reader.ts","if (!links.has(l)) notLink.push","if (false) notLink.push","tests/sop-reader.test.ts","DC-26 what Claude wrote is compared"],
+  ["A scan says in one line that it cannot be compared","src/lib/sop-reader.ts","  if (!source.words) {\n    return [","  if (false) {\n    return [","tests/sop-reader.test.ts","DC-26 a scan or a photograph cannot be compared"],
+  ["A form keeps only how it is filled in and its parts","src/lib/sop-reader.ts","normaliseSopText(kind === \"Form\" ? { purpose: answer.purpose, appendices: answer.appendices } : answer)","normaliseSopText(answer)","tests/sop-reader.test.ts","DC-26 a form keeps only"],
+  ["A file that is not a document is refused","src/lib/sop-reader.ts","  if (answer.is_document === false) throw","  if (false) throw","tests/sop-reader.test.ts","DC-26 a form keeps only"],
+  ["With no key, reading says so plainly","src/lib/sop-reader.ts","  if (!key) throw new AegisError(\"Reading this kind","  if (false) throw new AegisError(\"Reading this kind","tests/sop-reader.test.ts","DC-26 with no key on the server"],
+  ["One reading at a time for each person","src/lib/sop-reader.ts","  if (asking.has(userId)) throw","  if (false) throw","tests/sop-reader.test.ts","DC-26 one reading at a time"],
+  ["Twenty readings an hour","src/lib/sop-reader.ts","  if (recent.length >= PER_HOUR) throw","  if (false) throw","tests/sop-reader.test.ts","DC-26 one reading at a time"],
+  ["The audit trail names Claude when Claude placed the text","src/lib/sop-text.ts","(from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author`","(false ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author`","tests/sop-reader.test.ts","DC-26 the save of a text Claude placed"],
+  ["Only Claude is recorded as Claude","src/lib/sop-text.ts","...(source.with === \"Claude\" ? { with: \"Claude\" as const } : {})","...(source.with ? { with: source.with } : {})","tests/sop-reader.test.ts","DC-26 the save of a text Claude placed"],
+  ["Numbering and bullets are not differences","src/lib/sop-reader.ts","    .replace(/^\\s*(\\d{1,2}(\\.\\d{1,2})*[.)]|[-•*]|☐)\\s+/gm, \" \")\n","","tests/sop-reader.test.ts","DC-26 the comparison reads words only"],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

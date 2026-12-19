@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.35.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "An SOP or a form is started from any document it already exists in (DC-26): a PDF, a scan or a photograph of the paper, an Excel or PowerPoint file, a text, CSV or web page, or a Word file not in Quality's template. A Word file in the template is still read by AEGIS itself, word for word (DC-23). Any other file is placed in the template's sections by Claude (Anthropic), which copies its words, numbering and tables; tables reach it as rows and cells, and a PDF or a picture is sent whole, so its columns are seen. AEGIS then compares the text with the words it read from the file and lists every line not found word for word, and every figure or web address not in the file, for the author to check before saving: nothing is refused for what it contains. A scan or a photograph says it could not be compared. An iPhone photo is turned into a JPEG by the browser where it can be. The save records the file, its fingerprint and that Claude placed it.",
+  },
+  {
     version: "1.34.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
