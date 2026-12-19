@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, correctChangeSummary, createDocument, distribution, dueForReview, getDocument, getIssue,
+  appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, correctChangeSummary, correctTitle, createDocument, distribution, dueForReview, getDocument, getIssue,
   formsOf, issuesOf, myDocuments, openRevision, overdueReviews, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
   reviewsOf, runEffectiveSwitch, searchEffective, sendForReview,
 } from "../src/lib/documents.ts";
@@ -284,5 +284,41 @@ describe("Change summary", () => {
     approve(w, issue.id);
     expect(() => correctChangeSummary(w.db, w.controller, issue.id, "First issue", "Matches Quality's original")).toThrow(/approved issue is locked/);
     expect(() => w.db.prepare("UPDATE issues SET change_summary = 'First issue' WHERE id = ?").run(issue.id)).toThrow(/approved issue is locked/);
+  });
+});
+
+describe("Title", () => {
+  it("DC-22 Document Control or the author corrects the title of a document never approved, with a reason, and the old title stays in the audit trail", async () => {
+    const w = await makeWorld();
+    const { document, issue } = documentInReview(w, { title: "Managment of SOPs" });
+    expect(() => correctTitle(w.db, w.reviewer, issue.id, "Management of SOPs", "Spelling")).toThrow(/Only Document Control or the author/);
+    expect(() => correctTitle(w.db, w.author, issue.id, "Management of SOPs", "")).toThrow(/reason/);
+    expect(() => correctTitle(w.db, w.author, issue.id, " x ", "Spelling")).toThrow(/give the document's title/);
+    expect(() => correctTitle(w.db, w.author, issue.id, "Managment of SOPs", "Spelling")).toThrow(/already says that/);
+    expect(getDocument(w.db, document.code)!.title).toBe("Managment of SOPs");
+
+    correctTitle(w.db, w.author, issue.id, "  Management   of SOPs ", "Spelling of the first word");
+    expect(getDocument(w.db, document.code)!.title).toBe("Management of SOPs");
+    const row = lastAudit(w.db);
+    expect(row).toMatchObject({ action: "Title corrected", entity_ref: document.code, actor_name: w.author.name, reason: "Spelling of the first word" });
+    expect(JSON.parse(row.before_json as string)).toEqual({ title: "Managment of SOPs" });
+    expect(JSON.parse(row.after_json as string)).toEqual({ title: "Management of SOPs" });
+
+    correctTitle(w.db, w.controller, issue.id, "Management of Standard Operating Procedures", "Full words, as Quality asked");
+    expect(getDocument(w.db, document.code)!.title).toBe("Management of Standard Operating Procedures");
+    expect(auditActions(w.db).filter((a) => a === "Title corrected")).toHaveLength(2);
+  });
+
+  it("DC-22 once an issue is approved the title is fixed, also while a later issue is open", async () => {
+    const w = await makeWorld();
+    const { issue } = documentInReview(w);
+    approve(w, issue.id);
+    expect(() => correctTitle(w.db, w.controller, issue.id, "Another title", "Clearer wording")).toThrow(/Draft or In Review/);
+
+    const effective = await makeWorld();
+    const { document } = effectiveDocument(effective);
+    const revision = openRevision(effective.db, effective.controller, document.code, effective.author.id, "Clearer steps.");
+    expect(() => correctTitle(effective.db, effective.controller, revision.id, "Another title", "Clearer wording")).toThrow(/approved issue, so its title is on a signed paper/);
+    expect(getDocument(effective.db, document.code)!.title).toBe(document.title);
   });
 });
