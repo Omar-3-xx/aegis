@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.25.1",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The tests read a Word copy one way. Three test files each read a part out of a Word copy with their own line of code; they now share one helper, so a missing part fails the test with a plain message. No screen, paper or record changes.",
+  },
+  {
     version: "1.25.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
