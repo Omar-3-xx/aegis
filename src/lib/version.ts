@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.44.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "From the ease-of-use audit of 19 December 2026: an issue's tabs are named in the reader's words. Journals List is now Journal, as on every other record, and Organisational Areas is now Departments, which is what it lists (Departments that see it, Save the departments). The journal of a new change says Departments changed, and the issue analysis groups by Department. Entries written before keep their words (IM-07, GEN-06).",
+  },
+  {
     version: "1.43.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
