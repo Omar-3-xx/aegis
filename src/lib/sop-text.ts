@@ -182,7 +182,8 @@ export function canWriteSop(db: Db, user: User, issueId: number): boolean {
 }
 
 /** The Word file a text was read from (DC-23), named in the record of the save that keeps it. */
-export type TextSource = { file: string; sha256: string };
+/** The file a text was read from; `with` says Claude placed it in the template (DC-26), else AEGIS read it itself. */
+export type TextSource = { file: string; sha256: string; with?: "Claude" };
 
 /**
  * Saves the SOP's (or the form's) text as a new version. Saving the same text again records nothing. A text read
@@ -195,13 +196,13 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
   const latest = latestSopText(db, issueId);
   const missing = missingParts(text, doc.type as WrittenKind);
   if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
-  const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256 } : null;
+  const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256, ...(source.with === "Claude" ? { with: "Claude" as const } : {}) } : null;
   const at = nowIso();
   tx(db, () => {
     db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
-      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? `, read from the Word file ${from.file}` : ""}.`,
+      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : ""}.`,
       before: latest ? { text: latest.sha256 } : null,
       after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}) },
     }, at);

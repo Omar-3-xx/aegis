@@ -30,6 +30,8 @@ export type Imported = {
   forms: { code: string; title: string }[];
   /** The file it was read from, kept with the save that follows (the same shape the save takes). */
   file: TextSource;
+  /** DC-26: what the author must check before saving, when Claude placed the text (src/lib/sop-reader.ts). */
+  checks?: string[];
 };
 
 /** What the writing page gets back from reading a Word file: a sentence, and the text to put on the page. */
@@ -525,6 +527,14 @@ export function formFromWord(bytes: Uint8Array, fileName: string, title: string)
   if (!blocks.length) throw new AegisError("That Word file has no text AEGIS can read.");
   const text: SopText = { ...structuredClone(EMPTY_SOP_TEXT), appendices: [{ title, text: written(blocks, "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null)) }] };
   return { text: normaliseSopText(text), found: ["the form"], notFound: [], forms: [], file: { file: fileName, sha256: sha256(bytes) } };
+}
+
+/**
+ * DC-26: the whole Word file as written text (numbered lines, "-" bullets, "|" table rows), for a Word file that is not
+ * in Quality's template. Its tables stay tables, so whoever places the text in the template sees their rows and columns.
+ */
+export function wordAsText(bytes: Uint8Array): string {
+  return written(readWord(bytes), "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null));
 }
 
 function readWord(bytes: Uint8Array): Block[] {

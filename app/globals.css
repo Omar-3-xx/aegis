@@ -1073,6 +1073,21 @@ ul.sq li::before {
   display: block;
   max-width: 68ch;
 }
+/* DC-26: what to check before saving a text Claude placed: a ruled list, the signal colour on its left edge only. */
+.sop-checks {
+  max-width: 760px;
+  border-left: 3px solid var(--sig);
+}
+.sop-checks p {
+  margin: 0 0 6px;
+}
+.sop-checks ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
+}
 /* DC-25: the forms of an SOP still to write, each with its own way in. */
 .form-todo {
   list-style: none;

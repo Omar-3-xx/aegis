@@ -18,6 +18,44 @@ const FORMAT_HINT = "The buttons write numbering, bullets and tables. By hand: a
 const FORM_HINT = "Table writes a grid to fill in, its empty rows printed tall enough to write in. Line to fill in writes a label and its space. Numbering and bullets as in an SOP.";
 const ALL: Tool[] = ["number", "bullet", "table"];
 
+/** DC-26: every kind of file the reader takes (src/lib/sop-reader.ts); an older .doc, .xls or .ppt is asked for again. */
+const SOURCE_ACCEPT =
+  ".docx,.pdf,.xlsx,.pptx,.txt,.md,.csv,.htm,.html,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,image/*,application/pdf," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet," +
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,text/html,text/markdown";
+
+const PICTURE = /\.(heic|heif|jpe?g|png|webp|gif)$/i;
+const MAX_PICTURE = 4.5 * 1024 * 1024;
+const LONGEST_SIDE = 2400;
+
+/**
+ * DC-26: a photograph goes to Claude as a JPEG of at most 2,400 pixels a side, made here in the browser: an iPhone
+ * photo (HEIC) wherever this browser can open one, and a picture too large to send. A picture that is already small
+ * enough, and every other file, is sent as it is. A picture this browser cannot open gives back a sentence.
+ */
+async function asJpeg(file: File): Promise<File | string> {
+  const picture = file.type.startsWith("image/") || PICTURE.test(file.name);
+  if (!picture) return file;
+  const heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+  if (!heic && file.size <= MAX_PICTURE) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, LONGEST_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+    if (!blob) throw new Error("no picture");
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return heic
+      ? "This browser cannot open an iPhone photo (HEIC). On the iPhone, share it as a JPEG (or choose Settings, Camera, Formats, Most Compatible), or open this page in Safari, and read it again."
+      : "This browser could not open that picture. Save it as a JPEG or a PDF and read that.";
+  }
+}
+
 const LISTS: Record<ListKey, { fields: Field[]; add: string; empty: Row }> = {
   definitions: { fields: [{ name: "term", label: "Term" }, { name: "meaning", label: "Meaning", long: true }], add: "Add a term", empty: { term: "", meaning: "" } },
   abbreviations: { fields: [{ name: "term", label: "Abbreviation" }, { name: "meaning", label: "Meaning" }], add: "Add an abbreviation", empty: { term: "", meaning: "" } },
@@ -152,8 +190,11 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
   const [formTitle, setFormTitle] = useState("");
   const [source, setSource] = useState<TextSource | null>(null);
   const [listed, setListed] = useState<{ code: string; title: string }[]>([]);
+  const [checks, setChecks] = useState<string[]>([]);
+  const [picked, setPicked] = useState("");
   const [hasFile, setHasFile] = useState(false);
   const fileBox = useRef<HTMLInputElement>(null);
+  const importPanel = useRef<HTMLDetailsElement>(null);
   const busy = saving || adding || correcting || reading;
   const state = [saveState, formState, lineState, readState].filter(Boolean).sort((a, b) => b!.at - a!.at)[0] ?? null;
   const seen = useRef<Set<number>>(new Set());
@@ -197,6 +238,7 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
       setDirty(false);
       setEnded(false);
       setSource(null);
+      setChecks([]);
       window.localStorage.removeItem(key);
       if (s === formState) setFormTitle("");
     }
@@ -207,15 +249,23 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
     const r = readState;
     if (!r || seen.current.has(r.at)) return;
     seen.current.add(r.at);
-    if (!r.ok || !r.read) return;
+    if (!r.ok || !r.read) {
+      // The page clears the file it sent: the button waits for the next one.
+      if (!fileBox.current?.files?.length) setHasFile(false);
+      return;
+    }
     setText(start(r.read.text));
     setRefs(r.read.text.references.join("\n"));
     setSource(r.read.file);
     setListed(r.read.forms);
+    setChecks(r.read.checks ?? []);
     setDirty(true);
     setKept(null);
     if (fileBox.current) fileBox.current.value = "";
     setHasFile(false);
+    setPicked("");
+    // The file is on the page now: the panel closes, and the sections are what is in front of the author.
+    if (importPanel.current) importPanel.current.open = false;
   }, [readState]);
 
   useEffect(() => {
@@ -380,23 +430,42 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
         </div>
       ) : null}
 
-      <details className="panel sop-import">
-        <summary>Read the {word} from a Word file</summary>
+      <details ref={importPanel} className="panel sop-import">
+        <summary>{kind === "SOP" ? "Start the SOP from a file" : "Start the form from a file"}</summary>
         <label className="fld">
-          <span>The Word file (.docx)</span>
+          <span>The {word} as a file: Word, PDF, a scan or a photograph, Excel, PowerPoint, text or a web page</span>
           <input
             ref={fileBox}
             type="file"
-            name="wordFile"
-            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            onChange={(e) => setHasFile(!!e.target.files?.length)}
+            name="sourceFile"
+            accept={SOURCE_ACCEPT}
+            onChange={async (e) => {
+              const input = e.target;
+              const chosen = input.files?.[0];
+              setPicked("");
+              setHasFile(false);
+              if (!chosen) return;
+              const made = await asJpeg(chosen);
+              if (typeof made === "string") {
+                input.value = "";
+                setPicked(made);
+                return;
+              }
+              if (made !== chosen) {
+                const list = new DataTransfer();
+                list.items.add(made);
+                input.files = list.files;
+              }
+              setHasFile(true);
+            }}
           />
           <small>
             {kind === "SOP"
-              ? "AEGIS finds the sections by their headings (Purpose, Scope, Abbreviations, Definitions, Responsibilities, Forms, Procedure, References, Appendices) and puts their text, numbering, bullets and tables on this page. The header and the change history are filled in by AEGIS."
-              : "AEGIS puts the form's lines, tables and boxes on this page as one part, under the form's title."}{" "}
-            Nothing is saved until you press Save. An older .doc file: open it in Word, choose File, Save As, Word Document (.docx).
+              ? "A Word file in Quality's template is read by AEGIS itself, word for word: the sections by their headings, with their numbering, bullets and tables. Any other file (a PDF, a scan or a photograph of the paper, Excel, PowerPoint, a Word file in another layout) is placed in the template's sections by Claude (Anthropic), which copies its words and tables; AEGIS then compares the text with the file and lists what to check. "
+              : "A Word file is read by AEGIS itself: the form's lines, tables and boxes, as one part under the form's title. A PDF, a scan or a photograph of the form is placed by Claude (Anthropic) and listed for checking. "}
+            The header, the signatures and the change history are filled in by AEGIS. Nothing is saved until you press Save.
           </small>
+          {picked ? <span className="msg err" role="alert">{picked}</span> : null}
         </label>
         <button
           className="btn ghost"
@@ -405,12 +474,28 @@ export function SopWriter({ kind, code, issueId, issueNo, initial, forms, histor
           formNoValidate
           disabled={busy || !hasFile}
           onClick={(e) => {
-            if (written && !window.confirm(`The text of the Word file will replace what is on this page. Nothing is saved until you press Save. Go on?`)) e.preventDefault();
+            if (written && !window.confirm(`The text of the file will replace what is on this page. Nothing is saved until you press Save. Go on?`)) e.preventDefault();
           }}
         >
-          {reading ? "Reading…" : "Read the Word file"}
+          {reading ? "Reading the file… (a PDF or a picture takes a minute or two)" : "Read the file"}
         </button>
       </details>
+
+      {checks.length ? (
+        <div className="panel sop-checks" role="status">
+          <p>
+            <strong>Check before you save.</strong> Claude placed this text; compare these points with the file.
+          </p>
+          <ul>
+            {checks.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <button type="button" className="btn ghost" onClick={() => setChecks([])}>
+            Hide this list
+          </button>
+        </div>
+      ) : null}
 
       {kind === "Form" ? (
         <>
