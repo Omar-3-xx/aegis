@@ -27,7 +27,7 @@ vi.mock("../src/ui/refresh.tsx", () => ({ RefreshButton: () => null }));
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
 const { modulesFor } = await import("../src/server/modules.ts");
-const { docxPart, makeWorld, TODAY } = await import("./helpers.ts");
+const { docxPart, effectiveDocument, makeWorld, TODAY } = await import("./helpers.ts");
 const { openCapa } = await import("../src/lib/capa.ts");
 const { recordEvent } = await import("../src/lib/audit.ts");
 const { actorOf } = await import("../src/lib/users.ts");
@@ -138,5 +138,39 @@ describe("the screens", () => {
     expect(words(last)).not.toContain("Older records");
     // The export and the Word copy still carry the whole search, not the page.
     expect(last).toContain('href="/audit-export?action=Shelf+checked"');
+  });
+
+  it("NV-01 GEN-06 the Navigator is Document Control's: everyone else meets its parts as AEGIS screens and opens a document on its own page", async () => {
+    const w = await makeWorld();
+    const { document } = effectiveDocument(w);
+    // Every part of the Navigator stands alone, under the AEGIS head and menu, for all but Document Control.
+    for (const u of [w.rep, w.approver, w.reviewer, w.inspector]) {
+      const parts = modulesFor(w.db, u, []);
+      expect(parts.filter((m) => !m.alone).map((m) => m.name), u.name).toEqual([]);
+      const documents = parts.find((m) => m.name === "Documents")!;
+      expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes", "/navigator/help"]));
+      expect(documents.menu.map((l) => l.label), u.name).toContain("Search");
+    }
+    expect(modulesFor(w.db, w.controller, []).filter((m) => !m.alone).map((m) => m.name)).toEqual(["To Do", "Documents", "Reports", "Tools"]);
+
+    // The Navigator's home sends everyone else to Documents, and a document to its own page; a folder still opens.
+    const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
+    const sent = (u: User, q: Record<string, string>) => screen(w.db, u, Navigator, { searchParams: Promise.resolve(q) }).then(() => "", (e: { digest?: string }) => e.digest ?? String(e));
+    expect(await sent(w.rep, {})).toContain(";/documents;");
+    expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code};`);
+    expect(await sent(w.rep, { folder: "nothing-here" })).toBe("");
+    expect(await sent(w.controller, {})).toBe("");
+
+    // Search leads to the document's page; Document Control's still opens it in the Navigator.
+    const { default: Search } = await import("../app/(app)/navigator/search/page.tsx");
+    const found = (u: User) => screen(w.db, u, Search, { searchParams: Promise.resolve({ q: document.code }) });
+    expect(await found(w.rep)).toContain(`href="/documents/${document.code}"`);
+    expect(await found(w.controller)).toContain(`href="/navigator?doc=${document.code}"`);
+
+    // Feedback, given before from the Navigator's preview, is given from the document's own page; never by the Inspector.
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = (u: User) => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code: document.code }) });
+    expect(await page(w.rep)).toContain(`href="/navigator/feedback?doc=${document.code}"`);
+    expect(await page(w.inspector)).not.toContain("/navigator/feedback");
   });
 });

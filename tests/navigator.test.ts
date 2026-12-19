@@ -16,6 +16,7 @@ import {
   removeFolder, removeQuickLink, setFavourite, setPreset, unlinkDocument, visibleDocuments, type TreeDocument, type TreeFolder,
 } from "../src/lib/navigator.ts";
 import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
+import { homeFor } from "../src/lib/home.ts";
 import { screensFor } from "../src/lib/screens.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
@@ -326,13 +327,15 @@ describe("NV-05 To Do", () => {
     expect([keys(w, w.reviewer, "incoming"), keys(w, w.controller, "incoming"), keys(w, w.approver, "incoming"), keys(w, w.author, "outgoing")]).toEqual([[], ["approve"], ["sign"], ["await-approval"]]);
   });
 
-  it("NV-05 gathers training, periodic review and notices, and counts what waits now", async () => {
+  it("NV-05 gathers training, periodic review and notices, and counts what waits now as Home counts it, never a notice", async () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
     addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Needed for the job.", TODAY);
     const items = todoFor(w.db, w.rep, TODAY);
     expect(items.map((i) => `${i.group}/${i.module}/${i.key.split(":")[0]}`)).toEqual(["incoming/Training/training", "notifications/Documents/effective"]);
-    expect(waitingCount(items, TODAY)).toBe(2);
+    // The notice is news: listed, never counted, so the Navigator and Home give one number.
+    expect(waitingCount(items, TODAY)).toBe(1);
+    expect(waitingCount(items, TODAY)).toBe(homeFor(w.db, w.rep, TODAY).now.length);
     expect(keys(w, w.approver, "incoming")).toEqual([]);
     expect(todoFor(w.db, w.approver, "2029-12-01").some((i) => i.key.startsWith("periodic:") && i.due === "2029-12-14")).toBe(true);
   });
@@ -344,8 +347,8 @@ describe("NV-05 To Do", () => {
     expect(() => addReminder(w.db, w.rep, "Ask about QAS001", "", "2026-12-13", TODAY)).toThrow(/already passed/);
     const reminder = addReminder(w.db, w.rep, "Ask about QAS001", "Before the visit.", "2026-12-20", TODAY);
     const items = todoFor(w.db, w.rep, TODAY);
-    expect(waitingCount(items, TODAY)).toBe(2);
-    expect(waitingCount(items, "2026-12-20")).toBe(3);
+    expect(waitingCount(items, TODAY)).toBe(1);
+    expect(waitingCount(items, "2026-12-20")).toBe(2);
     const training = items.find((i) => i.group === "incoming")!;
     expect(() => clearItems(w.db, w.rep, [training.key], TODAY)).toThrow(/leaves the list when it is done/);
     const notice = items.find((i) => i.group === "notifications")!;
@@ -551,10 +554,13 @@ describe("NV-01 an older store", () => {
 });
 
 describe("NV-01 its place in AEGIS", () => {
-  it("NV-01 adds one tab, and every other tab keeps its name, its address and its order", async () => {
+  it("NV-01 adds one tab, for Document Control only, and every other tab keeps its name, its address and its order", async () => {
     const w = await makeWorld();
     const tabs = (u: World["rep"]) => screensFor(u).map((s) => `${s.label} ${s.href}`);
-    expect(tabs(w.rep)).toEqual(["Home /", "Navigator /navigator", "Documents /documents", "Training /training", "Backup /backup"]);
+    // The Navigator is Document Control's tool; for everyone else its parts are screens of AEGIS (19 December 2026).
+    expect(tabs(w.rep)).toEqual(["Home /", "Documents /documents", "Training /training", "Backup /backup"]);
+    expect(tabs(w.controller)).toContain("Navigator /navigator");
+    expect(tabs(w.approver)).not.toContain("Navigator /navigator");
     // What Quality saw in release 1.5.5, with the one new tab taken out.
     expect(tabs(w.approver).filter((t) => t !== "Navigator /navigator")).toEqual([
       "Home /", "Documents /documents", "Training /training", "People /people", "Audit trail /audit", "Compliance /compliance", "System /system", "Backup /backup",

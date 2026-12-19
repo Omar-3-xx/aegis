@@ -112,7 +112,8 @@ describe("GEN-06 the menu", () => {
       expect(new Set(links).size, u.name).toBe(links.length);
       expect(links.filter((l) => l !== "/quality" && l !== "/how-to").sort(), u.name).toEqual(screensFor(u).map((s) => s.href).sort());
     }
-    expect(menuFor(w.rep).more.map((l) => l.label)).toEqual(["How to", "Document Navigator", "Backup"]);
+    expect(menuFor(w.rep).more.map((l) => l.label)).toEqual(["How to", "Backup"]);
+    expect(menuFor(w.controller).more.map((l) => l.label)).toContain("Document Navigator");
   });
 });
 

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.28.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The second fix of the ease-of-use audit of 19 December 2026: one application, not two. The Document Navigator, with its own home, strip, side panel and list of modules, is now Document Control's tool only. Everyone else meets its parts (To Do, search, document changes, reports, tools, a folder, a document's record) as AEGIS screens with a short menu, as the parts of Quality already were; the Navigator's home sends them to Documents, a document opens on its own page, search results lead there, and feedback is given from the document's page. The To Do count is Home's count everywhere: a notice is news, listed under Notifications and no longer counted (the Navigator said 30 where Home said 28). Counts in the menus read (3), not [3].",
+  },
+  {
     version: "1.27.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -4,6 +4,7 @@ import { filesDir } from "@/lib/files";
 import { findFolder, navigatorTree } from "@/lib/navigator";
 import { dataDir } from "@/lib/store/db";
 import { showDate } from "@/lib/time";
+import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
@@ -161,12 +162,12 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
         <div>
           <p style={{ margin: "0 0 10px" }}>
             <b>{countOf(r.total, "document")}</b>
-            {asked ? " found" : " in your Navigator"}
+            {asked ? " found" : can(user, "manageDocuments") ? " in your Navigator" : " you may open"}
           </p>
           {r.hits.map((h) => (
             <article className="hit" key={h.code}>
               <h3>
-                <Link href={`/navigator?doc=${h.code}`}>
+                <Link href={can(user, "manageDocuments") ? `/navigator?doc=${h.code}` : `/documents/${h.code}`}>
                   <span className="id">{h.shownCode}</span> {h.title}
                 </Link>
               </h3>

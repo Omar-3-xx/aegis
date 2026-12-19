@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { recentChanges } from "@/lib/changes";
 import { canGiveFeedback } from "@/lib/feedback";
 import { favourites, findFolder, navigatorTree, quickLinks, recentlyViewed, visibleDocuments, type SeenDocument, type Shortcut, type TreeDocument, type TreeFolder } from "@/lib/navigator";
@@ -25,6 +26,12 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
   const user = await requireUser();
   const store = db();
   const { doc, folder } = await searchParams;
+  // The Navigator's home is Document Control's. Everyone else opens a document on its own page, and the Navigator's
+  // home is Documents; a folder still opens, as an AEGIS screen (the ease-of-use audit of 19 December 2026).
+  if (!can(user, "manageDocuments")) {
+    if (typeof doc === "string" && doc.trim()) redirect(`/documents/${encodeURIComponent(doc.trim().toUpperCase())}`);
+    if (typeof folder !== "string" || !folder) redirect("/documents");
+  }
   const docs = visibleDocuments(store, user);
   const deptOf = new Map(departments(store).map((d) => [d.code, d.name]));
 
