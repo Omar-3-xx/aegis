@@ -109,6 +109,10 @@ export function openRecordFor(db: Db, user: User, kind: Kind, id: number): QaRec
 }
 
 export const isQuality = (user: User) => can(user, "manageIssues");
+/** A deviation, a non-conformance report and a batch release are followed by a person of Quality, from the day they open to the day they close. */
+export const QUALITY_OWNS: readonly Kind[] = ["deviation", "nonconformance", "release"];
+/** Whether this person may own a record of this kind: anybody who works here, and for those above only Quality. */
+export const mayOwn = (kind: Kind, person: User) => !QUALITY_OWNS.includes(kind) || isQuality(person);
 /** The owner of a record, and Quality, work on it. */
 export const runs = (user: User, r: Pick<QaRecord, "owner_id">) => mayWrite(user) && (r.owner_id === user.id || isQuality(user));
 
@@ -218,6 +222,7 @@ export function changeOwner(db: Db, user: User, kind: Kind, id: number, ownerId:
   if (!runs(user, r)) throw new AegisError("Only its owner, or Quality, passes it to another person.");
   const why = requireReason(reason);
   const next = worker(db, ownerId, "the new owner");
+  if (!mayOwn(kind, next)) throw new AegisError(`${next.name} is not in Quality. Please choose the person of Quality who follows it.`);
   if (next.id === r.owner_id) throw new AegisError("Nothing was changed.");
   tx(db, () => {
     const at = nowIso();

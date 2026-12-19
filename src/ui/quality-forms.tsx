@@ -5,7 +5,7 @@ import { mayWrite } from "@/lib/issue-manager";
 import { workers } from "@/lib/issue-setup";
 import { visibleDocuments } from "@/lib/navigator";
 import {
-  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, KINDS_OF, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
+  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, KINDS_OF, QUALITY_OWNS, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
 } from "@/lib/quality-record";
 import { departments } from "@/lib/settings";
 import type { Db } from "@/lib/store/db";
@@ -24,7 +24,13 @@ import { Table, Tag } from "./ui";
 /** What the screens of CAPA, change control, recalls, complaints and audits share. Server components: no script reaches the browser from here. */
 
 const plain = (iso: string) => showTime(iso).replace(/ Cairo time$/, "");
-export const people = (store: Db): Option[] => workers(store).map((u) => ({ value: u.id, label: `${u.name}, ${u.job_title}` }));
+/** By department, those with none last, then by name. */
+const byDepartment = (a: User, b: User) => Number(!a.department) - Number(!b.department) || (a.department ?? "").localeCompare(b.department ?? "") || a.name.localeCompare(b.name);
+const asOption = (u: User): Option => ({ value: u.id, label: `${u.name}, ${u.job_title}`, group: u.department ?? "No department" });
+/** GEN-06: everybody who may hold a step, under their department, so that the person is found by where they work. */
+export const people = (store: Db): Option[] => workers(store).sort(byDepartment).map(asOption);
+/** Only the people of Quality, for a step that only Quality may hold. */
+export const qualityPeople = (store: Db): Option[] => workers(store).filter(isQuality).sort(byDepartment).map(asOption);
 export const options = (names: Record<string, string>): Option[] => Object.entries(names).map(([value, label]) => ({ value, label }));
 const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancelled", rejected: "cancelled", withdrawn: "cancelled", no_recall: "cancelled" };
 export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> & { kind?: QaRecord["kind"] } }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{stateName(r)}</Tag>;
@@ -171,14 +177,23 @@ export function RecordFields({ store, now, start, words, children }: {
   );
 }
 
-/** Gives the record to another owner. */
+const mayOwnAny = (r: QaRecord) => !QUALITY_OWNS.includes(r.kind);
+
+/** Gives the record to another owner: for a record only Quality follows, only to a person of Quality. */
 export function OwnerForm({ store, user, r }: { store: Db; user: User; r: QaRecord }) {
   if (isEnded(r) || !runs(user, r)) return null;
   return (
     <details className="panel">
       <summary>Give it to another owner</summary>
       <ActionForm action={ownerAction.bind(null, r.kind, r.id)}>
-        <Pick name="owner" label="New owner" value={null} options={people(store).filter((p) => p.value !== r.owner_id)} required />
+        <Pick
+          name="owner"
+          label="New owner"
+          hint={mayOwnAny(r) ? undefined : "A person of Quality: only Quality follows it."}
+          value={null}
+          options={(mayOwnAny(r) ? people(store) : qualityPeople(store)).filter((p) => p.value !== r.owner_id)}
+          required
+        />
         <Reason />
         <Send>Give it to this person</Send>
       </ActionForm>
@@ -195,7 +210,7 @@ function withLinks(store: Db, user: User, docs: Evidence[]): (Evidence & { opens
   const seen = docs.some((d) => d.code) ? new Set(visibleDocuments(store, user).map((d) => d.code)) : new Set<string>();
   return docs.map((d) => ({
     ...d,
-    opens: d.sha256 ? { href: `/files/evidence/${d.id}`, label: d.title, away: true } : d.url ? { href: d.url, label: d.title, away: true } : d.code && seen.has(d.code) ? { href: `/navigator?doc=${d.code}`, label: d.title, away: false } : null,
+    opens: d.sha256 ? { href: `/files/evidence/${d.id}`, label: d.title, away: true } : d.url ? { href: d.url, label: d.title, away: true } : d.code && seen.has(d.code) ? { href: `/documents/${d.code}`, label: d.title, away: false } : null,
   }));
 }
 

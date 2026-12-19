@@ -59,8 +59,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "Documents", alone: plain,
       // Without the Navigator's home, its search, changes, help and folders are screens of Documents.
-      paths: plain ? ["/navigator", "/navigator/document", "/navigator/feedback", "/navigator/search", "/navigator/changes", "/navigator/help"] : ["/navigator/document", "/navigator/feedback"],
-      record: { prefix: "/navigator/document/", under: "/documents", close: plain ? "/documents" : "/navigator" },
+      paths: plain ? ["/navigator", "/navigator/feedback", "/navigator/search", "/navigator/changes", "/navigator/help"] : ["/navigator/feedback"],
       menu: [
         ...(controller ? [{ href: "/documents/new", label: "New Document" }] : []),
         { href: "/documents", label: "Documents" },

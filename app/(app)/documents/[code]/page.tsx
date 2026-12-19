@@ -13,11 +13,13 @@ import { travelsWith } from "@/lib/pack";
 import { approvedPaperText, canWriteSop, isWritten, needsEffectiveCopy } from "@/lib/sop-text";
 import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime, datesIn } from "@/lib/time";
-import { can, listUsers, ROLE_LABELS } from "@/lib/users";
+import { accessText, folderAccess, folderPath, seenDocument } from "@/lib/navigator";
+import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
+import { FavouriteButton, Reader } from "@/ui/viewer";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
   attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, deleteDraftAction, effectiveCopyAction, periodicAction, returnAction,
@@ -36,7 +38,11 @@ function fileLink(issue: IssueRow, what: "file" | "scan", label: string) {
   );
 }
 
-export default async function DocumentPage({ params }: { params: Promise<{ code: string }> }) {
+/**
+ * DC-08, NV-03: the one page of a document (the ease-of-use audit of 19 December 2026). It is read here, worked on
+ * here, and says who sees it; the Navigator's preview and its record of the document lead here.
+ */
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams?: Promise<{ read?: string }> }) {
   const user = await requireUser();
   const store = db();
   const doc = getDocument(store, decodeURIComponent((await params).code));
@@ -73,6 +79,17 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   const displayCode = shown ? codeWithVersion(doc, shown.issue_no) : doc.code;
   const parentOnItsWay = travelsWith(store, doc);
   const writable = !!open && seeOpen && isWritten(doc.type) && canWriteSop(store, user, open.id);
+  // The issue read on this page: the one in use, or the one in progress for those who may see it.
+  const readable = shown && (shown.effective_sha256 ?? shown.file_sha256) && !doc.cancelled ? shown : null;
+  const reading = !!readable && (await searchParams)?.read === "1";
+  const inNavigator = !!seenDocument(store, user, doc.code);
+  const favourite = inNavigator && !!store.prepare("SELECT 1 FROM nav_favourites WHERE user_id = ? AND document_id = ?").get(user.id, doc.id);
+  const folders = readAll
+    ? (store.prepare("SELECT f.id FROM nav_links l JOIN nav_folders f ON f.id = l.folder_id WHERE l.document_id = ? AND f.removed = 0").all(doc.id) as { id: number }[])
+        .map(({ id }) => ({ path: folderPath(store, id), seenBy: accessText(folderAccess(store, id)) }))
+    : [];
+  const titles = readAll ? (store.prepare("SELECT job_title FROM matrix WHERE document_id = ? ORDER BY job_title").all(doc.id) as { job_title: string }[]).map((r) => r.job_title) : [];
+  const roles = CAN.readAllIssues.map((r) => ROLE_LABELS[r]).join(", ");
   // DC-24: a draft never approved is deleted, not cancelled. Its author may delete it too.
   const forms = formsOf(store, doc.id).filter((f) => !f.cancelled);
   const deletion = canDeleteDraft(store, user, doc) ? (
@@ -188,6 +205,28 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
         </p>
       </PageHead>
 
+      {!reading && (readable || inNavigator || canGiveFeedback(user)) ? (
+        <p className="acts" style={{ marginBottom: 18 }}>
+          {readable ? (
+            <Link className="btn" href={`/documents/${doc.code}?read=1#read`}>
+              Read it here
+            </Link>
+          ) : null}
+          {inNavigator ? <FavouriteButton code={doc.code} favourite={favourite} /> : null}
+          {canGiveFeedback(user) && !doc.cancelled ? (
+            <Link className="btn ghost" href={`/navigator/feedback?doc=${doc.code}`}>
+              Give feedback
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
+
+      {reading && readable ? (
+        <Section title={`Issue ${pad(readable.issue_no, 2)}, ${STATUS_LABELS[readable.status]}`} id="read">
+          <Reader title={`${displayCode} ${doc.title}`} issueId={readable.id} closeHref={`/documents/${doc.code}`} />
+        </Section>
+      ) : null}
+
       {doc.cancelled ? (
         <p className="note">
           {wasDeleted(store, doc)
@@ -202,8 +241,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
         <Section title="The working version">
           <p className="acts" style={{ marginBottom: 14 }}>
             {eff.file_sha256 ? (
-              <a className="btn" href={`/files/${eff.id}/file`} target="_blank" rel="noopener">
-                Open the document
+              <a className="btn ghost" href={`/files/${eff.id}/file`} target="_blank" rel="noopener">
+                Print, or open in its own window
               </a>
             ) : null}
             {readAll && eff.scan_sha256 ? (
@@ -220,11 +259,6 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               <a className="btn ghost" href={`/word/issue/${eff.id}`}>
                 Word copy
               </a>
-            ) : null}
-            {canGiveFeedback(user) ? (
-              <Link className="btn ghost" href={`/navigator/feedback?doc=${doc.code}`}>
-                Give feedback
-              </Link>
             ) : null}
           </p>
           <Facts
@@ -350,8 +384,27 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
               ["Belongs to", parent ? <Link key="p" className="id" href={`/documents/${parent.code}`}>{parent.code}</Link> : "Stands on its own"],
               ["Process owner", doc.process_owner],
               ["Retention", RETENTION_LABELS[doc.retention_class]],
+              ...(readAll
+                ? ([
+                    ["Job titles that need it", titles.length ? titles.join(", ") : "None yet. Quality sets them in the training matrix."],
+                    ["Folders that link to it", folders.map((f) => f.path).join("; ") || "None"],
+                  ] as [string, ReactNode][])
+                : []),
             ]}
           />
+        </Section>
+
+        <Section title="Who sees it" id="access">
+          <Facts
+            items={[
+              ["The Effective issue", doc.cancelled ? "None: the document is cancelled." : "Every person with an AEGIS account."],
+              ["A draft, in review or approved", `Its author, its reviewers, and these roles: ${roles}.`],
+              ["An old issue, and the signed original", `These roles: ${roles}.`],
+              ["Who changes it", `${ROLE_LABELS.document_controller}, and the author while it is Draft or In Review. The ${ROLE_LABELS.quality_approver} approves, reviews and cancels.`],
+              ...(readAll ? ([["Limited folders that link to it", folders.filter((f) => f.seenBy !== "Everyone").map((f) => `${f.path}: ${f.seenBy}`).join("; ") || "None"]] as [string, ReactNode][]) : []),
+            ]}
+          />
+          <p className="small muted">A print or a saved copy carries the person&apos;s name and the time, and every opening is in the audit trail.</p>
         </Section>
 
         {open && seeOpen ? (

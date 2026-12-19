@@ -5,7 +5,29 @@ import { ActionForm } from "./client";
 
 /** The parts the forms of the Issue Manager share (IM-01 to IM-03). Server components: no script reaches the browser from here. */
 
-export type Option = { value: string | number; label: string };
+/** One choice. Choices with a group are shown under it, such as people under their department. */
+export type Option = { value: string | number; label: string; group?: string };
+
+const choice = (o: Option) => (
+  <option key={o.value} value={o.value}>
+    {o.label}
+  </option>
+);
+
+/** The choices, under their groups in the order the groups first come. */
+function Choices({ options }: { options: Option[] }) {
+  if (!options.some((o) => o.group)) return <>{options.map(choice)}</>;
+  const groups = [...new Set(options.map((o) => o.group ?? ""))];
+  return (
+    <>
+      {groups.map((g) => (
+        <optgroup key={g} label={g || "Other"}>
+          {options.filter((o) => (o.group ?? "") === g).map(choice)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 export function Pick({ name, label, hint, value, options, empty, required }: {
   name: string; label: string; hint?: ReactNode; value?: string | number | null; options: Option[]; empty?: string; required?: boolean;
@@ -15,11 +37,7 @@ export function Pick({ name, label, hint, value, options, empty, required }: {
       <span>{label}</span>
       <select name={name} defaultValue={value ?? ""} required={required}>
         {empty !== undefined || value === undefined || value === null ? <option value="">{empty ?? "Choose"}</option> : null}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        <Choices options={options} />
       </select>
       {hint ? <small>{hint}</small> : null}
     </label>
@@ -37,12 +55,38 @@ export function Reason({ hint }: { hint?: string }) {
 }
 
 /** GEN-06: what a form does not need is folded, and open when a record that may hold it is corrected. */
-export function Optional({ open = false, children }: { open?: boolean; children: ReactNode }) {
+/** The boxes nobody needs to save a record, folded away. `holds` names what is inside, so nobody has to open it to know. */
+export function Optional({ open = false, holds, children }: { open?: boolean; holds?: string; children: ReactNode }) {
   return (
     <details className="panel" open={open}>
-      <summary>More details, if you have them</summary>
+      <summary>
+        More details, if you have them{holds ? <span className="muted" style={{ fontWeight: 400 }}>: {holds}</span> : null}
+      </summary>
       <div style={{ display: "grid", gap: 12 }}>{children}</div>
     </details>
+  );
+}
+
+/**
+ * Rows of the same kind, such as the batches a report touches: the first is shown, each next one only when it is asked for.
+ * No script: each is a fold inside the one before, and its link goes once it is open.
+ */
+export function MoreRows({ rows, add }: { rows: ReactNode[]; add: string }) {
+  const [first, ...rest] = rows;
+  return (
+    <>
+      {first}
+      {rest.reduceRight<ReactNode>(
+        (inner, row) => (
+          <details className="add-row">
+            <summary>{add}</summary>
+            {row}
+            {inner}
+          </details>
+        ),
+        null,
+      )}
+    </>
   );
 }
 

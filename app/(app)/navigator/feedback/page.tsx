@@ -26,7 +26,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
       <Section title="Feedback">
         <Facts
           items={[
-            ["Document", <Link key="d" href={`/navigator?doc=${f.code}`}><span className="id">{f.code}</span> {f.title}</Link>],
+            ["Document", <Link key="d" href={`/documents/${f.code}`}><span className="id">{f.code}</span> {f.title}</Link>],
             ["Issue it was about", String(f.issue_no).padStart(2, "0")],
             ["From", `${f.from_name}, ${showTime(f.given_at)}`],
             ["Feedback", <span key="m" style={{ whiteSpace: "pre-line" }}>{f.message}</span>],
@@ -60,7 +60,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
     <>
       <Section title={`Feedback on ${doc.shownCode}`}>
         <p>
-          <Link href={`/navigator?doc=${doc.code}`}>{doc.title}</Link>
+          <Link href={`/documents/${doc.code}`}>{doc.title}</Link>
         </p>
         <ActionForm action={feedbackAction.bind(null, doc.code)}>
           <label className="fld">

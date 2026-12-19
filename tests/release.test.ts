@@ -264,6 +264,8 @@ describe("RL-06 RL-07 QA delegates and saleable stock", () => {
     const w = await makeWorld();
     expect(() => nameDelegate(w.db, w.controller, w.rep2.id, "Letter QA-7", h(0))).toThrow(/role does not allow/);
     expect(() => nameDelegate(w.db, w.approver, w.approver.id, "Letter QA-7", h(0))).toThrow(/Somebody else/);
+    // GEN-06: a delegate signs in the QA Manager's place, so only a person of Quality is named.
+    expect(() => nameDelegate(w.db, w.approver, w.rep2.id, "Letter QA-7", h(0))).toThrow(`${w.rep2.name} is not in Quality. A QA delegate is a person of Quality, trained in QAS012.`);
     nameDelegate(w.db, w.approver, w.controller.id, "Letter QA-7 of 14 December 2026: in the QA Manager's absence.", h(0));
     expect(() => nameDelegate(w.db, w.approver, w.controller.id, "Again", h(0))).toThrow(/already a QA delegate/);
     expect(delegatesOf(w.db)).toEqual([expect.objectContaining({ name: "Mona Adel", named_by: "Youssef Kamal", ended_at: null })]);

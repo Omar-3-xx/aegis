@@ -9,7 +9,7 @@ import type { Db } from "./store/db.ts";
 export type JournalEntry = { no: number; comment: string; by: string; passedTo: string; at: string; status: string; detail: string; reason: string | null };
 
 /** Openings change nothing; they stay in the audit trail (DC-11). */
-const OPENINGS = ["Document printed or downloaded", "Signed original viewed", "Exported as Word"];
+const OPENINGS = ["Document printed or downloaded", "Document read on its page", "Signed original viewed", "Exported as Word"];
 
 const text = (v: unknown): string => (typeof v === "string" ? v : Array.isArray(v) ? v.filter((x) => typeof x === "string").join(", ") : "");
 
