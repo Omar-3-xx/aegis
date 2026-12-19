@@ -48,6 +48,26 @@ export function isDay(value: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+/** A calendar day as it is typed in Egypt and on Quality's papers: 2026-12-19 is 19/12/2026. */
+export function typedOf(day: string): string {
+  if (!isDay(day)) return "";
+  const [y, m, d] = day.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/**
+ * A day typed by hand, day first (19/12/2026, 19-12-2026 or 19.12.2026; the day and month may be one digit), or
+ * YYYY-MM-DD, as YYYY-MM-DD. Anything else, or a day that does not exist (31/02/2026), is "".
+ */
+export function typedDay(value: string): string {
+  const v = value.trim();
+  if (isDay(v)) return v;
+  const m = v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (!m) return "";
+  const day = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return isDay(day) ? day : "";
+}
+
 export function addDays(day: string, days: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);

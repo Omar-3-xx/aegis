@@ -54,7 +54,14 @@ describe("an SOP and its forms as one pack", () => {
   it("DC-21 RT-01 what AEGIS fills in: the titles one per line, the request by its date, the longest retention for pharmacovigilance", () => {
     expect(titlesOf("  Supplier  Questionnaire \n\nsupplier questionnaire\r\nList\n")).toEqual(["Supplier Questionnaire", "List"]);
     expect(requestSigned("2026-12-14", "2026-12-17")).toBe("QAS001-F01 signed 14 Dec 2026");
-    expect(() => requestSigned("2026-12-18", "2026-12-17")).toThrow(/not in the future/);
+    // Typed by hand, day first, as Quality writes a date (19 December 2026): never picked from a calendar.
+    expect(requestSigned("14/12/2026", "2026-12-17")).toBe("QAS001-F01 signed 14 Dec 2026");
+    expect(requestSigned(" 4.1.2026 ", "2026-12-17")).toBe("QAS001-F01 signed 04 Jan 2026");
+    expect(requestSigned("17-12-2026", "2026-12-17")).toBe("QAS001-F01 signed 17 Dec 2026");
+    expect(() => requestSigned("18/12/2026", "2026-12-17")).toThrow(/never a later day/);
+    expect(() => requestSigned("31/02/2026", "2026-12-17")).toThrow(/day first/);
+    expect(() => requestSigned("12/2026", "2026-12-17")).toThrow(/day first/);
+    expect(() => requestSigned("2026-12-18", "2026-12-17")).toThrow(/never a later day/);
     expect(() => requestSigned("", "2026-12-17")).toThrow(/date/);
     expect([usualRetention("PV"), usualRetention("QA")]).toEqual(["pv_document", "standard"]);
   });
@@ -77,7 +84,7 @@ describe("an SOP and its forms as one pack", () => {
     expect(() => assertReady(w.db, w.controller, issue.id, [w.reviewer.id])).toThrow(/Still to write/);
     saveSopText(w.db, w.author, issue.id, FULL);
     expect(stillToDo(w.db, issue.id)).toMatchObject({ text: [], forms: [{ doc: { code: forms[0].code } }, { doc: { code: forms[1].code } }] });
-    expect(() => sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY)).toThrow(/Attach the PDF of QAS001-F01 Supplier Questionnaire, QAS001-F02/);
+    expect(() => sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY)).toThrow(/Write QAS001-F01 Supplier Questionnaire, QAS001-F02 Approved Supplier List in AEGIS, or attach its PDF, first/);
     attachForms(w, document.id);
     expect(stageOf(w.db, now())).toBe("send");
     // A form does not go alone while its SOP is on its way, the author never reviews, and someone must.

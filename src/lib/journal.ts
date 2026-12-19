@@ -26,6 +26,7 @@ export function journalOf(db: Db, code: string): JournalEntry[] {
     if (typeof after.status === "string" && after.status in STATUS_LABELS) status = STATUS_LABELS[after.status as IssueStatus];
     else if (r.action === "Document created" || r.action === "Revision opened") status = STATUS_LABELS.draft;
     else if (r.action === "Document cancelled") status = STATUS_LABELS.cancelled;
+    else if (r.action === "Draft deleted") status = "Deleted";
     const passedTo = r.action === "Sent for review" ? text(after.reviewers) : r.action === "Document created" || r.action === "Revision opened" ? text(after.author) : r.action === "Feedback given" ? "Document Control" : "";
     return { no: i + 1, comment: r.action, by: r.actor_name, passedTo: passedTo || "No change", at: r.at, status, detail: r.summary, reason: r.reason };
   }).reverse();

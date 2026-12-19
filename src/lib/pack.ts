@@ -3,9 +3,9 @@ import {
   appendicesOf, createDocument, formsOf, getDocumentById, getIssue, needsParent, openIssue, recordApproval, recordReview, returnToDraft, reviewsOf, sendForReview,
   type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention, type ReviewRow,
 } from "./documents.ts";
-import { approvedPaperText, latestSopText, missingParts } from "./sop-text.ts";
+import { approvedPaperText, isWritten, latestSopText, missingParts } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
-import { cairoDay, isDay, showDate } from "./time.ts";
+import { cairoDay, showDate, typedDay } from "./time.ts";
 import { actorOf, assertCan, can, getUser, type User } from "./users.ts";
 
 /**
@@ -38,8 +38,13 @@ export function travelsWith(db: Db, doc: DocumentRow): DocumentRow | null {
 const nameOf = (p: PackItem) => `${p.doc.code} ${p.doc.title}`;
 
 /** The QAS001-F01 request has no number of its own: it is known by the date it was signed. */
-export function requestSigned(day: string, today = cairoDay()): string {
-  if (!isDay(day) || day > today) throw new AegisError("Please give the date the QAS001-F01 request was signed (not in the future).");
+/**
+ * The date on the signed QAS001-F01 request, typed day first (19/12/2026) as Quality writes it. The screen fills in
+ * today; a request signed on another day has its date typed over it. A later day is refused.
+ */
+export function requestSigned(typed: string, today = cairoDay()): string {
+  const day = typedDay(typed);
+  if (!day || day > today) throw new AegisError("Please type the date the QAS001-F01 request was signed, day first (19/12/2026), never a later day.");
   return `QAS001-F01 signed ${showDate(day)}`;
 }
 
@@ -96,12 +101,27 @@ export function draftSource(db: Db, issue: IssueRow): "text" | "file" | null {
   return text.saved_at > at ? "text" : "file";
 }
 
-/** The parts of the pack that still have no file or are not finished, in plain words. Empty means ready to send. */
+/** What is still to write in one document: nothing once its PDF is attached or its text is complete. */
+function leftIn(db: Db, doc: DocumentRow, issue: IssueRow): string[] {
+  const source = draftSource(db, issue);
+  if (source === "file") return [];
+  if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, isWritten(doc.type) ? doc.type : "SOP");
+  return [doc.type === "SOP" ? "the text of the SOP" : doc.type === "Form" ? "the form (write it in AEGIS or attach its PDF)" : "its PDF"];
+}
+
+/**
+ * The parts of the pack that still have no file or are not finished, in plain words. Empty means ready to send. A
+ * form written in AEGIS (DC-25) is ready once its text is complete: its paper is made when the pack is sent.
+ */
 export function stillToDo(db: Db, issueId: number): { text: string[]; forms: PackItem[] } {
   const { doc, issue } = need(db, issueId);
-  const source = draftSource(db, issue);
-  const text = source === "file" ? [] : source === "text" ? missingParts(latestSopText(db, issueId)!.text) : [doc.type === "SOP" ? "the text of the SOP" : "its PDF"];
-  return { text, forms: packOf(db, doc.id).filter((p) => p.issue.status === "draft" && !p.issue.file_sha256) };
+  return { text: leftIn(db, doc, issue), forms: packOf(db, doc.id).filter((p) => p.issue.status === "draft" && leftIn(db, p.doc, p.issue).length > 0) };
+}
+
+/** The forms of a pack written in AEGIS whose paper is made when the pack is sent. */
+export function writtenForms(db: Db, issueId: number): PackItem[] {
+  const { doc } = need(db, issueId);
+  return packOf(db, doc.id).filter((p) => p.issue.status === "draft" && draftSource(db, p.issue) === "text");
 }
 
 /** Refuses a pack that is not complete, before anything is printed or sent. */
@@ -113,7 +133,7 @@ export function assertReady(db: Db, controller: User, issueId: number, reviewerI
   if (parent) throw new AegisError(`${doc.code} is sent with its ${parent.type === "SOP" ? "SOP" : parent.type.toLowerCase()}. Open ${parent.code} and send them together.`);
   const left = stillToDo(db, issueId);
   if (left.text.length) throw new AegisError(`Still to write in ${doc.code}: ${left.text.join("; ")}.`);
-  if (left.forms.length) throw new AegisError(`Attach the PDF of ${left.forms.map(nameOf).join(", ")} first. A form goes for review with its SOP.`);
+  if (left.forms.length) throw new AegisError(`Write ${left.forms.map(nameOf).join(", ")} in AEGIS, or attach its PDF, first. A form goes for review with its SOP.`);
   if (!reviewerIds.length) throw new AegisError("Name at least one reviewer.");
   for (const item of [{ doc, issue }, ...packOf(db, doc.id)]) {
     if (reviewerIds.includes(item.issue.author_id)) throw new AegisError(`${getUser(db, item.issue.author_id)!.name} wrote ${item.doc.code} and cannot review it.`);
@@ -163,8 +183,10 @@ export function recordPackApproval(db: Db, controller: User, issueId: number, ap
   const late = items.filter((p) => p.issue.status === "draft");
   if (late.length) throw new AegisError(`${late.map(nameOf).join(", ")} was added after the review began. Return ${doc.code} to Draft and send them together.`);
   // What was signed is the paper. If the text was changed after the paper was made, they no longer say the same thing.
-  const signed = approvedPaperText(db, getIssue(db, issueId)!);
-  if (signed && signed.sha256 !== latestSopText(db, issueId)!.sha256) throw new AegisError(`The text of ${doc.code} was changed after its paper was made. Finish the text and save it, then print and sign the new paper.`);
+  for (const p of [{ doc, issue: getIssue(db, issueId)! }, ...items]) {
+    const signed = approvedPaperText(db, p.issue);
+    if (signed && signed.sha256 !== latestSopText(db, p.issue.id)!.sha256) throw new AegisError(`The text of ${p.doc.code} was changed after its paper was made. Finish the text and save it, then print and sign the new paper.`);
+  }
   return tx(db, () => {
     const approved = items.filter((p) => p.issue.status === "in_review");
     // The forms first: on the effective date the SOP never becomes Effective ahead of a form it names.

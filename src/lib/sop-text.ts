@@ -17,6 +17,10 @@ import { actorOf, can, getUser, listUsers, ROLE_LABELS, type User } from "./user
  *
  * Every save is kept (sop_texts is append-only) and recorded in the audit trail with the text's fingerprint; the
  * PDF made from it records the same fingerprint, so a signed paper traces back to the exact text it came from.
+ *
+ * DC-25: a form of an SOP is written in AEGIS the same way (Quality, 19 December 2026), instead of being scanned and
+ * uploaded. Its text is kept in the same shape: how it is filled in is `purpose`, and its parts (each a heading and
+ * its lines, tables and blanks to fill in) are `appendices`. The rest stays empty. Its paper is the form itself.
  */
 export type Pair = { term: string; meaning: string };
 export type Duty = { role: string; duties: string };
@@ -45,9 +49,12 @@ export const EMPTY_SOP_TEXT: SopText = {
   appendices: [],
 };
 
-/** The sections of the template, in the order the paper prints them (QAS001, Appendix II; Abbreviations before Definitions, Quality, 19 December 2026). */
+/**
+ * The sections of the template, in the order the paper prints them (QAS001, Appendix II; Abbreviations before
+ * Definitions, and the change history at the end, Quality, 19 December 2026). AEGIS fills in Forms and Change history.
+ */
 export const SOP_SECTIONS = [
-  "Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities", "Forms", "Procedure", "References", "Appendices",
+  "Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities", "Forms", "Procedure", "References", "Appendices", "Change history",
 ] as const;
 
 const MAX_FIELD = 20_000;
@@ -96,8 +103,16 @@ export function normaliseSopText(input: unknown): SopText {
   return text;
 }
 
+/** What AEGIS writes: an SOP, or a form of an SOP (DC-25). A policy, manual or report is attached as a PDF. */
+export type WrittenKind = "SOP" | "Form";
+export const isWritten = (type: string): type is WrittenKind => type === "SOP" || type === "Form";
+
 /** What still has to be written before the paper can be printed for review. */
-export function missingParts(text: SopText): string[] {
+export function missingParts(text: SopText, kind: WrittenKind = "SOP"): string[] {
+  if (kind === "Form") {
+    if (!text.appendices.length) return ["the form itself"];
+    return text.appendices.some((a) => !a.title || !a.text) ? ["a part's heading or its lines in the form"] : [];
+  }
   const missing: string[] = [];
   if (!text.purpose) missing.push("Purpose");
   if (!text.scope) missing.push("Scope");
@@ -150,8 +165,8 @@ function needWritable(db: Db, user: User, issueId: number): { issue: IssueRow; d
   const issue = getIssue(db, issueId);
   if (!issue) throw new AegisError("Unknown issue.");
   const doc = getDocumentById(db, issue.document_id)!;
-  if (doc.type !== "SOP") throw new AegisError("Only an SOP is written in AEGIS. A form, policy or manual is attached as a PDF.");
-  if (!(can(user, "manageDocuments") || user.id === issue.author_id)) throw new AegisError("Only Document Control or the author can write this SOP.");
+  if (!isWritten(doc.type)) throw new AegisError("Only an SOP or a form is written in AEGIS. A policy, manual or report is attached as a PDF.");
+  if (!(can(user, "manageDocuments") || user.id === issue.author_id)) throw new AegisError(`Only Document Control or the author can write this ${doc.type === "SOP" ? "SOP" : "form"}.`);
   if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
   return { issue, doc };
 }
@@ -166,22 +181,29 @@ export function canWriteSop(db: Db, user: User, issueId: number): boolean {
   }
 }
 
-/** Saves the SOP's text as a new version. Saving the same text again records nothing. */
-export function saveSopText(db: Db, user: User, issueId: number, input: unknown): { saved: boolean; sha256: string; missing: string[] } {
+/** The Word file a text was read from (DC-23), named in the record of the save that keeps it. */
+export type TextSource = { file: string; sha256: string };
+
+/**
+ * Saves the SOP's (or the form's) text as a new version. Saving the same text again records nothing. A text read
+ * from a Word file names the file and its fingerprint in the record of its save.
+ */
+export function saveSopText(db: Db, user: User, issueId: number, input: unknown, source?: TextSource): { saved: boolean; sha256: string; missing: string[] } {
   const { issue, doc } = needWritable(db, user, issueId);
   const text = normaliseSopText(input);
   const hash = sopTextHash(text);
   const latest = latestSopText(db, issueId);
-  const missing = missingParts(text);
+  const missing = missingParts(text, doc.type as WrittenKind);
   if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
+  const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256 } : null;
   const at = nowIso();
   tx(db, () => {
     db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
-      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]}).`,
+      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? `, read from the Word file ${from.file}` : ""}.`,
       before: latest ? { text: latest.sha256 } : null,
-      after: { text: hash, procedureSteps: text.procedure.length, stillToWrite: missing },
+      after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}) },
     }, at);
   });
   return { saved: true, sha256: hash, missing };
@@ -191,6 +213,10 @@ export type Signatory = { step: "Prepared by" | "Reviewed by" | "Approved by"; n
 
 /** Everything the paper prints that AEGIS already knows. Names are read from the accounts, never typed. */
 export type SopFacts = {
+  /** An SOP, or a form of an SOP (DC-25): the paper is laid out for what it is. */
+  kind: WrittenKind;
+  /** The SOP a form belongs to. */
+  parent: { code: string; title: string } | null;
   code: string;
   title: string;
   issueNo: string;
@@ -251,7 +277,10 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewB
       date: i.issue_date ? showDate(i.issue_date) : `${STATUS_LABELS[i.id === issue.id ? issue.status : i.status]}, ${showDate(cairoDay(i.created_at))}`,
       change: i.change_summary,
     }));
+  const parent = doc.parent_id ? getDocumentById(db, doc.parent_id) : null;
   return {
+    kind: doc.type === "Form" ? "Form" : "SOP",
+    parent: parent ? { code: parent.code, title: parent.title } : null,
     code: codeWithVersion(doc, issue.issue_no),
     title: doc.title,
     issueNo: pad(issue.issue_no, 2),
@@ -282,9 +311,9 @@ export async function makeSopPdf(
 ): Promise<{ sha256: string; text: string }> {
   const { issue, doc } = needWritable(db, user, issueId);
   const saved = latestSopText(db, issueId);
-  if (!saved) throw new AegisError("Save the SOP's text first.");
-  const missing = missingParts(saved.text);
-  if (missing.length) throw new AegisError(`Before the paper is made, please write: ${missing.join("; ")}.`);
+  if (!saved) throw new AegisError(`Save the text of ${doc.code} first.`);
+  const missing = missingParts(saved.text, doc.type as WrittenKind);
+  if (missing.length) throw new AegisError(`Before the paper of ${doc.code} is made, please write: ${missing.join("; ")}.`);
   const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
   tx(db, () => {
@@ -305,7 +334,7 @@ export async function makeSopPdf(
 export function approvedPaperText(db: Db, issue: IssueRow): SavedSopText | null {
   if (!issue.file_sha256) return null;
   const doc = getDocumentById(db, issue.document_id);
-  if (!doc || doc.type !== "SOP") return null;
+  if (!doc || !isWritten(doc.type)) return null;
   const made = db.prepare(
     "SELECT after_json FROM audit_events WHERE action = 'SOP paper made' AND entity_ref = ? AND after_json IS NOT NULL ORDER BY seq DESC",
   ).all(doc.code) as { after_json: string }[];

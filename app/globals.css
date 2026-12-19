@@ -1066,6 +1066,29 @@ ul.sq li::before {
   display: grid;
   gap: 4px;
 }
+.sop-import {
+  max-width: 760px;
+}
+.sop-import .fld small {
+  display: block;
+  max-width: 68ch;
+}
+/* DC-25: the forms of an SOP still to write, each with its own way in. */
+.form-todo {
+  list-style: none;
+  margin: 4px 0 14px;
+  padding: 0;
+  max-width: 760px;
+}
+.form-todo li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hair-soft);
+}
 .sop-bar {
   position: sticky;
   bottom: 0;
