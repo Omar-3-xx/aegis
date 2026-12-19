@@ -45,9 +45,9 @@ export const EMPTY_SOP_TEXT: SopText = {
   appendices: [],
 };
 
-/** The sections of the template, in the order the paper prints them (QAS001, Appendix II). */
+/** The sections of the template, in the order the paper prints them (QAS001, Appendix II; Abbreviations before Definitions, Quality, 19 December 2026). */
 export const SOP_SECTIONS = [
-  "Purpose", "Scope", "Definitions", "Abbreviations", "Responsibilities", "Forms", "Procedure", "References", "Appendices",
+  "Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities", "Forms", "Procedure", "References", "Appendices",
 ] as const;
 
 const MAX_FIELD = 20_000;

@@ -1,4 +1,4 @@
-// The Issue Manager's place in AEGIS (1.29.0, the ease-of-use audit of 19 December 2026): an issue is numbered like every
+// The Issue Manager's place in AEGIS (1.30.0, the ease-of-use audit of 19 December 2026): an issue is numbered like every
 // other record, and no issue type stands for a record with a log of its own. Each fix is broken on purpose.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, getIssue, openRevision, recordPeriodicReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { addForm, assertReady, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, titlesOf } from "@/lib/pack";
@@ -65,6 +65,15 @@ export async function changeSummaryAction(code: string, issueId: number, _: ActS
     correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"));
     await refreshPaper(store, user, issueId);
     return "The change summary is corrected. The old wording stays in the audit trail.";
+  });
+}
+
+/** DC-22: correct the title of a document that has never been approved. */
+export async function correctTitleAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act([...page(code), `/documents/${code}/write`], async (store, user) => {
+    correctTitle(store, user, issueId, text(form, "title"), text(form, "reason"));
+    await refreshPaper(store, user, issueId);
+    return "The title is corrected. The old title stays in the audit trail.";
   });
 }
 

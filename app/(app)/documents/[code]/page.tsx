@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
+  appendicesOf, canSeeIssue, codeWithVersion, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
@@ -20,7 +20,7 @@ import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, effectiveCopyAction, periodicAction, returnAction, revisionAction,
+  attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, effectiveCopyAction, periodicAction, returnAction, revisionAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -51,6 +51,8 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
   // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
   const seen = issuesSeenBy(store, user, doc.id);
   if (!opensDocument(store, user, doc.id)) notFound();
+  // DC-22: a document never approved is still a draft as a whole: its title can be corrected, and cancelling it cancels a draft.
+  const neverApproved = issuesOf(store, doc.id).every((i) => i.status === "draft" || i.status === "in_review" || i.status === "cancelled");
 
   const people = listUsers(store);
   const nameOf = (id: number | null) => people.find((p) => p.id === id)?.name ?? "";
@@ -125,7 +127,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
       ) : null}
       {quality ? (
         <details className="panel">
-          <summary>Cancel this document</summary>
+          <summary>{neverApproved ? "Cancel this draft" : "Cancel this document"}</summary>
           <ActionForm action={cancelAction.bind(null, doc.code)} confirm={`Cancel ${doc.code}? Its code is retired for ever.`}>
             <div className="row">
               <label className="fld">
@@ -410,6 +412,26 @@ export default async function DocumentPage({ params }: { params: Promise<{ code:
                   </label>
                   <button className="btn" type="submit">
                     Attach
+                  </button>
+                </ActionForm>
+              </details>
+            ) : null}
+
+            {(open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id) && neverApproved ? (
+              <details className="panel">
+                <summary>Correct the title</summary>
+                <ActionForm action={correctTitleAction.bind(null, doc.code, open.id)}>
+                  <label className="fld">
+                    <span>Title</span>
+                    <input name="title" defaultValue={doc.title} minLength={3} maxLength={200} required />
+                    <small>Until {doc.code} is approved for the first time. The old title stays in the audit trail.</small>
+                  </label>
+                  <label className="fld">
+                    <span>Reason for the correction</span>
+                    <input name="reason" minLength={5} required />
+                  </label>
+                  <button className="btn" type="submit">
+                    Correct the title
                   </button>
                 </ActionForm>
               </details>

@@ -510,6 +510,17 @@
       ]
     },
     {
+      "id": "DC-22",
+      "group": "Document control",
+      "text": "Until a document is approved for the first time, Document Control or the author of its open issue shall be able to correct its title, giving a reason. The audit trail shall keep the old and the new title. Once any issue of the document is approved, its title shall be fixed.",
+      "source": "Quality request (Dr Nour El-Din), 19/12/2026; QAS001",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",

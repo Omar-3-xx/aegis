@@ -88,6 +88,7 @@ export function NewDocumentForm({ action, start, departments, parents, people, j
         <label className="fld">
           <span>Request (QAS001-F01) signed on</span>
           <input type="date" name="requested" max={today} required />
+          <small>The date on the signed paper request: today or a day before it, never a later day.</small>
         </label>
         <label className="fld">
           <span>Process owner</span>

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "../lib/sop-format.ts";
 import type { SopFacts, SopText } from "../lib/sop-text.ts";
 
 /**
@@ -66,12 +67,10 @@ function stamp(c: string) {
     `</svg>`;
 }
 
-const BULLET = /^\s*[-•*]\s+/;
-const NUMBERED = /^\s*(\d{1,2}(?:\.\d{1,2})*)[.)]\s+/;
-
 /**
  * Written text to blocks the paginator can place one by one. A blank line starts a new paragraph. Lines that start
- * with "-" are a list; lines that start with "1." are numbered steps. Nothing else is read as formatting.
+ * with "-" are a list; lines that start with "1." are numbered steps; lines that start with "|" are the rows of a table,
+ * the first its heading (src/lib/sop-format.ts). Nothing else is read as formatting.
  * When any step number in the text is seven characters or longer ("7.15.10"), every step of that text gets the wider
  * number column, so the number never touches its words and the steps of one section stay aligned.
  */
@@ -83,21 +82,33 @@ export function prose(text: string): string[] {
     const lines = para.split("\n").filter((l) => l.trim());
     if (!lines.length) continue;
     let run: string[] = [];
-    const flush = () => {
+    let rows: string[] = [];
+    const flushRun = () => {
       if (run.length) out.push(`<p class="pp">${run.map((l) => esc(l.trim())).join("<br>")}</p>`);
       run = [];
     };
+    const flushRows = () => {
+      if (rows.length) out.push(written(tableOf(rows)));
+      rows = [];
+    };
     for (const line of lines) {
+      if (TABLE_ROW.test(line)) {
+        flushRun();
+        rows.push(line);
+        continue;
+      }
+      flushRows();
       if (BULLET.test(line)) {
-        flush();
+        flushRun();
         out.push(`<ul class="sq"><li>${esc(line.replace(BULLET, ""))}</li></ul>`);
       } else if (NUMBERED.test(line)) {
-        flush();
+        flushRun();
         const [, n] = line.match(NUMBERED)!;
         out.push(`<div class="${np}"><span class="n">${esc(n)}</span><span>${esc(line.replace(NUMBERED, ""))}</span></div>`);
       } else run.push(line);
     }
-    flush();
+    flushRun();
+    flushRows();
   }
   return out;
 }
@@ -105,6 +116,12 @@ export function prose(text: string): string[] {
 /** Written text inside a table cell: lines kept, list lines marked. */
 function cell(text: string): string {
   return text.split("\n").filter((l) => l.trim()).map((l) => (BULLET.test(l) ? `<span class="li">${esc(l.replace(BULLET, ""))}</span>` : `<span class="ln">${esc(l.trim())}</span>`)).join("");
+}
+
+/** A table the author wrote: its first row is the heading, every cell is escaped. The paginator splits it by rows. */
+function written(rows: string[][]): string {
+  const [head, ...body] = rows;
+  return `<table class="t wt"><colgroup>${head.map(() => "<col>").join("")}</colgroup><thead><tr class="tech">${head.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
 function table(cols: [string, number?][], rows: string[][], cls = ""): string {
@@ -122,15 +139,15 @@ function section(no: number, name: string): string {
 
 const none = (what: string) => `<p class="pp none">${esc(what)}</p>`;
 
-/** The sections of the SOP template, in order (QAS001, Appendix II). */
+/** The sections of the SOP template, in order (QAS001, Appendix II; Abbreviations before Definitions, Quality, 19 December 2026). */
 function contentBlocks(f: SopFacts, t: SopText): string[] {
   const b: string[] = [];
   b.push(section(1, "Purpose"), ...prose(t.purpose));
   b.push(section(2, "Scope"), ...prose(t.scope));
-  b.push(section(3, "Definitions"));
-  b.push(t.definitions.length ? table([["Term", 44], ["Meaning"]], t.definitions.map((d) => [`<b>${esc(d.term)}</b>`, cell(d.meaning)])) : none("No terms in this SOP need a definition."));
-  b.push(section(4, "Abbreviations"));
+  b.push(section(3, "Abbreviations"));
   b.push(t.abbreviations.length ? table([["Abbreviation", 30], ["Meaning"]], t.abbreviations.map((d) => [`<span class="id">${esc(d.term)}</span>`, cell(d.meaning)])) : none("This SOP uses no abbreviations."));
+  b.push(section(4, "Definitions"));
+  b.push(t.definitions.length ? table([["Term", 44], ["Meaning"]], t.definitions.map((d) => [`<b>${esc(d.term)}</b>`, cell(d.meaning)])) : none("No terms in this SOP need a definition."));
   b.push(section(5, "Responsibilities"));
   b.push(table([["Role", 44], ["Responsibilities"]], t.responsibilities.map((r) => [`<b>${esc(r.role)}</b>`, cell(r.duties)])));
   b.push(section(6, "Forms"));
@@ -174,7 +191,7 @@ function controlBlocks(f: SopFacts, savedOn: string): string[] {
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
       : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
-    `<nav class="toc">${[...["Purpose", "Scope", "Definitions", "Abbreviations", "Responsibilities"].map((n, i) => [i + 1, n]), ...["Forms", "Procedure", "References", "Appendices"].map((n, i) => [i + 6, n]), [0, ""]]
+    `<nav class="toc">${[...["Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities"].map((n, i) => [i + 1, n]), ...["Forms", "Procedure", "References", "Appendices"].map((n, i) => [i + 6, n]), [0, ""]]
       .map(([no, name]) => (no ? `<a><span class="tn">${String(no).padStart(2, "0")}</span><span>${name}</span><span class="tp" data-for="${String(no).padStart(2, "0")}"></span></a>` : `<a class="nil"></a>`))
       .join("")}</nav>`,
     `<div class="br"></div>`,

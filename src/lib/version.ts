@@ -32,10 +32,16 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.29.0",
+    version: "1.30.0",
     releasedOn: "2026-12-19",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "The third fix of the ease-of-use audit of 19 December 2026: the Issue Manager is for the problems that have no log of their own. Its first-day set-up now offers a Quality problem, and a Supplier or service problem, instead of Complaint and Deviation, which have their own logs. No issue type may be added, renamed or brought back under the name of a record that has a log of its own (a complaint, a deviation, a CAPA, a recall, an audit, a non-conformance, a change or a batch release), and none is raised: the type is shown as having a log of its own. Report a problem points to the complaint log and to the deviation log. Every issue has a number like every other record, ISS-2026-001, the next of its year in Cairo, given when it is raised and locked by the store; it names the issue on its screen, in the To Do, the reports and the audit trail, and an issue is found by it. Schema 21 numbers the issues already in a store in the order they were raised in their year. Contacts/Companies is now Companies and Contacts.",
+  },
+  {
+    version: "1.29.0",
+    releasedOn: "2026-12-19",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Quality's first SOP written in AEGIS, 19 December 2026. Writing that was not saved is no longer lost when a session ends: typing counts as activity, so the 15 idle minutes start again while the author types, and what is typed is kept in the browser until it is saved and offered back when the page opens again (AC-06, DC-19). The Finish writing button is gone: Save, and Back to the SOP, whose page shows the next step. Abbreviations now come before Definitions, on the screen, on the paper and in its contents (DC-19). In the Procedure and the Appendices, buttons write a numbered step that follows the one above, a bullet, or a table, and a table pasted from Word or Excel stays a table; the paper prints it as a table, split by rows across pages (DC-19). The writing page opens on section 00, Document control: the code, the issue, the department, the process owner and the change history, with this issue's line open to correction. The title of a document never approved can be corrected by Document Control or its author, with a reason, on the writing page and on the document page; the old title stays in the audit trail (DC-22, new). Cancelling a document never approved is labelled Cancel this draft, and the date of the signed request says it is today or a day before.",
   },
   {
     version: "1.28.0",
