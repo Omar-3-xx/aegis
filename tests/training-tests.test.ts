@@ -24,6 +24,8 @@ import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword,
 // TR-22: the certificate page is rendered as the person who opens it, with the store and the person given here.
 const signedIn = vi.hoisted(() => ({ store: null as unknown as Db, user: null as unknown as User }));
 vi.mock("../src/server/context.ts", async (original) => ({ ...(await original<typeof import("../src/server/context.ts")>()), db: () => signedIn.store, requireUser: async () => signedIn.user }));
+// Home's "What is this?" (GEN-12) asks the browser's router, which a page rendered here has not got.
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }) }));
 
 const question = (n: number, patch: Partial<QuestionInput> = {}): QuestionInput => ({
   text: `Question number ${n}?`, place: `Section ${n}`, many: false, answers: [{ text: `Right ${n}`, right: true }, { text: `Wrong ${n}a`, right: false }, { text: `Wrong ${n}b`, right: false }], ...patch,
