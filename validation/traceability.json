@@ -79,7 +79,7 @@
     },
     "AC-13": {
       "method": "test",
-      "meets": "The access review is started from People, Access reviews (src/lib/access-review.ts, startAccessReview): every active account is copied into ar_lines with its line manager as the confirmer, or Quality when there is none; the database keeps the copy, refuses a delete and a second open review (src/lib/store/access-review-schema.ts); To Do shows the review due P-10 months after the last one."
+      "meets": "The access review is started from People, Access reviews (src/lib/access-review.ts, startAccessReview): every active account is copied into ar_lines with its line manager as the confirmer, or Quality when there is none; the database keeps the copy, refuses a delete and a second open review (src/lib/store/access-review-schema.ts); To Do shows the review due P-10 months after the last one. A person added by hand has their line manager set on their page, with a reason (changeLineManager in src/lib/users.ts)."
     },
     "AC-14": {
       "method": "test",

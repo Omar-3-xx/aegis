@@ -7,7 +7,7 @@ import { lockedNow } from "../src/lib/seals.ts";
 import { setParam } from "../src/lib/settings.ts";
 import { addMonths, addWorkingDays } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { actorOf, createUser, disableUser, getUser, grantRole } from "../src/lib/users.ts";
+import { actorOf, changeLineManager, createUser, disableUser, getUser, grantRole } from "../src/lib/users.ts";
 import { auditActions, lastAudit, makeWorld, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => {
@@ -36,7 +36,7 @@ describe("the access review", () => {
   it("AC-13 a System Administrator starts the review, which keeps every active account as it stands that day, with the line manager who confirms it", async () => {
     const w = await makeWorld();
     grantRole(w.db, w.admin, w.rep.id, "reviewer", "Reviews drafts for the sales team.");
-    disableUser(w.db, w.admin, w.inspector.id, "Left the company.");
+    disableUser(w.db, actorOf(w.admin), w.inspector.id, null, "Left the company.");
     createUser(w.db, actorOf(w.admin), { hrId: "T-12", name: "Omar Fawzy", jobTitle: "Auditor", managerHrId: "T-10", joinedOn: "2025-01-05" }, "Account for the test suite.");
     expect(() => startAccessReview(w.db, w.approver, TODAY)).toThrow(/role does not allow/);
     const r = startAccessReview(w.db, w.admin, TODAY);
@@ -173,5 +173,24 @@ describe("the access review", () => {
     expect(() => recordReviewPrint(w.db, w.rep, r.id)).toThrow(/Unknown access review/);
     recordReviewPrint(w.db, w.dm, r.id);
     expect(lastAudit(w.db)).toMatchObject({ action: "Access review printed", entity_ref: "AR-2026-01" });
+  });
+  it("AC-02 AC-13 a System Administrator sets the line manager of a person added by hand, with a reason, and that manager confirms them; a person in the staff list keeps Phoenix's", async () => {
+    const w = await makeWorld();
+    const nour = secondApprover(w);
+    expect(() => changeLineManager(w.db, w.approver, nour.id, "T-07", "Laila engaged the consultant.")).toThrow(/role does not allow/);
+    expect(() => changeLineManager(w.db, w.admin, nour.id, "T-07", "")).toThrow(/reason/);
+    expect(() => changeLineManager(w.db, w.admin, nour.id, "T-11", "Her own manager.")).toThrow(/Nobody is their own line manager/);
+    disableUser(w.db, actorOf(w.admin), w.inspector.id, null, "Left the company.");
+    expect(() => changeLineManager(w.db, w.admin, nour.id, "T-10", "The auditor engaged her.")).toThrow(/active person/);
+    changeLineManager(w.db, w.admin, nour.id, "T-07", "Laila engaged the consultant.");
+    expect(lastAudit(w.db)).toMatchObject({ action: "Line manager changed", summary: "Laila Mansour is now the line manager of Nour Hassan.", reason: "Laila engaged the consultant." });
+    expect(getUser(w.db, nour.id)!.manager_hr_id).toBe("T-07");
+    // A person the Phoenix staff list reads keeps the line manager Phoenix holds.
+    w.db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)").run("t-08", "{}");
+    expect(() => changeLineManager(w.db, w.admin, w.rep.id, "T-04", "Moved to Quality.")).toThrow(/is in the Phoenix staff list/);
+    // The review gives the person to the line manager set here.
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    expect(line(linesOf(w.db, r.id), "Nour Hassan")).toMatchObject({ confirmer: "Laila Mansour" });
+    expect(waitingOn(w.db, w.dm, r.id).map((l) => l.name)).toEqual(["Ahmed Samir", "Nour Hassan", "Rania Fathy"]);
   });
 });

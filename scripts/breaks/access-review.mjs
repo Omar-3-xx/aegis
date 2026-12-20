@@ -31,6 +31,11 @@ const B = [
   ["A line manager sees only their own staff", L, "  if (readsEveryLine(user)) return all;", "  return all;", A],
   ["The review page shows a line manager only their own staff", "app/(app)/people/access-review/[id]/page.tsx", "  const lines = visibleLines(store, user, id);", "  const lines = (await import(\"@/lib/access-review\")).linesOf(store, id);", V],
   ["People leads to the access reviews", "app/(app)/people/page.tsx", `<Link className="btn" href="/people/access-review">`, `<Link className="btn" href="/people">`, V],
+  ["A line manager is set only with a reason", "src/lib/users.ts", "  const why = requireReason(reason);\n  const target = getUser(db, userId);\n  if (!target) throw new AegisError(\"Unknown person.\");\n  if (inStaffList", "  const why = reason;\n  const target = getUser(db, userId);\n  if (!target) throw new AegisError(\"Unknown person.\");\n  if (inStaffList", A],
+  ["A person in the staff list keeps the line manager Phoenix holds", "src/lib/users.ts", "  if (inStaffList(db, target.hr_id)) {", "  if (false) {", A],
+  ["The line manager is an active person", "src/lib/users.ts", "  if (hr && (!manager || manager.status !== \"active\")) throw", "  if (hr && !manager) throw", A],
+  ["Nobody is their own line manager", "src/lib/users.ts", "  if (manager && manager.id === target.id) throw new AegisError(\"Nobody is their own line manager.\");\n", "", A],
+  ["The person page offers the line manager only for a person added by hand", "app/(app)/people/[id]/page.tsx", "{inStaffList(store, person.hr_id) ? null : (", "{false ? null : (", V],
 ];
 let bad = 0;
 for (const [name, file, from, to, [test, filter] = A] of B) {

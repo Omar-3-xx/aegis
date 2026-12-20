@@ -215,7 +215,7 @@
     {
       "id": "AC-13",
       "group": "Access control and segregation of duties",
-      "text": "Every P-10 months a System Administrator shall start an access review, shown in their To Do from 14 days before it is due. AEGIS shall keep every active account as it stands that day (name, job title, department, roles and last sign-in) and shall not let that copy change. Each line shall be confirmed by the person's line manager in AEGIS, within 10 working days; a person with no active line manager in AEGIS shall be confirmed by a Quality Approver who is not a System Administrator. Only one review shall be open at a time, and no review or line shall be deleted.",
+      "text": "Every P-10 months a System Administrator shall start an access review, shown in their To Do from 14 days before it is due. AEGIS shall keep every active account as it stands that day (name, job title, department, roles and last sign-in) and shall not let that copy change. Each line shall be confirmed by the person's line manager in AEGIS, within 10 working days; a person with no active line manager in AEGIS shall be confirmed by a Quality Approver who is not a System Administrator. A System Administrator may set, with a recorded reason, the line manager of a person added by hand, such as an external consultant; a person in the Phoenix staff list keeps the line manager Phoenix holds. Only one review shall be open at a time, and no review or line shall be deleted.",
       "source": "Annex 11 cl. 12 (yardstick); the AEGIS computer-systems SOP, Stage 1 draft (access review every 6 months)",
       "criticality": "High",
       "depth": "Full",

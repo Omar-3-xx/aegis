@@ -656,5 +656,12 @@ describe("the screens", () => {
     expect(all).not.toContain("Confirm their access");
     expect(all).toContain("Print the review");
     expect(words(await screen(w.db, w.admin, Reviews))).toContain(`${r.number} is open.`);
+    // A person added by hand has their line manager set on their page; one in the Phoenix staff list does not.
+    const { default: Person } = await import("../app/(app)/people/[id]/page.tsx");
+    const byHand = await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.approver.id) }) });
+    expect(words(byHand)).toContain("Change the line manager");
+    expect(byHand).toMatch(/<option value=""( selected="")?>No line manager in AEGIS<\/option>/);
+    w.db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)").run("t-08", "{}");
+    expect(words(await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.rep.id) }) }))).not.toContain("Change the line manager");
   });
 });
