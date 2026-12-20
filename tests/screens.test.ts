@@ -723,7 +723,7 @@ describe("comparing two issues on the screen", () => {
     const { sopPaperHtml } = await import("../src/paper/paper.ts");
     const { approve, pdfBytes } = await import("./helpers.ts");
     const text = {
-      purpose: "To keep the sample fridge cold.", scope: "Every sample fridge.", definitions: [], abbreviations: [], responsibilities: [],
+      purpose: "To keep the sample fridge cold.", scope: "Every sample fridge.", definitions: [], abbreviations: [], responsibilities: [{ role: "Office manager", duties: "Reads the fridge every morning." }],
       procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning." }], references: [], appendices: [],
     };
     const { document, issue } = createDocument(w.db, w.controller, {
