@@ -306,6 +306,10 @@
       "method": "test",
       "meets": "Worked out from the attempts each time the test is opened: first-time passes, who has not passed, and each question, the most missed first."
     },
+    "TR-20": {
+      "method": "test",
+      "meets": "Checked inside the signature itself, after the step has run and before it is kept: overdue training on the SOP of that kind of record (deviation QAS006, CAPA QAS007, change QAS008, complaint QAS009, recall QAS010, audit QAS011, batch release and non-conformance QAS012) undoes the step. The record's screen names the training above the password."
+    },
     "TR-21": {
       "method": "test",
       "meets": "The training matrix checked against the SOP (claudeChecks and checkMatrix in src/lib/sop-check.ts; checkMatrixAction in src/server/claude-advice.ts; the check on the training matrix page for Quality): only job titles that exist and roles found in the text; a job title that already has the SOP in the matrix is not listed; on the matrix, a pair kept only when the first has no documents and the second has some, with its count; only Quality may ask; nothing in the matrix changes."

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.54.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Training out of date blocks a signature (TR-20), from the comparison with AmpleLogic's training product. Nobody signs an approval, a decision or a closure of a quality record while their training on the SOP it is done under is overdue: deviations QAS006, CAPA QAS007, changes QAS008, complaints QAS009, recalls QAS010, audits and the Yearly Audit Plan QAS011, batch release and non-conformance QAS012. The record's screen names the training and the day it was due above the password, and the step refuses with nothing kept. Training not yet due stops nothing, so a new issue does not hold up work before its day.",
+  },
+  {
     version: "1.53.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

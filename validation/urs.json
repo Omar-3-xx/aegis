@@ -2034,6 +2034,17 @@
       ]
     },
     {
+      "id": "TR-20",
+      "group": "Training",
+      "text": "A person shall not sign an approval, a decision or a closure of a quality record while their training on the SOP that step is done under is overdue, that is open after its due day. The record's screen shall tell them so before they type their password, naming the training and the day it was due, and the step shall refuse with nothing kept. Training not yet due shall not stop a signature.",
+      "source": "QAS002; EU GMP Chapter 2 (2.11, training in the procedures a person carries out)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-14"
+      ]
+    },
+    {
       "id": "TR-21",
       "group": "Training",
       "text": "When an SOP is checked under DC-29, Claude (Anthropic) shall name the job titles of AEGIS that hold each role its Scope, Responsibilities or Procedure names, and AEGIS shall list each of those job titles that does not have the SOP in the training matrix, keeping only job titles that exist and roles found in the text. On the training matrix, Quality shall be able to ask Claude to pair each job title with no documents with a job title that has documents and is the same job written another way, AEGIS saying how many documents that one has. Nothing in the matrix shall change until Quality changes it, with its reason.",

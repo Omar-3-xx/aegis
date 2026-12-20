@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -31,6 +32,8 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
   const user = await requireUser();
   if (!readsProgramme(user)) redirect(AUDITS);
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "audit-plan");
   const today = cairoDay();
   const thisYear = Number(today.slice(0, 4));
   const all = plans(store);
@@ -157,7 +160,7 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
                   <Short name="ceo" label="Signed by, as Chief Executive Officer" max={100} required />
                   <Short name="ceoOn" type="date" label="Signed on" required />
                 </div>
-                <SignField />
+                <SignField late={lateSop} />
                 <Send>Approve the plan of {year}</Send>
               </ActionForm>
             ) : <p className="muted">A Quality Approver approves it, with the signature of the Chief Executive Officer.</p>}

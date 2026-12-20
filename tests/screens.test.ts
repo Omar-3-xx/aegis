@@ -672,3 +672,45 @@ describe("the screens", () => {
     expect(words(await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.rep.id) }) }))).not.toContain("Change the line manager");
   });
 });
+
+describe("signing with training overdue", () => {
+  it("TR-20 a CAPA waiting for approval names the approver's overdue training on QAS007 above the password, and says nothing on its due day", async () => {
+    const w = await makeWorld();
+    const { documentInReview } = await import("./helpers.ts");
+    const { addToMatrix, trainingOf } = await import("../src/lib/training.ts");
+    const { savePlan, submitPlan } = await import("../src/lib/capa.ts");
+    const { saveAction } = await import("../src/lib/quality-record.ts");
+    const { addDays, showDate } = await import("../src/lib/time.ts");
+    for (let n = 1; n <= 6; n += 1) documentInReview(w, { title: `Quality SOP ${n}` });
+    const sop = effectiveDocument(w, { title: "Corrective and preventive action" });
+    expect(sop.document.code).toBe("QAS007");
+    addToMatrix(w.db, w.approver, "Quality Manager", sop.document.id, "The Quality Manager approves every CAPA.", TODAY);
+    const [item] = trainingOf(w.db, w.approver.id).filter((t) => t.document_id === sop.document.id);
+    const id = openCapa(w.db, w.controller, {
+      title: "Cold samples stored above 8 degrees", details: "The sample fridge read 11 degrees for nine hours.", touches: "Insulin samples, batch 2611", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
+      source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+    }, TODAY);
+    savePlan(w.db, w.dm, id, {
+      method: "Five whys with the team", evidence: "Temperature log, 12 December", cause: "Nobody is named to read the alarm at night.", category: "procedure", whyPossible: "", elsewhere: "no", elsewhereWhere: "", pv: false, registration: false, maker: false,
+      measure: "Readings above 8 degrees in the log", effectiveWhen: "None in three months", checkerId: w.reviewer.id,
+    });
+    saveAction(w.db, w.dm, "capa", id, null, { kind: "corrective", text: "Name the person on call for the alarm", proof: "The signed rota", changeRef: "", ownerId: w.rep.id, dueOn: addDays(TODAY, 20) });
+    submitPlan(w.db, w.dm, id, TODAY);
+    const { default: Capa } = await import("../app/(app)/navigator/capa/[number]/page.tsx");
+    const open = (day: string) => {
+      vi.setSystemTime(new Date(`${day}T10:00:00.000Z`));
+      return screen(w.db, w.fresh(w.approver), Capa, { params: Promise.resolve({ number: "CAPA-2026-001" }), searchParams: Promise.resolve({ tab: "plan" }) });
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const late = words(await open(addDays(item.due_on, 1)));
+      expect(late).toContain("Your password, to sign");
+      expect(late).toContain(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(item.due_on)}. Complete it under Training, then sign.`);
+      const onTime = words(await open(item.due_on));
+      expect(onTime).toContain("Your password, to sign");
+      expect(onTime).not.toContain("overdue training");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
