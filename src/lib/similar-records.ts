@@ -12,8 +12,8 @@ import type { User } from "./users.ts";
  * or a product and defect; a torn blister seal written once as "seal open" and once as "foil damaged" shares neither.
  *
  * The candidates are only records this person may see, opened in the last two years and not withdrawn, the newest 300,
- * each by its number, title, what it touches, its product and maker, and the start of its description. Never a person's
- * name. Claude names at most eight, each with why; AEGIS keeps only numbers it sent, and shows each as a link. Whether
+ * each by its number, title, what it touches, its product and maker, and the start of its description; a complaint's
+ * description is never sent, since it holds what the complainant said (Law 151 of 2020). Never a person's name. Claude names at most eight, each with why; AEGIS keeps only numbers it sent, and shows each as a link. Whether
  * two records are one problem stays the owner's call.
  */
 
@@ -24,12 +24,13 @@ const MONTHS = 24;
 
 type Row = { id: number; kind: Kind; number: string; title: string; details: string; touches: string; product: string | null; maker: string | null };
 
-const COLUMNS = `r.id, r.kind, r.number, r.title, r.details, r.touches,
+// A complaint's description is what the complainant said, which may hold their health details (Law 151 of 2020): never sent.
+const COLUMNS = `r.id, r.kind, r.number, r.title, CASE WHEN r.kind = 'complaint' THEN '' ELSE r.details END AS details, r.touches,
   COALESCE((SELECT x.product FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.product FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.product FROM dv_batches x WHERE x.record_id = r.id ORDER BY x.id LIMIT 1)) AS product,
   NULLIF(COALESCE((SELECT x.maker FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.maker FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.maker FROM dv_deviations x WHERE x.record_id = r.id)), '') AS maker`;
 
 const line = (r: Row, details: number) =>
-  [`${r.number} (${KIND[r.kind].one})`, `Title: ${clip(r.title, 200)}`, r.product ? `Product: ${clip(r.product, 120)}` : "", r.maker ? `Maker: ${clip(r.maker, 120)}` : "", r.touches ? `Touches: ${clip(r.touches, 200)}` : "", `Description: ${clip(r.details, details)}`]
+  [`${r.number} (${KIND[r.kind].one})`, `Title: ${clip(r.title, 200)}`, r.product ? `Product: ${clip(r.product, 120)}` : "", r.maker ? `Maker: ${clip(r.maker, 120)}` : "", r.touches ? `Touches: ${clip(r.touches, 200)}` : "", r.details ? `Description: ${clip(r.details, details)}` : ""]
     .filter(Boolean)
     .join("\n");
 

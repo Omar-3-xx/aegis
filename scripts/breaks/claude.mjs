@@ -50,6 +50,7 @@ const B = [
   ["Only records the person may open are sent", SM, "AND r.opened_on >= ? AND ${seen.sql}", "AND r.opened_on >= ? AND (1 = 1 OR ${seen.sql})", T, "GEN-09 only records the person may open"],
   ["A number AEGIS did not send is dropped", SM, "      const hit = byNumber.get(clip(s?.number, 30).toUpperCase());", "      const hit = byNumber.get(clip(s?.number, 30).toUpperCase()) ?? { number: clip(s?.number, 30), title: \"\", kind: \"capa\" };", T, "GEN-09 only records the person may open"],
   ["Only records of the last 24 months are looked at", SM, "addMonths(today, -MONTHS), ...seen.args", "\"0000-01-01\", ...seen.args", T, "GEN-09 only its owner and Quality ask"],
+  ["A complaint's description is never sent", SM, "CASE WHEN r.kind = 'complaint' THEN '' ELSE r.details END AS details", "r.details", T, "GEN-09 a complaint is sent"],
   ["Only its owner and Quality look", SM, "  if (!runs(user, r)) throw", "  if (false) throw", T, "GEN-09 only its owner and Quality ask"],
 ];
 const dry = process.argv.includes("--dry");

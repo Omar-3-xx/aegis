@@ -3,6 +3,7 @@ import { AegisError } from "../src/lib/audit.ts";
 import { approvePlan, openCapa, savePlan, submitPlan, type CapaInput, type PlanInput } from "../src/lib/capa.ts";
 import { checkCapaPlan } from "../src/lib/capa-check.ts";
 import { CHECKS_PER_HOUR, startChecking, withClaude, type Point } from "../src/lib/claude-advice.ts";
+import { openComplaint, type ComplaintInput } from "../src/lib/complaint-work.ts";
 import { openDeviation, type DeviationInput } from "../src/lib/deviation-work.ts";
 import { createDocument } from "../src/lib/documents.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
@@ -327,5 +328,25 @@ describe("GEN-09 records that describe the same problem", () => {
     expect(asked).toHaveLength(1);
     const dev = deviation(w);
     await expect(similarRecords(w.db, w.rep, dev, ask, TODAY)).rejects.toThrow("Only its owner, or Quality, looks for similar records.");
+  });
+
+  it("GEN-09 a complaint is sent by its title, product and maker, never by its description, which holds what the complainant said", async () => {
+    const w = await makeWorld();
+    const words = "Mrs Hoda's son had a rash after the second dose; she called from 0100 000 0000.";
+    const input: ComplaintInput = {
+      title: "Tablets broken in the blister", details: words, ownRef: "", ownerId: w.dm.id, issueId: null, channel: "phone", fromKind: "patient", fromName: "Hoda Kamel", fromContact: "0100 000 0000",
+      product: "Satocal", strength: "500 mg", batch: "2611A", expiry: "06/2028", maker: "Delta Pharma", found: "On opening the pack", safety: "none", safetyDetail: "", sample: "none", urgent: false, receivedAt: cairoMinute(T0), receiverId: 0, passedAt: "", number: "",
+    };
+    const complaint = openComplaint(w.db, w.controller, input, T0);
+    const target = capa(w, { title: "Tablets found broken in blisters", touches: "Satocal 2611A" });
+    const { ask, asked } = fakeClaude({ similar: [] });
+    await similarRecords(w.db, w.controller, target, ask, TODAY);
+    await similarRecords(w.db, w.controller, complaint, ask, TODAY);
+    const sent = said(asked);
+    expect(sent).toContain(getRecord(w.db, complaint)!.number);
+    expect(sent).toContain("Tablets broken in the blister");
+    expect(sent).toContain("Product: Satocal");
+    expect(sent).toContain("Maker: Delta Pharma");
+    for (const leak of ["rash", "Hoda", "0100 000 0000"]) expect(sent).not.toContain(leak);
   });
 });

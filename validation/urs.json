@@ -91,7 +91,7 @@
     {
       "id": "GEN-09",
       "group": "General and operating model",
-      "text": "On an open deviation, complaint, non-conformance report or CAPA, its owner and Quality shall be able to ask which records describe the same problem in other words. Only records the person may open, opened in the last 24 months and not withdrawn, the newest 300, shall be sent, each by its number, title, what it touches, its product, its maker and the start of its description, never a person's name. Claude (Anthropic) shall name at most eight, each with what the two have in common, and AEGIS shall show only records it sent, each as a link. Whether they are one problem stays the owner's decision; nothing shall be saved or changed, and each request shall be in the audit trail.",
+      "text": "On an open deviation, complaint, non-conformance report or CAPA, its owner and Quality shall be able to ask which records describe the same problem in other words. Only records the person may open, opened in the last 24 months and not withdrawn, the newest 300, shall be sent, each by its number, title, what it touches, its product, its maker and the start of its description (never a complaint's, which holds what the complainant said), never a person's name. Claude (Anthropic) shall name at most eight, each with what the two have in common, and AEGIS shall show only records it sent, each as a link. Whether they are one problem stays the owner's decision; nothing shall be saved or changed, and each request shall be in the audit trail.",
       "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
       "criticality": "Medium",
       "depth": "Full",
