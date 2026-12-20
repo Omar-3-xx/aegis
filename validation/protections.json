@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.59.0",
-  "commit": "17f279043781c45b5d201c5427604af4022789e7",
-  "ranAt": "2026-12-20T19:16:22.555Z",
-  "total": 403,
-  "proven": 403,
+  "release": "1.62.0",
+  "commit": "f0b4aaf65703816d30eb6156939b73b03878db5d",
+  "ranAt": "2026-12-20T20:31:12.286Z",
+  "total": 485,
+  "proven": 485,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -2023,6 +2023,421 @@
           "protection": "2 recordHeld of a session one attended",
           "result": "its test failed, as it must",
           "tests": "1 failed | 9 skipped (10)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/wave2.mjs",
+      "breaks": [
+        {
+          "protection": "A draft is asked as a draft",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A reply that is not a draft is said plainly",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Without the key nothing is drafted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The words kept say Claude drafted them, with the model",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The audit trail keeps the model",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A person's name is taken out",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A title and a first name are taken out",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "E-mail addresses and telephone numbers are taken out",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A first name alone stays",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A drafted question passes AEGIS's own checks",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A question whose place the text does not have is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A question the test asks already is not offered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only Quality drafts the questions",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A saved question says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A question misleads only when a wrong answer drew more than the right one",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "At least five people answered it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A place the final text does not have is named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A point about a question the test does not have is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only Quality who may read its answers checks it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A draft test is not checked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A changed part is listed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A part taken out is listed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only Document Control or the author drafts it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "An approved issue is locked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The screen says when Claude compared a PDF's words itself",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A first issue has nothing to compare with",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The corrected line says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name is sent with what happened",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only its lead, its owner and Quality draft it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "It is classified first",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A planned deviation is not investigated",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A category that is not one of the six is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The saved method says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A complaint's own words are never sent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Ready to close as its closing screen judges it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only an approver who does not own it drafts the conclusion",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A closed record is not drafted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A record whose conclusion is written by hand is not drafted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The closing says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The answer is drafted once it is decided",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The complainant's name is never sent with the answer",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only the replied step says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only Quality drafts a log's note",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only the QA Manager drafts the Deviation Log's note",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The review says Claude drafted the note",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The yearly summary waits for an approved plan",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A part already asked about is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A part named twice counts once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name is sent with the change",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only its owner or Quality checks it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only while it is assessed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A part its type asks for that nobody assesses is named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A requirement cited by no number is named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A missing conclusion is named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A finding Claude names that the report does not have is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name is sent with the findings",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The report is checked once the audit has begun",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Its auditors, Quality and its approver check it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The checklist is drafted only before the audit begins",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name is sent with the risks",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only its auditors and Quality draft the checklist",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The preparation says Claude drafted the checklist only when it changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The Authority's letter is kept as evidence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The journal says Claude filled the form from the letter, and who checked it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The letter box is one the reader may fill",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A log Claude names that is not the person's is dropped",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Harm to a patient is said by AEGIS itself",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name is sent with what happened",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A sentence or two is asked for",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Harm is known in Arabic too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A title Claude suggested is said in the journal",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "At most five lines",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "No one's name, contact or number is sent with the issue",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Its conclusion waits for its actions",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Its conclusion waits for its answers",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Only who may clear it drafts the conclusion",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The clearing says Claude drafted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A scan is tried once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A scan with no words stays a scan",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "Without the key the scans wait",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "The words read are kept for the search",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
+        },
+        {
+          "protection": "A scan is read as a file",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 21 skipped (22)"
         }
       ]
     },
