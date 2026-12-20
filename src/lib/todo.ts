@@ -20,7 +20,7 @@ import { checkDue, checksDue } from "./recall-contacts.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, addWorkingDays, cairoDay, endOfCairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
-import { turnOf, waitingRetraining } from "./training-attempts.ts";
+import { CERT_WARN_DAYS, expiringCertificates, turnOf, waitingRetraining } from "./training-attempts.ts";
 import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
 import { can, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
@@ -68,6 +68,17 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
 
   for (const t of trainingOf(db, user.id)) {
     if (t.status === "open") add({ key: `training:${t.id}`, module: "Training", title: t.title, href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at, ...trainingStep(db, t) });
+  }
+
+  // TR-22: a certificate of their own that has expired, or expires within CERT_WARN_DAYS. Those of the others a line
+  // manager, Quality or the Inspector may see are listed together on Home.
+  for (const c of expiringCertificates(db, user, today).filter((x) => x.user_id === user.id)) {
+    const until = c.valid_until!;
+    add({
+      key: `cert-${c.expired ? "expired" : "soon"}:${c.number}`, group: "notifications", module: "Training", title: `${subjectName(c)} ${c.title}`,
+      detail: c.expired ? `Your certificate expired on ${showDate(until)}. Passing the yearly refresher gives a new one` : `Your certificate expires on ${showDate(until)}. Passing the yearly refresher gives a new one`,
+      href: `/training/certificate/${c.number}`, due: null, since: `${c.expired ? until : addDays(until, -CERT_WARN_DAYS)}T00:00:00.000Z`, urgent: c.expired, clearable: true,
+    });
   }
 
   for (const r of myReviews(db, user.id)) {

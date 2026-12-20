@@ -9,15 +9,15 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { addToMatrix, completeByQuality, confirmRead, getTraining, outbox, recordAssessment, trainingOf } from "../src/lib/training.ts";
+import { addToMatrix, completeByQuality, confirmRead, getTraining, outbox, recordAssessment, runRefresher, trainingOf } from "../src/lib/training.ts";
 import {
-  attemptsOf, certificateState, getCertificate, validUntil, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainedLately, retrainingAfter, startAttempt,
+  attemptsOf, CERT_WARN_DAYS, certificateState, expiringCertificates, getCertificate, validUntil, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainedLately, retrainingAfter, startAttempt,
   testFigures, turnOf, waitingRetraining, withdrawCertificate, type Attempt,
 } from "../src/lib/training-attempts.ts";
 import {
   approveTest, getTest, issuesMissingTest, mayReadAnswers, needFor, questionsOf, removeQuestion, returnTest, saveQuestion, sendTest, stopTest, writeTest, type QuestionInput,
 } from "../src/lib/training-tests.ts";
-import { grantRole, type User } from "../src/lib/users.ts";
+import { actorOf, disableUser, grantRole, type User } from "../src/lib/users.ts";
 import type { Db } from "../src/lib/store/db.ts";
 import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -521,6 +521,69 @@ describe("TR-22 certificates expire", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("TR-22 Home tells of a certificate that expires", () => {
+  it("TR-22 the person is told 30 days before and after; their line manager and Quality see it on Home; a newer certificate, a withdrawal or leaving ends it", async () => {
+    const { w, item } = await tested();
+    const first = item(w.rep);
+    sit(w, w.rep, first.id, 0);
+    await confirmRead(w.db, w.fresh(w.rep), first.id, PASSWORD);
+    const [c] = listCertificates(w.db, w.rep);
+    const until = c.valid_until!;
+    const { showDate } = await import("../src/lib/time.ts");
+    const notices = (day: string) => todoFor(w.db, w.fresh(w.rep), day).filter((i) => i.key.startsWith("cert-"));
+    expect(notices(addDays(until, -CERT_WARN_DAYS - 1))).toEqual([]);
+    expect(notices(addDays(until, -CERT_WARN_DAYS)).map((i) => i.key)).toEqual([`cert-soon:${c.number}`]);
+    expect(notices(until)[0]).toMatchObject({ key: `cert-soon:${c.number}`, group: "notifications", urgent: false, href: `/training/certificate/${c.number}`, detail: `Your certificate expires on ${showDate(until)}. Passing the yearly refresher gives a new one` });
+    const day = addDays(until, 1);
+    expect(notices(day)[0]).toMatchObject({ key: `cert-expired:${c.number}`, urgent: true, detail: `Your certificate expired on ${showDate(until)}. Passing the yearly refresher gives a new one` });
+
+    // Who else hears of it: the line manager and Quality, never a colleague; nobody is told of their own twice.
+    const seen = (u: User, on = day) => expiringCertificates(w.db, w.fresh(u), on).filter((x) => x.user_id !== u.id).map((x) => [x.number, x.expired]);
+    expect(seen(w.dm)).toEqual([[c.number, true]]);
+    expect(seen(w.approver)).toEqual([[c.number, true]]);
+    expect(seen(w.dm, addDays(until, -CERT_WARN_DAYS))).toEqual([[c.number, false]]);
+    expect(seen(w.dm, addDays(until, -CERT_WARN_DAYS - 1))).toEqual([]);
+    expect(seen(w.rep2)).toEqual([]);
+    expect(todoFor(w.db, w.fresh(w.dm), day).filter((i) => i.key.startsWith("cert-"))).toEqual([]);
+
+    // Home of the line manager lists it under its own heading.
+    const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const { default: Home } = await import("../app/(app)/page.tsx");
+    const home = async (u: User) => {
+      signedIn.store = w.db;
+      signedIn.user = w.fresh(u);
+      return words(renderToStaticMarkup((await Home()) as Parameters<typeof renderToStaticMarkup>[0]));
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(`${day}T10:00:00.000Z`));
+      const dm = await home(w.dm);
+      expect(dm).toContain("Certificates that expire in your team (1)");
+      expect(dm).toContain(`Ahmed Samir`);
+      expect(dm).toContain(`Expired ${showDate(until)}`);
+      expect(await home(w.approver)).toContain("Certificates that expire, everyone (1)");
+      expect(await home(w.rep2)).not.toContain("Certificates that expire");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // The yearly refresher gives a newer certificate of the same document: only the newer one is told of.
+    runRefresher(w.db, `${until.slice(0, 4)}-07-01`);
+    const again = item(w.rep);
+    sit(w, w.rep, again.id, 0);
+    await confirmRead(w.db, w.fresh(w.rep), again.id, PASSWORD);
+    const newer = listCertificates(w.db, w.rep)[0];
+    expect(newer.number).not.toBe(c.number);
+    expect(expiringCertificates(w.db, w.fresh(w.dm), day).map((x) => x.number)).toEqual([newer.number]);
+    // A withdrawn certificate is not told of, nor one of a person who has left.
+    withdrawCertificate(w.db, w.fresh(w.approver), newer.number, "Signed in error.");
+    expect(seen(w.dm).map((x) => x[0])).toEqual([c.number]);
+    disableUser(w.db, actorOf(w.admin), w.rep.id, day, "Left the company.");
+    expect(seen(w.dm)).toEqual([]);
+    expect(seen(w.approver)).toEqual([]);
   });
 });
 

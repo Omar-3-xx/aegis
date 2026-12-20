@@ -221,11 +221,11 @@ export function waitingRetraining(db: Db): FailedRow[] {
 
 export type Certificate = {
   id: number; number: string; training_id: number; attempt_id: number; user_id: number; hr_id: string; name: string; job_title: string; department: string; code: string; issue_no: number | null; title: string; type: string | null;
-  score: number; pass_mark: number; test_version: number; test_approver: string; completed_on: string; issued_at: string; withdrawn_at: string | null; withdrawn_reason: string | null; withdrawer: string | null; issue_status: string | null;
+  score: number; pass_mark: number; test_version: number; test_approver: string; completed_on: string; issued_at: string; withdrawn_at: string | null; withdrawn_reason: string | null; withdrawer: string | null; issue_status: string | null; person_status: string;
   /** TR-22: the day it stops being valid, worked out each time; none for the induction, which is held once. */
   valid_until: string | null;
 };
-const CERTIFICATE = `SELECT c.*, u.hr_id, w.name AS withdrawer, i.status AS issue_status, d.type FROM tt_certificates c JOIN users u ON u.id = c.user_id JOIN training t ON t.id = c.training_id
+const CERTIFICATE = `SELECT c.*, u.hr_id, u.status AS person_status, w.name AS withdrawer, i.status AS issue_status, d.type FROM tt_certificates c JOIN users u ON u.id = c.user_id JOIN training t ON t.id = c.training_id
   LEFT JOIN issues i ON i.id = t.issue_id LEFT JOIN documents d ON d.id = i.document_id LEFT JOIN users w ON w.id = c.withdrawn_by`;
 
 /** Writes the certificate of training just completed, if its test was passed in AEGIS. Called inside the transaction that completes it. */
@@ -289,6 +289,31 @@ export function certificateState(c: Pick<Certificate, "withdrawn_at" | "issue_st
   if (c.issue_status === "obsolete") return "earlier";
   return c.valid_until && c.valid_until < today ? "expired" : "valid";
 }
+/** TR-22: Home tells of a certificate this many days before it expires. */
+export const CERT_WARN_DAYS = 30;
+export type Expiring = Certificate & { expired: boolean };
+
+/**
+ * TR-22: the certificates a viewer hears of on Home, from those they may see (their own, their staff's, or everyone's for
+ * Quality and the Inspector): each person's latest certificate of each document, not withdrawn, not of an earlier issue,
+ * of a person still active, that has expired or expires within CERT_WARN_DAYS. A newer certificate of the same document,
+ * from the refresher, takes its place, so the old one is no longer told of.
+ */
+export function expiringCertificates(db: Db, viewer: User, today = cairoDay()): Expiring[] {
+  const limit = addDays(today, CERT_WARN_DAYS);
+  const seen = new Set<string>();
+  const out: Expiring[] = [];
+  for (const c of listCertificates(db, viewer)) {
+    if (!c.code || c.withdrawn_at) continue;
+    const key = `${c.user_id}:${c.code}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (c.person_status !== "active" || c.issue_status === "obsolete" || !c.valid_until || c.valid_until > limit) continue;
+    out.push({ ...c, expired: c.valid_until < today });
+  }
+  return out.sort((a, b) => a.valid_until!.localeCompare(b.valid_until!) || a.name.localeCompare(b.name));
+}
+
 export const CERTIFICATE_STATE = { valid: "Valid", earlier: "Earlier issue", expired: "Expired", withdrawn: "Withdrawn" } as const;
 
 export function withdrawCertificate(db: Db, approver: User, number: string, reason: string) {

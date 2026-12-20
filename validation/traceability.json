@@ -292,7 +292,7 @@
     },
     "TR-22": {
       "method": "test",
-      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it."
+      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it. Home reads the same day: the person's own in the news, the others' in one list."
     },
     "SL-01": {
       "method": "test",

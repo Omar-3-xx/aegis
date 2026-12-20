@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 // TR-22, certificates expire: each part is broken on purpose, its test is run, the file is restored, and the test
 // must FAIL.
 const TA = "src/lib/training-attempts.ts", CP = "app/(app)/training/certificate/[number]/page.tsx", CL = "app/(app)/training/certificates/page.tsx";
+const TD = "src/lib/todo.ts", HP = "app/(app)/page.tsx";
 const T = "tests/training-tests.test.ts", F = "TR-22";
 const B = [
   ["1 a certificate never expires", TA, "return c.valid_until && c.valid_until < today ? \"expired\" : \"valid\";", "return \"valid\";", T, F],
@@ -16,6 +17,12 @@ const B = [
   ["9 the certificate page does not say it expired", CP, ") : state === \"expired\" ? (", ") : state === \"never\" ? (", T, F],
   ["10 the certificate page does not show the day", CP, "{c.valid_until ? <dd>Valid until", "{false ? <dd>Valid until", T, F],
   ["11 the list does not show the day", CL, "(c.valid_until ? showDate(c.valid_until) : \"No end\")", "\"\"", T, F],
+  ["12 Home tells of it a day late", TA, "!c.valid_until || c.valid_until > limit) continue;", "!c.valid_until || c.valid_until >= limit) continue;", T, F],
+  ["13 a newer certificate does not take the old one's place", TA, "    if (seen.has(key)) continue;\n", "    if (false) continue;\n", T, F],
+  ["14 a person who has left is still told of", TA, "if (c.person_status !== \"active\" || c.issue_status", "if (c.issue_status", T, F],
+  ["15 a withdrawn certificate is still told of", TA, "if (!c.code || c.withdrawn_at) continue;", "if (!c.code) continue;", T, F],
+  ["16 the person is not told of their own", TD, ".filter((x) => x.user_id === user.id)) {", ".filter((x) => x.user_id === -1)) {", T, F],
+  ["17 Home does not list the others' certificates", HP, "{expiring.length ? (", "{false ? (", T, F],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {
