@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { showDate } from "@/lib/time";
+import { addDays, cairoDay, showDate } from "@/lib/time";
 import { isManagerOfAnyone } from "@/lib/training";
-import { CERTIFICATE_STATE, certificateState, listCertificates } from "@/lib/training-attempts";
+import { CERT_WARN_DAYS, CERTIFICATE_STATE, certificateState, listCertificates } from "@/lib/training-attempts";
 import { subjectName } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
@@ -15,6 +15,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
   const store = db();
   const q = (await searchParams).q ?? "";
   const rows = listCertificates(store, user, q);
+  const soon = addDays(cairoDay(), CERT_WARN_DAYS);
   const everyone = can(user, "seeOverdue");
   const team = !everyone && isManagerOfAnyone(store, user);
 
@@ -58,7 +59,8 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
             { label: "Completed", width: "8rem", cell: (c) => showDate(c.completed_on) },
             { label: "Valid until", width: "8rem", cell: (c) => (c.valid_until ? showDate(c.valid_until) : "No end") },
             { label: "Score", width: "5rem", cell: (c) => `${c.score}%` },
-            { label: "Status", width: "9.5rem", cell: (c) => <Tag kind={CERTIFICATE_TAG[certificateState(c)]}>{CERTIFICATE_STATE[certificateState(c)]}</Tag> },
+            // TR-22: a valid certificate within the days Home warns of says so here too.
+            { label: "Status", width: "9.5rem", cell: (c) => (certificateState(c) === "valid" && c.code && c.valid_until && c.valid_until <= soon ? <Tag kind="open">Expires soon</Tag> : <Tag kind={CERTIFICATE_TAG[certificateState(c)]}>{CERTIFICATE_STATE[certificateState(c)]}</Tag>) },
           ]}
         />
       </Section>

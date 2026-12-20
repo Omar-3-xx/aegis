@@ -23,6 +23,7 @@ const B = [
   ["15 a withdrawn certificate is still told of", TA, "if (!c.code || c.withdrawn_at) continue;", "if (!c.code) continue;", T, F],
   ["16 the person is not told of their own", TD, ".filter((x) => x.user_id === user.id)) {", ".filter((x) => x.user_id === -1)) {", T, F],
   ["17 Home does not list the others' certificates", HP, "{expiring.length ? (", "{false ? (", T, F],
+  ["18 the list never says Expires soon", CL, "c.valid_until <= soon ?", "c.valid_until < \"0000\" ?", T, F],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

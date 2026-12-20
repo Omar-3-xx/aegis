@@ -513,9 +513,13 @@ describe("TR-22 certificates expire", () => {
     expect(await cert()).not.toContain("Expired");
     expect(await list()).toContain(showDate(c.valid_until));
     expect(await list()).toContain("Valid");
+    expect(await list()).not.toContain("Expires soon");
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
+      vi.setSystemTime(new Date(`${addDays(c.valid_until!, -CERT_WARN_DAYS)}T10:00:00.000Z`));
+      expect(await list()).toContain("Expires soon");
       vi.setSystemTime(new Date(`${addDays(c.valid_until!, 1)}T10:00:00.000Z`));
+      expect(await list()).not.toContain("Expires soon");
       expect(await cert()).toContain(`Expired on ${showDate(c.valid_until)}. Its annual refresher was due then, and passing it gives a new certificate.`);
       expect(await list()).toContain("Expired");
     } finally {
