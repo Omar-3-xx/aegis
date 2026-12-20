@@ -291,7 +291,8 @@ describe("GEN-11 closings, answers and reviews drafted for the person who signs"
     await expect(draftConclusion(w.db, w.approver, "complaint", id, ask)).rejects.toThrow(/not ready to close yet/);
     for (const [kind, hours] of [["ack", 51], ["history", 51], ["maker_told", 51], ["replied", 55], ["shared", 56]] as const) cStep(w, id, kind, hours);
     openCapa(w.db, w.controller, { title: "Broken tablets", details: "Found by a complaint.", touches: "", department: "QA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null, source: "complaint", sourceRef: getRecord(w.db, id)!.number, foundOn: TODAY, priority: "major", priorityReason: "A complaint confirmed it.", number: "", psmfNote: false, different: true }, TODAY);
-    await expect(draftConclusion(w.db, w.dm, "complaint", id, ask)).rejects.toThrow();
+    // Its owner is no Quality Approver: the conclusion is drafted for the approver who closes it.
+    await expect(draftConclusion(w.db, w.dm, "complaint", id, ask)).rejects.toThrow("Your role does not allow this.");
     const d = await draftConclusion(w.db, w.approver, "complaint", id, ask);
     expect(d).toEqual({ values: { conclusion: "The blister machine broke the tablets; a CAPA puts it right." }, notes: ["Before closing: The CAPA's result is not shown yet."] });
     for (const x of PERSONAL) expect(said(asked)).not.toContain(x);
@@ -434,7 +435,9 @@ describe("AU-13 an audit report checked, and its checklist drafted", () => {
     expect(trailOf(w, "Checked with Claude")?.summary).toMatch(/^Mona Adel asked Claude to check the report of AUD-/);
     saveReport(w.db, w.controller, id, { sampled: "Ten records of 2026.", outcome: "The store follows its procedures, with the gaps below." }, h(56));
     expect((await checkAuditReport(w.db, w.controller, id, null)).points.map((p) => p.where)).toEqual(["F02"]);
-    await expect(checkAuditReport(w.db, w.rep, id, ask)).rejects.toThrow();
+    // Its auditee sees the audit but does not check its report; someone else does not see it at all.
+    await expect(checkAuditReport(w.db, w.rep2, id, ask)).rejects.toThrow("Its auditors, Quality and its approver check the report.");
+    await expect(checkAuditReport(w.db, w.rep, id, ask)).rejects.toThrow("That audit is not in your list.");
   });
 });
 
