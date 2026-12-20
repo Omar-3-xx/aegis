@@ -6,11 +6,17 @@ import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, start
 import { showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
+import { checkSopAction } from "@/server/claude-advice";
+import { ClaudeCheck } from "@/ui/claude-advice";
 import { ActionForm } from "@/ui/client";
 import { SopWriter } from "@/ui/sop-writer";
 import { Facts, PageHead, Tag } from "@/ui/ui";
 import { correctTitleAction, deleteDraftAction } from "../../actions";
 import { addFormWhileWritingAction, correctLineWhileWritingAction, importWordAction, saveSopAction, stillWritingAction } from "./actions";
+
+/** DC-29 and TR-21: what the check of an SOP reads, said beside its button. */
+const SOP_CHECK =
+  "AEGIS checks each code against the register, and each abbreviation and definition against the text. Claude reads for a role given a task with no row in Responsibilities, a form named by its title that this SOP does not have, and a job title that does not have this SOP in the training matrix. It reads the text as last saved.";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   return { title: `Write ${decodeURIComponent((await params).code)}` };
@@ -157,6 +163,13 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
         importWord={importWordAction.bind(null, doc.code, issue.id)}
         stillWriting={stillWritingAction}
       />
+
+      {kind === "SOP" ? (
+        <section className="sop-sec noprint" aria-label="Check it before review">
+          <h2 className="sop-h">Check it before review</h2>
+          <ClaudeCheck action={checkSopAction.bind(null, issue.id)} label="Check the SOP" intro={SOP_CHECK} none="Nothing to point out in the saved text." />
+        </section>
+      ) : null}
     </>
   );
 }

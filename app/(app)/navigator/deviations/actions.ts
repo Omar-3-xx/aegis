@@ -8,10 +8,11 @@ import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
   withdrawDeviation,
 } from "@/lib/deviation-work";
-import { recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
-import { documentOf } from "@/server/attach";
+import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
 
@@ -27,10 +28,17 @@ const factsInput = (form: FormData) => ({
 const batchRow = (form: FormData, n = "") => ({ product: text(form, `product${n}`), batch: text(form, `batch${n}`), quantity: text(form, `quantity${n}`), expiry: text(form, `expiry${n}`) });
 
 export async function openDeviationAction(_: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
+  return act(HERE, async (store, user) => {
     // An empty row of the form is left out.
     const batches = Array.from({ length: BATCH_ROWS }, (__, n) => batchRow(form, `_${n}`));
-    redirect(hrefOf(store, openDeviation(store, user, { ...factsInput(form), planned: text(form, "planned") === "yes", ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, batches })));
+    // GEN-08: the file it was reported from is kept with it, in the same change.
+    const source = await sourceOf(store, user, form);
+    const record = tx(store, () => {
+      const made = openDeviation(store, user, { ...factsInput(form), planned: text(form, "planned") === "yes", ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, batches });
+      if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
+      return made;
+    });
+    redirect(hrefOf(store, record));
   });
 }
 

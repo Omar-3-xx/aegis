@@ -9,6 +9,7 @@ import { DEVIATIONS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { BatchFields, ClassTable, DeviationFields } from "@/ui/deviation-parts";
+import { StartFromFile } from "@/ui/fill-from-file";
 import { MoreRows } from "@/ui/issue-forms";
 import { Send, Short } from "@/ui/quality-forms";
 import { openDeviationAction } from "../actions";
@@ -50,6 +51,7 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
       <ActionForm action={openDeviationAction}>
         <input type="hidden" name="planned" value={planned ? "yes" : "no"} />
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
+        <StartFromFile skip={["owner", "number", "finder"]} />
         <DeviationFields store={store} planned={planned} asks="new" />
         <h3>The batches it touches</h3>
         <p className="small muted">Each batch it touches is held at once, labelled and set apart. Leave the row empty when it touches no batch.</p>

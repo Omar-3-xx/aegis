@@ -78,6 +78,30 @@
       ]
     },
     {
+      "id": "GEN-08",
+      "group": "General and operating model",
+      "text": "A new deviation, complaint or non-conformance report shall be startable from a file the person already has: a photograph of the pack, the label or a log, a delivery note, or an e-mail saved as a PDF. Under GEN-07, Claude (Anthropic) shall fill the form's empty boxes from it in the file's own words, but never the person who follows the record, the number AEGIS gives or who found it; on a complaint it shall read a photograph only, and never fill the complainant's name, contact or harm, which Law 151 of 2020 keeps in Egypt until Legal clears it. Nothing shall be saved by reading: the person checks each box and reports as before. The file shall be kept as the record's evidence in the same change that opens it, and when Claude filled the form, its journal and audit trail shall say so, with the model, and that the person who reported it checked the boxes.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "GEN-09",
+      "group": "General and operating model",
+      "text": "On an open deviation, complaint, non-conformance report or CAPA, its owner and Quality shall be able to ask which records describe the same problem in other words. Only records the person may open, opened in the last 24 months and not withdrawn, the newest 300, shall be sent, each by its number, title, what it touches, its product, its maker and the start of its description, never a person's name. Claude (Anthropic) shall name at most eight, each with what the two have in common, and AEGIS shall show only records it sent, each as a link. Whether they are one problem stays the owner's decision; nothing shall be saved or changed, and each request shall be in the audit trail.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-42",
+        "R-68",
+        "R-99"
+      ]
+    },
+    {
       "id": "AC-01",
       "group": "Access control and segregation of duties",
       "text": "Each user shall have one personal account. Shared or generic accounts shall not be possible.",
@@ -588,6 +612,17 @@
       ]
     },
     {
+      "id": "DC-29",
+      "group": "Document control",
+      "text": "Before an SOP written in AEGIS goes for review, its author or Document Control shall be able to check its saved text. AEGIS shall list every code it names that is not in the register, cancelled or not yet Effective, every form code of the SOP that the SOP does not have, and every abbreviation or definition the text never uses. Claude (Anthropic) shall be asked for what a code cannot show: a role given a task in the Procedure or an Appendix with no row in Responsibilities, and a form named by its title that is not one of the SOP's forms; AEGIS shall keep a point of Claude's only where it finds that role or title in the text. The check shall be advice only: nothing is saved or changed, each request to Claude is in the audit trail, and without Claude's key AEGIS's own checks still run.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
@@ -1013,6 +1048,17 @@
         "R-33",
         "R-34",
         "R-43"
+      ]
+    },
+    {
+      "id": "CA-09",
+      "group": "CAPA",
+      "text": "Before a CAPA plan is sent for approval, and on the approver's page, its owner and Quality shall be able to check the plan as saved against its cause. AEGIS shall say when the result that counts as effective has no number, period or date. Claude (Anthropic) shall point at a root cause that only restates the problem, no corrective action that acts on the root cause, an action nobody could verify, a measure that would not show the cause has gone, and a place the cause could act with no preventive action; AEGIS shall keep a point about an action only when the plan has that action. Only the plan shall be sent, never a person's name; nothing shall be saved or changed, and each request shall be in the audit trail.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-41"
       ]
     },
     {
@@ -1949,6 +1995,17 @@
       "depth": "Scripted",
       "risks": [
         "R-54"
+      ]
+    },
+    {
+      "id": "TR-21",
+      "group": "Training",
+      "text": "When an SOP is checked under DC-29, Claude (Anthropic) shall name the job titles of AEGIS that hold each role its Scope, Responsibilities or Procedure names, and AEGIS shall list each of those job titles that does not have the SOP in the training matrix, keeping only job titles that exist and roles found in the text. On the training matrix, Quality shall be able to ask Claude to pair each job title with no documents with a job title that has documents and is the same job written another way, AEGIS saying how many documents that one has. Nothing in the matrix shall change until Quality changes it, with its reason.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 1\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-13"
       ]
     },
     {

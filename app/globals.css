@@ -2192,3 +2192,12 @@ label[data-filled="file"] {
 .nobr {
   white-space: nowrap;
 }
+
+/* GEN-08: the file a new report starts from, above its first box. */
+.start-file {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+}

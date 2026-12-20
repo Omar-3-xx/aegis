@@ -51,6 +51,8 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 | `AEGIS_STAFF_FEED_FILE` | Instead of the two above: a file of the same shape (demonstration and tests). |
 | `AEGIS_BUILDER_HR_ID` | The builder's HR id: AEGIS refuses them any role but Inspector. **Unset since 14 December 2026, until the owner calls the freeze** (see below). |
 | `AEGIS_CHROME` | The browser AEGIS prints SOP papers with. The image sets `/usr/bin/chromium`; on Windows AEGIS finds Chrome or Edge itself. |
+| `ANTHROPIC_API_KEY` | Claude's key (see **Claude** below). Never committed. Without it every screen works by hand. |
+| `AEGIS_READER_MODEL` | Optional: the Claude model that reads and checks. Unset, it is `claude-opus-5-5`. |
 
 ## First start
 
@@ -250,3 +252,18 @@ only by Quality's decision.
 - If the browser is missing, the text still saves and the page says the browser that prints it is missing: install Chromium or
   set `AEGIS_CHROME`.
 - Every saved text is kept (`sop_texts`, append-only); each paper's record names the exact text it was made from.
+
+## Claude (DC-26, GEN-07 to GEN-09, DC-29, TR-21, CA-09; releases 1.35.0 to 1.52.0)
+
+- With `ANTHROPIC_API_KEY` set, Claude reads a file into a form or an SOP (DC-26, GEN-07, GEN-08) and checks beside a
+  person (wave 1, 1.52.0): an SOP before its review (DC-29), the training matrix against it and on its own page (TR-21),
+  a CAPA plan against its cause (CA-09), and the records that describe the same problem (GEN-09).
+- Claude never saves, signs or decides. A file read fills only empty boxes, for the person to check before they save;
+  a check is a list on the screen, and nothing is kept but the audit record that it was asked.
+- AEGIS checks first what it can itself, and keeps a point of Claude's only where it can see what the point is about.
+- Only the named fields are sent, never a person's name or contact. On a complaint only a photograph of the pack is
+  read: Egypt's Law 151 of 2020 keeps a complainant's data from leaving the country until Legal clears it.
+- Each person runs one check at a time, and at most 30 an hour.
+- Without the key, or when Claude is busy, AEGIS's own checks still run and the screen says why Claude's part is missing.
+- The key is set on the Railway service **web**. The office PC has its own key, "AEGIS office PC", in `.env.local`;
+  production's key is never copied there.

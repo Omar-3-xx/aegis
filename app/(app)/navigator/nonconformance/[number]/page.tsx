@@ -15,6 +15,7 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { CAPA, NONCONFORMANCE, RELEASES } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
+import { SimilarRecords } from "@/ui/similar-records";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
 import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
@@ -316,6 +317,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             )}
           </Section>
         ) : null}
+        {work ? <SimilarRecords recordId={r.id} /> : null}
       </>
     );
   }

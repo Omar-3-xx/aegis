@@ -72,8 +72,8 @@ export function recordByNumber(db: Db, number: string): QaRecord | null {
 
 // ── Who sees it ──
 
-/** The one rule of who sees a record: the people it involves, and the roles that read every issue. */
-function seenBy(user: User): { sql: string; args: number[] } {
+/** The one rule of who sees a record: the people it involves, and the roles that read every issue. Its table is `r`. */
+export function seenBy(user: User): { sql: string; args: number[] } {
   if (can(user, "readEveryIssue")) return { sql: "1 = 1", args: [] };
   if (user.status !== "active") return { sql: "1 = 0", args: [] };
   return {
@@ -260,6 +260,19 @@ export function writeNote(db: Db, user: User, kind: Kind, id: number, input: { c
     const at = nowIso();
     const entry = tell(db, actorOf(user), id, comment, detail, doc ? { after: { document: doc.title } } : {}, at);
     if (doc) keepEvidence(db, user, id, null, doc, entry, at);
+  });
+}
+
+/**
+ * GEN-08: the file a report was started from is kept as its evidence, in the same change that opens it. When Claude
+ * filled the form's boxes from it, the journal says so, with the model, and that the person who reported it checked
+ * them (`filledWith` is the model; null when the person typed every box).
+ */
+export function keepReportedFrom(db: Db, user: User, id: number, doc: ReadyDocument, filledWith: string | null, at = nowIso()) {
+  tx(db, () => {
+    const said = filledWith ? `Claude (${filledWith}) filled the empty boxes of the form from it; ${user.name} checked them and reported it.` : "";
+    const entry = tell(db, actorOf(user), id, "Reported from a file", `${doc.title}.${said ? ` ${said}` : ""}`, { after: { document: doc.title, ...(filledWith ? { filled_with: `Claude (${filledWith})` } : {}) } }, at);
+    keepEvidence(db, user, id, null, doc, entry, at);
   });
 }
 

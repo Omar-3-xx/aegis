@@ -1,6 +1,7 @@
 import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
-import { askClaude, checksAgainst, fileContent, readSource, type Ask } from "./sop-reader.ts";
+import { PICTURES_ONLY } from "./law-151.ts";
+import { askClaude, checksAgainst, fileContent, fileKind, readSource, type Ask } from "./sop-reader.ts";
 
 /**
  * GEN-07: any form in AEGIS that takes a file can be filled from that file. The owner asked for it on 19 December
@@ -89,11 +90,24 @@ function describe(fields: FieldSpec[]): string {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A photograph by its own first bytes, whatever its name says. */
+function isPicture(bytes: Uint8Array, name: string): boolean {
+  try {
+    return fileKind(bytes, name).kind === "image";
+  } catch {
+    return false;
+  }
+}
 const SHORT_PDF_CHARS = 20;
 
-/** GEN-07: reads a file into the fields of a form. Nothing is saved; what came back is listed for the person to check. */
-export async function readIntoFields(bytes: Uint8Array, name: string, rawFields: unknown, ask: Ask = askClaude): Promise<FormRead> {
+/**
+ * GEN-07: reads a file into the fields of a form. Nothing is saved; what came back is listed for the person to check.
+ * GEN-08: `only: "picture"` (a complaint) reads a photograph and refuses any other file before anything is sent.
+ */
+export async function readIntoFields(bytes: Uint8Array, name: string, rawFields: unknown, ask: Ask = askClaude, only?: "picture"): Promise<FormRead> {
   const fields = cleanFields(rawFields);
+  if (only === "picture" && !isPicture(bytes, name)) throw new AegisError(PICTURES_ONLY);
   // A form's file is often one short page (a certificate, a note): a PDF with a few words of its own is not a scan.
   const source = await readSource(bytes, name, SHORT_PDF_CHARS);
   let answer: Record<string, unknown>;

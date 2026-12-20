@@ -7,7 +7,10 @@ import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
 import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
+import { checkCapaPlanAction } from "@/server/claude-advice";
 import { db, requireUser } from "@/server/context";
+import { ClaudeCheck } from "@/ui/claude-advice";
+import { SimilarRecords } from "@/ui/similar-records";
 import { Road, Section, type Step } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
@@ -120,6 +123,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
             />
           </Section>
         ) : null}
+        {work ? <SimilarRecords recordId={c.id} /> : null}
         {work || approver ? (
           <div className="noprint" style={{ marginTop: 22 }}>
             <OwnerForm store={store} user={user} r={c} />
@@ -243,6 +247,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
             <Link href={recordHref(c, "actions")}>{actions ? "See the actions" : "Add its actions"}</Link>
           </p>
           <Missing title="Still to write" items={missing} />
+          <PlanCheck />
           {missing.length ? null : (
             <ActionForm action={sendPlanAction.bind(null, c.id)}>
               <Send>Send the plan for approval</Send>
@@ -253,11 +258,25 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
     );
   }
 
+  /** CA-09: the plan checked against its cause, before it is sent and on the approver's page. */
+  function PlanCheck() {
+    if (!(work || isQuality(user))) return null;
+    return (
+      <ClaudeCheck
+        action={checkCapaPlanAction.bind(null, c.id)}
+        label="Check the plan against its cause"
+        intro="AEGIS checks that the result that counts as effective can be judged; Claude reads whether the actions act on the root cause, whether each can be verified, and whether what is measured would show the cause has gone. It reads the plan as last saved."
+        none="Nothing to point out in the saved plan."
+      />
+    );
+  }
+
   function Approve() {
     const consult = toConsult(p);
     const late = c.actions.filter((a) => a.rev === c.rev && a.status === "draft" && a.due_on > addDays(today, ACTION_DAYS.critical));
     return (
       <Section title="Approve It, or Return It" count={`Sent ${showDate(p.submitted_on)}`}>
+        <PlanCheck />
         {approver ? (
           <ActionForm action={approvePlanAction.bind(null, c.id)}>
             <Pick name="priority" label="Priority" hint="As the deviation, the audit or the inspection classed it. It sets how long the actions may take: critical 30 days, major 90, minor 180." value={c.priority} options={options(CAPA_PRIORITIES)} />

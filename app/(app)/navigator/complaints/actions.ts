@@ -7,10 +7,11 @@ import { FINDING_KEYS, PAPER } from "@/lib/complaint";
 import {
   classify, closeComplaint, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint,
 } from "@/lib/complaint-work";
-import { recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
-import { documentOf } from "@/server/attach";
+import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
 
@@ -24,10 +25,17 @@ const factsInput = (form: FormData) => ({
 });
 
 export async function openComplaintAction(_: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    redirect(hrefOf(store, openComplaint(store, user, {
-      ...factsInput(form), issueId: id(form, "issue") || null, receivedAt: text(form, "receivedAt"), receiverId: id(form, "receiver"), passedAt: text(form, "passedAt"), number: text(form, "number"),
-    })));
+  return act(HERE, async (store, user) => {
+    // GEN-08: the photograph it was reported from is kept with it, in the same change.
+    const source = await sourceOf(store, user, form);
+    const record = tx(store, () => {
+      const made = openComplaint(store, user, {
+        ...factsInput(form), issueId: id(form, "issue") || null, receivedAt: text(form, "receivedAt"), receiverId: id(form, "receiver"), passedAt: text(form, "passedAt"), number: text(form, "number"),
+      });
+      if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
+      return made;
+    });
+    redirect(hrefOf(store, record));
   });
 }
 

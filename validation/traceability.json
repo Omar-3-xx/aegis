@@ -214,6 +214,10 @@
       "method": "test",
       "meets": "Write a policy, a manual, a report or an appendix (isWritten, writtenKind, typeWord and missingParts in src/lib/sop-text.ts; SopWriter kind Document in src/ui/sop-writer.tsx; importWordAction sends it to Claude; DOCUMENT_RULES and readAnyDocument in src/lib/sop-reader.ts; documentParts and documentBlocks in src/paper/paper.ts): its own sections kept in order under their own headings, an SOP's parts never asked of it nor kept from Claude's answer; a changed line named by its section; the paper titled with the document's own type, its headings escaped, with the control page, forms, references, appendices and change history."
     },
+    "DC-29": {
+      "method": "test",
+      "meets": "Check the SOP (checkSop, ownChecks and claudeChecks in src/lib/sop-check.ts; checkSopAction in src/server/claude-advice.ts; ClaudeCheck in src/ui/claude-advice.tsx on the writer page and at Send for review): only the author or Document Control, while it is a draft or in review, and only an SOP with saved text; codes not in the register, cancelled, deleted or not Effective, and forms of the SOP it does not have, listed by AEGIS; abbreviations and definitions never used listed by AEGIS; a role or a form title Claude names kept only where it is in the text and not already in Responsibilities or the SOP's forms; without the key AEGIS's checks still run and the screen says so; each request in the audit trail, nothing saved; one check at a time and thirty an hour for each person (startChecking in src/lib/claude-advice.ts)."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."
@@ -289,6 +293,10 @@
     "TR-19": {
       "method": "test",
       "meets": "Worked out from the attempts each time the test is opened: first-time passes, who has not passed, and each question, the most missed first."
+    },
+    "TR-21": {
+      "method": "test",
+      "meets": "The training matrix checked against the SOP (claudeChecks and checkMatrix in src/lib/sop-check.ts; checkMatrixAction in src/server/claude-advice.ts; the check on the training matrix page for Quality): only job titles that exist and roles found in the text; a job title that already has the SOP in the matrix is not listed; on the matrix, a pair kept only when the first has no documents and the second has some, with its count; only Quality may ask; nothing in the matrix changes."
     },
     "SL-01": {
       "method": "test",
@@ -504,6 +512,10 @@
     "CA-08": {
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports."
+    },
+    "CA-09": {
+      "method": "test",
+      "meets": "Check the plan against its cause (checkCapaPlan in src/lib/capa-check.ts; checkCapaPlanAction in src/server/claude-advice.ts; PlanCheck on the CAPA's Root Cause and Plan tab, at Send for approval and on the approver's page): only its owner and Quality, only while the plan is written or waits for approval, only once a root cause is saved; a result with no number, period or date said by AEGIS; a point about an action the plan does not have dropped; no person's name sent; each request in the audit trail, nothing saved."
     },
     "CC-01": {
       "method": "test",
@@ -800,6 +812,14 @@
     "GEN-07": {
       "method": "test",
       "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, answerSchema and readIntoFields in src/lib/form-reader.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."
+    },
+    "GEN-08": {
+      "method": "test",
+      "meets": "Start from a file you already have (StartFromFile and FillFromFile in src/ui/fill-from-file.tsx on the new deviation, complaint and non-conformance forms; readIntoFields in src/lib/form-reader.ts with only \"picture\"; PICTURES_ONLY in src/lib/law-151.ts; sourceOf in src/server/attach.ts; keepReportedFrom in src/lib/quality-record.ts; openDeviationAction, openComplaintAction and openReportAction): a complaint's file read only when it is a photograph, refused before anything is sent; the person, the number and the complainant's details never filled; the file kept as the record's evidence in the change that opens it; the journal and audit trail naming Claude, the model and the person who checked the boxes, and saying nothing of Claude when the person typed every box."
+    },
+    "GEN-09": {
+      "method": "test",
+      "meets": "Has it happened before? (similarRecords in src/lib/similar-records.ts; similarRecordsAction in src/server/claude-advice.ts; SimilarRecords in src/ui/similar-records.tsx on the investigation of a deviation, a complaint and a non-conformance report and on a CAPA's details): only its owner and Quality ask, only while it is open; the candidates are the records the person may see (seenBy), of the last 24 months, not withdrawn, the newest 300, with no person's name; a number Claude gives that AEGIS did not send is dropped; each found record is a link; each request is in the audit trail."
     }
   }
 }
