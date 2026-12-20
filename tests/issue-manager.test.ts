@@ -161,7 +161,7 @@ describe("IM-02 what Quality sets up", () => {
   it("IM-02 nothing is set up by itself; Quality loads the proposed start once and no one else can", async () => {
     const w = await makeWorld();
     expect(issueTypes(w.db)).toEqual([]);
-    for (const u of [w.rep, w.admin, w.inspector, w.reviewer]) expect(() => loadStart(w.db, u, w.controller.id), u.name).toThrow(/role does not allow/);
+    for (const u of [w.rep, w.inspector, w.reviewer]) expect(() => loadStart(w.db, u, w.controller.id), u.name).toThrow(/role does not allow/);
     loadStart(w.db, w.controller, w.controller.id);
     expect(issueTypes(w.db).map((t) => t.name).sort()).toEqual(["Quality problem", "Supplier or service problem"]);
     expect(paths(w.db).map((p) => p.code)).toEqual(["INVESTIGATE"]);
@@ -172,7 +172,7 @@ describe("IM-02 what Quality sets up", () => {
 
   it("IM-02 only Quality changes the set-up, each time with a reason and an audit record", async () => {
     const w = await quality();
-    for (const u of [w.rep, w.admin, w.inspector]) {
+    for (const u of [w.rep, w.inspector]) {
       expect(() => saveIssueType(w.db, u, null, input(w), WHY)).toThrow(/role does not allow/);
       expect(() => addListItem(w.db, u, "severity", "Serious", WHY)).toThrow(/role does not allow/);
       expect(() => setRetired(w.db, u, "im_types", 1, true, WHY)).toThrow(/role does not allow/);
@@ -248,7 +248,7 @@ describe("IM-03 the record of an issue", () => {
   it("IM-03 only the handler and Quality change it, and who raised it, when and as what never changes", async () => {
     const w = await quality();
     const id = raise(w);
-    for (const u of [w.rep, w.inspector, w.admin]) expect(() => editIssue(w.db, u, id, asItIs(w, id, { priority: "low" }), WHY), u.name).toThrow(/Only the handler/);
+    for (const u of [w.rep, w.inspector]) expect(() => editIssue(w.db, u, id, asItIs(w, id, { priority: "low" }), WHY), u.name).toThrow(/Only the handler/);
     for (const set of [`raised_by = ${w.rep2.id}`, "raised_at = '2020-01-01'", "type_id = 2"]) expect(() => w.db.exec(`UPDATE im_issues SET ${set} WHERE id = ${id}`), set).toThrow(/never changes/);
     expect(() => w.db.exec(`DELETE FROM im_issues WHERE id = ${id}`)).toThrow(/never deleted/);
   });

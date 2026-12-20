@@ -495,7 +495,8 @@ describe("the screens", () => {
     // A deviation, a non-conformance report and a batch release stay with Quality when given to another owner; a complaint may go to anybody.
     const record = (kind: "deviation" | "complaint") => ({ kind, id: 0, owner_id: w.approver.id, state: "open" }) as never;
     const owners = (kind: "deviation" | "complaint") => offered(renderToStaticMarkup(OwnerForm({ store: w.db, user: w.approver, r: record(kind) }) as never), "owner");
-    expect(owners("deviation")).toEqual(quality);
+    // AC-07: a System Administrator may follow one for Quality, but is never named QA delegate (above).
+    expect(owners("deviation")).toEqual([...quality, `No department: ${w.admin.name}`, `No department: ${w.admin2.name}`]);
     expect(owners("complaint")).toContain(`Sales: ${w.dm.name}`);
     expect(owners("complaint")).toContain(`Human Resources: ${w.reviewer.name}`);
     // The groups come in the order of their names, and everybody without a department last.

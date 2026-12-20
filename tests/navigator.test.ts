@@ -158,7 +158,7 @@ describe("NV-01 the folder tree", () => {
 describe("NV-02 Document Control's own folders", () => {
   it("NV-02 only Document Control adds, changes and removes folders, with a reason, and each is audited", async () => {
     const w = await makeWorld();
-    for (const u of [w.rep, w.approver, w.admin, w.inspector]) expect(() => createFolder(w.db, u, "dept:QA", "Daily forms", EVERYONE, WHY)).toThrow(/role does not allow/);
+    for (const u of [w.rep, w.approver, w.inspector]) expect(() => createFolder(w.db, u, "dept:QA", "Daily forms", EVERYONE, WHY)).toThrow(/role does not allow/);
     expect(() => createFolder(w.db, w.controller, "dept:QA", "Daily forms", EVERYONE, "")).toThrow(/reason/);
     expect(() => createFolder(w.db, w.controller, "kind:QA:SOP", "Daily forms", EVERYONE, WHY)).toThrow(/A folder goes under/);
     expect(() => createFolder(w.db, w.controller, "dept:QA", "sops", EVERYONE, WHY)).toThrow(/already makes/);
@@ -472,7 +472,7 @@ describe("NV-08 reports", () => {
     expect(ids(w.rep)).toEqual(["my-training"]);
     expect(ids(w.dm)).toEqual(["overdue", "my-training"]);
     expect(ids(w.controller)).toEqual(["register", "in-progress", "review-due", "printed-copies", "copies-destroyed", "read", "overdue", "feedback", "folders", "issues", "issue-actions", "issue-analysis", "capa-log", "capa-actions", "capa-figures", "change-log", "change-figures", "complaint-log", "complaint-figures", "deviation-log", "deviation-figures", "recall-log", "recall-figures", "audit-log", "audit-findings", "audit-figures", "release-log", "nonconforming-stock", "release-figures", "my-training"]);
-    expect(ids(w.admin)).not.toContain("read");
+    expect(ids(w.admin)).toContain("read"); // AC-07: a System Administrator runs what Document Control runs
     expect(runReport(w.db, w.rep, "register")).toBeNull();
     expect(() => exportReport(w.db, w.rep, "register")).toThrow(/role does not allow/);
   });

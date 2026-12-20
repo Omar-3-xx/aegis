@@ -6,7 +6,7 @@ import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { blocksRelease } from "./deviation.ts";
 import { raiseFromRelease } from "./nonconformance-work.ts";
 import {
-  addRecord, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordFor, runs, setState, tell, type QaRecord,
+  addRecord, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, mayDeputise, keptNumber, nextNumber, openRecordFor, recordFor, runs, setState, tell, type QaRecord,
 } from "./quality-record.ts";
 import { expiryOf, moment, PARTS, short } from "./quality-steps.ts";
 import {
@@ -358,7 +358,7 @@ export function withdrawRelease(db: Db, user: User, id: number, reason: string, 
 export function nameDelegate(db: Db, user: User, userId: number, letter: string, now = nowIso()) {
   assertCan(user, "approveQuality");
   const person = worker(db, userId, "the QA delegate");
-  if (!isQuality(person)) throw new AegisError(`${person.name} is not in Quality. A QA delegate is a person of Quality, trained in QAS012.`);
+  if (!mayDeputise(person)) throw new AegisError(`${person.name} is not in Quality. A QA delegate is a person of Quality, trained in QAS012, never a System Administrator.`);
   if (person.id === user.id) throw new AegisError("Somebody else is named as your delegate.");
   if (isDelegate(db, person.id)) throw new AegisError(`${person.name} is already a QA delegate.`);
   const text = lines(letter, "the letter that names them: its reference, and when they may sign", 3, 2000);

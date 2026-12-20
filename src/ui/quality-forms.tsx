@@ -5,7 +5,7 @@ import { mayWrite } from "@/lib/issue-manager";
 import { workers } from "@/lib/issue-setup";
 import { visibleDocuments } from "@/lib/navigator";
 import {
-  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, KINDS_OF, QUALITY_OWNS, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
+  ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, mayDeputise, KINDS_OF, QUALITY_OWNS, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
 } from "@/lib/quality-record";
 import { departments } from "@/lib/settings";
 import type { Db } from "@/lib/store/db";
@@ -31,6 +31,8 @@ const asOption = (u: User): Option => ({ value: u.id, label: `${u.name}, ${u.job
 export const people = (store: Db): Option[] => workers(store).sort(byDepartment).map(asOption);
 /** Only the people of Quality, for a step that only Quality may hold. */
 export const qualityPeople = (store: Db): Option[] => workers(store).filter(isQuality).sort(byDepartment).map(asOption);
+/** RL-06: those who may be named QA delegate, never a System Administrator (mayDeputise). */
+export const deputyPeople = (store: Db): Option[] => workers(store).filter(mayDeputise).sort(byDepartment).map(asOption);
 export const options = (names: Record<string, string>): Option[] => Object.entries(names).map(([value, label]) => ({ value, label }));
 const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancelled", rejected: "cancelled", withdrawn: "cancelled", no_recall: "cancelled" };
 export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> & { kind?: QaRecord["kind"] } }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{stateName(r)}</Tag>;

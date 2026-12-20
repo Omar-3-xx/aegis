@@ -110,6 +110,11 @@ export function openRecordFor(db: Db, user: User, kind: Kind, id: number): QaRec
 }
 
 export const isQuality = (user: User) => can(user, "manageIssues");
+/**
+ * AC-07, AC-08: a QA delegate decides batches in the QA Manager's place, so is a person of Quality itself (Document Control
+ * or a Quality Approver), never a System Administrator, who holds Quality's other rights but never approves.
+ */
+export const mayDeputise = (user: User) => has(user, "document_controller", "quality_approver");
 /** A deviation, a non-conformance report and a batch release are followed by a person of Quality, from the day they open to the day they close. */
 export const QUALITY_OWNS: readonly Kind[] = ["deviation", "nonconformance", "release"];
 /** Whether this person may own a record of this kind: anybody who works here, and for those above only Quality. */

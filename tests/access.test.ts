@@ -6,6 +6,7 @@ import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
 import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
 import { noticesFor } from "../src/lib/notices.ts";
 import { publicMessage } from "../src/lib/errors.ts";
+import { nameDelegate } from "../src/lib/release-work.ts";
 import { canWriteSop } from "../src/lib/sop-text.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
@@ -222,6 +223,8 @@ describe("accounts and access", () => {
     const review = documentInReview(w);
     expect(() => recordApproval(w.db, w.controller, review.issue.id, { approverId: w.admin.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "scan"), effectiveDate: TODAY }, TODAY)).toThrow(/Quality Approver/);
     expect(() => grantRole(w.db, w.admin2, w.admin.id, "quality_approver", "Trying.")).toThrow(/cannot also be/);
+    // Nor as the QA delegate who decides batches in the QA Manager's place (RL-06).
+    expect(() => nameDelegate(w.db, w.approver, w.admin2.id, "Letter QA-2026-07, signed by the QA Manager.")).toThrow(/never a System Administrator/);
   });
 
   it("AC-08 the author never reviews or approves, an administrator never approves, and the builder holds only Inspector", async () => {
