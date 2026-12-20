@@ -38,6 +38,12 @@ export const RELEASES = [
     notes: "Starting an SOP from a file (DC-23, DC-26), from the owner's check of 20 December 2026 with Quality's own files. A Word file is read by AEGIS itself only when it is in Quality's template: every heading at the level of its sections must be one of the template's. A Word file laid out another way (\"Field of Application\", \"Method of Work\") now goes to Claude, which places each part where it belongs; before, AEGIS read it and each unknown heading was swallowed by the section before it, so a whole procedure could land inside Definitions with Scope and Procedure left empty. Quality's \"Appendices List\" heading is known and left out, and \"N/A\" under an empty section is never read as a form, a row, a reference or an appendix: QAS004 offered \"Appendices List\" and \"N/A\" as two forms to register, and QAS003 offered \"N/A\" as a form and an appendix. What Claude places loses a heading's closing colon, as a Word file does.",
   },
   {
+    version: "1.47.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The last two items of the ease-of-use audit of 19 December 2026 still at 5 or under. Quality opened its logs on screens with another look: each log (complaints, deviations, CAPA, changes, recalls, audits, batches received, non-conformance reports) now opens under the AEGIS head, with what it holds and what to do on it, and every menu of Quality says what it does in plain words (New complaint, Report a deviation, Receive a batch); a log keeps the name of its paper. On a phone the head of every screen took about 45% of the first screen: the mark, the name and Sign out now share one line, the person and Your password the next, and the menu one more, about a fifth of the screen at 270 pixels; the name of a printed copy breaks between the copy and its issue there rather than push the page sideways (GEN-05, GEN-06).",
+  },
+  {
     version: "1.46.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

@@ -13,7 +13,7 @@ import { clock } from "@/ui/step-parts";
 import { Table } from "@/ui/ui";
 import { endDelegateAction, nameDelegateAction } from "../actions";
 
-export const metadata = { title: "QA Delegates" };
+export const metadata = { title: "QA delegates" };
 
 /** RL-06: the QA Manager names in writing who releases batches in his absence. Quality reads the list; a Quality Approver writes it. */
 export default async function Delegates() {
@@ -26,7 +26,7 @@ export default async function Delegates() {
   const choices = qualityPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id);
   return (
     <>
-      <Section title="QA Delegates" count={named.size} tools={<RefreshButton />}>
+      <Section title="QA delegates" count={named.size} tools={<RefreshButton />}>
         <p>A QA delegate releases, rejects or holds a batch while the QA Manager is away, as QAS012 allows. The QA Manager reviews each release a delegate signed when the QA Manager is back, and the release closes only after it.</p>
         <Table
           rows={list}

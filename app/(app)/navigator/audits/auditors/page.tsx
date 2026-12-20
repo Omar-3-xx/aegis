@@ -16,7 +16,7 @@ import { RefreshButton } from "@/ui/refresh";
 import { Table } from "@/ui/ui";
 import { areaAction, auditorAction, processesAction, removeAuditorAction, retireAreaAction, trainingAction } from "../actions";
 
-export const metadata = { title: "Auditors and Areas" };
+export const metadata = { title: "Auditors and areas" };
 
 const TRAINED = "How they were trained, and when";
 const TRAINED_HINT = "In QAS011 and in auditing. An auditor of pharmacovigilance knows its rules as well.";

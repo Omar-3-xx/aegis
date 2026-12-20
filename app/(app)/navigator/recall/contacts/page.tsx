@@ -13,7 +13,7 @@ import { RefreshButton } from "@/ui/refresh";
 import { Table } from "@/ui/ui";
 import { checkContactAction, contactAction, retireContactAction } from "../actions";
 
-export const metadata = { title: "Recall Contacts" };
+export const metadata = { title: "Recall contacts" };
 
 /** RC-09: who to call at any hour. Quality writes the list and checks every number once a year. */
 export default async function RecallContacts() {
@@ -26,7 +26,7 @@ export default async function RecallContacts() {
   const due = inUse.filter((c) => checkDue(c) <= today).length;
   return (
     <>
-      <Section title="Recall Contacts" count={inUse.length} tools={<RefreshButton />}>
+      <Section title="Recall contacts" count={inUse.length} tools={<RefreshButton />}>
         <p>
           Who answers at any hour: at the store, each distributor, each manufacturer and Sato itself. Every number is called once a year. {due ? <b style={{ color: "var(--sig)" }}>{due} to check now.</b> : null}
         </p>

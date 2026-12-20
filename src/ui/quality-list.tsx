@@ -6,7 +6,12 @@ import { Section } from "./bar";
 import { Icon } from "./icons";
 import { Day, StateTag } from "./quality-forms";
 import { RefreshButton } from "./refresh";
-import { Table } from "./ui";
+import { PageHead, Table } from "./ui";
+
+/** What each log is called in the AEGIS head: Quality opens its logs as it opens every other screen of AEGIS. */
+const HEADS: Record<Kind, string> = {
+  complaint: "complaint", capa: "CAPA", change: "change", recall: "recall", audit: "audit", release: "batch received", nonconformance: "non-conformance report", deviation: "deviation",
+};
 
 /** What is asked of a log: the same words in its address and in its form. */
 export type Asked = { view?: string; q?: string; weight?: string };
@@ -30,6 +35,7 @@ export function RecordLog<L extends Line>({ kind, title, rows, asked, weights, w
   const to = (view: string) => `${path}?${new URLSearchParams({ view, ...(asked.weight ? { weight: asked.weight } : {}), ...(asked.q ? { q: asked.q } : {}) })}`;
   return (
     <>
+      <PageHead eyebrow={`Quality · ${title}`} title={<>Every {HEADS[kind]}, <em>and who acts next.</em></>} lead="Each one says what it waits for, from whom and by when. Open it to take the next step." />
       <nav className="tabbar" aria-label={`Which of the ${title}`}>
         {Object.entries(RECORD_VIEWS).map(([v, label]) => (
           <Link key={v} href={to(v)} aria-current={v === asked.view ? "page" : undefined}>

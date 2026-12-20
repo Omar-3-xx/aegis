@@ -11,7 +11,7 @@ import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table } from "@/ui/ui";
 import { fieldAction, typeAction } from "../actions";
 
-export const metadata = { title: "Issue Types" };
+export const metadata = { title: "Issue types" };
 
 const HERE = "/navigator/issues/types";
 const choices = (of: Record<string, string>) => Object.entries(of).map(([value, label]) => ({ value, label }));
@@ -25,11 +25,11 @@ export default async function Types({ searchParams }: { searchParams: Promise<{ 
   const types = issueTypes(store, true);
   const type = types.find((t) => t.id === Number(asked.id));
 
-  if (!type && asked.add === "1" && edits) return <Section title="New Issue Type">{form()}</Section>;
+  if (!type && asked.add === "1" && edits) return <Section title="New issue Type">{form()}</Section>;
   if (!type) {
     return (
       <Section
-        title="Issue Types"
+        title="Issue types"
         count={types.length}
         tools={
           <>
@@ -45,7 +45,7 @@ export default async function Types({ searchParams }: { searchParams: Promise<{ 
         <Table
           rows={types}
           keyOf={(t) => t.id}
-          empty={edits ? "No issue type is set up yet. Add one, or set them up in one step in Issue Admin." : "No issue type is set up yet."}
+          empty={edits ? "No issue type is set up yet. Add one, or set them up in one step in Issue admin." : "No issue type is set up yet."}
           dim={(t) => !!t.retired}
           columns={[
             { label: "Issue type", width: "20%", cell: (t) => <><Link href={`${HERE}?id=${t.id}`}><b>{t.name}</b></Link>{t.retired ? <span className="small muted"> Out of use</span> : null}{ownLogOf(t.name) ? <div className="small muted">Has a log of its own: not raised here</div> : null}</> },

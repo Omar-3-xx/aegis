@@ -15,7 +15,7 @@ import { Pick, Reason } from "@/ui/issue-forms";
 import { Long, people, Send, Short } from "@/ui/quality-forms";
 import { openAuditAction } from "../actions";
 
-export const metadata = { title: "New Audit" };
+export const metadata = { title: "New audit" };
 
 const ABOUT: Record<AuditType, string> = {
   planned: "One of the audits of the yearly plan. It is prepared in its month, and begins once the plan is approved.",

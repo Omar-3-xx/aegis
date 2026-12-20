@@ -597,4 +597,33 @@ describe("the screens", () => {
     expect(words(await screen(w.db, w.admin, Backup))).toContain("Backups on the host");
     expect(words(await screen(w.db, w.rep, Backup))).not.toContain("Backups on the host");
   });
+
+  it("GEN-05 GEN-06 the last two of the ease-of-use audit: a Quality log opens under the AEGIS head with its menu in plain words, and on a phone the head of a screen is one short band", async () => {
+    const w = await makeWorld();
+    // Each log of Quality opens as every other screen of AEGIS does: what it is, then what to do on it.
+    const { default: Capas } = await import("../app/(app)/navigator/capa/page.tsx");
+    const log = (await screen(w.db, w.approver, Capas, { searchParams: Promise.resolve({}) })).replace(/<!-- -->/g, "");
+    expect(log).toContain(`<header class="ph"><p class="eyebrow">Quality · CAPA Log</p><h1>Every CAPA, <em>and who acts next.</em></h1>`);
+    expect(words(log)).toContain("Each one says what it waits for, from whom and by when. Open it to take the next step.");
+    // Their menus say what they do in plain words, as the rest of AEGIS does; a log keeps the name of its paper.
+    const labels = modulesFor(w.db, w.approver, []).flatMap((m) => m.menu.map((l) => l.label));
+    expect(labels).toEqual(expect.arrayContaining(["New complaint", "Report a deviation", "Ask for a planned deviation", "Receive a batch", "Report a non-conformance", "Propose a change", "New recall", "New audit", "QA delegates", "Complaint Log"]));
+    expect(labels.filter((l) => /^(New|Report a|Receive a|Propose a|Ask for a) [a-z-]*[A-Z](?!APA)/.test(l))).toEqual([]);
+
+    // On a phone the mark, the name and Sign out share one line, the person and Your password the next, the menu one more.
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const phone = css.slice(css.indexOf("/* GEN-05: on a phone the head"));
+    expect(phone).toContain(`@media (max-width: 480px) {\n  .bar-in {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas: "brand out" "me pw";`);
+    expect(phone).toContain(".brand-sub {\n    display: none;");
+    expect(phone).toContain(".who {\n    display: contents;");
+    expect(phone).toContain(".who .roles {\n    display: none;");
+    expect(phone).toContain(".nav-in {\n    flex-wrap: nowrap;");
+    // And the name of a copy breaks only between the copy and its issue, never inside either, rather than push the page sideways.
+    expect(phone).toContain(".id {\n    white-space: normal;");
+    const { createElement } = await import("react");
+    const { CopyLink } = await import("../src/ui/copy-parts.tsx");
+    const copy = renderToStaticMarkup(createElement(CopyLink, { c: { id: 7, copy_no: 2, issue_no: 2 } as never }));
+    expect(copy).toBe('<a class="id" href="/documents/copies/7"><span class="nobr">Copy 02,</span> <span class="nobr">issue 02</span></a>');
+  });
 });

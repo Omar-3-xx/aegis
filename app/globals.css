@@ -2123,3 +2123,72 @@ label[data-filled="file"] {
 .choose-paper { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--ink); }
 .choose-paper li { padding: 9px 0; border-bottom: 1px solid var(--hair); }
 .choose-paper a { font-weight: 600; }
+
+/* GEN-05: on a phone the head of every screen takes one short band. The mark, the name and Sign out on one line,
+   the person and Your password under it, the menu on one line (the ease-of-use audit of 19 December 2026 found the
+   head took about 45% of the first screen at 270 pixels). */
+@media (max-width: 480px) {
+  .bar-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand out" "me pw";
+    padding: 8px 12px 6px;
+    gap: 4px 12px;
+    align-items: center;
+  }
+  .brand {
+    grid-area: brand;
+    gap: 8px;
+  }
+  .brand .shield {
+    height: 30px;
+    width: auto;
+  }
+  .brand-name {
+    font-size: 19px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .who {
+    display: contents;
+    font-size: 12.5px;
+  }
+  .who > span {
+    grid-area: me;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .who > span br,
+  .who .roles {
+    display: none;
+  }
+  .who > a {
+    grid-area: pw;
+    justify-self: end;
+  }
+  .who > form {
+    grid-area: out;
+    justify-self: end;
+  }
+  .nav-in {
+    flex-wrap: nowrap;
+    padding: 0 4px;
+  }
+  .nav a,
+  .nav-more > summary {
+    padding-inline: 4px;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  /* A copy's name, Copy 02, issue 02, may take two lines rather than push the page sideways. */
+  .id {
+    white-space: normal;
+  }
+}
+.nobr {
+  white-space: nowrap;
+}

@@ -29,7 +29,7 @@ export default async function Issues({ searchParams }: { searchParams: Promise<{
   const rows = listIssues(store, user, { view, typeId, q }, today);
   const to = (v: string) => `/navigator/issues?${new URLSearchParams({ view: v, ...(typeId ? { type: String(typeId) } : {}), ...(q ? { q } : {}) })}`;
   const nothing = !types.length
-    ? can(user, "manageIssues") ? "No issue type is set up yet. Start in Issue Admin." : "Quality has not set up the Issue Manager yet."
+    ? can(user, "manageIssues") ? "No issue type is set up yet. Start in Issue admin." : "Quality has not set up the Issue Manager yet."
     : q || typeId ? "No issue matches." : `There is no issue under ${VIEWS[view]}.`;
   return (
     <>
