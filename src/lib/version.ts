@@ -38,6 +38,12 @@ export const RELEASES = [
     notes: "No list of people is sent to Claude, the owner's \"Match names in AEGIS\" of 20 December 2026 (Law 151 of 2020). When a form is filled from its file (GEN-07), a list whose choices show a person AEGIS knows, its staff, the contacts of issues and recalls or its auditors, goes to Claude with no choices at all: Claude writes the names the file gives, as written and in English letters, and AEGIS matches them to the form's own choices itself. A name is ticked only when it fits one person by its words: the same first name, and each further word one of the person's own names, in order, the usual English spellings of one Arabic name taken as the same and a title left out. A name of one word, a name that fits more than one person and a name that fits no one are listed for the person to tick by hand. Who attended a training session and who approved a document are filled this way; a list that names no person, such as a priority or a company, is offered to Claude as before.",
   },
   {
+    version: "1.53.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The access review, as the AEGIS computer-systems SOP drafted in Stage 1 sets it: every six months (P-10, a new setting) a System Administrator starts it from People, Access reviews, and AEGIS keeps every active account as it stands that day. Each line manager confirms, with their own password, that each of their staff holds the right access, or writes what must change; a Quality Approver confirms the people with no line manager in AEGIS. Nobody confirms their own access, and a confirmation never changes. A System Administrator records what was done for each change asked, never about their own access, and a Quality Approver signs the review closed once nothing is left. A person added by hand, such as an external consultant, has their line manager set on their page, with a reason, so that someone other than themselves confirms them. Each step is in To Do and in How to, the review prints, and the database refuses a changed confirmation, a confirmation by anyone else and a close before everything is answered (AC-13, AC-14, AC-15).",
+  },
+  {
     version: "1.52.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

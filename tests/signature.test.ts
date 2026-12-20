@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeAccessReview, confirmAccess, startAccessReview, waitingOn } from "../src/lib/access-review.ts";
 import { approvePlan as approveAuditPlan } from "../src/lib/audit-plan.ts";
 import { approveReport, closeAudit, closeFinding } from "../src/lib/audit-work.ts";
 import { backup, backupsDir } from "../src/lib/backup.ts";
@@ -15,7 +16,7 @@ import { decideRelease } from "../src/lib/release-work.ts";
 import { signed } from "../src/lib/signature.ts";
 import { addDays } from "../src/lib/time.ts";
 import {
-  accessEvents, can, createSession, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
+  accessEvents, actorOf, can, createSession, createUser, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
 } from "../src/lib/users.ts";
 import { auditActions, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
 
@@ -46,6 +47,34 @@ const APPROVAL = { priority: "major", priorityReason: "Product quality may be to
 const failures = (w: World, userId: number) => (w.db.prepare("SELECT failed_attempts, locked FROM users WHERE id = ?").get(userId) as { failed_attempts: number; locked: number });
 
 describe("electronic signatures", () => {
+  it("AC-14 AC-15 a line manager's confirmation and the close of an access review are signed with the person's own password", async () => {
+    const w = await makeWorld();
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    const mine = () => waitingOn(w.db, w.dm, r.id).map((l) => ({ lineId: l.id, answer: "right", change: "" }));
+    expect(() => confirmAccess(w.db, w.dm, r.id, mine())).toThrow(/This step is signed\. Enter your own password to sign it\./);
+    expect(() => closeAccessReview(w.db, w.approver, r.id, "Every account confirmed.")).toThrow(/This step is signed/);
+    await givePassword(w, w.dm);
+    const answers = mine();
+    await expect(signed(w.db, w.fresh(w.dm), WRONG, () => confirmAccess(w.db, w.fresh(w.dm), r.id, answers))).rejects.toThrow(/Nothing was signed/);
+    expect(waitingOn(w.db, w.dm, r.id)).toHaveLength(2);
+    await signed(w.db, w.fresh(w.dm), PASSWORD, () => confirmAccess(w.db, w.fresh(w.dm), r.id, answers));
+    expect(waitingOn(w.db, w.dm, r.id)).toEqual([]);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity_ref: "AR-2026-01", summary: "Laila Mansour signed with their own password: confirmation of the access of 2 people in AR-2026-01." });
+    // Quality confirms the rest, each signing; then the close is signed too.
+    const q2 = createUser(w.db, actorOf(w.admin), { hrId: "T-11", name: "Nour Hassan", jobTitle: "QA Specialist", managerHrId: null, joinedOn: "2025-01-05" }, "Account for the test suite.");
+    grantRole(w.db, w.admin, q2.id, "quality_approver", "Role for the test suite.");
+    await givePassword(w, w.approver);
+    await givePassword(w, w.fresh(q2));
+    for (const u of [w.approver, q2]) {
+      const rest = waitingOn(w.db, w.fresh(u), r.id).map((l) => ({ lineId: l.id, answer: "right", change: "" }));
+      await signed(w.db, w.fresh(u), PASSWORD, () => confirmAccess(w.db, w.fresh(u), r.id, rest));
+    }
+    await expect(signed(w.db, w.fresh(w.approver), WRONG, () => closeAccessReview(w.db, w.fresh(w.approver), r.id, "Every account confirmed."))).rejects.toThrow(/Nothing was signed/);
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => closeAccessReview(w.db, w.fresh(w.approver), r.id, "Every account confirmed."));
+    expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity_ref: "AR-2026-01", summary: "Youssef Kamal signed with their own password: closure of AR-2026-01." });
+  });
+
+
   it("AC-12 every approval, decision and closure refuses to run unless it is signed with the person's own password", async () => {
     const w = await makeWorld();
     const u = w.approver;

@@ -54,6 +54,8 @@ const LOCKED: Spec[] = [
   { kind: "au_plans approved", table: "au_plans", where: "t.approved_at IS NOT NULL" },
   { kind: "au_findings ended", table: "au_findings", where: "t.closed_at IS NOT NULL OR t.struck_at IS NOT NULL" },
   ...["au_events", "cp_events", "dv_events", "rc_events", "br_events", "nc_events"].map(struck),
+  { kind: "ar_reviews closed", table: "ar_reviews", where: "t.closed_at IS NOT NULL" },
+  { kind: "ar_lines of a closed review", table: "ar_lines", where: "(SELECT r.closed_at FROM ar_reviews r WHERE r.id = t.review_id) IS NOT NULL" },
 ];
 
 /** The parts a trigger locks once a record is approved, while the rest of it may still move on. */

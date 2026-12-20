@@ -29,9 +29,12 @@ export default async function People({ searchParams }: { searchParams: Promise<{
             People and <em>their roles</em>
           </>
         }
-        lead="One personal account for each person, created by the staff link from Phoenix or by a System Administrator. This list is also the user access report for the periodic access review."
+        lead="One personal account for each person, created by the staff link from Phoenix or by a System Administrator. This list is also the user access report; the access review itself, confirmed by each line manager, is under Access reviews."
       >
         <p className="acts noprint" style={{ marginTop: 14 }}>
+          <Link className="btn" href="/people/access-review">
+            Access reviews
+          </Link>
           <PrintButton record={recordAccessReportPrint} label="Print the access report" />
           {can(user, "exportCopies") ? (
             <a className="btn ghost" href={"/word/list/access-report"}>
