@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid, withDrafted } from "./claude-draft.ts";
 import {
   CHANNELS, CLASSES, classesOf, closeMissing, COMPLAINERS, complaintLine, decisionsOf, DEFECTS, FINDING_KEYS, FINDINGS, findingsMissing, KINDS, listComplaints, mayInvestigate, mayWriteStep, RECALLING, reviewOf, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
   type Complaint, type ComplaintLine, type Findings, type StepKind,
@@ -158,7 +159,8 @@ export function classify(db: Db, user: User, id: number, input: ClassifyInput, n
 
 // ── The steps (CP-04) ──
 
-export type StepInput = { kind: string; at: string; ref: string; detail: string; untilOn: string; document: DocumentInput | null };
+/** `drafted` is the model when Claude drafted what the answer to the complainant says (GEN-11). */
+export type StepInput = { kind: string; at: string; ref: string; detail: string; untilOn: string; document: DocumentInput | null; drafted?: string | null };
 
 export function recordStep(db: Db, user: User, id: number, input: StepInput, now = nowIso()) {
   const { line } = open(db, user, id, now);
@@ -177,7 +179,8 @@ export function recordStep(db: Db, user: User, id: number, input: StepInput, now
   const until = s.until ? input.untilOn : null;
   const doc = input.document ? readyDocument(db, user, input.document) : null;
   tx(db, () => {
-    const entry = tell(db, actorOf(user), id, s.label, [showTime(at), ref, detail, until ? `New date: ${showDate(until)}` : ""].filter(Boolean).join(". "), { after: { at, ...(ref ? { reference: ref } : {}), ...(detail ? { detail } : {}), ...(until ? { until } : {}), ...(doc ? { document: doc.title } : {}) } }, now);
+    const drafted = kind === "replied" && detail ? input.drafted ?? null : null;
+    const entry = tell(db, actorOf(user), id, s.label, withDrafted([showTime(at), ref, detail, until ? `New date: ${showDate(until)}` : ""].filter(Boolean).join(". "), drafted, user, "what the answer says"), { after: { at, ...(ref ? { reference: ref } : {}), ...(detail ? { detail } : {}), ...(until ? { until } : {}), ...(doc ? { document: doc.title } : {}), ...draftedAfter(drafted) } }, now);
     if (doc) keepEvidence(db, user, id, null, doc, entry, now);
     addEvent(db, user, id, { kind, at, ref, detail, until }, entry, now);
     settle(db, id, now);
@@ -302,7 +305,8 @@ function settle(db: Db, id: number, now: string) {
   if (state !== r.state) setState(db, id, state);
 }
 
-export function closeComplaint(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the conclusion (GEN-11). */
+export function closeComplaint(db: Db, user: User, id: number, conclusion: string, now = nowIso(), drafted: string | null = null) {
   const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
   sign(r.kind, r.number, `closure of ${r.number}`);
@@ -311,7 +315,7 @@ export function closeComplaint(db: Db, user: User, id: number, conclusion: strin
   if (missing.length || !line.decision) throw new AegisError(`Still missing: ${missing.join("; ")}.`);
   const text = lines(conclusion, "its conclusion", 5, 4000);
   tx(db, () => {
-    tell(db, actorOf(user), id, "Complaint closed", text, { state: "closed", after: { conclusion: text } }, now);
+    tell(db, actorOf(user), id, "Complaint closed", withDrafted(text, drafted, user, "the conclusion"), { state: "closed", after: { conclusion: text, ...draftedAfter(drafted) } }, now);
     endRecord(db, user, r, "closed", text, cairoDay(now), now);
     tellIssue(db, user, r.issue_id, `${r.number} is closed`, now);
   });
@@ -341,11 +345,12 @@ export function withdrawComplaint(db: Db, user: User, id: number, reason: string
 // ── The review of the log (CP-08) ──
 
 /** Every month Quality reads the log. What it showed that day is kept with the review. */
-export function reviewLog(db: Db, user: User, note: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the note (GEN-11). */
+export function reviewLog(db: Db, user: User, note: string, now = nowIso(), drafted: string | null = null) {
   assertCan(user, "manageIssues");
   const text = lines(note, "what the review found, and what is done about it", 5, 4000);
   const found = reviewOf(listComplaints(db, user, { view: "all" }, now));
   tx(db, () => audit(db, actorOf(user), {
-    action: "Complaint Log reviewed", entity: "complaint-log", ref: cairoDay(now), summary: `${user.name} reviewed the Complaint Log: ${found.open} open, ${found.late.length} with something late, ${found.repeated.length} that came back. ${text}`, after: { ...found, note: text },
+    action: "Complaint Log reviewed", entity: "complaint-log", ref: cairoDay(now), summary: `${user.name} reviewed the Complaint Log: ${found.open} open, ${found.late.length} with something late, ${found.repeated.length} that came back. ${text}${drafted ? ` ${draftedSaid(drafted, user, "the note")}` : ""}`, after: { ...found, note: text, ...draftedAfter(drafted) },
   }, now));
 }

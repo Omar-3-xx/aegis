@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { auditLine, findingName, GRADES, inTime, listed, monthName, notIndependent, reviewDue, settleAudit, type AuditLine, type Grade } from "./audit-record.ts";
 import { lines, oneOf, wholeNumber, words, worker } from "./issue-setup.ts";
 import { APPROVER, getRecord, isQuality, KIND, openRecordFor, QUALITY, tell, type QaRecord } from "./quality-record.ts";
@@ -372,7 +373,8 @@ export function summaryOf(db: Db, year: number): Summary | null {
   return row ? { ...row, figures: JSON.parse(row.figures) as YearFigures } : null;
 }
 /** Written once the year has ended, with its figures as they stood that day. */
-export function writeSummary(db: Db, user: User, year: number, input: { text: string; ceo: string; ceoOn: string }, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the text (GEN-11). */
+export function writeSummary(db: Db, user: User, year: number, input: { text: string; ceo: string; ceoOn: string }, now = nowIso(), drafted: string | null = null) {
   assertCan(user, "manageIssues");
   const today = cairoDay(now);
   if (!planOf(db, year)?.approved_at) throw new AegisError(`There is no approved plan of ${year} to sum up.`);
@@ -385,7 +387,7 @@ export function writeSummary(db: Db, user: User, year: number, input: { text: st
   tx(db, () => {
     db.prepare("INSERT INTO au_summaries (year, text, figures, ceo, ceo_on, at, by_id) VALUES (?, ?, ?, ?, ?, ?, ?)").run(year, text, JSON.stringify(figures), ceo, input.ceoOn, now, user.id);
     audit(db, actorOf(user), {
-      action: "Yearly summary of audits written", entity: "audit-plan", ref: String(year), summary: `The summary of ${year} was written and given to ${ceo}, Chief Executive Officer, on ${showDate(input.ceoOn)}. ${figures.done} of ${figures.planned} planned audits were done.`, after: { text, ...figures },
+      action: "Yearly summary of audits written", entity: "audit-plan", ref: String(year), summary: `The summary of ${year} was written and given to ${ceo}, Chief Executive Officer, on ${showDate(input.ceoOn)}. ${figures.done} of ${figures.planned} planned audits were done.${drafted ? ` ${draftedSaid(drafted, user, "its text")}` : ""}`, after: { text, ...figures, ...draftedAfter(drafted) },
     }, now);
   });
 }

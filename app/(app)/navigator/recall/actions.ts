@@ -6,6 +6,7 @@ import { AegisError, recordEvent } from "@/lib/audit";
 import { recordFor } from "@/lib/quality-record";
 import { HAZARD_KEYS, PAPERS, type PaperForm } from "@/lib/recall";
 import { checkContact, retireContact, saveContact } from "@/lib/recall-contacts";
+import { readerModel } from "@/lib/sop-reader";
 import {
   addCustomers, cancelRecall, closeRecall, decideRecall, editRecall, openRecall, reconcile, recordAuthorityClass, recordStep, saveBatch, saveCount, saveHazard, strikeStep,
 } from "@/lib/recall-work";
@@ -67,8 +68,8 @@ export async function decideRecallAction(record: number, _: ActState, form: Form
 }
 
 export async function letterAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    recordAuthorityClass(store, user, record, { ...limits(form), ref: text(form, "ref"), at: text(form, "at"), reason: text(form, "reason") });
+  return act(HERE, async (store, user) => {
+    recordAuthorityClass(store, user, record, { ...limits(form), ref: text(form, "ref"), at: text(form, "at"), reason: text(form, "letterSays"), document: await documentOf(store, form), filledWith: text(form, "filledFromFile") ? readerModel() : null });
     return "The Authority's letter is recorded, and the limits count from it.";
   });
 }

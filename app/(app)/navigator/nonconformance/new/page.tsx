@@ -8,6 +8,7 @@ import { db, requireUser } from "@/server/context";
 import { NONCONFORMANCE } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
+import { CarryIn } from "@/ui/what-is-this";
 import { StartFromFile } from "@/ui/fill-from-file";
 import { MoreRows } from "@/ui/issue-forms";
 import { Send, Short } from "@/ui/quality-forms";
@@ -47,6 +48,7 @@ export default async function NewReport({ searchParams }: { searchParams: Promis
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <StartFromFile skip={["owner", "number"]} />
         <ReportFields store={store} release={release?.number} start={b ?? undefined} asks="new" />
+        <CarryIn details="failed" />
         <h3>The stock set apart</h3>
         <MoreRows
           add="Add another batch"

@@ -7,10 +7,11 @@ import { INVESTIGATION_KEYS, PAPER, STOCK_ROWS } from "@/lib/nonconformance";
 import {
   assessReport, closeReport, coverByCapa, dispose, editReport, finishInvestigation, openReport, recordStep, saveInvestigation, saveStock, strikeStep, withdrawReport,
 } from "@/lib/nonconformance-work";
-import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, keepTitleSuggested, recordFor } from "@/lib/quality-record";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
@@ -34,6 +35,7 @@ export async function openReportAction(_: ActState, form: FormData): Promise<Act
     const record = tx(store, () => {
       const made = openReport(store, user, { ...factsInput(form), ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, stock });
       if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
+      keepTitleSuggested(store, user, made, draftedWith(form, "title"));
       return made;
     });
     redirect(hrefOf(store, record));
@@ -105,7 +107,7 @@ export async function disposeAction(record: number, _: ActState, form: FormData)
 
 export async function closeReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    await signed(store, user, text(form, "password"), () => closeReport(store, user, record, text(form, "conclusion")));
+    await signed(store, user, text(form, "password"), () => closeReport(store, user, record, text(form, "conclusion"), undefined, draftedWith(form, "conclusion")));
     return "The report is closed.";
   });
 }

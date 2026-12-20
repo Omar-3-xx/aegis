@@ -10,7 +10,9 @@ import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isOpenAction, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
+import { checkChangeReachAction } from "@/server/claude-advice";
 import { db, requireUser } from "@/server/context";
+import { ClaudeCheck } from "@/ui/claude-advice";
 import { Road, Section, type Step } from "@/ui/bar";
 import { ChangeFields } from "@/ui/change-fields";
 import { ActionForm } from "@/ui/client";
@@ -184,6 +186,14 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
             />
           </div>
         </Section>
+        {r.state === "assess" && (work || quality) ? (
+          <ClaudeCheck
+            action={checkChangeReachAction.bind(null, r.id)}
+            label="What else could it touch?"
+            intro="AEGIS lists a part its kind of change always asks for that nobody assesses; Claude reads the change and the answers so far, with no one's name in what is sent, and names the other parts it could act on. Quality decides whom to ask."
+            none="Nothing more: the parts asked cover what the change could act on."
+          />
+        ) : null}
         {mine.map((a) => (
           <Section key={a.id} title={`With You: ${AREAS[a.area]}`}>
             <ActionForm action={assessAction.bind(null, a.id)}>

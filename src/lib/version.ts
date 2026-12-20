@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.62.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Claude drafts, and the person writes: the second wave of AEGIS - Where Claude can help, the owner's \"Build wave 2\" of 20 December 2026 (GEN-10). A draft goes only into the person's own box, marked until they change it; nothing is kept until they press the form's own button, and the record then says Claude drafted the words, with the model. Every person AEGIS knows, e-mail addresses and telephone numbers are taken out of what is sent (Law 151 of 2020). TR-23: the questions of a draft training test from the text of its issue, only those that pass AEGIS's own checks of a question, whose place the text has and that the test does not ask yet. TR-24: a test checked against its final text and against how people answer it, a question where more people chose one wrong answer than the right one named. DC-30: the change summary of a new issue drafted from what changed, part by part. DV-13: the questions of a five-whys and a cause-and-effect diagram for a deviation's investigation, never its cause. GEN-11: the conclusion of a deviation, complaint, non-conformance report or CAPA ready to close, the answer to a complainant once it is decided, and the notes of the monthly log reviews and the yearly summary of audits. CC-10: what else a change could touch, while it is assessed. AU-13: an audit report checked before it is finished, and its checklist drafted from its preparation. RC-11: the Authority's recall letter kept as evidence and read into its form. GEN-12: \"What is this?\" on Home says which log a problem belongs in, and AEGIS itself says first when a patient may have been harmed. IM-12: an issue caught up in five lines, and its conclusion drafted. NV-11: each night up to twenty scanned documents read for the search alone, the scan itself unchanged. Without the key every box is typed by hand, as before.",
+  },
+  {
     version: "1.59.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

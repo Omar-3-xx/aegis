@@ -11,6 +11,7 @@ import {
 import { recordFor } from "@/lib/quality-record";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 import { documentOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
@@ -32,7 +33,7 @@ export async function openAuditAction(type: string, _: ActState, form: FormData)
 
 export async function prepareAuditAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    savePreparation(store, user, record, { ...scope(form), risks: text(form, "risks"), sampling: text(form, "sampling"), agenda: text(form, "agenda"), checklist: text(form, "checklist") }, text(form, "reason"));
+    savePreparation(store, user, record, { ...scope(form), risks: text(form, "risks"), sampling: text(form, "sampling"), agenda: text(form, "agenda"), checklist: text(form, "checklist") }, text(form, "reason"), undefined, draftedWith(form, "checklist"));
     return "The preparation is saved.";
   });
 }
@@ -164,7 +165,7 @@ export async function moveAuditAction(record: number, _: ActState, form: FormDat
 
 export async function reviewAuditLogAction(_: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    reviewLog(store, user, text(form, "note"));
+    reviewLog(store, user, text(form, "note"), undefined, draftedWith(form, "note"));
     return "The review is recorded, with what the log showed today.";
   });
 }
@@ -201,7 +202,7 @@ export async function approvePlanAction(year: number, _: ActState, form: FormDat
 
 export async function summaryAction(year: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    writeSummary(store, user, year, { text: text(form, "text"), ceo: text(form, "ceo"), ceoOn: text(form, "ceoOn") });
+    writeSummary(store, user, year, { text: text(form, "text"), ceo: text(form, "ceo"), ceoOn: text(form, "ceoOn") }, undefined, draftedWith(form, "text"));
     return `The summary of ${year} is written, with its figures as they stand today.`;
   });
 }

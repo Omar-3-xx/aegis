@@ -9,7 +9,9 @@ import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenR
 import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { checkCapaPlanAction } from "@/server/claude-advice";
+import { draftConclusionAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { ClaudeCheck } from "@/ui/claude-advice";
 import { SimilarRecords } from "@/ui/similar-records";
 import { Road, Section, type Step } from "@/ui/bar";
@@ -340,6 +342,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
                 {c.psmf_note === "open" ? null : (
                   <ActionForm action={closeCapaAction.bind(null, c.id)} confirm={`Close ${c.number}?`}>
                     <Long name="conclusion" label="Conclusion" hint="What was wrong, what was done, and what shows that it worked. After this, nothing in it can be changed." max={2000} required />
+                    <ClaudeDraft action={draftConclusionAction.bind(null, "capa", c.id)} label="Draft the conclusion with Claude" intro="Claude drafts the conclusion from what this record says, with no one's name in what is sent, and lists what it does not show. You read it against the record, correct it, and sign." />
                     <SignField late={lateSop} />
                     <Send>Close the CAPA</Send>
                   </ActionForm>

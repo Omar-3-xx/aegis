@@ -8,6 +8,7 @@ import { CHANGES } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ChangeFields } from "@/ui/change-fields";
 import { ActionForm } from "@/ui/client";
+import { CarryIn } from "@/ui/what-is-this";
 import { Send, Short } from "@/ui/quality-forms";
 import { proposeAction } from "../../quality-actions";
 
@@ -29,6 +30,7 @@ export default async function NewChange({ searchParams }: { searchParams: Promis
       <ActionForm action={proposeAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <ChangeFields store={store} start={issue ? { title: issue.subject, details: "" } : undefined} />
+        <CarryIn />
         {isQuality(user) ? (
           <details className="panel">
             <summary>It already has a number in the paper log</summary>

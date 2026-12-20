@@ -4,52 +4,22 @@ import type { ReactNode } from "react";
 import { num } from "@/lib/settings";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { attemptsOfTest, testFigures } from "@/lib/training-attempts";
-import { getTest, issuesToTest, LEAST_QUESTIONS, mayReadAnswers, questionsOf, subjectName, TEST_STATUS, whyNotApprove, type Question } from "@/lib/training-tests";
+import { getTest, issuesToTest, LEAST_QUESTIONS, mayReadAnswers, questionsOf, subjectName, TEST_STATUS, whyNotApprove } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { checkTestAction } from "@/server/claude-advice";
+import { suggestQuestionsAction } from "@/server/claude-draft";
 import { db, requireAny } from "@/server/context";
 import { ActionForm, PrintButton } from "@/ui/client";
+import { ClaudeCheck } from "@/ui/claude-advice";
+import { SuggestQuestions } from "@/ui/suggest-questions";
+import { QuestionFields } from "@/ui/question-fields";
 import { Facts, PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
 import { recordListPrint } from "../../../documents/actions";
 import { TEST_TAG } from "../../parts";
 import { approveTestAction, removeQuestionAction, returnTestAction, saveQuestionAction, sendTestAction, stopTestAction, writeTestAction } from "../actions";
 
 export const metadata = { title: "Training test" };
-
-const ANSWER_ROWS = [0, 1, 2, 3, 4, 5];
-
-function QuestionFields({ q }: { q?: Question }) {
-  return (
-    <>
-      <label className="fld">
-        <span>Question</span>
-        <textarea name="text" defaultValue={q?.text} required minLength={5} />
-      </label>
-      <div className="row">
-        <label className="fld">
-          <span>Right answers</span>
-          <select name="many" defaultValue={q?.many ? "1" : "0"}>
-            <option value="0">One answer is right</option>
-            <option value="1">Several are right</option>
-          </select>
-        </label>
-        <label className="fld">
-          <span>Where the answer is in the document</span>
-          <input name="place" defaultValue={q?.place} placeholder="Section 4.2" required />
-        </label>
-      </div>
-      <div className="answers">
-        <p className="micro">Answers, 2 to 6. Tick what is right.</p>
-        {ANSWER_ROWS.map((i) => (
-          <div key={i} className="answer">
-            <input type="checkbox" name="right" value={i} defaultChecked={q?.answers[i]?.right} aria-label={`Answer ${i + 1} is right`} />
-            <input name="answer" defaultValue={q?.answers[i]?.text} aria-label={`Answer ${i + 1}`} required={i < 2} />
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
 
 export default async function TestPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireAny("manageTraining", "seeOverdue");
@@ -167,6 +137,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
 
       {draft ? (
         <Section title="Add a question">
+          {test.issue_id ? <SuggestQuestions action={suggestQuestionsAction.bind(null, test.id)} save={saveQuestionAction.bind(null, test.id, null)} /> : null}
           <ActionForm action={saveQuestionAction.bind(null, test.id, null)}>
             <QuestionFields />
             <button className="btn" type="submit">
@@ -205,6 +176,14 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
 
       {test.status === "ready" && edit ? (
         <Section title="Approval">
+          {test.issue_id && answers ? (
+            <ClaudeCheck
+              action={checkTestAction.bind(null, test.id)}
+              label="Check the questions against the final text"
+              intro="AEGIS names a place the final text does not have; Claude reads each question and its answers against the text."
+              none="Every question fits the final text."
+            />
+          ) : null}
           {refusal ? (
             <p className="note">{refusal}</p>
           ) : (
@@ -256,6 +235,14 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
               </div>
               {answers ? (
                 <>
+                  {test.issue_id && (edit || can(user, "approveQuality")) ? (
+                    <ClaudeCheck
+                      action={checkTestAction.bind(null, test.id)}
+                      label="Check the questions against how people answer"
+                      intro="AEGIS names a question where most people chose the same wrong answer; Claude reads it against the text and says whether the text reads two ways."
+                      none="No question stands out."
+                    />
+                  ) : null}
                   <p className="sub">The questions, hardest first</p>
                   <Table
                     rows={figures.questions.filter((q) => q.asked)}
