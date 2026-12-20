@@ -13,7 +13,9 @@ import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenR
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftConclusionAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, NONCONFORMANCE, RELEASES } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
@@ -416,6 +418,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeReportAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+              <ClaudeDraft action={draftConclusionAction.bind(null, "nonconformance", r.id)} label="Draft the conclusion with Claude" intro="Claude drafts the conclusion from what this record says, with no one's name in what is sent, and lists what it does not show. You read it against the record, correct it, and sign." />
               <SignField late={lateSop} />
               <Send>Close the report</Send>
             </ActionForm>

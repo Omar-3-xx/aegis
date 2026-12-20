@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { blocksRelease } from "./deviation.ts";
@@ -381,14 +382,15 @@ export function endDelegate(db: Db, user: User, delegateId: number, reason: stri
 // ── The month's report, reviewed (RL-12) ──
 
 /** Every month Quality reads the report of releases and non-conformances. What it showed that day is kept with the review. */
-export function reviewReport(db: Db, user: User, note: string, extra: Record<string, unknown>, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the note (GEN-11). */
+export function reviewReport(db: Db, user: User, note: string, extra: Record<string, unknown>, now = nowIso(), drafted: string | null = null) {
   assertCan(user, "manageIssues");
   const text = lines(note, "what the review found, and what is done about it", 5, 4000);
   const month = cairoDay(now).slice(0, 7);
   const found = monthOfReleases(listReleases(db, user, { view: "all" }, now), month);
   tx(db, () => audit(db, actorOf(user), {
     action: "Release report reviewed", entity: "release-register", ref: month,
-    summary: `${user.name} reviewed the release report: ${found.released.length} released, ${found.rejected.length} rejected, ${found.held.length} held this month; ${found.open} open, ${found.late.length} late. ${text}`, after: { ...found, ...extra, note: text },
+    summary: `${user.name} reviewed the release report: ${found.released.length} released, ${found.rejected.length} rejected, ${found.held.length} held this month; ${found.open} open, ${found.late.length} late. ${text}${drafted ? ` ${draftedSaid(drafted, user, "the note")}` : ""}`, after: { ...found, ...extra, note: text, ...draftedAfter(drafted) },
   }, now));
 }
 

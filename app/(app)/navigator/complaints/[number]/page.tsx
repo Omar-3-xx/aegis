@@ -13,7 +13,9 @@ import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenR
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftConclusionAction, draftReplyAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, COMPLAINTS, RECALLS } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
@@ -259,6 +261,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
                     {s.until ? <Short name="until" type="date" label="The new date" required /> : null}
                   </div>
                   {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
+                  {k === "replied" ? <ClaudeDraft action={draftReplyAction.bind(null, r.id)} label="Draft the answer with Claude" intro="Claude drafts what the answer says from the decision and the findings. The complainant's name, contact and own words are never sent." /> : null}
                   <AttachFields folded="Attach a file, a link or a document" />
                   <Send>Record the step</Send>
                 </ActionForm>
@@ -413,6 +416,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeComplaintAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+              <ClaudeDraft action={draftConclusionAction.bind(null, "complaint", r.id)} label="Draft the conclusion with Claude" intro="Claude drafts the conclusion from what this record says, with no one's name in what is sent, and lists what it does not show. You read it against the record, correct it, and sign." />
               <SignField late={lateSop} />
               <Send>Close the complaint</Send>
             </ActionForm>

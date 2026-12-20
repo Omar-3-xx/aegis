@@ -12,6 +12,7 @@ import {
 import { cairoDay } from "@/lib/time";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 import { documentOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
@@ -125,7 +126,7 @@ export async function reviewReportAction(_: ActState, form: FormData): Promise<A
   return act(HERE, (store, user) => {
     const month = cairoDay().slice(0, 7);
     const found = monthOfReports(listReports(store, user, { view: "all" }), month);
-    reviewReport(store, user, text(form, "note"), { nonconformance: found });
+    reviewReport(store, user, text(form, "note"), { nonconformance: found }, undefined, draftedWith(form, "note"));
     return "The review is recorded, with what the report showed today.";
   });
 }

@@ -11,7 +11,9 @@ import { isQuality, recordHref } from "@/lib/quality-record";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftYearSummaryAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { AUDITS } from "@/server/modules";
 import { figureFacts } from "@/ui/audit-parts";
 import { Section, TitleBlock } from "@/ui/bar";
@@ -195,6 +197,7 @@ export default async function YearlyPlan({ searchParams }: { searchParams: Promi
               <div style={{ marginTop: 14 }}>
                 <ActionForm action={summaryAction.bind(null, year)} confirm={`Keep the summary of ${year}? It is never rewritten, and its figures are kept with it.`}>
                   <Long name="text" label="The summary" hint="What was done against the plan, what was found, what is overdue, and how good the audits were." rows={6} max={10000} required />
+                  <ClaudeDraft action={draftYearSummaryAction.bind(null, year)} label="Draft the summary with Claude" intro="Claude drafts the summary from the figures shown above, which are all that is sent. You check each, add what the figures cannot say, and keep it." />
                   <div className="row">
                     <Short name="ceo" label="Given to, as Chief Executive Officer" max={100} required />
                     <Short name="ceoOn" type="date" label="Given on" required />

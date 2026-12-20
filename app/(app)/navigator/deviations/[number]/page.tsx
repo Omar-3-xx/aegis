@@ -13,7 +13,9 @@ import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenR
 import { cairoDay, nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftConclusionAction, draftRootCauseAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, DEVIATIONS, RELEASES } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
@@ -459,6 +461,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
                   <Long key={k} name={`i_${k}`} label={INVESTIGATION[k]} value={d.investigation[k]} rows={2} />
                 ),
               )}
+              <ClaudeDraft action={draftRootCauseAction.bind(null, r.id)} label="Draft the questions with Claude" intro="While How it was investigated is empty, Claude drafts the questions of a five-whys and a cause-and-effect diagram from Part A, with no one's name in what is sent. They are questions, not the cause: you answer them from the evidence." />
               <Send>Save what is written</Send>
             </ActionForm>
           ) : r.class ? <Facts items={answers} /> : null}
@@ -534,6 +537,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
             <div style={{ marginTop: 14 }}>
               <ActionForm action={closeDeviationAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
                 <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
+                <ClaudeDraft action={draftConclusionAction.bind(null, "deviation", r.id)} label="Draft the conclusion with Claude" intro="Claude drafts the conclusion from what this record says, with no one's name in what is sent, and lists what it does not show. You read it against the record, correct it, and sign." />
                 <SignField late={lateSop} />
                 <Send>Close the deviation</Send>
               </ActionForm>

@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid, withDrafted } from "./claude-draft.ts";
 import { areaFor, auditorFor, monthFor, planOf, writeChange, type Area } from "./audit-plan.ts";
 import {
   auditLine, capaReady, closeMissing, findingStops, GRADES, isInspection, listAudits, listed, mayAnswer, mayApprove, mayAudit, mayFind, monthName, noticeMissing, notIndependent, openingMissing, reportMissing, reviewOf, settleAudit, shortName, stepLabel, stepOpen, STEPS, tooLight, TYPES,
@@ -119,7 +120,8 @@ const prepared = (a: Pick<Audit, "objectives" | "criteria" | "auditee" | "contac
   objectives: a.objectives, criteria: a.criteria, auditee: a.auditee, contact: a.contact, starts: a.starts_on, ends: a.ends_on, risks: a.risks, sampling: a.sampling, agenda: a.agenda, checklist: a.checklist,
 });
 
-export function savePreparation(db: Db, user: User, id: number, input: PrepareInput, reason: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the checklist (AU-13). */
+export function savePreparation(db: Db, user: User, id: number, input: PrepareInput, reason: string, now = nowIso(), drafted: string | null = null) {
   const { line } = auditing(db, user, id, now);
   const a = line.audit;
   if (line.step("opening")) throw new AegisError("It has begun, so its preparation is never rewritten.");
@@ -143,7 +145,8 @@ export function savePreparation(db: Db, user: User, id: number, input: PrepareIn
       next.objectives, next.criteria, next.auditee_id, next.contact, next.starts_on, next.ends_on, next.risks, next.sampling, next.agenda, next.checklist, id,
     );
     const missing = openingMissing(auditLine(db, line, now));
-    tell(db, actorOf(user), id, "Preparation written", [why, missing.length ? `Still to do before it opens: ${missing.join("; ")}.` : "It is ready to open."].filter(Boolean).join(" "), { before, after, reason: why }, now);
+    const listDrafted = next.checklist && next.checklist !== a.checklist ? drafted : null;
+    tell(db, actorOf(user), id, "Preparation written", withDrafted([why, missing.length ? `Still to do before it opens: ${missing.join("; ")}.` : "It is ready to open."].filter(Boolean).join(" "), listDrafted, user, "the checklist"), { before, after: { ...after, ...draftedAfter(listDrafted) }, reason: why }, now);
     settleAudit(db, id, now);
   });
 }
@@ -529,11 +532,12 @@ export function withdrawAudit(db: Db, user: User, id: number, reason: string, no
 // ── The review of the log (AU-10) ──
 
 /** Every month Quality reads the log of findings and their CAPAs. What it showed that day is kept with the review. */
-export function reviewLog(db: Db, user: User, note: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the note (GEN-11). */
+export function reviewLog(db: Db, user: User, note: string, now = nowIso(), drafted: string | null = null) {
   assertCan(user, "manageIssues");
   const text = lines(note, "what the review found, and what is done about it", 5, 4000);
   const found = reviewOf(db, listAudits(db, user, { view: "all" }, now), cairoDay(now));
   tx(db, () => audit(db, actorOf(user), {
-    action: "Audit Log reviewed", entity: "audit-log", ref: cairoDay(now), summary: `${user.name} reviewed the Audit Finding and CAPA Log: ${found.findings} findings open in ${found.open} audits, ${found.late.length} audits with something late, ${found.overdueActions.length} overdue actions. ${text}`, after: { ...found, note: text },
+    action: "Audit Log reviewed", entity: "audit-log", ref: cairoDay(now), summary: `${user.name} reviewed the Audit Finding and CAPA Log: ${found.findings} findings open in ${found.open} audits, ${found.late.length} audits with something late, ${found.overdueActions.length} overdue actions. ${text}${drafted ? ` ${draftedSaid(drafted, user, "the note")}` : ""}`, after: { ...found, note: text, ...draftedAfter(drafted) },
   }, now));
 }

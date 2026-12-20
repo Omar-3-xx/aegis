@@ -216,7 +216,11 @@ export function decideRecall(db: Db, user: User, id: number, input: DecideInput,
 }
 
 /** In the end the Authority sets the class, the level and the limits. Its letter starts the clock again. */
-export function recordAuthorityClass(db: Db, user: User, id: number, input: LimitInput & { ref: string; at: string; reason: string }, now = nowIso()) {
+/**
+ * RC-11: the letter itself may be attached and kept as evidence, and the form filled from it by Claude (GEN-07);
+ * `filledWith` is then the model, and the journal says so.
+ */
+export function recordAuthorityClass(db: Db, user: User, id: number, input: LimitInput & { ref: string; at: string; reason: string; document?: DocumentInput | null; filledWith?: string | null }, now = nowIso()) {
   const { r, line } = open(db, user, id, now);
   if (!mayRecord(user, line, "regulatory")) throw new AegisError("Only its coordinator, Quality or Regulatory Affairs records the Authority's letter.");
   if (!isReal(line)) throw new AegisError("The Authority gives a class to a recall, not to an alert or an exercise.");
@@ -225,9 +229,13 @@ export function recordAuthorityClass(db: Db, user: User, id: number, input: Limi
   const ref = words(input.ref, "the reference of the Authority's letter", 2, 200);
   const at = moment(input.at, "the Authority's letter", now, line.decision?.at);
   const why = lines(input.reason, "what the letter says", 5, 2000);
+  const doc = input.document ? readyDocument(db, user, input.document) : null;
+  const filled = doc && input.filledWith ? input.filledWith : null;
   tx(db, () => {
     addDecision(db, user, id, set, { reason: why, ref, byAuthority: true, at }, now);
-    tell(db, actorOf(user), id, `The Authority set ${CLASSES[set.cls]}`, `${ref}, ${showTime(at)}. ${why} ${limitText(set)}`, { before: { class: line.decision?.class, level: line.decision?.level }, after: { ...limitFacts(set), letter: ref }, reason: why }, now);
+    const said = filled ? ` Claude (${filled}) filled the empty boxes of the form from ${doc!.title}; ${user.name} checked them and recorded it.` : "";
+    const entry = tell(db, actorOf(user), id, `The Authority set ${CLASSES[set.cls]}`, `${ref}, ${showTime(at)}. ${why} ${limitText(set)}${said}`, { before: { class: line.decision?.class, level: line.decision?.level }, after: { ...limitFacts(set), letter: ref, ...(doc ? { document: doc.title } : {}), ...(filled ? { filled_with: `Claude (${filled})` } : {}) }, reason: why }, now);
+    if (doc) keepEvidence(db, user, id, null, doc, entry, now);
     settle(db, id, now);
   });
 }

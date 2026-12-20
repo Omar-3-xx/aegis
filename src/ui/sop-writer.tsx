@@ -6,6 +6,8 @@ import { BLANK_LINE, continueList, EMPTY_TABLE, markLines, nextNumber, tableFrom
 import type { ImportState } from "@/lib/sop-import";
 import type { SopText, TextSource } from "@/lib/sop-text";
 import type { ActState } from "@/server/act";
+import type { DraftState } from "@/server/claude-draft";
+import { ClaudeDraft } from "./claude-draft";
 import { asJpeg } from "./picture";
 
 type Action = (state: ActState, form: FormData) => Promise<ActState>;
@@ -144,7 +146,7 @@ function Formatted({ id, label, value, onChange, rows, tools, hint }: {
  * saved is also kept in this browser, so a session that ended or a page that closed loses nothing: the page offers it
  * back when it opens again. DC-23: the text can be read from a Word file, put on the page to be checked, and saved.
  */
-export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", code, issueId, issueNo, initial, forms, history, changeSummary, save, addForm, correctLine, importWord, stillWriting }: {
+export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", code, issueId, issueNo, initial, forms, history, changeSummary, save, addForm, correctLine, draftLine = null, importWord, stillWriting }: {
   kind: "SOP" | "Form" | "Document";
   /** The document's name in a sentence: "SOP", "form", "policy", "manual", "report", "appendix". */
   typeWord?: string;
@@ -162,6 +164,8 @@ export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", co
   addForm: Action | null;
   /** The author or Document Control corrects this issue's line while it is a Draft or In Review (DC-20). */
   correctLine: Action | null;
+  /** DC-30: Claude drafts the line from what changed since the Effective issue; null when there is no Effective issue. */
+  draftLine?: (() => Promise<DraftState>) | null;
   importWord: ImportAction;
   /** Says the session is in use; false once it has ended. */
   stillWriting: () => Promise<boolean>;
@@ -669,6 +673,7 @@ export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", co
                   <textarea name="summary" defaultValue={changeSummary} maxLength={500} rows={2} />
                   <small>What is written on this page is saved first. The old wording stays in the audit trail.</small>
                 </label>
+                {draftLine ? <ClaudeDraft action={draftLine} label="Draft the line with Claude" intro="AEGIS compares the saved text with the Effective issue, part by part; Claude words the line from what changed, and says what the line as saved leaves out." /> : null}
                 <label className="fld">
                   <span>Reason for the correction</span>
                   <input name="reason" />
