@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { approvePlan as approveAuditPlan } from "../src/lib/audit-plan.ts";
 import { approveReport, closeAudit, closeFinding } from "../src/lib/audit-work.ts";
@@ -13,11 +14,14 @@ import { getRecord, saveAction } from "../src/lib/quality-record.ts";
 import { closeRecall, decideRecall } from "../src/lib/recall-work.ts";
 import { decideRelease } from "../src/lib/release-work.ts";
 import { signed } from "../src/lib/signature.ts";
-import { addDays } from "../src/lib/time.ts";
+import { lateTraining } from "../src/lib/training-block.ts";
+import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
+import { SignField } from "../src/ui/sign-field.tsx";
+import { addDays, showDate } from "../src/lib/time.ts";
 import {
   accessEvents, can, createSession, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
 } from "../src/lib/users.ts";
-import { auditActions, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
+import { auditActions, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
 
 // This file tests the signature itself, so it takes away the stand-in that tests/setup.ts gives every other file.
 vi.unmock("../src/lib/signature.ts");
@@ -132,6 +136,48 @@ describe("electronic signatures", () => {
     expect(lastAudit(w.db)).toMatchObject({ action: "Account unlocked", actor_name: "AEGIS (automatic)", reason: "Both administrators were locked out by wrong passwords from outside." });
     expect(() => unlockOnHost(w.db, w.admin2.hr_id, "Again.")).toThrow("The account of Tarek Selim is not locked.");
     expect((await signIn(w.db, w.admin2.hr_id, PASSWORD)).ok).toBe(true);
+  });
+
+  it("TR-20 nobody signs a step while their training on the SOP it is done under is overdue; the screen says so first, and training not yet due stops nothing", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    // QAS007, the CAPA SOP, comes after six other Quality SOPs.
+    for (let n = 1; n <= 6; n += 1) documentInReview(w, { title: `Quality SOP ${n}` });
+    const sop = effectiveDocument(w, { title: "Corrective and preventive action" });
+    expect(sop.document.code).toBe("QAS007");
+    addToMatrix(w.db, w.approver, "Quality Manager", sop.document.id, "The Quality Manager approves every CAPA.", TODAY);
+    const [item] = trainingOf(w.db, w.approver.id).filter((t) => t.document_id === sop.document.id && t.status === "open");
+    const dueDay = item.due_on;
+    const onTime = Date.parse(`${dueDay}T10:00:00Z`);
+    const late = Date.parse(`${addDays(dueDay, 1)}T10:00:00Z`);
+    expect(lateTraining(w.db, w.approver.id, "capa", dueDay)).toEqual([]);
+    expect(lateTraining(w.db, w.approver.id, "capa", addDays(dueDay, 1))).toEqual([{ title: item.title, due_on: dueDay }]);
+    // Overdue training on another SOP does not stop this one, and a record without an SOP is not touched.
+    expect(lateTraining(w.db, w.approver.id, "change", addDays(dueDay, 1))).toEqual([]);
+    expect(lateTraining(w.db, w.approver.id, "anything else", addDays(dueDay, 1))).toEqual([]);
+
+    // Overdue: the step refuses, and nothing of it is kept.
+    const id = capaForApproval(w);
+    const before = auditActions(w.db).length;
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY), late))
+      .rejects.toThrow(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(dueDay)}. Complete it under Training, then sign. Nothing was signed.`);
+    expect(getRecord(w.db, id)!.state).toBe("approval");
+    expect(auditActions(w.db).slice(before)).toEqual([]);
+
+    // The record's screen names it above the password, before it is typed; with nothing overdue it shows only the password.
+    const shown = renderToStaticMarkup(SignField({ late: lateTraining(w.db, w.approver.id, "capa", addDays(dueDay, 1)) }));
+    expect(shown).toContain(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(dueDay)}.`);
+    expect(renderToStaticMarkup(SignField({ late: [] }))).not.toContain("overdue");
+
+    // On its due day the training is not overdue yet, so it stops nothing.
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY), onTime);
+    expect(getRecord(w.db, id)!.state).not.toBe("approval");
+
+    // Once the training is done, the late person signs again.
+    const second = capaForApproval(w);
+    await confirmRead(w.db, w.fresh(w.approver), item.id, PASSWORD, late);
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), second, APPROVAL, TODAY), late);
+    expect(getRecord(w.db, second)!.state).not.toBe("approval");
   });
 });
 

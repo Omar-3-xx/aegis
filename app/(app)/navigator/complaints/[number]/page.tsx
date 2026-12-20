@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -48,6 +49,8 @@ type Asked = { tab?: string; edit?: string; add?: string };
 export default async function ComplaintPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "complaint");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "complaint", named.id) : null;
   if (!found) notFound();
@@ -330,7 +333,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <Short name="ceo" label="Decided with, as Chief Executive Officer" hint="Only when a recall is considered or decided." value={d?.ceo} max={100} />
           <When label="The time of the decision" hint="In Cairo time. The days to answer count from it." />
         </div>
-        <SignField />
+        <SignField late={lateSop} />
         <Send>{d ? "Decide it again" : "Record the decision"}</Send>
       </ActionForm>
     );
@@ -408,7 +411,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeComplaintAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
-              <SignField />
+              <SignField late={lateSop} />
               <Send>Close the complaint</Send>
             </ActionForm>
           </div>

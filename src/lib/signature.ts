@@ -1,6 +1,7 @@
 import { AegisError, audit } from "./audit.ts";
 import { tx, type Db } from "./store/db.ts";
-import { nowIso } from "./time.ts";
+import { cairoDay, nowIso } from "./time.ts";
+import { lateTraining, lateTrainingText } from "./training-block.ts";
 import { actorOf, confirmIdentity, type User } from "./users.ts";
 
 /**
@@ -26,6 +27,9 @@ export async function signed<T>(db: Db, user: User, password: string, work: () =
       const out = work();
       if (out instanceof Promise) throw new AegisError("A signed step finishes at once.");
       if (!mine.meaning) throw new AegisError("This step is not one that is signed.");
+      // TR-20: not while the signer's training on the SOP this step is done under is overdue. Nothing is kept.
+      const late = lateTraining(db, user.id, mine.meaning.entity, cairoDay(now));
+      if (late.length) throw new AegisError(`${lateTrainingText(late)} Nothing was signed.`);
       const at = nowIso(now);
       db.prepare("UPDATE users SET failed_attempts = 0 WHERE id = ?").run(user.id);
       audit(db, actorOf(user), {

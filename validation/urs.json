@@ -1952,6 +1952,17 @@
       ]
     },
     {
+      "id": "TR-20",
+      "group": "Training",
+      "text": "A person shall not sign an approval, a decision or a closure of a quality record while their training on the SOP that step is done under is overdue, that is open after its due day. The record's screen shall tell them so before they type their password, naming the training and the day it was due, and the step shall refuse with nothing kept. Training not yet due shall not stop a signature.",
+      "source": "QAS002; EU GMP Chapter 2 (2.11, training in the procedures a person carries out)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-14"
+      ]
+    },
+    {
       "id": "SL-01",
       "group": "Staff link from Phoenix",
       "text": "AEGIS shall receive the staff list from Phoenix through a one-way, read-only, authenticated feed. AEGIS shall never write to Phoenix.",

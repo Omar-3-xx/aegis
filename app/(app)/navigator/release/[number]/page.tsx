@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -50,6 +51,8 @@ type Asked = { tab?: string; edit?: string; add?: string };
 export default async function ReleasePage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "release");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "release", named.id) : null;
   if (!found) notFound();
@@ -358,7 +361,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
                 <Long name="reason" label="Why" rows={3} required />
                 <Long name="waitingFor" label="What it waits for" hint="Only when it is held: the information that must arrive before the checklist is completed again." rows={2} max={1000} />
                 <p className="small muted">You sign as {as && "delegate" in as && as.delegate ? `${user.name}, QA delegate` : user.name}. Your password, your name and the time are the signature.</p>
-                <SignField />
+                <SignField late={lateSop} />
                 <Send>Sign the decision</Send>
               </ActionForm>
             )}
