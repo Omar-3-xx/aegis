@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.57.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "No list of people is sent to Claude, the owner's \"Match names in AEGIS\" of 20 December 2026 (Law 151 of 2020). When a form is filled from its file (GEN-07), a list whose choices show a person AEGIS knows, its staff, the contacts of issues and recalls or its auditors, goes to Claude with no choices at all: Claude writes the names the file gives, as written and in English letters, and AEGIS matches them to the form's own choices itself. A name is ticked only when it fits one person by its words: the same first name, and each further word one of the person's own names, in order, the usual English spellings of one Arabic name taken as the same and a title left out. A name of one word, a name that fits more than one person and a name that fits no one are listed for the person to tick by hand. Who attended a training session and who approved a document are filled this way; a list that names no person, such as a priority or a company, is offered to Claude as before.",
+  },
+  {
     version: "1.52.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

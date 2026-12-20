@@ -50,16 +50,16 @@ const deviation = (w: World, over: Partial<DeviationInput> = {}, by: User = w.re
 describe("GEN-08 a report started from a file", () => {
   it("GEN-08 on a complaint only a photograph is read: any other file is refused before anything is sent to Claude", async () => {
     const { ask, asked } = fakeClaude({ is_document: true, f1: "Torn blister seal", f2: "", unreadable: [] });
-    await expect(readIntoFields(PDF, "email.pdf", FIELDS, ask, "picture")).rejects.toThrow(PICTURES_ONLY);
+    await expect(readIntoFields(PDF, "email.pdf", FIELDS, [], ask, "picture")).rejects.toThrow(PICTURES_ONLY);
     // A photograph whose name says otherwise is still a photograph; a PDF named .jpg is still refused.
-    await expect(readIntoFields(PDF, "pack.jpg", FIELDS, ask, "picture")).rejects.toThrow(PICTURES_ONLY);
+    await expect(readIntoFields(PDF, "pack.jpg", FIELDS, [], ask, "picture")).rejects.toThrow(PICTURES_ONLY);
     expect(asked).toHaveLength(0);
     expect(PICTURES_ONLY).toContain("Law 151 of 2020");
-    const read = await readIntoFields(PNG, "pack.png", FIELDS, ask, "picture");
+    const read = await readIntoFields(PNG, "pack.png", FIELDS, [], ask, "picture");
     expect(read.values).toEqual({ title: "Torn blister seal" });
     expect(asked).toHaveLength(1);
     // Without the restriction, as on a deviation, any file is read.
-    await readIntoFields(Buffer.from("Twelve packs of Satocal had the blister foil torn at the seal."), "note.txt", FIELDS, ask);
+    await readIntoFields(Buffer.from("Twelve packs of Satocal had the blister foil torn at the seal."), "note.txt", FIELDS, [], ask);
     expect(asked).toHaveLength(2);
   });
 
