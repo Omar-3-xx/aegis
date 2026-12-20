@@ -648,6 +648,17 @@
       ]
     },
     {
+      "id": "DC-28",
+      "group": "Document control",
+      "text": "A person shall be able to compare two issues of a document they may read, and see what changed paragraph by paragraph and, within a changed paragraph, word by word: what was taken out and what was put in. Each issue shall be read from the text written in AEGIS (for an approved issue, the text its signed paper was made from), else its Word file, else the words of its PDF, and the screen shall say which. An issue the person may not read shall never be offered or shown, and nothing shall be changed.",
+      "source": "QAS001 (review of a new issue); the comparison with AmpleLogic's document product, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-30"
+      ]
+    },
+    {
       "id": "DC-29",
       "group": "Document control",
       "text": "Before an SOP written in AEGIS goes for review, its author or Document Control shall be able to check its saved text. AEGIS shall list every code it names that is not in the register, cancelled or not yet Effective, every form code of the SOP that the SOP does not have, and every abbreviation or definition the text never uses. Claude (Anthropic) shall be asked for what a code cannot show: a role given a task in the Procedure or an Appendix with no row in Responsibilities, and a form named by its title that is not one of the SOP's forms; AEGIS shall keep a point of Claude's only where it finds that role or title in the text. The check shall be advice only: nothing is saved or changed, each request to Claude is in the audit trail, and without Claude's key AEGIS's own checks still run.",

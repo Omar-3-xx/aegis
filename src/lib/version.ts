@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.59.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Two issues of a document compared (DC-28), from the comparison with AmpleLogic's document product. A new issue under review links to what changed from the issue in use, and Quality compares any two issues from Every issue on the document's page. Each changed paragraph shows, word by word, what was taken out (struck through) and what was put in (underlined in red), under the section it sits in; the whole text can be shown with its changes. Each issue is read from the text written in AEGIS, its Word file or the words of its PDF, and the screen says which. Only issues the person may read are offered, and nothing is stored.",
+  },
+  {
     version: "1.58.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

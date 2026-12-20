@@ -2201,3 +2201,58 @@ label[data-filled="file"] {
   margin-bottom: 14px;
   border-bottom: 1px solid var(--hair);
 }
+
+/* DC-28: two issues compared. Taken out is struck through in grey; put in is underlined in the signal red. */
+.cmp {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--ink);
+}
+.cmp li {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair-soft);
+  line-height: 1.5;
+}
+.cmp .k {
+  font-family: var(--tech);
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sig);
+  padding-top: 2px;
+}
+.cmp .where {
+  display: block;
+  font-family: var(--tech);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--grey);
+  margin-bottom: 2px;
+}
+.cmp .h {
+  color: var(--ink);
+}
+.cmp ins {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--sig);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.cmp del {
+  color: var(--grey);
+  text-decoration: line-through;
+}
+@media (max-width: 640px) {
+  .cmp li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
