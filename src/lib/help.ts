@@ -54,7 +54,7 @@ export const HELP: HelpPart[] = [
       { term: "Its class", text: "A Quality Approver classifies it by its risk within one working day: minor, major or critical. The Chief Executive Officer is told of a critical one within 24 hours." },
       { term: "The batches", text: "Every batch it touches is held at once, and stays held until it is decided on: released, kept on hold until more data come, returned or destroyed." },
       { term: "How it ends", text: "It is investigated to its root cause in proportion to its risk, corrected, its CAPA settled and every batch decided on. It closes within 15 calendar days if it is minor, 30 if it is major or critical." },
-      { term: "A planned deviation", text: "Ask for it first, with «Ask for a Planned Deviation». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
+      { term: "A planned deviation", text: "Ask for it first, with «Ask for a planned deviation». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
     ],
   },
   {
@@ -70,7 +70,7 @@ export const HELP: HelpPart[] = [
   {
     id: "complaints", title: "Complaints",
     lines: [
-      { term: "New Complaint", text: "Anybody who hears one writes it here the same day, in the words of the person who complains. It goes to Quality at once, and you follow it from there." },
+      { term: "New complaint", text: "Anybody who hears one writes it here the same day, in the words of the person who complains. It goes to Quality at once, and you follow it from there." },
       { term: "Somebody was harmed, or it did not work", text: "Say so in the complaint, and tell Pharmacovigilance the same day too." },
       { term: "The sample", text: "Ask for the pack and what is left in it. Keep it sealed in a bag with the date and the name of the person who gave it. Nobody opens it, tests it or throws it away." },
       { term: "What to tell them", text: "That it is received, its number, and when to expect an answer. Never a cause, a fault or a result before the investigation." },
@@ -90,7 +90,7 @@ export const HELP: HelpPart[] = [
   {
     id: "change-control", title: "Change Control",
     lines: [
-      { term: "Propose a Change", text: "Anyone proposes one: what is done today, what would be done, and why. Nothing is changed before it is approved." },
+      { term: "Propose a change", text: "Anyone proposes one: what is done today, what would be done, and why. Nothing is changed before it is approved." },
       { term: "Impact", text: "The people the change touches each say what it would do to their part of the work. Every effect they find needs an action." },
       { term: "Decision and Effect", text: "Approved by a Quality Approver, made when everything before it is done, then reviewed to see that it did what it was meant to." },
       { term: "An emergency", text: "When a patient, a product or a record has to be protected at once, a Quality Approver may let it be made first. Its papers follow within 5 working days." },

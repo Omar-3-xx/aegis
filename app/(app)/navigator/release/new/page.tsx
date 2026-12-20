@@ -10,7 +10,7 @@ import { Send, Short } from "@/ui/quality-forms";
 import { BatchFields } from "@/ui/release-parts";
 import { openReleaseAction } from "../actions";
 
-export const metadata = { title: "Receive a Batch" };
+export const metadata = { title: "Receive a batch" };
 
 /** RL-01: the store, or Quality, enters a delivery as it arrives. It is in quarantine until Quality releases it. */
 export default async function NewRelease() {
@@ -19,7 +19,7 @@ export default async function NewRelease() {
   const store = db();
   const quality = isQuality(user);
   return (
-    <Section title="Receive a Batch">
+    <Section title="Receive a batch">
       <p>
         Enter each batch as it arrives. It goes into quarantine, and nothing of it is sold until Quality releases it. Its number will be{" "}
         <span style={{ whiteSpace: "nowrap" }}>{nextNumber(store, "release", cairoDay())}</span>.

@@ -10,7 +10,7 @@ import { ComplaintFields } from "@/ui/complaint-parts";
 import { Send, Short } from "@/ui/quality-forms";
 import { openComplaintAction } from "../actions";
 
-export const metadata = { title: "New Complaint" };
+export const metadata = { title: "New complaint" };
 
 /** CP-01: anybody passes a complaint on to Quality. Quality logs its own at once, and one that a paper log already holds. */
 export default async function NewComplaint({ searchParams }: { searchParams: Promise<{ issue?: string }> }) {
@@ -21,7 +21,7 @@ export default async function NewComplaint({ searchParams }: { searchParams: Pro
   const no = Number((await searchParams).issue);
   const issue = quality && Number.isInteger(no) && no > 0 ? seenIssue(store, user, no) : null;
   return (
-    <Section title="New Complaint">
+    <Section title="New complaint">
       <p>
         {quality ? "It is logged as you save it, and its clock runs from the moment it was received." : "Write down what you heard and pass it to Quality today. Quality logs it and names who follows it, and you see how it goes."}{" "}
         {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}Its number will be <span style={{ whiteSpace: "nowrap" }}>{nextNumber(store, "complaint", cairoDay())}</span>.

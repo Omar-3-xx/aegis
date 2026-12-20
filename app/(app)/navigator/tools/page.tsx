@@ -17,7 +17,7 @@ export default async function Tools() {
         ]
       : []),
     ...(can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", name: "Broadcasts", about: "Show a short message to everyone above the Navigator." }] : []),
-    { href: "/navigator/to-do/reminder", name: "New Reminder", about: "A reminder for yourself, on the day you choose." },
+    { href: "/navigator/to-do/reminder", name: "New reminder", about: "A reminder for yourself, on the day you choose." },
   ];
   return (
     <Section title="Tools">

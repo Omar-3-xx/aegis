@@ -13,7 +13,7 @@ import { Send, Short } from "@/ui/quality-forms";
 import { RecallFields } from "@/ui/recall-parts";
 import { openRecallAction } from "../actions";
 
-export const metadata = { title: "New Recall" };
+export const metadata = { title: "New recall" };
 
 const ABOUT: Record<RecallType, string> = {
   voluntary: "Sato asks itself whether to recall a batch. Open it the moment a defect may need it: the hazard is assessed and decided the same day.",

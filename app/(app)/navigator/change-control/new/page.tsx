@@ -11,7 +11,7 @@ import { ActionForm } from "@/ui/client";
 import { Send, Short } from "@/ui/quality-forms";
 import { proposeAction } from "../../quality-actions";
 
-export const metadata = { title: "Propose a Change" };
+export const metadata = { title: "Propose a change" };
 
 /** CC-01: anyone who works here proposes a change. Nothing is changed before it is approved. */
 export default async function NewChange({ searchParams }: { searchParams: Promise<{ issue?: string }> }) {
@@ -21,7 +21,7 @@ export default async function NewChange({ searchParams }: { searchParams: Promis
   const no = Number((await searchParams).issue);
   const issue = Number.isInteger(no) && no > 0 ? seenIssue(store, user, no) : null;
   return (
-    <Section title="Propose a Change">
+    <Section title="Propose a change">
       <p>
         {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}
         Nothing is changed before it is approved. When only a document changes, use <Link href="/navigator/changes">Document Changes</Link>. A departure that happens once is a deviation: <Link href="/navigator/deviations/new">report it as a deviation</Link>. Its number will be {nextNumber(store, "change", cairoDay())}.

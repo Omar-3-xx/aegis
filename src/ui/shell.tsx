@@ -251,7 +251,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
       { label: "Print", off: !d.hasFile, href: `/files/${d.issueId}/file`, newTab: true },
       favoured.has(d.code) ? { label: "Remove from Favourites", run: () => run(() => favouriteAction(d.code, false)) } : { label: "Add to Favourites", run: () => run(() => favouriteAction(d.code, true)) },
       { label: "Give Feedback", off: !rights.feedback, href: `/navigator/feedback?doc=${d.code}` },
-      { label: "New Issue", rule: true, off: !rights.controller, href: `/documents/${d.code}` },
+      { label: "New issue", rule: true, off: !rights.controller, href: `/documents/${d.code}` },
       { label: "New Form", off: !rights.controller || !parent, href: `/documents/new?type=Form&parent=${d.code}` },
       { label: "New Appendix", off: !rights.controller || !parent, href: `/documents/new?type=Appendix&parent=${d.code}` },
       { label: "Remove This Link", off: !rights.controller || !d.linkedIn, run: () => run(() => unlinkAction(d.linkedIn!, d.code)) },
