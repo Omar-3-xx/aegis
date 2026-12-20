@@ -194,6 +194,39 @@ export function changeJobTitle(db: Db, admin: User, userId: number, jobTitle: st
 }
 
 /**
+ * AC-02, AC-13: a System Administrator sets the line manager of a person added by hand, such as an external
+ * consultant, with a recorded reason. The line manager confirms the person's access in each access review. A person in
+ * the Phoenix staff list keeps the line manager Phoenix holds.
+ */
+/** Whether the Phoenix staff link reads this person, and so sets their job title and line manager. */
+export const inStaffList = (db: Db, hrId: string): boolean => !!db.prepare("SELECT 1 FROM staff_snapshot WHERE hr_key = ?").get(hrId.toLowerCase());
+
+export function changeLineManager(db: Db, admin: User, userId: number, managerHrId: string, reason: string, at = nowIso()) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target) throw new AegisError("Unknown person.");
+  if (inStaffList(db, target.hr_id)) {
+    throw new AegisError(`${target.name} is in the Phoenix staff list, which sets their line manager.`);
+  }
+  const hr = managerHrId.trim();
+  const manager = hr ? userByHrId(db, hr) : null;
+  if (hr && (!manager || manager.status !== "active")) throw new AegisError("Choose an active person as the line manager.");
+  if (manager && manager.id === target.id) throw new AegisError("Nobody is their own line manager.");
+  const next = manager?.hr_id ?? null;
+  if (next === target.manager_hr_id) return;
+  const was = target.manager_hr_id ? userByHrId(db, target.manager_hr_id)?.name ?? target.manager_hr_id : null;
+  tx(db, () => {
+    db.prepare("UPDATE users SET manager_hr_id = ? WHERE id = ?").run(next, userId);
+    audit(db, actorOf(admin), {
+      action: "Line manager changed", entity: "user", ref: target.name,
+      summary: manager ? `${manager.name} is now the line manager of ${target.name}.` : `${target.name} has no line manager in AEGIS now.`,
+      before: { manager: was }, after: { manager: manager?.name ?? null }, reason: why,
+    }, at);
+  });
+}
+
+/**
  * AC-09: the System Administrators who can act: active and not locked. A locked one does not count toward the two;
  * neither does the builder of AEGIS (AC-08).
  */

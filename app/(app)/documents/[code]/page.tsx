@@ -199,7 +199,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <Tag kind={status}>{STATUS_LABELS[status as keyof typeof STATUS_LABELS]}</Tag>
           {open && seeOpen && eff ? (
             <span className="small muted" style={{ marginLeft: 14 }}>
-              Issue {pad(open.issue_no, 2)} is {STATUS_LABELS[open.status]}
+              Issue {pad(open.issue_no, 2)} is {STATUS_LABELS[open.status]} ·{" "}
+              <Link href={`/documents/${doc.code}/compare?from=${eff.issue_no}&to=${open.issue_no}`}>see what changed from issue {pad(eff.issue_no, 2)}</Link>
             </span>
           ) : null}
         </p>
@@ -576,6 +577,19 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 { label: "What changed", cell: (i) => i.change_summary },
                 { label: "Effective", width: "8rem", cell: (i) => showDate(i.effective_date) },
                 { label: "Obsolete", width: "8rem", cell: (i) => showDate(i.obsolete_on) },
+                {
+                  // DC-28: each issue against the one before it.
+                  label: "Compare",
+                  width: "8rem",
+                  cell: (i) => {
+                    const before = issues.find((x) => x.issue_no < i.issue_no && x.status !== "cancelled");
+                    return i.status !== "cancelled" && before ? (
+                      <Link className="small" href={`/documents/${doc.code}/compare?from=${before.issue_no}&to=${i.issue_no}`}>
+                        With issue {pad(before.issue_no, 2)}
+                      </Link>
+                    ) : null;
+                  },
+                },
                 {
                   label: "Files",
                   width: "9rem",

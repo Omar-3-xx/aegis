@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -37,6 +38,8 @@ const TABS = [
 export default async function CapaPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ tab?: string; edit?: string; add?: string }> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "capa");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "capa", named.id) : null;
   if (!found) notFound();
@@ -283,7 +286,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
             <Short name="priorityReason" label="Why it has that priority" value={c.priority_reason} max={1000} required />
             {consult.length ? <Long name="consulted" label={`What ${consult.join(" and ")} said`} rows={2} required /> : null}
             {late.length ? <Short name="longReason" label="Why an action may take longer than its priority allows" hint={`Only when it does. Planned now: ${late.map((a) => `C${a.no} by ${showDate(a.due_on)}`).join(", ")}.`} max={1000} /> : null}
-            <SignField />
+            <SignField late={lateSop} />
             <Send>Approve the plan</Send>
           </ActionForm>
         ) : (
@@ -337,7 +340,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
                 {c.psmf_note === "open" ? null : (
                   <ActionForm action={closeCapaAction.bind(null, c.id)} confirm={`Close ${c.number}?`}>
                     <Long name="conclusion" label="Conclusion" hint="What was wrong, what was done, and what shows that it worked. After this, nothing in it can be changed." max={2000} required />
-                    <SignField />
+                    <SignField late={lateSop} />
                     <Send>Close the CAPA</Send>
                   </ActionForm>
                 )}

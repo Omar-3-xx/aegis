@@ -69,8 +69,8 @@
     {
       "id": "GEN-07",
       "group": "General and operating model",
-      "text": "Every form that takes a file shall offer to fill its empty fields from that file, whatever the document: a PDF, a scan or a photograph, a Word, Excel or PowerPoint file, a text, CSV or web page. Claude (Anthropic) shall copy into each field what the file says for it, in the file's own words, take only a choice the form itself offers, and leave empty a field the file does not answer; a field the person already wrote in shall never be written over, and a password or a reason shall never be filled. AEGIS shall mark each filled field until it is changed, compare every copied text with the words it read from the file and list what is not word for word in it, and save nothing: the person checks the fields and saves the form as always.",
-      "source": "Owner's request, 19/12/2026; DC-26",
+      "text": "Every form that takes a file shall offer to fill its empty fields from that file, whatever the document: a PDF, a scan or a photograph, a Word, Excel or PowerPoint file, a text, CSV or web page. Claude (Anthropic) shall copy into each field what the file says for it, in the file's own words, take only a choice the form itself offers, and leave empty a field the file does not answer. A list whose choices show a person AEGIS knows (its staff, the contacts of issues and recalls, its auditors) shall never be sent to Claude: Claude shall write the names the file gives, and AEGIS shall match them to the form's own choices itself, ticking a name only when it fits one person and listing for the person every name it could not match (Law 151 of 2020); a field the person already wrote in shall never be written over, and a password or a reason shall never be filled. AEGIS shall mark each filled field until it is changed, compare every copied text with the words it read from the file and list what is not word for word in it, and save nothing: the person checks the fields and saves the form as always.",
+      "source": "Owner's request, 19/12/2026; DC-26; owner's decision, 20/12/2026 (names matched in AEGIS)",
       "criticality": "Medium",
       "depth": "Full",
       "risks": [
@@ -234,6 +234,42 @@
       "risks": [
         "R-11",
         "R-15"
+      ]
+    },
+    {
+      "id": "AC-13",
+      "group": "Access control and segregation of duties",
+      "text": "Every P-10 months a System Administrator shall start an access review, shown in their To Do from 14 days before it is due. AEGIS shall keep every active account as it stands that day (name, job title, department, roles and last sign-in) and shall not let that copy change. Each line shall be confirmed by the person's line manager in AEGIS, within 10 working days; a person with no active line manager in AEGIS shall be confirmed by a Quality Approver who is not a System Administrator. A System Administrator may set, with a recorded reason, the line manager of a person added by hand, such as an external consultant; a person in the Phoenix staff list keeps the line manager Phoenix holds. Only one review shall be open at a time, and no review or line shall be deleted.",
+      "source": "Annex 11 cl. 12 (yardstick); the AEGIS computer-systems SOP, Stage 1 draft (access review every 6 months)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-21"
+      ]
+    },
+    {
+      "id": "AC-14",
+      "group": "Access control and segregation of duties",
+      "text": "Each line manager shall confirm, for every person waiting on them, that the access is right or what must change, signed with their own password (AC-12). Nobody shall confirm their own access, and no one but the named confirmer, or Quality for a person with no line manager, shall confirm a line. A confirmation once given shall not change. A line manager shall see only the people they confirm; Quality, inspectors and System Administrators shall see the whole review.",
+      "source": "Annex 11 cl. 12 (yardstick); 21 CFR 11.10(d) and 11.10(g); the AEGIS computer-systems SOP, Stage 1 draft",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-11"
+      ]
+    },
+    {
+      "id": "AC-15",
+      "group": "Access control and segregation of duties",
+      "text": "For every change asked, a System Administrator other than the person concerned shall record what was done, or why nothing was changed. The review shall close only when every line is confirmed and every change answered, signed by a Quality Approver who is not a System Administrator with a written conclusion; once closed it shall not change. The review shall be printable, each print recorded in the audit trail, and every step shall be in the audit trail.",
+      "source": "Annex 11 cl. 12 (yardstick); the AEGIS computer-systems SOP, Stage 1 draft (the QA Specialist signs the review; any correction is made with a reason)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-33"
       ]
     },
     {
@@ -609,6 +645,17 @@
       "depth": "Full",
       "risks": [
         "R-04"
+      ]
+    },
+    {
+      "id": "DC-28",
+      "group": "Document control",
+      "text": "A person shall be able to compare two issues of a document they may read, and see what changed paragraph by paragraph and, within a changed paragraph, word by word: what was taken out and what was put in. Each issue shall be read from the text written in AEGIS (for an approved issue, the text its signed paper was made from), else its Word file, else the words of its PDF, and the screen shall say which. An issue the person may not read shall never be offered or shown, and nothing shall be changed.",
+      "source": "QAS001 (review of a new issue); the comparison with AmpleLogic's document product, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-30"
       ]
     },
     {
@@ -2010,6 +2057,17 @@
       ]
     },
     {
+      "id": "TR-20",
+      "group": "Training",
+      "text": "A person shall not sign an approval, a decision or a closure of a quality record while their training on the SOP that step is done under is overdue, that is open after its due day. The record's screen shall tell them so before they type their password, naming the training and the day it was due, and the step shall refuse with nothing kept. Training not yet due shall not stop a signature.",
+      "source": "QAS002; EU GMP Chapter 2 (2.11, training in the procedures a person carries out)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-14"
+      ]
+    },
+    {
       "id": "TR-21",
       "group": "Training",
       "text": "When an SOP is checked under DC-29, Claude (Anthropic) shall name the job titles of AEGIS that hold each role its Scope, Responsibilities or Procedure names, and AEGIS shall list each of those job titles that does not have the SOP in the training matrix, keeping only job titles that exist and roles found in the text. On the training matrix, Quality shall be able to ask Claude to pair each job title with no documents with a job title that has documents and is the same job written another way, AEGIS saying how many documents that one has. Nothing in the matrix shall change until Quality changes it, with its reason.",
@@ -2018,6 +2076,17 @@
       "depth": "Full",
       "risks": [
         "R-13"
+      ]
+    },
+    {
+      "id": "TR-22",
+      "group": "Training",
+      "text": "A certificate of a document shall be valid until the annual refresher of that document falls due: the first refresher date after the day it was completed, with the days given to do the training. After that day it shall show as expired, on the certificate and in the list, until a new certificate is issued. The certificate of the induction shall not expire. From 30 days before it expires, Home shall tell the person of their certificate, and list for their line manager, Quality and the Inspector the certificates of the others they may see; a newer certificate of the same document, a withdrawn one, or one of a person who has left shall not be listed.",
+      "source": "QAS002 (annual refresher training)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-53"
       ]
     },
     {
@@ -2324,6 +2393,12 @@
       "name": "Old printed copies handed back",
       "sop": "No time is given (QAS001, 7.3)",
       "proposal": "5 working days"
+    },
+    {
+      "id": "P-10",
+      "name": "Access review interval",
+      "sop": "Every 6 months (the AEGIS computer-systems SOP, Stage 1 draft)",
+      "proposal": "Every 6 months"
     }
   ]
 }

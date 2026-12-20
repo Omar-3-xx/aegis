@@ -77,6 +77,18 @@
       "method": "test",
       "meets": "Each approval, decision and closure runs only inside signed(): the password is checked first, and the change and its \"Electronic signature\" record (name, time, meaning) are kept in one step (src/lib/signature.ts)."
     },
+    "AC-13": {
+      "method": "test",
+      "meets": "The access review is started from People, Access reviews (src/lib/access-review.ts, startAccessReview): every active account is copied into ar_lines with its line manager as the confirmer, or Quality when there is none; the database keeps the copy, refuses a delete and a second open review (src/lib/store/access-review-schema.ts); To Do shows the review due P-10 months after the last one. A person added by hand has their line manager set on their page, with a reason (changeLineManager in src/lib/users.ts)."
+    },
+    "AC-14": {
+      "method": "test",
+      "meets": "confirmAccess runs only inside signed(): each line waiting on the line manager is answered right or change, and the database refuses an answer from anyone but the named confirmer or a Quality Approver, an answer about oneself, and any later change; a line manager sees only their own lines (visibleLines)."
+    },
+    "AC-15": {
+      "method": "test",
+      "meets": "recordChangeDone records what was done for each change asked, by a System Administrator other than the person; closeAccessReview runs only inside signed(), by a Quality Approver who is not a System Administrator, and the database refuses a close while a line is unanswered or a change unrecorded, and any change after; each print is recorded (recordReviewPrint)."
+    },
     "AT-01": {
       "method": "test",
       "meets": "Every change writes its audit record in the same transaction (src/lib/audit.ts)."
@@ -214,6 +226,10 @@
       "method": "test",
       "meets": "Write a policy, a manual, a report or an appendix (isWritten, writtenKind, typeWord and missingParts in src/lib/sop-text.ts; SopWriter kind Document in src/ui/sop-writer.tsx; importWordAction sends it to Claude; DOCUMENT_RULES and readAnyDocument in src/lib/sop-reader.ts; documentParts and documentBlocks in src/paper/paper.ts): its own sections kept in order under their own headings, an SOP's parts never asked of it nor kept from Claude's answer; a changed line named by its section; the paper titled with the document's own type, its headings escaped, with the control page, forms, references, appendices and change history."
     },
+    "DC-28": {
+      "method": "test",
+      "meets": "Worked out each time the comparison is opened, from the issues the person may see (DC-09): the shortest edit between the two lists of paragraphs, with a like paragraph that was taken out and put back shown as changed, word by word. Nothing is stored."
+    },
     "DC-29": {
       "method": "test",
       "meets": "Check the SOP (checkSop, ownChecks and claudeChecks in src/lib/sop-check.ts; checkSopAction in src/server/claude-advice.ts; ClaudeCheck in src/ui/claude-advice.tsx on the writer page and at Send for review): only the author or Document Control, while it is a draft or in review, and only an SOP with saved text; codes not in the register, cancelled, deleted or not Effective, and forms of the SOP it does not have, listed by AEGIS; abbreviations and definitions never used listed by AEGIS; a role or a form title Claude names kept only where it is in the text and not already in Responsibilities or the SOP's forms; without the key AEGIS's checks still run and the screen says so; each request in the audit trail, nothing saved; one check at a time and thirty an hour for each person (startChecking in src/lib/claude-advice.ts)."
@@ -294,9 +310,17 @@
       "method": "test",
       "meets": "Worked out from the attempts each time the test is opened: first-time passes, who has not passed, and each question, the most missed first."
     },
+    "TR-20": {
+      "method": "test",
+      "meets": "Checked inside the signature itself, after the step has run and before it is kept: overdue training on the SOP of that kind of record (deviation QAS006, CAPA QAS007, change QAS008, complaint QAS009, recall QAS010, audit QAS011, batch release and non-conformance QAS012) undoes the step. The record's screen names the training above the password."
+    },
     "TR-21": {
       "method": "test",
       "meets": "The training matrix checked against the SOP (claudeChecks and checkMatrix in src/lib/sop-check.ts; checkMatrixAction in src/server/claude-advice.ts; the check on the training matrix page for Quality): only job titles that exist and roles found in the text; a job title that already has the SOP in the matrix is not listed; on the matrix, a pair kept only when the first has no documents and the second has some, with its count; only Quality may ask; nothing in the matrix changes."
+    },
+    "TR-22": {
+      "method": "test",
+      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it. Home reads the same day: the person's own in the news, the others' in one list."
     },
     "SL-01": {
       "method": "test",
@@ -815,7 +839,7 @@
     },
     "GEN-07": {
       "method": "test",
-      "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, answerSchema and readIntoFields in src/lib/form-reader.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."
+      "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, peopleFields, answerSchema and readIntoFields in src/lib/form-reader.ts; knownNames, personIn, sameName and matchNames in src/lib/name-match.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; a list showing a person AEGIS knows sent with no choices, the names Claude reads matched in AEGIS, a name ticked only when it fits one person and every other name listed; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."
     },
     "GEN-08": {
       "method": "test",

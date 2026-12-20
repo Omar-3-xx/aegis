@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -50,6 +51,8 @@ type Asked = { tab?: string; edit?: string; add?: string; customer?: string; bat
 export default async function RecallPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "recall");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "recall", named.id) : null;
   if (!found) notFound();
@@ -283,7 +286,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
                     <Short name="ceo" label="Decided with, as Chief Executive Officer" max={100} required />
                     <When label="The time of the decision" hint="In Cairo time. Every limit counts from it." />
                   </div>
-                  <SignField />
+                  <SignField late={lateSop} />
                   <Send>Record the decision</Send>
                 </ActionForm>
               </>
@@ -591,7 +594,7 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
         {early || missing.length ? null : approver ? (
           <ActionForm action={closeRecallAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
             <Long name="conclusion" label="Conclusion, with what was learned" hint="After this, nothing in it can be changed." rows={4} required />
-            <SignField />
+            <SignField late={lateSop} />
             <Send>Close the {whole}</Send>
           </ActionForm>
         ) : <p className="muted">{can(user, "approveQuality") ? "You coordinate it, so another Quality Approver closes it." : "A Quality Approver who does not coordinate it reads it and closes it."}</p>}

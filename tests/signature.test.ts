@@ -1,5 +1,7 @@
 import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeAccessReview, confirmAccess, startAccessReview, waitingOn } from "../src/lib/access-review.ts";
 import { approvePlan as approveAuditPlan } from "../src/lib/audit-plan.ts";
 import { approveReport, closeAudit, closeFinding } from "../src/lib/audit-work.ts";
 import { backup, backupsDir } from "../src/lib/backup.ts";
@@ -13,11 +15,14 @@ import { getRecord, saveAction } from "../src/lib/quality-record.ts";
 import { closeRecall, decideRecall } from "../src/lib/recall-work.ts";
 import { decideRelease } from "../src/lib/release-work.ts";
 import { signed } from "../src/lib/signature.ts";
-import { addDays } from "../src/lib/time.ts";
+import { lateTraining } from "../src/lib/training-block.ts";
+import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
+import { SignField } from "../src/ui/sign-field.tsx";
+import { addDays, showDate } from "../src/lib/time.ts";
 import {
-  accessEvents, can, createSession, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
+  accessEvents, actorOf, can, createSession, createUser, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
 } from "../src/lib/users.ts";
-import { auditActions, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
+import { auditActions, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
 
 // This file tests the signature itself, so it takes away the stand-in that tests/setup.ts gives every other file.
 vi.unmock("../src/lib/signature.ts");
@@ -29,10 +34,10 @@ afterEach(() => {
 const WRONG = "not the password at all";
 
 /** A CAPA whose plan waits for approval. */
-function capaForApproval(w: World): number {
+function capaForApproval(w: World, different = false): number {
   const id = openCapa(w.db, w.controller, {
     title: "Cold samples stored above 8 degrees", details: "The sample fridge read 11 degrees for nine hours.", touches: "Insulin samples, batch 2611", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
-    source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+    source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different,
   }, TODAY);
   savePlan(w.db, w.dm, id, {
     method: "Five whys with the team", evidence: "Temperature log, 12 December", cause: "Nobody is named to read the alarm at night.", category: "procedure", whyPossible: "", elsewhere: "no", elsewhereWhere: "", pv: false, registration: false, maker: false,
@@ -46,6 +51,34 @@ const APPROVAL = { priority: "major", priorityReason: "Product quality may be to
 const failures = (w: World, userId: number) => (w.db.prepare("SELECT failed_attempts, locked FROM users WHERE id = ?").get(userId) as { failed_attempts: number; locked: number });
 
 describe("electronic signatures", () => {
+  it("AC-14 AC-15 a line manager's confirmation and the close of an access review are signed with the person's own password", async () => {
+    const w = await makeWorld();
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    const mine = () => waitingOn(w.db, w.dm, r.id).map((l) => ({ lineId: l.id, answer: "right", change: "" }));
+    expect(() => confirmAccess(w.db, w.dm, r.id, mine())).toThrow(/This step is signed\. Enter your own password to sign it\./);
+    expect(() => closeAccessReview(w.db, w.approver, r.id, "Every account confirmed.")).toThrow(/This step is signed/);
+    await givePassword(w, w.dm);
+    const answers = mine();
+    await expect(signed(w.db, w.fresh(w.dm), WRONG, () => confirmAccess(w.db, w.fresh(w.dm), r.id, answers))).rejects.toThrow(/Nothing was signed/);
+    expect(waitingOn(w.db, w.dm, r.id)).toHaveLength(2);
+    await signed(w.db, w.fresh(w.dm), PASSWORD, () => confirmAccess(w.db, w.fresh(w.dm), r.id, answers));
+    expect(waitingOn(w.db, w.dm, r.id)).toEqual([]);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity_ref: "AR-2026-01", summary: "Laila Mansour signed with their own password: confirmation of the access of 2 people in AR-2026-01." });
+    // Quality confirms the rest, each signing; then the close is signed too.
+    const q2 = createUser(w.db, actorOf(w.admin), { hrId: "T-11", name: "Nour Hassan", jobTitle: "QA Specialist", managerHrId: null, joinedOn: "2025-01-05" }, "Account for the test suite.");
+    grantRole(w.db, w.admin, q2.id, "quality_approver", "Role for the test suite.");
+    await givePassword(w, w.approver);
+    await givePassword(w, w.fresh(q2));
+    for (const u of [w.approver, q2]) {
+      const rest = waitingOn(w.db, w.fresh(u), r.id).map((l) => ({ lineId: l.id, answer: "right", change: "" }));
+      await signed(w.db, w.fresh(u), PASSWORD, () => confirmAccess(w.db, w.fresh(u), r.id, rest));
+    }
+    await expect(signed(w.db, w.fresh(w.approver), WRONG, () => closeAccessReview(w.db, w.fresh(w.approver), r.id, "Every account confirmed."))).rejects.toThrow(/Nothing was signed/);
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => closeAccessReview(w.db, w.fresh(w.approver), r.id, "Every account confirmed."));
+    expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity_ref: "AR-2026-01", summary: "Youssef Kamal signed with their own password: closure of AR-2026-01." });
+  });
+
+
   it("AC-12 every approval, decision and closure refuses to run unless it is signed with the person's own password", async () => {
     const w = await makeWorld();
     const u = w.approver;
@@ -132,6 +165,48 @@ describe("electronic signatures", () => {
     expect(lastAudit(w.db)).toMatchObject({ action: "Account unlocked", actor_name: "AEGIS (automatic)", reason: "Both administrators were locked out by wrong passwords from outside." });
     expect(() => unlockOnHost(w.db, w.admin2.hr_id, "Again.")).toThrow("The account of Tarek Selim is not locked.");
     expect((await signIn(w.db, w.admin2.hr_id, PASSWORD)).ok).toBe(true);
+  });
+
+  it("TR-20 nobody signs a step while their training on the SOP it is done under is overdue; the screen says so first, and training not yet due stops nothing", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    // QAS007, the CAPA SOP, comes after six other Quality SOPs.
+    for (let n = 1; n <= 6; n += 1) documentInReview(w, { title: `Quality SOP ${n}` });
+    const sop = effectiveDocument(w, { title: "Corrective and preventive action" });
+    expect(sop.document.code).toBe("QAS007");
+    addToMatrix(w.db, w.approver, "Quality Manager", sop.document.id, "The Quality Manager approves every CAPA.", TODAY);
+    const [item] = trainingOf(w.db, w.approver.id).filter((t) => t.document_id === sop.document.id && t.status === "open");
+    const dueDay = item.due_on;
+    const onTime = Date.parse(`${dueDay}T10:00:00Z`);
+    const late = Date.parse(`${addDays(dueDay, 1)}T10:00:00Z`);
+    expect(lateTraining(w.db, w.approver.id, "capa", dueDay)).toEqual([]);
+    expect(lateTraining(w.db, w.approver.id, "capa", addDays(dueDay, 1))).toEqual([{ title: item.title, due_on: dueDay }]);
+    // Overdue training on another SOP does not stop this one, and a record without an SOP is not touched.
+    expect(lateTraining(w.db, w.approver.id, "change", addDays(dueDay, 1))).toEqual([]);
+    expect(lateTraining(w.db, w.approver.id, "anything else", addDays(dueDay, 1))).toEqual([]);
+
+    // Overdue: the step refuses, and nothing of it is kept.
+    const id = capaForApproval(w);
+    const before = auditActions(w.db).length;
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY), late))
+      .rejects.toThrow(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(dueDay)}. Complete it under Training, then sign. Nothing was signed.`);
+    expect(getRecord(w.db, id)!.state).toBe("approval");
+    expect(auditActions(w.db).slice(before)).toEqual([]);
+
+    // The record's screen names it above the password, before it is typed; with nothing overdue it shows only the password.
+    const shown = renderToStaticMarkup(SignField({ late: lateTraining(w.db, w.approver.id, "capa", addDays(dueDay, 1)) }));
+    expect(shown).toContain(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(dueDay)}.`);
+    expect(renderToStaticMarkup(SignField({ late: [] }))).not.toContain("overdue");
+
+    // On its due day the training is not overdue yet, so it stops nothing.
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), id, APPROVAL, TODAY), onTime);
+    expect(getRecord(w.db, id)!.state).not.toBe("approval");
+
+    // Once the training is done, the late person signs again.
+    const second = capaForApproval(w, true);
+    await confirmRead(w.db, w.fresh(w.approver), item.id, PASSWORD, late);
+    await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), second, APPROVAL, TODAY), late);
+    expect(getRecord(w.db, second)!.state).not.toBe("approval");
   });
 });
 

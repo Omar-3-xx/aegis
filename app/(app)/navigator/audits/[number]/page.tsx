@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -49,6 +50,8 @@ type Row = [string, ReactNode];
 export default async function AuditPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "audit");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "audit", named.id) : null;
   if (!found) notFound();
@@ -429,7 +432,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
             <ActionForm action={closeFindingAction.bind(null, r.id, f.id)} confirm={`Close ${name}?`}>
               <Long name="note" label="The evidence you checked, and what it shows" hint={advice ? undefined : "That the action was done, and that it works."} rows={3} required />
               <AttachFields folded="Attach the evidence" />
-              <SignField />
+              <SignField late={lateSop} />
               <Send>Close {name}</Send>
             </ActionForm>
           </div>
@@ -489,7 +492,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
               <ActionForm action={approveReportAction.bind(null, r.id)} confirm={`Approve the report of ${r.number}? It is never rewritten after it.`}>
                 <p>{inspection ? "Read the findings beside the Authority's report. They carry its words and its grades." : "Read the findings, their evidence and their grades. After this, the report is sent and answered."}</p>
                 {ceo ? <Short name="ceo" label="Accepted by, as Chief Executive Officer" hint="It is an audit of Quality's own work, so the Chief Executive Officer accepts its report." max={100} required /> : null}
-                <SignField />
+                <SignField late={lateSop} />
                 <Send>{inspection ? "Confirm the findings" : "Approve the report"}</Send>
               </ActionForm>
             ) : other(inspection ? "confirms the findings" : "approves the report")}
@@ -532,7 +535,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
         {r.state !== "close" ? null : approver ? (
           <ActionForm action={closeAuditAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
             <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
-            <SignField />
+            <SignField late={lateSop} />
             <Send>{inspection ? "Close the inspection" : "Close the audit"}</Send>
           </ActionForm>
         ) : other("reads it and closes it")}

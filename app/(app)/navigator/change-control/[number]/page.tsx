@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -40,6 +41,8 @@ const WHAT_MAJOR = "Major: it could affect product quality, the patient, a regis
 export default async function ChangePage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ tab?: string; edit?: string; add?: string }> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "change");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "change", named.id) : null;
   if (!found) notFound();
@@ -306,7 +309,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
             <ActionForm action={emergencyAction.bind(null, r.id)} confirm={`Approve ${r.number} as an emergency?`}>
               <Long name="reason" label="Which patient, product or record has to be protected at once" hint="It may then be made today. Its request, assessment and approval are completed within 5 working days." rows={2} max={2000} required />
               <Tick name="noAuthority">It needs no approval from the Authority. Where it does, it waits for it.</Tick>
-              <SignField />
+              <SignField late={lateSop} />
               <Send warn>Approve it as an emergency</Send>
             </ActionForm>
           </details>
@@ -335,7 +338,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
               <Pick name="authority" label="The Authority" value="none" options={options(AUTHORITY)} />
             </div>
             <Long name="conditions" label="The conditions, when there are any" rows={2} max={2000} />
-            <SignField />
+            <SignField late={lateSop} />
             <Send>Record the decision</Send>
           </ActionForm>
         ) : <p className="muted">A Quality Approver who neither owns it nor proposed it decides it.</p>}
@@ -413,7 +416,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
         {missing.length ? null : approver ? (
           <ActionForm action={closeChangeAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
             <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} max={2000} required />
-            <SignField />
+            <SignField late={lateSop} />
             <Send>Close the change</Send>
           </ActionForm>
         ) : <p className="muted">{can(user, "approveQuality") ? "You own it, so another Quality Approver closes it." : "A Quality Approver who does not own it reads it and closes it."}</p>}

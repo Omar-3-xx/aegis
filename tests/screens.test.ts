@@ -681,4 +681,137 @@ describe("the screens", () => {
     const copy = renderToStaticMarkup(createElement(CopyLink, { c: { id: 7, copy_no: 2, issue_no: 2 } as never }));
     expect(copy).toBe('<a class="id" href="/documents/copies/7"><span class="nobr">Copy 02,</span> <span class="nobr">issue 02</span></a>');
   });
+
+  it("AC-13 AC-14 AC-15 the access review: a line manager sees and confirms only their own staff, with their password; a System Administrator sees every account and starts the next", async () => {
+    const w = await makeWorld();
+    const { startAccessReview } = await import("../src/lib/access-review.ts");
+    const { default: Reviews } = await import("../app/(app)/people/access-review/page.tsx");
+    const { default: Review } = await import("../app/(app)/people/access-review/[id]/page.tsx");
+    const { default: People } = await import("../app/(app)/people/page.tsx");
+    // People leads to the reviews, and a System Administrator starts one there.
+    expect(await screen(w.db, w.admin, People, { searchParams: Promise.resolve({}) })).toContain('href="/people/access-review"');
+    const before = words(await screen(w.db, w.admin, Reviews));
+    expect(before).toContain("No access review has been held in AEGIS yet.");
+    expect(before).toContain("Start the access review");
+    // Who would confirm, and who cannot sign yet, before it starts.
+    expect(before).toContain("0 of 2 confirmers can sign today. 2 have not set a password yet, so cannot sign until they do: 10 people wait on them.");
+    expect(before).toContain("Laila Mansour, 2 people to confirm");
+    // Home says it too, on the start of the review.
+    const { default: Home } = await import("../app/(app)/page.tsx");
+    expect(words(await screen(w.db, w.admin, Home))).toContain("None of the 2 confirmers can sign yet. Start it once they have set a password");
+    expect(words(await screen(w.db, w.inspector, Reviews))).not.toContain("Start the access review");
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    // The line manager: only their two staff, each answered right or change, and one signature for all.
+    const mine = await screen(w.db, w.dm, Review, { params: Promise.resolve({ id: String(r.id) }) });
+    expect(words(mine)).toContain("Confirm their access 2 people");
+    expect(words(mine)).toContain("Ahmed Samir");
+    expect(words(mine)).toContain("Rania Fathy");
+    expect(words(mine)).not.toContain("Youssef Kamal");
+    expect(mine.match(/type="radio"[^>]*value="right"/g)).toHaveLength(2);
+    expect(mine).toContain('name="password"');
+    expect(words(mine)).toContain("Sign: confirm 2 people");
+    // A System Administrator reads every account and has nobody to confirm; nobody reads their own line to confirm it.
+    const all = words(await screen(w.db, w.admin, Review, { params: Promise.resolve({ id: String(r.id) }) }));
+    expect(all).toContain("Every account");
+    expect(all).toContain("Youssef Kamal");
+    expect(all).not.toContain("Confirm their access");
+    expect(all).toContain("Print the review");
+    expect(words(await screen(w.db, w.admin, Reviews))).toContain(`${r.number} is open.`);
+    // A person added by hand has their line manager set on their page; one in the Phoenix staff list does not.
+    const { default: Person } = await import("../app/(app)/people/[id]/page.tsx");
+    const byHand = await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.approver.id) }) });
+    expect(words(byHand)).toContain("Change the line manager");
+    expect(byHand).toMatch(/<option value=""( selected="")?>No line manager in AEGIS<\/option>/);
+    w.db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)").run("t-08", "{}");
+    expect(words(await screen(w.db, w.admin, Person, { params: Promise.resolve({ id: String(w.rep.id) }) }))).not.toContain("Change the line manager");
+  });
+});
+
+describe("signing with training overdue", () => {
+  it("TR-20 a CAPA waiting for approval names the approver's overdue training on QAS007 above the password, and says nothing on its due day", async () => {
+    const w = await makeWorld();
+    const { documentInReview } = await import("./helpers.ts");
+    const { addToMatrix, trainingOf } = await import("../src/lib/training.ts");
+    const { savePlan, submitPlan } = await import("../src/lib/capa.ts");
+    const { saveAction } = await import("../src/lib/quality-record.ts");
+    const { addDays, showDate } = await import("../src/lib/time.ts");
+    for (let n = 1; n <= 6; n += 1) documentInReview(w, { title: `Quality SOP ${n}` });
+    const sop = effectiveDocument(w, { title: "Corrective and preventive action" });
+    expect(sop.document.code).toBe("QAS007");
+    addToMatrix(w.db, w.approver, "Quality Manager", sop.document.id, "The Quality Manager approves every CAPA.", TODAY);
+    const [item] = trainingOf(w.db, w.approver.id).filter((t) => t.document_id === sop.document.id);
+    const id = openCapa(w.db, w.controller, {
+      title: "Cold samples stored above 8 degrees", details: "The sample fridge read 11 degrees for nine hours.", touches: "Insulin samples, batch 2611", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
+      source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+    }, TODAY);
+    savePlan(w.db, w.dm, id, {
+      method: "Five whys with the team", evidence: "Temperature log, 12 December", cause: "Nobody is named to read the alarm at night.", category: "procedure", whyPossible: "", elsewhere: "no", elsewhereWhere: "", pv: false, registration: false, maker: false,
+      measure: "Readings above 8 degrees in the log", effectiveWhen: "None in three months", checkerId: w.reviewer.id,
+    });
+    saveAction(w.db, w.dm, "capa", id, null, { kind: "corrective", text: "Name the person on call for the alarm", proof: "The signed rota", changeRef: "", ownerId: w.rep.id, dueOn: addDays(TODAY, 20) });
+    submitPlan(w.db, w.dm, id, TODAY);
+    const { default: Capa } = await import("../app/(app)/navigator/capa/[number]/page.tsx");
+    const open = (day: string) => {
+      vi.setSystemTime(new Date(`${day}T10:00:00.000Z`));
+      return screen(w.db, w.fresh(w.approver), Capa, { params: Promise.resolve({ number: "CAPA-2026-001" }), searchParams: Promise.resolve({ tab: "plan" }) });
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const late = words(await open(addDays(item.due_on, 1)));
+      expect(late).toContain("Your password, to sign");
+      expect(late).toContain(`You cannot sign this until your overdue training is done: ${item.title}, due ${showDate(item.due_on)}. Complete it under Training, then sign.`);
+      const onTime = words(await open(item.due_on));
+      expect(onTime).toContain("Your password, to sign");
+      expect(onTime).not.toContain("overdue training");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("comparing two issues on the screen", () => {
+  it("DC-28 the comparison shows what was taken out and put in under its section, the document page links to it, and a reader of the issue in use only is offered nothing", async () => {
+    const w = await makeWorld();
+    const { createDocument, openRevision, recordReview, reviewsOf, sendForReview } = await import("../src/lib/documents.ts");
+    const { makeSopPdf, saveSopText } = await import("../src/lib/sop-text.ts");
+    const { sopPaperHtml } = await import("../src/paper/paper.ts");
+    const { approve, pdfBytes } = await import("./helpers.ts");
+    const text = {
+      purpose: "To keep the sample fridge cold.", scope: "Every sample fridge.", definitions: [], abbreviations: [], responsibilities: [],
+      procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning." }], references: [], appendices: [],
+    };
+    const { document, issue } = createDocument(w.db, w.controller, {
+      type: "SOP", department: "QA", title: "Sample fridge temperature", processOwner: "Quality Manager", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01 request 2026-009",
+    });
+    saveSopText(w.db, w.author, issue.id, text);
+    await makeSopPdf(w.db, w.controller, issue.id, w.dataDir, (f, t, at) => sopPaperHtml(f, t, at), async (html) => pdfBytes(`paper ${html.length}`), [w.reviewer.id]);
+    sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    approve(w, issue.id);
+    const second = openRevision(w.db, w.controller, document.code, w.author.id, "Evening reading added.");
+    saveSopText(w.db, w.author, second.id, { ...text, procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning and evening." }] });
+
+    const { default: Compare } = await import("../app/(app)/documents/[code]/compare/page.tsx");
+    const props = (q: Record<string, string> = {}) => ({ params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve(q) });
+    const html = await screen(w.db, w.controller, Compare, props());
+    expect(words(html)).toContain("What changed from issue 01 (Effective) to issue 02 (Draft).");
+    expect(words(html)).toContain("1 paragraph changed");
+    expect(words(html)).toContain("Issue 01 is read from the text written in AEGIS, issue 02 from the text written in AEGIS.");
+    expect(html).toContain("<del>morning.</del><ins>morning and evening.</ins>");
+    // Only the change is listed, under the section it is in; the whole text lists the rest too.
+    expect(words(html)).toContain("Changed Reading the fridge Read the thermometer every");
+    expect(words(html)).not.toContain("To keep the sample fridge cold.");
+    expect(words(await screen(w.db, w.controller, Compare, props({ all: "1" })))).toContain("To keep the sample fridge cold.");
+
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = await screen(w.db, w.controller, DocumentPage, { params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve({}) });
+    expect(page).toContain(`href="/documents/${document.code}/compare?from=1&amp;to=2"`);
+    expect(words(page)).toContain("see what changed from issue 01");
+    expect(words(page)).toContain("With issue 01");
+
+    // A representative reads the issue in use only: there is nothing to compare, and the draft is never named.
+    const rep = words(await screen(w.db, w.rep, Compare, props({ from: "1", to: "2" })));
+    expect(rep).toContain("There is only one issue of this document that you may read, so there is nothing to compare yet.");
+    expect(rep).not.toContain("morning and evening");
+  });
 });

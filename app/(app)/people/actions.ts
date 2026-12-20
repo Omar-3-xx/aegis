@@ -2,7 +2,7 @@
 
 import { AegisError, requireReason, recordEvent } from "@/lib/audit";
 import {
-  actorOf, assertCan, changeJobTitle, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser,
+  actorOf, assertCan, changeJobTitle, changeLineManager, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser,
   type Role,
 } from "@/lib/users";
 import { act, text, type ActState } from "@/server/act";
@@ -29,6 +29,13 @@ export async function jobTitleAction(userId: number, _: ActState, form: FormData
   return act(pages(userId), (store, user) => {
     changeJobTitle(store, user, userId, text(form, "jobTitle"), text(form, "reason"));
     return "Job title changed.";
+  });
+}
+
+export async function lineManagerAction(userId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(pages(userId), (store, user) => {
+    changeLineManager(store, user, userId, text(form, "manager"), text(form, "reason"));
+    return "Line manager changed.";
   });
 }
 
