@@ -68,6 +68,15 @@ their audit trail. A careless change here is a data-integrity finding at an insp
   own. CI refuses saved results of another release, missing a test that runs, listing one that no longer runs, or
   holding a failure (`node scripts/evidence.ts check`).
 - A test protecting a record counts only after the protection was broken on purpose and the test was seen to fail.
+- **The tests run on the office PC, never on the owner's laptop** (owner, 20 December 2026: "Yes, set that up"). From
+  the checkout or worktree being tested:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File ~/.claude/scripts/aegis-office-test.ps1` for `npm test`, and
+  the same with `-Evidence` for `npm run test:evidence`: it runs on the commit exactly and brings
+  `validation/results.json` back to commit. `-Command '<PowerShell>'` runs one file or any other command there. It
+  sends the exact state (commits, uncommitted edits, new files), refuses to test anything else, takes the office PC
+  one run at a time (shared with Phoenix's runs) and never touches `C:\PhoenixSpare\AEGIS` itself. Exit 6 means the
+  office PC is not reachable: say so, and leave the tests to the pull request's CI rather than running them on the
+  laptop. GitHub's CI still runs every pull request.
 
 ## 6. Writing
 
