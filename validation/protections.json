@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.62.0",
-  "commit": "f0b4aaf65703816d30eb6156939b73b03878db5d",
-  "ranAt": "2026-12-20T20:31:12.286Z",
-  "total": 485,
-  "proven": 485,
+  "release": "1.63.0",
+  "commit": "d6fc6eed2edec16a9285fe661a4708415df52681",
+  "ranAt": "2026-12-20T20:44:41.688Z",
+  "total": 503,
+  "proven": 503,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -463,6 +463,101 @@
           "protection": "BR-04 unreadable copy said so",
           "result": "its test failed, as it must",
           "tests": "1 failed | 1 passed | 12 skipped (14)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/cert-expiry.mjs",
+      "breaks": [
+        {
+          "protection": "1 a certificate never expires",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 1 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "2 it expires on its last valid day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "3 a refresher on the day it was completed is counted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "4 the days given to do the refresher are left out",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "5 the refresher date Quality sets is ignored",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "6 the induction expires too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "7 an expired withdrawn certificate says expired",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "8 the list is not given the day",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 1 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "9 the certificate page does not say it expired",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "10 the certificate page does not show the day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "11 the list does not show the day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "12 Home tells of it a day late",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "13 a newer certificate does not take the old one's place",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "14 a person who has left is still told of",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "15 a withdrawn certificate is still told of",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "16 the person is not told of their own",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "17 Home does not list the others' certificates",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
+        },
+        {
+          "protection": "18 the list never says Expires soon",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 29 skipped (32)"
         }
       ]
     },
@@ -1662,12 +1757,12 @@
         {
           "protection": "Recording a retraining says which attempt is open",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 skipped (29)"
+          "tests": "1 failed | 31 skipped (32)"
         },
         {
           "protection": "Retraining is shown until its attempt is taken",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 skipped (29)"
+          "tests": "1 failed | 31 skipped (32)"
         }
       ]
     },

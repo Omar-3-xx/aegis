@@ -322,6 +322,10 @@
       "method": "test",
       "meets": "The training matrix checked against the SOP (claudeChecks and checkMatrix in src/lib/sop-check.ts; checkMatrixAction in src/server/claude-advice.ts; the check on the training matrix page for Quality): only job titles that exist and roles found in the text; a job title that already has the SOP in the matrix is not listed; on the matrix, a pair kept only when the first has no documents and the second has some, with its count; only Quality may ask; nothing in the matrix changes."
     },
+    "TR-22": {
+      "method": "test",
+      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it. Home reads the same day: the person's own in the news, the others' in one list."
+    },
     "TR-23": {
       "method": "test",
       "meets": "The questions of a test drafted from its text (suggestQuestions in src/lib/test-draft.ts; checkedQuestion, saveQuestion and writersOf in src/lib/training-tests.ts; placeIn and issueWords in src/lib/issue-words.ts; suggestQuestionsAction; SuggestQuestions in src/ui/suggest-questions.tsx on the test page): only Quality, only while the test is a draft, only from words AEGIS has; only questions that pass AEGIS's checks, whose place the text has and that the test does not ask yet; nothing added; a saved question's audit record says Claude drafted it, and its writer is who saved it."

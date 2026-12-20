@@ -2185,6 +2185,17 @@
       ]
     },
     {
+      "id": "TR-22",
+      "group": "Training",
+      "text": "A certificate of a document shall be valid until the annual refresher of that document falls due: the first refresher date after the day it was completed, with the days given to do the training. After that day it shall show as expired, on the certificate and in the list, until a new certificate is issued. The certificate of the induction shall not expire. From 30 days before it expires, Home shall tell the person of their certificate, and list for their line manager, Quality and the Inspector the certificates of the others they may see; a newer certificate of the same document, a withdrawn one, or one of a person who has left shall not be listed.",
+      "source": "QAS002 (annual refresher training)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-53"
+      ]
+    },
+    {
       "id": "TR-23",
       "group": "Training",
       "text": "While a training test (TR-14) is a draft, Quality shall be able to have Claude (Anthropic) draft its questions from the text of the issue it tests (GEN-10): its parts when it is written in AEGIS, else the words of its PDF as the search keeps them; a test of the induction, or of a scan whose words AEGIS does not have, is written by hand. AEGIS shall offer only questions that pass its own checks of a question, whose place is a part the text has, and that the test does not ask already, and shall say how many it left out and why. Nothing shall be added: Quality keeps, edits or drops each one; whoever saves a question is its writer, so that a test is still approved by someone who wrote none of it; and the audit record of a saved question shall say Claude drafted it, with the model.",

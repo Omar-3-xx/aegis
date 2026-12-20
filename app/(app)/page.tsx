@@ -4,6 +4,8 @@ import { homeFor, startsFor, type Task } from "@/lib/home";
 import { cairoDay, showDate } from "@/lib/time";
 import type { TodoItem } from "@/lib/todo";
 import { isManagerOfAnyone, overdue } from "@/lib/training";
+import { CERT_WARN_DAYS, expiringCertificates } from "@/lib/training-attempts";
+import { subjectName } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { hasClaude } from "@/lib/sop-reader";
@@ -26,6 +28,8 @@ export default async function Home() {
   const today = cairoDay();
   const { now, waiting, news } = homeFor(store, user, today);
   const late = can(user, "seeOverdue") ? overdue(store, today) : isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
+  // TR-22: the certificates of the others this person may see that have expired or expire soon; their own are in the news.
+  const expiring = expiringCertificates(store, user, today).filter((c) => c.user_id !== user.id);
   // A Quality Approver has these in the list above already.
   const periodic = can(user, "manageDocuments") && !can(user, "approveQuality") ? dueForReview(store, today) : [];
   const first = user.name.split(" ")[0];
@@ -113,6 +117,24 @@ export default async function Home() {
                 { label: "Person", width: "30%", cell: (r) => r.name },
                 { label: "Training", cell: (r) => r.title },
                 { label: "Was due", width: "9rem", cell: (r) => showDate(r.due_on) },
+              ]}
+            />
+          </details>
+        ) : null}
+        {expiring.length ? (
+          <details className="fold">
+            <summary>
+              {can(user, "seeOverdue") ? "Certificates that expire, everyone" : "Certificates that expire in your team"} ({expiring.length})
+            </summary>
+            <p className="small">Expired, or expiring within {CERT_WARN_DAYS} days. Passing the yearly refresher gives a new certificate.</p>
+            <Table
+              rows={expiring}
+              keyOf={(c) => c.id}
+              empty=""
+              columns={[
+                { label: "Person", width: "30%", cell: (c) => c.name },
+                { label: "Training", cell: (c) => (<Link href={`/training/certificate/${c.number}`}>{subjectName(c)}: {c.title}</Link>) },
+                { label: "Valid until", width: "11rem", cell: (c) => (c.expired ? <Tag kind="overdue">{`Expired ${showDate(c.valid_until)}`}</Tag> : showDate(c.valid_until)) },
               ]}
             />
           </details>
