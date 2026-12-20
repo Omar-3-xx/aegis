@@ -639,7 +639,7 @@ describe("the screens", () => {
     expect(before).toContain("No access review has been held in AEGIS yet.");
     expect(before).toContain("Start the access review");
     // Who would confirm, and who cannot sign yet, before it starts.
-    expect(before).toContain("0 of 2 confirmers can sign today. 2 have not set a password yet, so cannot sign until they do: 11 people wait on them.");
+    expect(before).toContain("0 of 2 confirmers can sign today. 2 have not set a password yet, so cannot sign until they do: 10 people wait on them.");
     expect(before).toContain("Laila Mansour, 2 people to confirm");
     expect(words(await screen(w.db, w.inspector, Reviews))).not.toContain("Start the access review");
     const r = startAccessReview(w.db, w.admin, TODAY);

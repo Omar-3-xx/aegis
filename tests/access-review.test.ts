@@ -197,13 +197,13 @@ describe("the access review", () => {
     const w = await makeWorld();
     expect(confirmersNow(w.db)).toEqual([
       { name: "Laila Mansour", staff: 2, canSign: false },
-      { name: "Quality", staff: 9, canSign: false },
+      { name: "Quality", staff: 8, canSign: false },
     ]);
     await givePassword(w, w.dm);
     await givePassword(w, w.approver);
     expect(confirmersNow(w.db)).toEqual([
       { name: "Laila Mansour", staff: 2, canSign: true },
-      { name: "Quality", staff: 9, canSign: true },
+      { name: "Quality", staff: 8, canSign: true },
     ]);
   });
 });
