@@ -1,4 +1,4 @@
-// The access review (1.48.0, AC-13 to AC-15): each rule of the review is broken on purpose, and the test that guards it
+// The access review (1.49.0, AC-13 to AC-15): each rule of the review is broken on purpose, and the test that guards it
 // must fail. The database rules are broken as well as the code, since either alone would let a wrong record in. The
 // "not a System Administrator" half of who confirms for Quality is not broken here: AC-08 already refuses a System
 // Administrator who is also a Quality Approver, in the code and in the database, so no store can hold one.
@@ -36,6 +36,9 @@ const B = [
   ["The line manager is an active person", "src/lib/users.ts", "  if (hr && (!manager || manager.status !== \"active\")) throw", "  if (hr && !manager) throw", A],
   ["Nobody is their own line manager", "src/lib/users.ts", "  if (manager && manager.id === target.id) throw new AegisError(\"Nobody is their own line manager.\");\n", "", A],
   ["The person page offers the line manager only for a person added by hand", "app/(app)/people/[id]/page.tsx", "{inStaffList(store, person.hr_id) ? null : (", "{false ? null : (", V],
+  ["Home counts who cannot sign before the review starts", L, 'if (!rest) return "Start it:', 'if (true) return "Start it:', A],
+  ["Home says when only one confirmer is left without a password", L, 'rest === 1 ? "the last one has"', 'rest === 99 ? "the last one has"', A],
+  ["Home shows the count on the start of the review", "src/lib/todo.ts", "detail: startDetail(db),", 'detail: "Start it: each line manager then confirms their staff\'s access",', V],
 ];
 let bad = 0;
 for (const [name, file, from, to, [test, filter] = A] of B) {

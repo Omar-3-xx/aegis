@@ -199,11 +199,17 @@ describe("the access review", () => {
       { name: "Laila Mansour", staff: 2, canSign: false },
       { name: "Quality", staff: 8, canSign: false },
     ]);
+    // Home, which reads the same To Do, tells a System Administrator how many can sign before the review is started.
+    const start = (u = w.admin) => todoFor(w.db, w.fresh(u), TODAY).find((i) => i.key.startsWith("access-start:"))?.detail;
+    expect(start()).toBe("None of the 2 confirmers can sign yet. Start it once they have set a password");
+    expect(start(w.rep)).toBeUndefined();
     await givePassword(w, w.dm);
+    expect(start()).toBe("1 of 2 confirmers can sign today. Start it once the last one has set a password");
     await givePassword(w, w.approver);
     expect(confirmersNow(w.db)).toEqual([
       { name: "Laila Mansour", staff: 2, canSign: true },
       { name: "Quality", staff: 8, canSign: true },
     ]);
+    expect(start()).toBe("Start it: each line manager then confirms their staff's access");
   });
 });

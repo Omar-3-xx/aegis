@@ -78,6 +78,18 @@ export function confirmersNow(db: Db): Confirmer[] {
   return out;
 }
 
+/**
+ * AC-13: what Home and the To Do say about a review not started yet. While some confirmers have no password, how many
+ * can sign today, so the review is started once they can (the owner, 20 December 2026: "After passwords").
+ */
+export function startDetail(db: Db): string {
+  const confirmers = confirmersNow(db);
+  const rest = confirmers.filter((c) => !c.canSign).length;
+  if (!rest) return "Start it: each line manager then confirms their staff's access";
+  if (rest === confirmers.length) return `None of the ${countOf(rest, "confirmer")} can sign yet. Start it once they have set a password`;
+  return `${confirmers.length - rest} of ${countOf(confirmers.length, "confirmer")} can sign today. Start it once ${rest === 1 ? "the last one has" : `the other ${rest} have`} set a password`;
+}
+
 /** The day the next review is due: P-10 months after the last one started, or today when there has been none. */
 export function nextReviewDue(db: Db, today = cairoDay()): string {
   const last = db.prepare("SELECT started_on FROM ar_reviews ORDER BY started_on DESC, id DESC LIMIT 1").get() as { started_on: string } | undefined;

@@ -1,5 +1,5 @@
 import { AegisError } from "./audit.ts";
-import { changesToMake, linesOf, nextReviewDue, openAccessReview, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
+import { changesToMake, linesOf, nextReviewDue, openAccessReview, startDetail, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
 import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, type DocType } from "./documents.ts";
 import { copyTasks } from "./copies.ts";
 import { stageOf, travelsWith } from "./pack.ts";
@@ -167,7 +167,7 @@ function accessToDo(db: Db, user: User, today: string, add: Add) {
   if (!r) {
     const due = nextReviewDue(db, today);
     if (admin && addDays(due, -ACCESS_REVIEW_DAYS) <= today) {
-      add({ key: `access-start:${due}`, group: "incoming", module: "Access", title: "The access review", detail: "Start it: each line manager then confirms their staff's access", href: "/people/access-review", due, since: `${addDays(due, -ACCESS_REVIEW_DAYS)}T00:00:00.000Z` });
+      add({ key: `access-start:${due}`, group: "incoming", module: "Access", title: "The access review", detail: startDetail(db), href: "/people/access-review", due, since: `${addDays(due, -ACCESS_REVIEW_DAYS)}T00:00:00.000Z` });
     }
     return;
   }
