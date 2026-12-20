@@ -588,6 +588,17 @@
       ]
     },
     {
+      "id": "DC-28",
+      "group": "Document control",
+      "text": "A person shall be able to compare two issues of a document they may read, and see what changed paragraph by paragraph and, within a changed paragraph, word by word: what was taken out and what was put in. Each issue shall be read from the text written in AEGIS (for an approved issue, the text its signed paper was made from), else its Word file, else the words of its PDF, and the screen shall say which. An issue the person may not read shall never be offered or shown, and nothing shall be changed.",
+      "source": "QAS001 (review of a new issue); the comparison with AmpleLogic's document product, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-30"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",

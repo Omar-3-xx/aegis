@@ -18,6 +18,7 @@ export const HELP: HelpPart[] = [
       { term: "The issue in use", text: "You are shown the Effective issue only. A draft is open to its author, its reviewers and Quality." },
       { term: "How an issue is made", text: "Document Control writes a draft and sends it for review. When the reviewers have answered, it is signed and approved, and it becomes Effective on its day. The issue before it then becomes Obsolete." },
       { term: "The paper period", text: "The signed paper original is the official record. Document Control scans it, and AEGIS keeps the scan exactly as it was signed." },
+      { term: "What changed", text: "While a new issue is in progress, «see what changed» beside its status compares it with the issue in use: what was taken out is struck through, and what was put in is underlined in red. Quality compares any two issues from «With issue» in Every issue, on the document's page." },
       { term: "Its review", text: "Every document is reviewed at set intervals. Its page shows the date of the next review." },
       { term: "A print", text: "A print or a saved copy says For Information, with your name and the time. Only a numbered printed copy is worked from." },
       { term: "Something unclear or wrong", text: "Open the document and press «Give feedback» to tell Document Control. The answer comes to your To Do list." },

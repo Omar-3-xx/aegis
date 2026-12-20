@@ -214,6 +214,10 @@
       "method": "test",
       "meets": "Write a policy, a manual, a report or an appendix (isWritten, writtenKind, typeWord and missingParts in src/lib/sop-text.ts; SopWriter kind Document in src/ui/sop-writer.tsx; importWordAction sends it to Claude; DOCUMENT_RULES and readAnyDocument in src/lib/sop-reader.ts; documentParts and documentBlocks in src/paper/paper.ts): its own sections kept in order under their own headings, an SOP's parts never asked of it nor kept from Claude's answer; a changed line named by its section; the paper titled with the document's own type, its headings escaped, with the control page, forms, references, appendices and change history."
     },
+    "DC-28": {
+      "method": "test",
+      "meets": "Worked out each time the comparison is opened, from the issues the person may see (DC-09): the shortest edit between the two lists of paragraphs, with a like paragraph that was taken out and put back shown as changed, word by word. Nothing is stored."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."
