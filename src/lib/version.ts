@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.53.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Certificates expire (TR-22). A certificate of a document is valid until the annual refresher of that document falls due: the first refresher date (P-06) after the day it was completed, with the days given to do the training (P-05). The certificate shows the day it is valid until, and after it says Expired, with the refresher that gives a new one; the list of certificates has a Valid until column and an Expired status. The day is worked out each time from the two settings, so a new refresher date set by Quality moves it. The induction, held once, does not expire. A withdrawn certificate, or one of an earlier issue, says so before it says expired.",
+  },
+  {
     version: "1.48.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

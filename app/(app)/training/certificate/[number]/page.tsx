@@ -65,6 +65,10 @@ export default async function CertificatePage({ params }: { params: Promise<{ nu
             <p className="cert-alert">
               <b>Earlier issue.</b> This document has a newer issue, which needs its own training.
             </p>
+          ) : state === "expired" ? (
+            <p className="cert-alert">
+              <b>Expired</b> on {showDate(c.valid_until)}. Its annual refresher was due then, and passing it gives a new certificate.
+            </p>
           ) : null}
           <p className="micro">This certifies that</p>
           <p className="cert-person">{c.name}</p>
@@ -85,6 +89,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ nu
           <div>
             <dt>Completed on</dt>
             <dd className="big">{showDate(c.completed_on)}</dd>
+            {c.valid_until ? <dd>Valid until {showDate(c.valid_until)}</dd> : null}
           </div>
           <div>
             <dt>Test approved by</dt>

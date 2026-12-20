@@ -290,6 +290,10 @@
       "method": "test",
       "meets": "Worked out from the attempts each time the test is opened: first-time passes, who has not passed, and each question, the most missed first."
     },
+    "TR-22": {
+      "method": "test",
+      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it."
+    },
     "SL-01": {
       "method": "test",
       "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",

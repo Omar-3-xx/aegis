@@ -1,23 +1,29 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { attachDraftFile, openRevision, reviewsOf, recordReview, sendForReview } from "../src/lib/documents.ts";
 import { num, setParam } from "../src/lib/settings.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { cairoDay } from "../src/lib/time.ts";
+import { addDays, cairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { addToMatrix, completeByQuality, confirmRead, getTraining, outbox, recordAssessment, trainingOf } from "../src/lib/training.ts";
 import {
-  attemptsOf, certificateState, getCertificate, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainedLately, retrainingAfter, startAttempt,
+  attemptsOf, certificateState, getCertificate, validUntil, listCertificates, markAttempt, markedPaper, paperOf, placesToRead, recordRetraining, retrainedLately, retrainingAfter, startAttempt,
   testFigures, turnOf, waitingRetraining, withdrawCertificate, type Attempt,
 } from "../src/lib/training-attempts.ts";
 import {
   approveTest, getTest, issuesMissingTest, mayReadAnswers, needFor, questionsOf, removeQuestion, returnTest, saveQuestion, sendTest, stopTest, writeTest, type QuestionInput,
 } from "../src/lib/training-tests.ts";
 import { grantRole, type User } from "../src/lib/users.ts";
+import type { Db } from "../src/lib/store/db.ts";
 import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+
+// TR-22: the certificate page is rendered as the person who opens it, with the store and the person given here.
+const signedIn = vi.hoisted(() => ({ store: null as unknown as Db, user: null as unknown as User }));
+vi.mock("../src/server/context.ts", async (original) => ({ ...(await original<typeof import("../src/server/context.ts")>()), db: () => signedIn.store, requireUser: async () => signedIn.user }));
 
 const question = (n: number, patch: Partial<QuestionInput> = {}): QuestionInput => ({
   text: `Question number ${n}?`, place: `Section ${n}`, many: false, answers: [{ text: `Right ${n}`, right: true }, { text: `Wrong ${n}a`, right: false }, { text: `Wrong ${n}b`, right: false }], ...patch,
@@ -458,6 +464,63 @@ describe("TR-18 certificates", () => {
     expect(certificateState({ withdrawn_at: null, issue_status: "effective" })).toBe("valid");
     expect(certificateState({ withdrawn_at: null, issue_status: null })).toBe("valid"); // the induction
     expect(certificateState({ withdrawn_at: null, issue_status: "obsolete" })).toBe("earlier");
+  });
+});
+
+describe("TR-22 certificates expire", () => {
+  it("TR-22 a certificate of a document is valid until its annual refresher falls due, then expired; the induction does not expire", async () => {
+    const w = await makeWorld();
+    const days = num(w.db, "P-05");
+    // The first refresher date (P-06, 1 July) after the day it was completed, with the days given to do it (P-05).
+    expect(validUntil(w.db, { code: "PVS001", completed_on: "2026-12-20" })).toBe(addDays("2027-07-01", days));
+    expect(validUntil(w.db, { code: "PVS001", completed_on: "2027-06-30" })).toBe(addDays("2027-07-01", days));
+    expect(validUntil(w.db, { code: "PVS001", completed_on: "2027-07-01" })).toBe(addDays("2028-07-01", days));
+    expect(validUntil(w.db, { code: "", completed_on: "2026-12-20" })).toBeNull();
+    // It follows the refresher date Quality sets.
+    setParam(w.db, w.approver, "P-06", "03-15", "The refresher moves to March.");
+    expect(validUntil(w.db, { code: "PVS001", completed_on: "2026-12-20" })).toBe(addDays("2027-03-15", days));
+
+    const until = "2027-07-31";
+    const c = { withdrawn_at: null, issue_status: "effective", valid_until: until };
+    expect(certificateState(c, until)).toBe("valid");
+    expect(certificateState(c, addDays(until, 1))).toBe("expired");
+    expect(certificateState({ ...c, valid_until: null }, "2099-01-01")).toBe("valid"); // the induction
+    // A withdrawn certificate, or one of an earlier issue, says so before it says expired.
+    expect(certificateState({ ...c, withdrawn_at: "2027-01-01T00:00:00.000Z" }, "2099-01-01")).toBe("withdrawn");
+    expect(certificateState({ ...c, issue_status: "obsolete" }, "2099-01-01")).toBe("earlier");
+  });
+
+  it("TR-22 the certificate and the list show the day it is valid until, and an expired one says so", async () => {
+    const { w, item } = await tested();
+    const mine = item(w.rep);
+    sit(w, w.rep, mine.id, 1);
+    await confirmRead(w.db, w.fresh(w.rep), mine.id, PASSWORD);
+    const [c] = listCertificates(w.db, w.rep);
+    expect(c.valid_until).toBe(validUntil(w.db, c));
+    expect(getCertificate(w.db, w.approver, c.number)!.valid_until).toBe(c.valid_until);
+    const { showDate } = await import("../src/lib/time.ts");
+    const { default: Certificate } = await import("../app/(app)/training/certificate/[number]/page.tsx");
+    const { default: Certificates } = await import("../app/(app)/training/certificates/page.tsx");
+    const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const open = async (page: (p: never) => Promise<unknown>, props: unknown) => {
+      signedIn.store = w.db;
+      signedIn.user = w.fresh(w.approver);
+      return words(renderToStaticMarkup((await page(props as never)) as Parameters<typeof renderToStaticMarkup>[0]));
+    };
+    const cert = () => open(Certificate, { params: Promise.resolve({ number: c.number }) });
+    const list = () => open(Certificates, { searchParams: Promise.resolve({}) });
+    expect(await cert()).toContain(`Valid until ${showDate(c.valid_until)}`);
+    expect(await cert()).not.toContain("Expired");
+    expect(await list()).toContain(showDate(c.valid_until));
+    expect(await list()).toContain("Valid");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(`${addDays(c.valid_until!, 1)}T10:00:00.000Z`));
+      expect(await cert()).toContain(`Expired on ${showDate(c.valid_until)}. Its annual refresher was due then, and passing it gives a new certificate.`);
+      expect(await list()).toContain("Expired");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

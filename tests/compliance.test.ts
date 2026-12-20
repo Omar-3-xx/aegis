@@ -58,7 +58,7 @@ describe("compliance matrix", () => {
   it("CM-01 every requirement of the URS is traced to the function that meets it", () => {
     const m = complianceMatrix(root);
     expect(m.document).toBe("AEGIS-URS-001");
-    expect(m.rows).toHaveLength(197);
+    expect(m.rows).toHaveLength(198);
     for (const row of m.rows) {
       expect(row.meets, row.id).not.toBe("Not traced");
       expect(["test", "inspection", "procedure"], row.id).toContain(row.method);

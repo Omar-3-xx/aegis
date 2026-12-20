@@ -56,6 +56,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
             ...(everyone || team ? [{ label: "Person", width: "22%", cell: (c: (typeof rows)[number]) => c.name }] : []),
             { label: "Training", cell: (c) => (<>{c.code ? `${subjectName({ code: c.code, type: c.type, issue_no: c.issue_no })}: ` : ""}{c.title}</>) },
             { label: "Completed", width: "8rem", cell: (c) => showDate(c.completed_on) },
+            { label: "Valid until", width: "8rem", cell: (c) => (c.valid_until ? showDate(c.valid_until) : "No end") },
             { label: "Score", width: "5rem", cell: (c) => `${c.score}%` },
             { label: "Status", width: "9.5rem", cell: (c) => <Tag kind={CERTIFICATE_TAG[certificateState(c)]}>{CERTIFICATE_STATE[certificateState(c)]}</Tag> },
           ]}
