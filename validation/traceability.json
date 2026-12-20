@@ -318,6 +318,10 @@
       "method": "test",
       "meets": "The training matrix checked against the SOP (claudeChecks and checkMatrix in src/lib/sop-check.ts; checkMatrixAction in src/server/claude-advice.ts; the check on the training matrix page for Quality): only job titles that exist and roles found in the text; a job title that already has the SOP in the matrix is not listed; on the matrix, a pair kept only when the first has no documents and the second has some, with its count; only Quality may ask; nothing in the matrix changes."
     },
+    "TR-22": {
+      "method": "test",
+      "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it. Home reads the same day: the person's own in the news, the others' in one list."
+    },
     "SL-01": {
       "method": "test",
       "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",

@@ -6,7 +6,7 @@ import { retrainingAction } from "./tests/actions";
 
 /** The parts shared by the training screens. */
 export const TEST_TAG: Record<TestStatus, string> = { draft: "draft", ready: "open", approved: "effective", retired: "obsolete" };
-export const CERTIFICATE_TAG = { valid: "passed", earlier: "superseded", withdrawn: "failed" } as const;
+export const CERTIFICATE_TAG = { valid: "passed", earlier: "superseded", expired: "overdue", withdrawn: "failed" } as const;
 
 /** The last step of reading a document: the person signs with their own password (TR-06). */
 export function SignForm({ trainingId, step }: { trainingId: number; step: number }) {

@@ -2067,6 +2067,17 @@
       ]
     },
     {
+      "id": "TR-22",
+      "group": "Training",
+      "text": "A certificate of a document shall be valid until the annual refresher of that document falls due: the first refresher date after the day it was completed, with the days given to do the training. After that day it shall show as expired, on the certificate and in the list, until a new certificate is issued. The certificate of the induction shall not expire. From 30 days before it expires, Home shall tell the person of their certificate, and list for their line manager, Quality and the Inspector the certificates of the others they may see; a newer certificate of the same document, a withdrawn one, or one of a person who has left shall not be listed.",
+      "source": "QAS002 (annual refresher training)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-53"
+      ]
+    },
+    {
       "id": "SL-01",
       "group": "Staff link from Phoenix",
       "text": "AEGIS shall receive the staff list from Phoenix through a one-way, read-only, authenticated feed. AEGIS shall never write to Phoenix.",

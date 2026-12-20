@@ -43,6 +43,7 @@ export const HELP: HelpPart[] = [
       { term: "Read and sign", text: "Open the document, read it, and confirm with your own password that you have read and understood it. It is your signature: never sign for anybody else." },
       { term: "A test", text: "Some documents have a test, and you sign only after you pass it. AEGIS marks it at once. After a fail, the next attempt waits for your retraining." },
       { term: "Late training", text: "It waits on your Home until it is done. Once its day has passed, Quality and your line manager see it on the list of overdue training, and you cannot sign a decision or a closure under that SOP until it is done." },
+      { term: "Your certificate", text: "Passing a test gives a certificate with its own number. It is valid until the annual refresher of that document falls due, and then shows Expired until you pass the refresher, which gives a new one. Home tells you 30 days before. A line manager sees their staff's on Home, and Quality everyone's. The induction does not expire." },
       { term: "Training outside AEGIS", text: "The induction, a session of the year's plan or a course elsewhere is recorded by Quality, with the day it was held. Nobody records their own." },
       { term: "Your record", text: "It is never changed or deleted. A wrong entry is corrected by a new one with its reason, and the first one stays in view." },
     ],
