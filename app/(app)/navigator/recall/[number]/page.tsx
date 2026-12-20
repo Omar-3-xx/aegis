@@ -302,7 +302,8 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
                 <When label="The letter arrived" hint="In Cairo time. The limits count again from it." value={null} />
               </div>
               <LimitFields authority required />
-              <Long name="reason" label="What the letter says" rows={2} max={2000} required />
+              <Long name="letterSays" label="What the letter says" rows={2} max={2000} required />
+              <AttachFields folded="Attach the letter, and fill this form from it" />
               <Send>Record the letter</Send>
             </ActionForm>
           </details>

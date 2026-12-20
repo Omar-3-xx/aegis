@@ -2112,11 +2112,26 @@ details.fold[open] > summary::before {
   padding-left: 18px;
   color: var(--ink2);
 }
-[data-filled="file"] {
+[data-filled="file"],
+[data-filled="claude"] {
   border-left: 3px solid var(--sig) !important;
 }
-label[data-filled="file"] {
-  padding-left: 6px;
+label[data-filled="file"],
+form[data-filled="claude"] {
+  padding-left: 10px;
+}
+/* TR-23: the questions Claude drafted, each in its own boxes, kept, edited or dropped one by one. */
+.suggested {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+.suggested > li {
+  border-top: 1px solid var(--hair);
+  padding-top: 10px;
 }
 
 /* A paper address cut short: the papers to choose from, one to a line. */

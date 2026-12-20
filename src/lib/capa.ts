@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
+import { draftedAfter, withDrafted } from "./claude-draft.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, worker } from "./issue-setup.ts";
 import {
@@ -287,7 +288,8 @@ export function recordCheck(db: Db, user: User, id: number, input: { effective: 
 
 // ── Closing it (CA-07) ──
 
-export function closeCapa(db: Db, user: User, id: number, conclusion: string, today: string) {
+/** `drafted` is the model when Claude drafted the conclusion (GEN-11). */
+export function closeCapa(db: Db, user: User, id: number, conclusion: string, today: string, drafted: string | null = null) {
   const sign = signature(db, user);
   const r = openRecordFor(db, user, "capa", id);
   sign(r.kind, r.number, `closure of ${r.number}`);
@@ -297,7 +299,7 @@ export function closeCapa(db: Db, user: User, id: number, conclusion: string, to
   const text = lines(conclusion, "its conclusion", 5, 2000);
   tx(db, () => {
     const at = nowIso();
-    tell(db, actorOf(user), id, "CAPA closed", text, { state: "closed", after: { conclusion: text } }, at);
+    tell(db, actorOf(user), id, "CAPA closed", withDrafted(text, drafted, user, "the conclusion"), { state: "closed", after: { conclusion: text, ...draftedAfter(drafted) } }, at);
     endRecord(db, user, r, "closed", text, today, at);
     tellIssue(db, user, r.issue_id, `${r.number} is closed`, at);
   });

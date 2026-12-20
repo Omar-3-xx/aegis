@@ -102,6 +102,42 @@
       ]
     },
     {
+      "id": "GEN-10",
+      "group": "General and operating model",
+      "text": "Where AEGIS offers it, Claude (Anthropic) shall draft words for a person to check, under GEN-07: the draft shall go only into that person's own box on their own form, marked until they change it, and nothing shall be saved until they press the form's own button. Before anything is sent, every person AEGIS knows (its staff, the contacts of issues and recalls, its auditors and a complaint's complainant) shall be taken out of the words, with e-mail addresses and telephone numbers; a first name on its own stays. Claude shall see only what the person may see; each request shall be in the audit trail, saying that nothing was saved, and counts with the checks: one at a time for each person and thirty an hour. Once saved, the words are the person's own: they are their author, and the record and its audit record shall say that Claude drafted them, with the model. Without Claude's key every box is typed by hand, as before, and a reply that is not a draft shall be said plainly.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "GEN-11",
+      "group": "General and operating model",
+      "text": "The person who signs or records shall be able to have their words drafted from what the record already holds (GEN-10): the conclusion of a deviation, complaint, non-conformance report or CAPA, for the Quality Approver who may close it, once it is ready to close as its closing screen judges it, with what it still lacks before closing; the answer to a complainant, once the complaint is decided, from the decision and the findings alone, never from the complainant, their contact or their own words; and the note of the monthly reviews of the deviation, complaint, audit, and release and non-conformance logs, and the yearly summary of audits, from the very figures the review keeps, for whoever may record it. Nothing shall be saved until the person signs or records it as before, and the journal or the audit record shall say Claude drafted the words, with the model.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-67",
+        "R-103"
+      ]
+    },
+    {
+      "id": "GEN-12",
+      "group": "General and operating model",
+      "text": "Home shall let a person say in their own words what happened and ask which log it belongs in. AEGIS itself shall say first, whether or not Claude is there, when the words, in English or Arabic, tell of a side effect or of harm to a patient: that goes to Pharmacovigilance at once. Claude (Anthropic) shall name the log, why, and a short title, among the logs this person may start, a pick of another being dropped; the person chooses, and that log's own form opens with their words unchanged as its details and Claude's title marked until they change it. Nothing shall be saved or reported until they send that form, and a record opened with Claude's title shall say so in its journal, with the model. Without Claude's key the person chooses the log themselves, as before.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-64"
+      ]
+    },
+    {
       "id": "AC-01",
       "group": "Access control and segregation of duties",
       "text": "Each user shall have one personal account. Shared or generic accounts shall not be possible.",
@@ -670,6 +706,17 @@
       ]
     },
     {
+      "id": "DC-30",
+      "group": "Document control",
+      "text": "While an issue is Draft or In Review, its author or Document Control shall be able to have its change summary drafted from what changed (GEN-10). AEGIS shall compare its text with the Effective issue's, part by part, and list each part added, taken out or changed, a renamed or moved part once; Claude (Anthropic) shall word one line for the change history from those parts only, and say which changed parts the summary as saved leaves out. When either issue is a PDF not written in AEGIS, Claude shall compare their words itself and the screen shall say so. Nothing shall be saved: the line goes into the person's own box and is corrected with a reason as DC-20 sets, and its audit record shall say Claude drafted it, with the model.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
@@ -883,6 +930,18 @@
       "riskNote": "A message on the screen changes no record. Showing and withdrawing it are written to the audit trail (AT-01, R-02), with the reason."
     },
     {
+      "id": "NV-11",
+      "group": "Document Navigator",
+      "text": "Each night AEGIS shall send Claude (Anthropic) up to twenty scans of controlled documents in use whose PDF has no words for the search (NV-06), each of at most 20 MB, and keep the words Claude reads for the search alone: the PDF, the document and its issue shall never change, and the screen still opens the scan itself. Each try shall be in the audit trail, so that a scan is tried once; one Claude cannot read stays a scan and is not sent again. Only the file shall be sent, never who wrote or approved it. Without Claude's key the scans wait, as before.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-30",
+        "R-31"
+      ]
+    },
+    {
       "id": "IM-01",
       "group": "Issue Manager",
       "text": "Every person except an Inspector shall be able to raise an issue of a type Quality has set up. Each issue shall receive its number, its handler, its target and follow-up dates and its workflow from its type, and shall not be saved until what the type requires is answered.",
@@ -1002,6 +1061,18 @@
       "depth": "Scripted",
       "risks": [
         "R-33"
+      ]
+    },
+    {
+      "id": "IM-12",
+      "group": "Issue Manager",
+      "text": "Anyone who may read an issue (IM-07) shall be able to have Claude (Anthropic) catch them up on it in at most five lines, and the person who clears it, once its actions are done and its required questions answered (IM-06), shall be able to have its conclusion drafted (GEN-10). Only what the issue says shall be sent: its subject, details, actions and journal, with every person AEGIS knows, e-mail address and telephone number taken out, and never who wrote an entry, who it was passed to, or its company and contact. Nothing shall be saved until the person clears it as before, and its journal shall say Claude drafted the conclusion, with the model.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-34",
+        "R-35"
       ]
     },
     {
@@ -1210,6 +1281,17 @@
       ]
     },
     {
+      "id": "CC-10",
+      "group": "Change control",
+      "text": "While a change is assessed, its owner and Quality shall be able to ask what else it could touch. AEGIS shall name each part its type always has assessed that nobody is asked about; Claude (Anthropic) shall read the change and the answers so far and name each other part of the assessment that the change could act on, with why, and AEGIS shall keep a point of Claude's only for a part nobody was asked about. Whom to ask stays Quality's decision (CC-03): nothing shall be asked, saved or changed. Only the change and the answers shall be sent, with no one's name in them, and each request shall be in the audit trail.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-45"
+      ]
+    },
+    {
       "id": "RC-01",
       "group": "Recall",
       "text": "Quality shall open a recall, a falsified product alert or a mock recall, with its product, its batches and its coordinator. AEGIS shall give it the next number of its month, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
@@ -1321,6 +1403,17 @@
         "R-33",
         "R-34",
         "R-43"
+      ]
+    },
+    {
+      "id": "RC-11",
+      "group": "Recall",
+      "text": "When the Authority's own class, level and limits of a recall are recorded (RC-02), its letter shall be attachable and kept as the recall's evidence in the same change, and the form fillable from it by Claude (Anthropic) under GEN-07. When Claude filled the form, the journal and the audit record shall say so, with the model, and that the person who recorded it checked the boxes; when they typed every box, nothing shall be said of Claude.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-55"
       ]
     },
     {
@@ -1560,6 +1653,19 @@
       "depth": "Full",
       "risks": [
         "R-82"
+      ]
+    },
+    {
+      "id": "AU-13",
+      "group": "Internal audit",
+      "text": "While an audit report is written, its auditors and Quality, and its approver on their page, shall be able to check it. AEGIS shall say when a finding that is not a recommendation cites its requirement by no number (no procedure, clause or law to check it against), and when the conclusion is not written yet. Claude (Anthropic) shall point at evidence that does not show the finding, a grade that does not fit what QAS011 says it means, a requirement too vague to check and a conclusion that does not fit the findings; AEGIS shall keep a point only for one of the report's own findings. While an audit is prepared, before it begins, its auditors and Quality shall be able to have its checklist drafted from its saved scope, objectives, criteria, risks and sampling (GEN-10), and the journal of the preparation saved with it shall say Claude drafted it, with the model. Only the audit and its findings shall be sent, never a person's name; an inspection by the Authority is never checked or drafted; each request shall be in the audit trail.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-76",
+        "R-77",
+        "R-78"
       ]
     },
     {
@@ -1834,6 +1940,18 @@
       ]
     },
     {
+      "id": "DV-13",
+      "group": "Deviations",
+      "text": "Once a deviation is classified and until its investigation is finished, its lead, its owner, Quality, Toll Manufacturing and pharmacovigilance shall be able to have Claude (Anthropic) draft the structure of its root-cause analysis into how it was investigated (GEN-10): the first question of a five-whys, and the questions of a cause-and-effect diagram under the categories of cause AEGIS trends (DV-05). Claude shall give questions, never a cause, and only what the deviation says shall be sent, with every person AEGIS knows taken out; a planned deviation is approved, not investigated, and is not offered it. The root cause stays the investigators' finding, and once the method is saved its journal shall say Claude drafted it, with the model.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-98",
+        "R-99"
+      ]
+    },
+    {
       "id": "TR-01",
       "group": "Training",
       "text": "Quality shall maintain the training matrix: which documents each job title must be trained on. Every change to the matrix shall be recorded with a reason.",
@@ -2075,6 +2193,29 @@
       "depth": "Full",
       "risks": [
         "R-53"
+      ]
+    },
+    {
+      "id": "TR-23",
+      "group": "Training",
+      "text": "While a training test (TR-14) is a draft, Quality shall be able to have Claude (Anthropic) draft its questions from the text of the issue it tests (GEN-10): its parts when it is written in AEGIS, else the words of its PDF as the search keeps them; a test of the induction, or of a scan whose words AEGIS does not have, is written by hand. AEGIS shall offer only questions that pass its own checks of a question, whose place is a part the text has, and that the test does not ask already, and shall say how many it left out and why. Nothing shall be added: Quality keeps, edits or drops each one; whoever saves a question is its writer, so that a test is still approved by someone who wrote none of it; and the audit record of a saved question shall say Claude drafted it, with the model.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-48"
+      ]
+    },
+    {
+      "id": "TR-24",
+      "group": "Training",
+      "text": "Once a training test is sent for approval, and while it is in use, Quality and the approver, where they may read its answers, shall be able to check it against the final text of its issue and against how people answer it. AEGIS shall name a question whose place the final text does not have, and a question where, of at least five people, more chose one wrong answer than the right one. Claude (Anthropic) shall say of each question when the text does not give its marked answer or reads two ways; AEGIS shall keep a point of Claude's only for one of the test's own questions. Only the questions, their answers and the text shall be sent, never who answered; nothing shall be saved or changed, and each request shall be in the audit trail.",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-48",
+        "R-54"
       ]
     },
     {

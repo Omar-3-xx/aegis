@@ -1,4 +1,5 @@
 import { AegisError, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { draftedAfter, withDrafted } from "./claude-draft.ts";
 import {
   canChange, checkIssue, getQualityIssue, issueFor, issueName, issueNumber, issueToChange, keepDocument, log, missingToClear, nextIssueNumber, note, readyDocument, saveValue, type DocumentInput, type IssueInput, type QualityIssue,
 } from "./issue-manager.ts";
@@ -54,7 +55,8 @@ function firstHandler(db: Db, type: IssueType): User {
   return found;
 }
 
-export type RaiseInput = Omit<IssueInput, "priority"> & { typeId: number; priority?: string; document?: DocumentInput | null };
+/** `titleBy` is the model when the subject is the one Claude suggested on Home (GEN-12). */
+export type RaiseInput = Omit<IssueInput, "priority"> & { typeId: number; priority?: string; document?: DocumentInput | null; titleBy?: string | null };
 
 export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoDay()): number {
   if (!canRaise(user)) throw new AegisError("The Inspector role reads only.");
@@ -73,10 +75,11 @@ export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoD
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(nextIssueNumber(db, today), type.id, row.subject, row.details, row.company_id, row.contact_id, row.priority, row.severity_id, row.category_id, row.product_id, user.id, at, handler.id, target, addDays(today, type.follow_days), type.path_id).lastInsertRowid);
     for (const [field, value] of values) if (value) saveValue(db, id, field, value);
-    const entry = note(db, id, actorOf(user), "Issue raised", { detail: row.subject, passedTo: handler.id }, at);
+    const titleBy = input.titleBy ?? null;
+    const entry = note(db, id, actorOf(user), "Issue raised", { detail: withDrafted(row.subject, titleBy, user, "the subject"), passedTo: handler.id }, at);
     if (doc) keepDocument(db, user, id, doc, entry, at);
     log(db, actorOf(user), id, "Issue raised", `${user.name} raised ${issueNumber(db, id)}, ${type.name}: ${row.subject}. It is handled by ${handler.name}.`, {
-      after: { type: type.name, subject: row.subject, details: row.details, priority: PRIORITIES[row.priority], handler: handler.name, target, ...(doc ? { document: doc.title } : {}) },
+      after: { type: type.name, subject: row.subject, details: row.details, priority: PRIORITIES[row.priority], handler: handler.name, target, ...(doc ? { document: doc.title } : {}), ...draftedAfter(titleBy) },
     }, at);
     if (type.auto_start && type.path_id && stepsOf(db, type.path_id).length) start(db, SYSTEM, id, type.path_id, today, at);
     return id;
@@ -279,14 +282,15 @@ export function whyNotClose(user: User, issue: Pick<QualityIssue, "state" | "han
   return issue.handlers?.split(",").includes(String(user.id)) ? "You handled this issue before it was passed on, so another Quality Approver closes it." : null;
 }
 
-function close(db: Db, by: Actor, issue: QualityIssue, state: "cleared" | "cancelled", conclusion: string, at: string) {
+function close(db: Db, by: Actor, issue: QualityIssue, state: "cleared" | "cancelled", conclusion: string, at: string, drafted: string | null = null) {
   db.prepare("UPDATE im_issues SET state = ?, closed_at = ?, closed_by = ?, conclusion = ? WHERE id = ?").run(state, at, by.id, conclusion, issue.id);
   const done = state === "cleared" ? "cleared" : "cancelled";
-  note(db, issue.id, by, `Issue ${done}`, { detail: conclusion }, at);
-  log(db, by, issue.id, `Issue ${done}`, `${issueName(issue)}, ${issue.subject}, was ${done} by ${by.name}.`, { before: { status: issue.status }, after: { status: state === "cleared" ? "Cleared" : "Cancelled", conclusion } }, at);
+  note(db, issue.id, by, `Issue ${done}`, { detail: withDrafted(conclusion, drafted, by, "the conclusion") }, at);
+  log(db, by, issue.id, `Issue ${done}`, `${issueName(issue)}, ${issue.subject}, was ${done} by ${by.name}.`, { before: { status: issue.status }, after: { status: state === "cleared" ? "Cleared" : "Cancelled", conclusion, ...draftedAfter(drafted) } }, at);
 }
 
-export function clearIssue(db: Db, user: User, id: number, conclusion: string) {
+/** `drafted` is the model when Claude drafted the conclusion (IM-12). */
+export function clearIssue(db: Db, user: User, id: number, conclusion: string, drafted: string | null = null) {
   const issue = issueFor(db, user, id);
   const no = whyNotClose(user, issue);
   if (no) throw new AegisError(no);
@@ -295,7 +299,7 @@ export function clearIssue(db: Db, user: User, id: number, conclusion: string) {
   const missing = missingToClear(db, issue);
   if (missing.length) throw new AegisError(`Before it is cleared, please answer: ${missing.join(", ")}.`);
   const text = lines(conclusion, "the conclusion", 5, 2000);
-  tx(db, () => close(db, actorOf(user), issue, "cleared", text, nowIso()));
+  tx(db, () => close(db, actorOf(user), issue, "cleared", text, nowIso(), drafted));
 }
 
 /** An issue raised by mistake, or twice. It stays in the list as Cancelled, with the reason. */

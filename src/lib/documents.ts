@@ -7,6 +7,7 @@ import { assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
 import { DOCX_MIME } from "./word.ts";
 import { countOf } from "./words.ts";
+import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import type { Opening } from "./openings.ts";
 
 /**
@@ -298,9 +299,9 @@ export function attachEffectiveCopy(db: Db, actor: User, issueId: number, fileHa
  * DC-20: the change summary is the issue's line in the change history ("First issue", "Adds the Warehouse codes").
  * While the issue is Draft or In Review, Document Control or the author may correct it, with a reason; the audit
  * trail keeps the old and the new wording. Once approved it is fixed with the rest of the issue (DC-07): the schema
- * refuses any change.
+ * refuses any change. `drafted` is the model when Claude drafted the line (DC-30).
  */
-export function correctChangeSummary(db: Db, actor: User, issueId: number, summary: string, reason: string) {
+export function correctChangeSummary(db: Db, actor: User, issueId: number, summary: string, reason: string, drafted: string | null = null) {
   const { issue, doc } = needIssue(db, issueId);
   if (!(can(actor, "manageDocuments") || actor.id === issue.author_id)) throw new AegisError("Only Document Control or the author can correct the change summary.");
   if (issue.status !== "draft" && issue.status !== "in_review") throw new AegisError("An approved issue is locked. Any correction needs a new issue.");
@@ -313,7 +314,7 @@ export function correctChangeSummary(db: Db, actor: User, issueId: number, summa
     db.prepare("UPDATE issues SET change_summary = ? WHERE id = ?").run(wording, issueId);
     audit(db, actorOf(actor), {
       action: "Change summary corrected", entity: "document", ref: doc.code,
-      summary: `Change summary of ${label(doc, issue)} corrected.`, before: { changeSummary: issue.change_summary }, after: { changeSummary: wording }, reason: why,
+      summary: `Change summary of ${label(doc, issue)} corrected.${drafted ? ` ${draftedSaid(drafted, actor, "the new line")}` : ""}`, before: { changeSummary: issue.change_summary }, after: { changeSummary: wording, ...draftedAfter(drafted) }, reason: why,
     });
   });
 }

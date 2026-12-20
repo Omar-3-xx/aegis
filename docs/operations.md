@@ -133,7 +133,8 @@ the paper carries.
 ## Every night (after midnight, Cairo time)
 
 `node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, set-up codes that
-expired unused (a notice to every System Administrator, once per code), the audit-chain check, the seals of locked
+expired unused (a notice to every System Administrator, once per code), the scans read for the search (NV-11, with
+Claude's key), the audit-chain check, the seals of locked
 records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
 the System Administrators and the others still run. Each result is in the audit trail.
 
@@ -253,11 +254,20 @@ only by Quality's decision.
   set `AEGIS_CHROME`.
 - Every saved text is kept (`sop_texts`, append-only); each paper's record names the exact text it was made from.
 
-## Claude (DC-26, GEN-07 to GEN-09, DC-29, TR-21, CA-09; releases 1.35.0 to 1.52.0)
+## Claude (DC-26, GEN-07 to GEN-12, DC-29, DC-30, TR-21, TR-23, TR-24, CA-09, DV-13, CC-10, AU-13, RC-11, IM-12, NV-11; releases 1.35.0 to 1.62.0)
 
 - With `ANTHROPIC_API_KEY` set, Claude reads a file into a form or an SOP (DC-26, GEN-07, GEN-08) and checks beside a
   person (wave 1, 1.52.0): an SOP before its review (DC-29), the training matrix against it and on its own page (TR-21),
   a CAPA plan against its cause (CA-09), and the records that describe the same problem (GEN-09).
+- Wave 2 (1.62.0) drafts words for a person to check (GEN-10): the questions of a training test (TR-23), the change
+  summary (DC-30), the questions of a root-cause analysis (DV-13), conclusions, the answer to a complainant and review
+  notes (GEN-11), an audit checklist (AU-13), an issue's conclusion (IM-12) and the title from "What is this?" on
+  Home (GEN-12). It reads the Authority's recall letter into its form (RC-11), checks a test (TR-24), a change (CC-10)
+  and an audit report (AU-13), and catches a person up on an issue (IM-12). A draft goes only into the person's own box; the record says
+  Claude drafted it, with the model, once they save it.
+- Before a draft is asked, every person AEGIS knows, e-mail addresses and telephone numbers are taken out of the words.
+- Each night the nightly run sends up to 20 scanned documents (PDFs with no words, at most 20 MB each) to Claude and keeps
+  their words for the search alone (NV-11): the scan itself never changes, and each scan is tried once.
 - Claude never saves, signs or decides. A file read fills only empty boxes, for the person to check before they save;
   a check is a list on the screen, and nothing is kept but the audit record that it was asked.
 - AEGIS checks first what it can itself, and keeps a point of Claude's only where it can see what the point is about.

@@ -335,9 +335,10 @@ This document is a FORM: a paper people fill in. Use only two parts of the templ
 
 /**
  * What Claude is asked: its rules, the file, and the shape of its answer (the SOP template unless another is given).
- * `task` says whether a file is read (the default) or a text is checked, so that a failure is told in the right words.
+ * `task` says whether a file is read (the default), a text is checked or a text is drafted (GEN-10), so that a failure
+ * is told in the right words.
  */
-export type Ask = (request: { system: string; content: unknown[]; schema?: object; task?: "read" | "check" }) => Promise<string>;
+export type Ask = (request: { system: string; content: unknown[]; schema?: object; task?: "read" | "check" | "draft" }) => Promise<string>;
 
 /** The model that reads and checks, unless the server names another. */
 export const readerModel = () => process.env.AEGIS_READER_MODEL?.trim() || READER_MODEL;
@@ -362,6 +363,15 @@ const SAID = {
     other: "Claude could not answer just now. Check again in a minute.",
     refused: "Claude declined this check.",
     long: "Claude's answer was too long to use. Check again.",
+  },
+  draft: {
+    key: "Drafting needs Claude's key on this server (ANTHROPIC_API_KEY). Write it yourself, as before.",
+    busy: "Claude is busy. Wait a minute and draft again.",
+    reach: "Claude could not be reached. Check the connection and draft again.",
+    bad: "Claude could not take this draft. Draft again in a minute, or write it yourself.",
+    other: "Claude could not draft just now. Draft again in a minute, or write it yourself.",
+    refused: "Claude declined to draft this. Write it yourself.",
+    long: "Claude's draft was too long to use. Draft again.",
   },
 } as const;
 

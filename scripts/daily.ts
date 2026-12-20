@@ -1,6 +1,6 @@
 // The nightly run (once a day, after midnight Cairo time): the effective-date switch (DC-08), the staff link
 // (SL-03), the annual refresher (TR-05), overdue notices (TR-09), set-up codes that expired unused (AC-03), the words of new files for
-// the search (NV-06), the backup (BR-01) and the audit chain check
+// the search (NV-06), the words of up to twenty scans read by Claude for the search (NV-11), the backup (BR-01) and the audit chain check
 // (AT-03, run before the backup and reaching the head of every backup kept, B2), the seals of locked records (B4), every stored file
 // against its fingerprint (BR-02, BR-03), the free space on the disk (BR-01), and the check that a backup left the host
 // this week (BR-01). On Sundays, or when no restore test has run for 7 days, the restore test too (BR-03).
@@ -13,7 +13,9 @@ import { readFileTexts } from "../src/lib/doc-search.ts";
 import { runEffectiveSwitch } from "../src/lib/documents.ts";
 import { filesDir } from "../src/lib/files.ts";
 import { alertAdmins } from "../src/lib/notices.ts";
+import { readScans } from "../src/lib/scan-reader.ts";
 import { runSealCheck } from "../src/lib/seals.ts";
+import { askClaude, hasClaude } from "../src/lib/sop-reader.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { syncNow } from "../src/lib/staff-link.ts";
 import { checkDiskSpace, checkFileStore } from "../src/lib/store-health.ts";
@@ -49,6 +51,7 @@ await step("Annual refresher", () => `${runRefresher(db, today)} items assigned`
 await step("Overdue notices", () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)`);
 await step("Expired set-up codes", () => `${reportExpiredSetupCodes(db)} reported to the System Administrators`);
 await step("Words for the search", async () => `${await readFileTexts(db, filesDir(dataDir()))} files read`);
+await step("Scans for the search", () => readScans(db, filesDir(dataDir()), hasClaude() ? askClaude : null));
 // Before the backup, so tonight's backup is never taken of a chain cut short since the last one.
 await step("Audit chain", () => {
   const anchors = backupAnchors(dataDir());

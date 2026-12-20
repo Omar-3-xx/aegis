@@ -7,6 +7,7 @@ import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { No, Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
+import { CarryIn } from "@/ui/what-is-this";
 import { AttachFields, IssueFields } from "@/ui/issue-forms";
 import { Table } from "@/ui/ui";
 import { raiseAction } from "../actions";
@@ -51,6 +52,7 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
         {type.about} It goes to {type.handler_name}, with a target of {showDate(addDays(cairoDay(), type.target_days))}. <Link href="/navigator/issues/new">Choose another type</Link>
       </p>
       <ActionForm action={raiseAction.bind(null, type.id)}>
+        <CarryIn title="subject" />
         <IssueFields
           type={type}
           fields={fieldsOf(store, type.id)}

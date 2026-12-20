@@ -4,7 +4,9 @@ import { mayWrite } from "@/lib/issue-manager";
 import { addMonths, cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftReviewAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
 import { Day, Long, Send } from "@/ui/quality-forms";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
@@ -68,6 +70,7 @@ export default async function Deviations({ searchParams }: { searchParams: Promi
             <div style={{ height: 12 }} />
             <ActionForm action={reviewLogAction}>
               <Long name="note" label="What the review found, and what is done about it" hint="What is shown above is kept with the review." rows={3} required />
+              <ClaudeDraft action={draftReviewAction.bind(null, "deviation")} label="Draft the note with Claude" intro="Claude drafts the note from the figures shown above, which are all that is sent. You check each against the log, add what you know, and record the review." />
               <Send>Record the review</Send>
             </ActionForm>
           </details>

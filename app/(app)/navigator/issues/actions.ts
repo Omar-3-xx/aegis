@@ -10,6 +10,7 @@ import { addAction, cancelIssue, clearIssue, completeAction, raiseIssue, redirec
 import type { Db } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 import { documentOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 
@@ -28,7 +29,7 @@ function issueInput(store: Db, form: FormData, typeId: number) {
 
 export async function raiseAction(typeId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    const no = raiseIssue(store, user, { ...issueInput(store, form, typeId), typeId, document: await documentOf(store, form) });
+    const no = raiseIssue(store, user, { ...issueInput(store, form, typeId), typeId, document: await documentOf(store, form), titleBy: draftedWith(form, "subject") });
     redirect(`${HERE}/${no}`);
   });
 }
@@ -134,7 +135,7 @@ export async function withdrawActionAction(actionId: number, _: ActState, form: 
 
 export async function clearAction(no: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    clearIssue(store, user, no, text(form, "conclusion"));
+    clearIssue(store, user, no, text(form, "conclusion"), draftedWith(form, "conclusion"));
     return "The issue is cleared.";
   });
 }

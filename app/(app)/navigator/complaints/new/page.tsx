@@ -6,6 +6,7 @@ import { db, requireUser } from "@/server/context";
 import { COMPLAINTS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
+import { CarryIn } from "@/ui/what-is-this";
 import { ComplaintFields } from "@/ui/complaint-parts";
 import { StartFromFile } from "@/ui/fill-from-file";
 import { Send, Short } from "@/ui/quality-forms";
@@ -34,6 +35,7 @@ export default async function NewComplaint({ searchParams }: { searchParams: Pro
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <StartFromFile pictures skip={["owner", "number", "receiver", "fromName", "fromContact", "safety", "safetyDetail"]} />
         <ComplaintFields store={store} quality={quality} asks="all" start={issue ? { title: issue.subject, details: issue.details } : undefined} />
+        <CarryIn />
         {quality ? (
           <details className="panel">
             <summary>It already has a number in the paper log</summary>
