@@ -55,7 +55,7 @@
     },
     "AC-07": {
       "method": "test",
-      "meets": "Six roles; every action checks the role in the domain code, not only on screen."
+      "meets": "Six roles; every action checks the role in the domain code, not only on screen. The rights of each role: CAN in src/lib/users.ts, where the System Administrator holds every right of Document Control and Quality except approving, the audit-trail review, Quality's settings and printed copies."
     },
     "AC-08": {
       "method": "test",

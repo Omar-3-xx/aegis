@@ -25,7 +25,7 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
   const { good, says } = verdict(c);
   const full = seesCopy(user, c);
   const holder = c.holder_id === user.id;
-  const controller = can(user, "manageDocuments");
+  const controller = can(user, "manageCopies");
   const quality = can(user, "manageIssues");
   const events = eventsOf(store, c.id);
   const given = lastEvent(events, "received");
