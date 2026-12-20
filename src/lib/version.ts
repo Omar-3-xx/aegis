@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.49.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The access review, as the AEGIS computer-systems SOP drafted in Stage 1 sets it: every six months (P-10, a new setting) a System Administrator starts it from People, Access reviews, and AEGIS keeps every active account as it stands that day. Each line manager confirms, with their own password, that each of their staff holds the right access, or writes what must change; a Quality Approver confirms the people with no line manager in AEGIS. Nobody confirms their own access, and a confirmation never changes. A System Administrator records what was done for each change asked, never about their own access, and a Quality Approver signs the review closed once nothing is left. Each step is in To Do and in How to, the review prints, and the database refuses a changed confirmation, a confirmation by anyone else and a close before everything is answered (AC-13, AC-14, AC-15).",
+  },
+  {
     version: "1.48.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
