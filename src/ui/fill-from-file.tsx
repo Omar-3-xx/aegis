@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { FieldKind, FieldSpec } from "@/lib/form-reader";
 import { fillFromFileAction, type FillState } from "@/server/fill-from-file";
+import { PICTURES_ONLY } from "@/lib/law-151";
 import { asJpeg } from "./picture";
 
 /** Never filled from a file: what only the person may give (a password, their reason) and what is not a field. */
@@ -24,12 +25,12 @@ function labelOf(c: Control): string {
 /** The text beside a tick box, which is how a person tells the boxes apart. */
 const tickLabel = (c: HTMLInputElement) => words(c.closest("label")?.textContent) || c.value;
 
-/** The fields of the form around the file box, each as a person sees it. */
-function fieldsOf(form: HTMLFormElement, groups: Record<string, string>): Found[] {
+/** The fields of the form around the file box, each as a person sees it, less those it is told to leave. */
+function fieldsOf(form: HTMLFormElement, groups: Record<string, string>, skip: string[] = []): Found[] {
   const byName = new Map<string, Control[]>();
   for (const el of Array.from(form.elements)) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) continue;
-    if (!el.name || el.name.startsWith("$") || NEVER.has(el.name) || el.dataset.noFill !== undefined) continue;
+    if (!el.name || el.name.startsWith("$") || NEVER.has(el.name) || skip.includes(el.name) || el.dataset.noFill !== undefined) continue;
     if (el instanceof HTMLInputElement && SKIP_TYPES.has(el.type)) continue;
     if (el.closest("[data-no-fill]")) continue;
     byName.set(el.name, [...(byName.get(el.name) ?? []), el]);
@@ -115,8 +116,11 @@ function fill(found: Found[], values: Record<string, string | string[]>): string
  * GEN-07: "Fill this form from the file". Beside a file box: reads the chosen file with Claude and fills the empty
  * fields of the form it sits in, in the file's own words. Nothing is saved: the person checks each filled field (they
  * are marked until changed) and saves the form as always. `groups` names a list of tick boxes ("Who attended").
+ * GEN-08: `skip` names the fields never filled from a file (a person, a number AEGIS gives, personal data), and
+ * `pictures` reads only a photograph. Once it has filled a field, the form carries `filledFromFile`, so the record it
+ * makes can say that Claude filled it.
  */
-export function FillFromFile({ input = "file", groups = {} }: { input?: string; groups?: Record<string, string> }) {
+export function FillFromFile({ input = "file", groups = {}, skip = [], pictures = false }: { input?: string; groups?: Record<string, string>; skip?: string[]; pictures?: boolean }) {
   const here = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<FillState>(null);
   const [filled, setFilled] = useState<string[]>([]);
@@ -131,7 +135,11 @@ export function FillFromFile({ input = "file", groups = {} }: { input?: string; 
       setState({ ok: false, message: "Choose the file first.", at: Date.now() });
       return;
     }
-    const found = fieldsOf(form, groups);
+    if (pictures && !chosen.type.startsWith("image/") && !/\.(png|jpe?g|heic|heif|webp)$/i.test(chosen.name)) {
+      setState({ ok: false, message: PICTURES_ONLY, at: Date.now() });
+      return;
+    }
+    const found = fieldsOf(form, groups, skip);
     if (!found.length) {
       setState({ ok: false, message: "This form has no fields to fill.", at: Date.now() });
       return;
@@ -148,6 +156,7 @@ export function FillFromFile({ input = "file", groups = {} }: { input?: string; 
       const data = new FormData();
       data.set("file", made);
       data.set("fields", JSON.stringify(found.map((f) => f.spec)));
+      if (pictures) data.set("only", "picture");
       const answer = await fillFromFileAction(null, data);
       if (answer?.ok) setFilled(fill(found, answer.values));
       setState(answer);
@@ -160,6 +169,7 @@ export function FillFromFile({ input = "file", groups = {} }: { input?: string; 
 
   return (
     <div ref={here} className="fill-file">
+      {state?.ok && filled.length ? <input type="hidden" name="filledFromFile" value={state.file} /> : null}
       <button type="button" className="btn ghost small" onClick={read} disabled={busy} aria-busy={busy}>
         {busy ? "Reading the file…" : "Fill this form from the file"}
       </button>
@@ -189,6 +199,27 @@ export function FillFromFile({ input = "file", groups = {} }: { input?: string; 
           </p>
         )
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * GEN-08: at the head of a new deviation, complaint or non-conformance, the file it starts from: read into the form's
+ * empty boxes on request, and kept with the record when it is reported. On a complaint, a photograph only (Law 151).
+ */
+export function StartFromFile({ pictures = false, skip = [] }: { pictures?: boolean; skip?: string[] }) {
+  return (
+    <div className="start-file">
+      <label className="fld">
+        <span>{pictures ? "Start from a photograph of the pack or its label" : "Start from a file you already have"}</span>
+        <input type="file" name="source" accept={pictures ? ".png,.jpg,.jpeg,image/png,image/jpeg" : ".pdf,.docx,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"} />
+        <small>
+          {pictures
+            ? "PNG or JPEG. Never the complainant's e-mail or letter: what they wrote is typed in below by you. The photograph is kept with the complaint."
+            : "A photograph of the pack, the label or the log, a delivery note, or an e-mail saved as a PDF: PDF, Word (.docx), PNG or JPEG. It is kept with the report."}
+        </small>
+      </label>
+      <FillFromFile input="source" skip={skip} pictures={pictures} />
     </div>
   );
 }

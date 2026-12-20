@@ -3,6 +3,8 @@ import { cellKey, jobTitles, matrix, matrixDocuments, matrixGaps, NEW_TITLE } fr
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireAny } from "@/server/context";
+import { checkMatrixAction } from "@/server/claude-advice";
+import { ClaudeCheck } from "@/ui/claude-advice";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Section } from "@/ui/ui";
 import { addMatrixAction, saveMatrixAction } from "../actions";
@@ -101,6 +103,14 @@ export default async function Matrix() {
             <p style={{ margin: "0 0 6px" }}>
               <b>Job titles with no document:</b> {gaps.titles.join(", ")}.
             </p>
+          ) : null}
+          {edit && gaps.titles.length ? (
+            <ClaudeCheck
+              action={checkMatrixAction}
+              label="Find the same job written another way"
+              intro="Claude pairs each job title with no document with a job title that has documents and is plainly the same job, such as an abbreviation or another spelling."
+              none="None of them is another job's title written another way."
+            />
           ) : null}
           {gaps.documents.length ? (
             <p style={{ margin: 0 }}>

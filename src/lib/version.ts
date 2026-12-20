@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.52.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Claude beside the person, saving nothing: the first wave of AEGIS - Where Claude can help (20 December 2026). GEN-08: a new deviation, complaint or non-conformance report starts from a file the person already has, a photograph of the pack, the label or a log, a delivery note or an e-mail saved as a PDF; Claude fills the empty boxes in the file's own words, the person checks each and reports, and the file is kept with the record, whose journal names Claude, the model and the person who checked. A complaint reads a photograph only and never fills the complainant's details (Law 151 of 2020). DC-29: an SOP is checked before its review: AEGIS lists the codes not in the register, cancelled or not Effective, the forms the SOP does not have, and the abbreviations and definitions never used; Claude adds a role given a task with no row in Responsibilities and a form named by its title that the SOP does not have. TR-21: the job titles that hold a role the SOP names and do not have it in the training matrix; on the matrix, a job title with no documents paired with the same job written another way. CA-09: a CAPA plan checked against its cause, at Send for approval and on the approver's page. GEN-09: on a deviation, a complaint, a non-conformance report or a CAPA, the records of the last two years that describe the same problem in other words, among those the person may open. Each check is advice only: nothing is saved or changed, each request to Claude is in the audit trail and carries no person's name, and without the key AEGIS's own checks still run.",
+  },
+  {
     version: "1.48.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

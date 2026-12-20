@@ -28,7 +28,8 @@ export async function fillFromFileAction(_: FillState, form: FormData): Promise<
     }
     const done = startReading(user.id);
     try {
-      const read = await readIntoFields(new Uint8Array(await file.arrayBuffer()), file.name.slice(0, 200), fields);
+      const only = form.get("only") === "picture" ? "picture" : undefined;
+      const read = await readIntoFields(new Uint8Array(await file.arrayBuffer()), file.name.slice(0, 200), fields, undefined, only);
       return { ok: true, values: read.values, filled: read.filled, checks: read.checks, file: read.file.file, at };
     } finally {
       done();

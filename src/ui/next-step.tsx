@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { checkSopAction } from "@/server/claude-advice";
+import { ClaudeCheck } from "./claude-advice";
 import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, returnAction, reviewAction, sendForReviewAction } from "../../app/(app)/documents/actions";
@@ -176,6 +178,14 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
         <Do>{asked.length ? "Make the changes, then choose who reviews it" : "Choose who reviews it"}</Do>
         <Comments said={asked} />
         {fromText ? null : <ReplacePdf code={doc.code} issue={issue} open={!!asked.length} />}
+        {fromText && doc.type === "SOP" ? (
+          <ClaudeCheck
+            action={checkSopAction.bind(null, issue.id)}
+            label="Check the SOP before it goes"
+            intro="AEGIS checks its codes against the register and its abbreviations and definitions against the text; Claude reads for roles with no responsibilities, forms named by title, and job titles missing from the training matrix."
+            none="Nothing to point out in the saved text."
+          />
+        ) : null}
         <ActionForm action={sendForReviewAction.bind(null, doc.code, issue.id)}>
           <div className="checks">
             {people

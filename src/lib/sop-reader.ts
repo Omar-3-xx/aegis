@@ -333,17 +333,47 @@ This document is a FORM: a paper people fill in. Use only two parts of the templ
 - purpose: the instructions printed for the person who fills it in, if the form has any.
 - appendices: the form itself, one entry per part of it; "title" is the part's heading, "text" is what it asks for: a line to fill in is written as its label followed by a colon and a line, "Name: ________________________", a table as a table (an empty cell is left empty), a box to tick as "☐ " and its label.`;
 
-/** What Claude is asked: its rules, the file, and the shape of its answer (the SOP template unless another is given). */
-export type Ask = (request: { system: string; content: unknown[]; schema?: object }) => Promise<string>;
+/**
+ * What Claude is asked: its rules, the file, and the shape of its answer (the SOP template unless another is given).
+ * `task` says whether a file is read (the default) or a text is checked, so that a failure is told in the right words.
+ */
+export type Ask = (request: { system: string; content: unknown[]; schema?: object; task?: "read" | "check" }) => Promise<string>;
+
+/** The model that reads and checks, unless the server names another. */
+export const readerModel = () => process.env.AEGIS_READER_MODEL?.trim() || READER_MODEL;
+/** Whether this server has Claude's key. Without it every screen works by hand, as before. */
+export const hasClaude = () => !!process.env.ANTHROPIC_API_KEY?.trim();
+
+const SAID = {
+  read: {
+    key: "Reading this kind of file needs Claude, and its key is not set on this server yet (ANTHROPIC_API_KEY). A Word file in Quality's template is read without it.",
+    busy: "Claude is busy. Wait a minute and read the file again.",
+    reach: "Claude could not be reached. Check the connection and read the file again.",
+    bad: "Claude could not open that file. Save it again, or as a PDF, and read that.",
+    other: "Claude could not read the file just now. Read it again in a minute.",
+    refused: "Claude declined to read that file. Type its words in yourself instead.",
+    long: "That file is too long to read in one go. Read the part you need, saved on its own.",
+  },
+  check: {
+    key: "Claude's part of this check needs its key on this server (ANTHROPIC_API_KEY).",
+    busy: "Claude is busy. Wait a minute and check again.",
+    reach: "Claude could not be reached. Check the connection and check again.",
+    bad: "Claude could not take this check. Check again in a minute.",
+    other: "Claude could not answer just now. Check again in a minute.",
+    refused: "Claude declined this check.",
+    long: "Claude's answer was too long to use. Check again.",
+  },
+} as const;
 
 /** The real Claude: streamed (a long SOP is a long answer), with the server-side fallback for a refused request. */
-export const askClaude: Ask = async ({ system, content, schema = ANSWER_SCHEMA }) => {
+export const askClaude: Ask = async ({ system, content, schema = ANSWER_SCHEMA, task = "read" }) => {
+  const said = SAID[task];
   const key = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!key) throw new AegisError("Reading this kind of file needs Claude, and its key is not set on this server yet (ANTHROPIC_API_KEY). A Word file in Quality's template is read without it.");
+  if (!key) throw new AegisError(said.key);
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic({ apiKey: key, timeout: 10 * 60_000, maxRetries: 2 });
   const params = {
-    model: process.env.AEGIS_READER_MODEL?.trim() || READER_MODEL,
+    model: readerModel(),
     max_tokens: 64_000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -359,14 +389,14 @@ export const askClaude: Ask = async ({ system, content, schema = ANSWER_SCHEMA }
     if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
       throw new AegisError("Claude refused AEGIS's key. A System Administrator checks ANTHROPIC_API_KEY on the server.");
     }
-    if (error instanceof Anthropic.RateLimitError) throw new AegisError("Claude is busy. Wait a minute and read the file again.");
-    if (error instanceof Anthropic.APIConnectionError) throw new AegisError("Claude could not be reached. Check the connection and read the file again.");
-    if (error instanceof Anthropic.BadRequestError) throw new AegisError("Claude could not open that file. Save it again, or as a PDF, and read that.");
-    if (error instanceof Anthropic.APIError) throw new AegisError("Claude could not read the file just now. Read it again in a minute.");
+    if (error instanceof Anthropic.RateLimitError) throw new AegisError(said.busy);
+    if (error instanceof Anthropic.APIConnectionError) throw new AegisError(said.reach);
+    if (error instanceof Anthropic.BadRequestError) throw new AegisError(said.bad);
+    if (error instanceof Anthropic.APIError) throw new AegisError(said.other);
     throw error;
   }
-  if (message.stop_reason === "refusal") throw new AegisError("Claude declined to read that file. Type its words in yourself instead.");
-  if (message.stop_reason === "max_tokens") throw new AegisError("That file is too long to read in one go. Read the part you need, saved on its own.");
+  if (message.stop_reason === "refusal") throw new AegisError(said.refused);
+  if (message.stop_reason === "max_tokens") throw new AegisError(said.long);
   return message.content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
 };
 

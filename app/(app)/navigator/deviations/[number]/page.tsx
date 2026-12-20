@@ -15,6 +15,7 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { CAPA, DEVIATIONS, RELEASES } from "@/server/modules";
 import { Road, Section } from "@/ui/bar";
+import { SimilarRecords } from "@/ui/similar-records";
 import { ActionForm } from "@/ui/client";
 import { BatchFields, ClassTable, DecisionTable, DeviationFields, deviationRoad } from "@/ui/deviation-parts";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
@@ -471,6 +472,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
             )}
           </Section>
         ) : null}
+        {work ? <SimilarRecords recordId={r.id} /> : null}
       </>
     );
   }

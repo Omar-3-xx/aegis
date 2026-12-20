@@ -7,6 +7,7 @@ import { COMPLAINTS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { ComplaintFields } from "@/ui/complaint-parts";
+import { StartFromFile } from "@/ui/fill-from-file";
 import { Send, Short } from "@/ui/quality-forms";
 import { openComplaintAction } from "../actions";
 
@@ -31,6 +32,7 @@ export default async function NewComplaint({ searchParams }: { searchParams: Pro
       </p>
       <ActionForm action={openComplaintAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
+        <StartFromFile pictures skip={["owner", "number", "receiver", "fromName", "fromContact", "safety", "safetyDetail"]} />
         <ComplaintFields store={store} quality={quality} asks="all" start={issue ? { title: issue.subject, details: issue.details } : undefined} />
         {quality ? (
           <details className="panel">

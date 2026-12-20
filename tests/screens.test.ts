@@ -386,7 +386,8 @@ describe("the screens", () => {
     const { default: NewComplaint } = await import("../app/(app)/navigator/complaints/new/page.tsx");
     const deviation = await screen(w.db, w.approver, NewDeviation, { searchParams: Promise.resolve({}) });
     // 32 boxes before, with four rows of batches: now the ones it cannot be saved without, the batch held and who follows it.
-    expect(boxesAtFirst(deviation)).toEqual(["title", "details", "department", "type", "against", "registered", "origin", "foundAt", "finder", "immediate", "owner", "product_0", "batch_0", "quantity_0", "expiry_0"]);
+    // GEN-08: the file a report may start from comes first.
+    expect(boxesAtFirst(deviation)).toEqual(["source", "title", "details", "department", "type", "against", "registered", "origin", "foundAt", "finder", "immediate", "owner", "product_0", "batch_0", "quantity_0", "expiry_0"]);
     // Each answer reads on its own beside its question; one fold, named for what it holds, where there were two of the same name.
     expect(words(deviation)).toContain("No, it touches no registered detail");
     expect(words(deviation)).toContain("Yes, it touches a registered detail");
@@ -397,17 +398,17 @@ describe("the screens", () => {
     expect(deviation.match(/<details class="add-row"><summary>Add another batch<\/summary>/g)).toHaveLength(3);
 
     const report = await screen(w.db, w.approver, NewReport, { searchParams: Promise.resolve({}) });
-    expect(boxesAtFirst(report)).toEqual(["title", "stage", "placed", "product", "foundAt", "failed", "against", "owner", "batch_0", "quantity_0", "unit_0", "expiry_0"]);
+    expect(boxesAtFirst(report)).toEqual(["source", "title", "stage", "placed", "product", "foundAt", "failed", "against", "owner", "batch_0", "quantity_0", "unit_0", "expiry_0"]);
     expect(words(report)).toContain("More details, if you have them : strength, manufacturer, its batch release, linked records, another reference");
     expect(report.match(/<details class="add-row">/g)).toHaveLength(3);
 
     const complaint = await screen(w.db, w.approver, NewComplaint, { searchParams: Promise.resolve({}) });
-    expect(boxesAtFirst(complaint)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "owner", "urgent"]);
+    expect(boxesAtFirst(complaint)).toEqual(["source", "title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "owner", "urgent"]);
     expect(words(complaint)).toContain("More details, if you have them : strength, expiry, where it was found, the manufacturer, their reference, who received it");
     // What happened to the person is asked with a yes, never before.
     expect(complaint).toMatch(/<div class="if-harm"><label class="fld"><span>What happened to the person<\/span><textarea name="safetyDetail"/);
     const passedOn = await screen(w.db, w.rep, NewComplaint, { searchParams: Promise.resolve({}) });
-    expect(boxesAtFirst(passedOn)).toEqual(["title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "urgent"]);
+    expect(boxesAtFirst(passedOn)).toEqual(["source", "title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "urgent"]);
 
     // The style sheet shows each of those boxes only with its answer.
     const { readFileSync } = await import("node:fs");

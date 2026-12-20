@@ -7,10 +7,11 @@ import { INVESTIGATION_KEYS, PAPER, STOCK_ROWS } from "@/lib/nonconformance";
 import {
   assessReport, closeReport, coverByCapa, dispose, editReport, finishInvestigation, openReport, recordStep, saveInvestigation, saveStock, strikeStep, withdrawReport,
 } from "@/lib/nonconformance-work";
-import { recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
-import { documentOf } from "@/server/attach";
+import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
 
@@ -25,10 +26,17 @@ const factsInput = (form: FormData) => ({
 const stockRow = (form: FormData, n = "") => ({ batch: text(form, `batch${n}`), quantity: text(form, `quantity${n}`), unit: text(form, `unit${n}`), expiry: text(form, `expiry${n}`) });
 
 export async function openReportAction(_: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
+  return act(HERE, async (store, user) => {
     // An empty row of the form is left out.
     const stock = Array.from({ length: STOCK_ROWS }, (__, n) => stockRow(form, `_${n}`)).filter((s) => s.batch || s.quantity);
-    redirect(hrefOf(store, openReport(store, user, { ...factsInput(form), ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, stock })));
+    // GEN-08: the file it was reported from is kept with it, in the same change.
+    const source = await sourceOf(store, user, form);
+    const record = tx(store, () => {
+      const made = openReport(store, user, { ...factsInput(form), ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, stock });
+      if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
+      return made;
+    });
+    redirect(hrefOf(store, record));
   });
 }
 
