@@ -22,7 +22,8 @@ const B = [
   ["15 the page opens to everyone", SP, "if (!scansCopies(user)) notFound();", "if (false) notFound();", S, F],
   ["16 a refused scan says nothing", SP, "refused = publicMessage(error);", "refused = \"\";", S, F],
   ["17 a paper that may not be recorded goes to the form", SP, "const ready = lines.filter((l) => l.ready);", "const ready = lines;", S, F],
-  ["18 the register has no way to the scan page", RP, "{scansCopies(user) ? (\n        <p className=\"acts\">", "{false ? (\n        <p className=\"acts\">", S, F],
+  ["18 a paper scanned by mistake cannot be taken out", SP, "pile.filter((id) => id !== l.copy.id)", "pile", S, F],
+  ["19 the register has no way to the scan page", RP, "{scansCopies(user) ? (\n        <p className=\"acts\">", "{false ? (\n        <p className=\"acts\">", S, F],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {

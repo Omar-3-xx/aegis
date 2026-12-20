@@ -1,5 +1,6 @@
 import { AegisError } from "./audit.ts";
-import { copiesOfIssue, copyName, getCopy, STANDS, type CopyRow, type Stand } from "./copies.ts";
+import { copiesOfIssue, copyLabel, getCopy, STANDS, type CopyRow, type Stand } from "./copies.ts";
+import { codeWithVersion } from "./documents.ts";
 import type { Db } from "./store/db.ts";
 import { can, type User } from "./users.ts";
 
@@ -34,14 +35,13 @@ export function addToPile(db: Db, pile: number[], scanned: string): number[] {
   if (!id) throw new AegisError("That is not the code of a printed copy. Scan the square code in the blue stamp of the paper.");
   const c = getCopy(db, id);
   if (!c) throw new AegisError("No printed copy in AEGIS has that code. The paper may come from another system: give it to Document Control.");
-  if (pile.includes(id)) throw new AegisError(`${upper(copyName(c))} is in the pile already.`);
+  if (pile.includes(id)) throw new AegisError(`${copyLabel(c)} of ${codeWithVersion(c, c.issue_no)} is in the pile already.`);
   if (pile.length >= PILE_MAX) throw new AegisError(`A pile holds at most ${PILE_MAX} papers. Record these first, then start the next pile.`);
   return [...pile, id];
 }
 
 export type ScanLine = { copy: CopyRow; ready: boolean; reason: boolean; says: string };
 
-const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const OUT: Stand[] = ["to_sign", "in_use", "to_collect"];
 
 /** What may be done with one scanned paper, in the rules of PC-05: the same checks returnCopies and destroyCopies make. */

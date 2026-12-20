@@ -322,6 +322,8 @@ describe("the screens", () => {
     // Only the copies that may be recorded go to the form.
     const sentCopies = [...html.matchAll(/name="copy" value="(\d+)"/g)].map((m) => Number(m[1]));
     expect(sentCopies).toEqual([a.id, b.id]);
+    // A paper scanned by mistake is taken out of the pile, and the others stay.
+    expect(html).toContain(`href="/documents/copies/scan?mode=back&amp;pile=${a.id}%2C${own.id}">Take it out of the pile</a>`);
     expect(page).toContain("Still out, of the same issues");
     expect(cell(html, "Archive", "Kept by")).toBe("Ahmed Samir");
     expect(html).toContain(`href="/documents/copies/${out.id}"`);

@@ -514,7 +514,7 @@ describe("PC-10 scanning the papers", () => {
       expect(copyIdFromScan(s), s).toBeNull();
     }
     expect(addToPile(w.db, [], `https://aegis.example/c/${c.id}`)).toEqual([c.id]);
-    expect(() => addToPile(w.db, [c.id], `https://aegis.example/c/${c.id}`)).toThrow("Copy 01 of QAS001 issue 01 is in the pile already.");
+    expect(() => addToPile(w.db, [c.id], `https://aegis.example/c/${c.id}`)).toThrow("Copy 01, issue 01 of QAS001 is in the pile already.");
     expect(() => addToPile(w.db, [], "https://aegis.example/c/999999")).toThrow(/No printed copy in AEGIS has that code/);
     expect(() => addToPile(w.db, [], "hello")).toThrow(/not the code of a printed copy/);
     const full = Array.from({ length: PILE_MAX }, (_, i) => 100000 + i);

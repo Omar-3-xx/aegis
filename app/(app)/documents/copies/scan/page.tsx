@@ -98,7 +98,17 @@ export default async function ScanCopies({ searchParams }: { searchParams: Promi
             { label: "Document", width: "26%", cell: (l: ScanLine) => <><Link className="id" href={`/documents/${l.copy.code}`}>{codeWithVersion(l.copy, l.copy.issue_no)}</Link> {l.copy.title}</> },
             { label: "Kept by", width: "20%", cell: (l: ScanLine) => <><b>{l.copy.holder}</b><div className="small muted">{l.copy.place}, {l.copy.department_name}</div></> },
             { label: "Stands", width: "16%", cell: (l: ScanLine) => <Stands store={store} c={l.copy} /> },
-            { label: "Recorded now", cell: (l: ScanLine) => <span style={l.ready ? undefined : { color: "var(--sig)" }}>{l.ready ? "Yes. " : "No. "}{l.says}</span> },
+            {
+              label: "Recorded now",
+              cell: (l: ScanLine) => (
+                <>
+                  <span style={l.ready ? undefined : { color: "var(--sig)" }}>{l.ready ? "Yes. " : "No. "}{l.says}</span>
+                  <div className="small">
+                    <Link href={here(mode, pile.filter((id) => id !== l.copy.id))}>Take it out of the pile</Link>
+                  </div>
+                </>
+              ),
+            },
           ]}
         />
         {/* The form stays once the pile is recorded, so the sentence that says it was recorded stays in view. */}
