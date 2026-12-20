@@ -1,4 +1,5 @@
 import { SignField } from "@/ui/sign-field";
+import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -49,6 +50,8 @@ type Asked = { tab?: string; edit?: string; add?: string };
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<Asked> }) {
   const user = await requireUser();
   const store = db();
+  // TR-20: overdue training on this record's SOP, told before the password is typed.
+  const lateSop = lateTraining(store, user.id, "nonconformance");
   const named = recordByNumber(store, decodeURIComponent((await params).number));
   const found = named ? seenRecord(store, user, "nonconformance", named.id) : null;
   if (!found) notFound();
@@ -336,7 +339,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <When label="The time of the decision" />
         </div>
         <Long name="reason" label="Why" hint="When in doubt, it is not released." rows={3} required />
-        <SignField />
+        <SignField late={lateSop} />
         <Send>{d ? "Decide it again" : "Record the disposition"}</Send>
       </ActionForm>
     );
@@ -413,7 +416,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <div style={{ marginTop: 14 }}>
             <ActionForm action={closeReportAction.bind(null, r.id)} confirm={`Close ${r.number}?`}>
               <Long name="conclusion" label="Conclusion" hint="After this, nothing in it can be changed." rows={3} required />
-              <SignField />
+              <SignField late={lateSop} />
               <Send>Close the report</Send>
             </ActionForm>
           </div>
