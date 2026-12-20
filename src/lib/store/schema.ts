@@ -1,3 +1,4 @@
+import { ACCESS_REVIEWS } from "./access-review-schema.ts";
 import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
@@ -15,7 +16,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 export const ROLES = [
   "system_admin",
@@ -616,6 +617,8 @@ ${DEVIATIONS}
 ${HANDS}
 
 ${SEALS}
+
+${ACCESS_REVIEWS}
 `;
 
 /**
@@ -741,4 +744,6 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   // 21: the ease-of-use audit of 19 December 2026. An issue is numbered like every other record, ISS-2026-001 (IM-03).
   // The number is a new column, given to each issue already raised in the order it was raised in its year, and locked.
   21: ISSUE_NUMBERS,
+  // 22: AC-13 to AC-15, the access review. New tables only; nothing that was there before is touched.
+  22: ACCESS_REVIEWS,
 };

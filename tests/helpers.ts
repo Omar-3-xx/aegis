@@ -5,6 +5,7 @@ import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, send
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
+import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
 import { AUDITS } from "../src/lib/store/audit-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORDS_14, QUALITY_RECORDS_15, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
 import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
@@ -22,9 +23,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 22: no access review (AC-13 to AC-15). */
+export function beforeSchema22(sql: string): string {
+  const out = sql.replace(ACCESS_REVIEWS, "");
+  if (out.includes("ar_reviews") || out.includes("ar_lines")) throw new Error("beforeSchema22 left part of schema 22 behind.");
+  return out;
+}
+
 /** The schema as it was before 21: an issue had no number of its own, only its id (the ease-of-use audit of 19 December 2026). */
 export function beforeSchema21(sql: string): string {
-  const out = sql.replace(ISSUE_NUMBERS, "");
+  const out = beforeSchema22(sql).replace(ISSUE_NUMBERS, "");
   if (out.includes("im_issues_numbered") || out.includes("ADD COLUMN number")) throw new Error("beforeSchema21 left part of schema 21 behind.");
   return out;
 }

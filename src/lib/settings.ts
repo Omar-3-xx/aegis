@@ -6,7 +6,8 @@ import { actorOf, assertCan, type User } from "./users.ts";
 /**
  * The parameters set by the SOPs in force (AEGIS-URS-001, Section 08). AEGIS applies whatever value Quality
  * enters, so a change to an SOP never needs a change to the software. Every change is audited with a reason
- * (NF-02). The defaults are the values of the current issues of QAS001 and QAS002.
+ * (NF-02). The defaults are the values of the current issues of QAS001 and QAS002, and, for the access review (P-10), of the
+ * AEGIS computer-systems SOP drafted in Stage 1.
  */
 export const PARAMETERS = {
   "P-01": { key: "review_working_days", label: "Review comments due", unit: "working days", value: 5, min: 1, max: 30 },
@@ -18,6 +19,7 @@ export const PARAMETERS = {
   "P-07": { key: "pass_mark", label: "Assessment pass mark", unit: "%", value: 80, min: 50, max: 100 },
   "P-08": { key: "staff_hold_percent", label: "Staff-link safety hold", unit: "% of active users", value: 10, min: 1, max: 100 },
   "P-09": { key: "copy_return_days", label: "Old printed copies handed back", unit: "working days", value: 5, min: 1, max: 30 },
+  "P-10": { key: "access_review_months", label: "Access review interval", unit: "months", value: 6, min: 1, max: 12 },
 } as const;
 
 export type ParamId = keyof typeof PARAMETERS;
