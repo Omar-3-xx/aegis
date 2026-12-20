@@ -714,3 +714,50 @@ describe("signing with training overdue", () => {
     }
   });
 });
+
+describe("comparing two issues on the screen", () => {
+  it("DC-28 the comparison shows what was taken out and put in under its section, the document page links to it, and a reader of the issue in use only is offered nothing", async () => {
+    const w = await makeWorld();
+    const { createDocument, openRevision, recordReview, reviewsOf, sendForReview } = await import("../src/lib/documents.ts");
+    const { makeSopPdf, saveSopText } = await import("../src/lib/sop-text.ts");
+    const { sopPaperHtml } = await import("../src/paper/paper.ts");
+    const { approve, pdfBytes } = await import("./helpers.ts");
+    const text = {
+      purpose: "To keep the sample fridge cold.", scope: "Every sample fridge.", definitions: [], abbreviations: [], responsibilities: [],
+      procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning." }], references: [], appendices: [],
+    };
+    const { document, issue } = createDocument(w.db, w.controller, {
+      type: "SOP", department: "QA", title: "Sample fridge temperature", processOwner: "Quality Manager", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01 request 2026-009",
+    });
+    saveSopText(w.db, w.author, issue.id, text);
+    await makeSopPdf(w.db, w.controller, issue.id, w.dataDir, (f, t, at) => sopPaperHtml(f, t, at), async (html) => pdfBytes(`paper ${html.length}`), [w.reviewer.id]);
+    sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    approve(w, issue.id);
+    const second = openRevision(w.db, w.controller, document.code, w.author.id, "Evening reading added.");
+    saveSopText(w.db, w.author, second.id, { ...text, procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning and evening." }] });
+
+    const { default: Compare } = await import("../app/(app)/documents/[code]/compare/page.tsx");
+    const props = (q: Record<string, string> = {}) => ({ params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve(q) });
+    const html = await screen(w.db, w.controller, Compare, props());
+    expect(words(html)).toContain("What changed from issue 01 (Effective) to issue 02 (Draft).");
+    expect(words(html)).toContain("1 paragraph changed");
+    expect(words(html)).toContain("Issue 01 is read from the text written in AEGIS, issue 02 from the text written in AEGIS.");
+    expect(html).toContain("<del>morning.</del><ins>morning and evening.</ins>");
+    // Only the change is listed, under the section it is in; the whole text lists the rest too.
+    expect(words(html)).toContain("Changed Reading the fridge Read the thermometer every");
+    expect(words(html)).not.toContain("To keep the sample fridge cold.");
+    expect(words(await screen(w.db, w.controller, Compare, props({ all: "1" })))).toContain("To keep the sample fridge cold.");
+
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = await screen(w.db, w.controller, DocumentPage, { params: Promise.resolve({ code: document.code }), searchParams: Promise.resolve({}) });
+    expect(page).toContain(`href="/documents/${document.code}/compare?from=1&amp;to=2"`);
+    expect(words(page)).toContain("see what changed from issue 01");
+    expect(words(page)).toContain("With issue 01");
+
+    // A representative reads the issue in use only: there is nothing to compare, and the draft is never named.
+    const rep = words(await screen(w.db, w.rep, Compare, props({ from: "1", to: "2" })));
+    expect(rep).toContain("There is only one issue of this document that you may read, so there is nothing to compare yet.");
+    expect(rep).not.toContain("morning and evening");
+  });
+});

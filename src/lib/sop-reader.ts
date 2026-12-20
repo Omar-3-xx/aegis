@@ -228,7 +228,7 @@ export function htmlText(raw: string): string {
 }
 
 /** A PDF's own words (empty for a scan). */
-async function pdfWords(bytes: Uint8Array): Promise<string> {
+export async function pdfWords(bytes: Uint8Array): Promise<string> {
   try {
     const { extractText } = await import("unpdf");
     return (await extractText(new Uint8Array(bytes), { mergePages: true })).text ?? "";
