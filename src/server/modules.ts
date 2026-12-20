@@ -51,7 +51,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "To Do", alone: plain, paths: ["/navigator/to-do"],
       menu: [
-        { href: "/navigator/to-do/reminder", label: "New Reminder" },
+        { href: "/navigator/to-do/reminder", label: "New reminder" },
         { href: "/navigator/to-do", label: `All (${todo.length})` },
         ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${TODO_LABELS[g]} (${todo.filter((t) => t.group === g).length})` })),
       ],
@@ -74,11 +74,11 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "Issue Manager", alone: true, paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES, names: issueNames(db, user) },
       menu: [
-        ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New Issue" }] : []),
+        ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New issue" }] : []),
         { href: ISSUES, label: "Issues" },
         { href: `${ISSUES}/reports`, label: "Reports" },
       ],
-      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and Contacts" }, { href: `${ISSUES}/types`, label: "Issue Types" }, { href: `${ISSUES}/admin`, label: "Issue Admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
+      setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and contacts" }, { href: `${ISSUES}/types`, label: "Issue types" }, { href: `${ISSUES}/admin`, label: "Issue admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
     {
       name: "CAPA", alone: true, paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
@@ -91,7 +91,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "Change Control", alone: true, paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
       menu: [
-        ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a Change" }] : []),
+        ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a change" }] : []),
         { href: CHANGES, label: "Change Log" },
         ...(setUp ? [{ href: "/navigator/reports/change-figures", label: "Figures" }] : []),
       ],
@@ -99,7 +99,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "Complaints", alone: true, paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
       menu: [
-        ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New Complaint" }] : []),
+        ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New complaint" }] : []),
         { href: COMPLAINTS, label: "Complaint Log" },
         ...(setUp ? [{ href: "/navigator/reports/complaint-figures", label: "Figures" }] : []),
       ],
@@ -107,36 +107,36 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
     {
       name: "Recall", alone: true, paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
       menu: [
-        ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New Recall" }] : []),
+        ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New recall" }] : []),
         { href: RECALLS, label: "Recall Log" },
-        ...(setUp ? [{ href: `${RECALLS}/contacts`, label: "Recall Contacts" }, { href: "/navigator/reports/recall-figures", label: "Figures" }] : []),
+        ...(setUp ? [{ href: `${RECALLS}/contacts`, label: "Recall contacts" }, { href: "/navigator/reports/recall-figures", label: "Figures" }] : []),
       ],
     },
     {
       name: "Internal Audit", alone: true, paths: [AUDITS], record: { prefix: `${AUDITS}/`, under: AUDITS, close: AUDITS },
       menu: [
-        ...(isQuality(user) ? [{ href: `${AUDITS}/new`, label: "New Audit" }] : []),
+        ...(isQuality(user) ? [{ href: `${AUDITS}/new`, label: "New audit" }] : []),
         { href: AUDITS, label: "Audit Log" },
         ...(setUp ? [{ href: "/navigator/reports/audit-findings", label: "Findings" }] : []),
-        ...(readsProgramme(user) ? [{ href: `${AUDITS}/plan`, label: "Yearly Plan" }, { href: `${AUDITS}/auditors`, label: "Auditors and Areas" }] : []),
+        ...(readsProgramme(user) ? [{ href: `${AUDITS}/plan`, label: "Yearly plan" }, { href: `${AUDITS}/auditors`, label: "Auditors and areas" }] : []),
         ...(setUp ? [{ href: "/navigator/reports/audit-figures", label: "Figures" }] : []),
       ],
     },
     {
       name: "Batch Release", alone: true, paths: [RELEASES, NONCONFORMANCE], record: { prefix: `${RELEASES}/`, under: RELEASES, close: RELEASES },
       menu: [
-        ...(canRaise(user) ? [{ href: `${RELEASES}/new`, label: "Receive a Batch" }] : []),
+        ...(canRaise(user) ? [{ href: `${RELEASES}/new`, label: "Receive a batch" }] : []),
         { href: RELEASES, label: "Release Register" },
-        ...(canRaise(user) ? [{ href: `${NONCONFORMANCE}/new`, label: "Report a Non-conformance" }] : []),
+        ...(canRaise(user) ? [{ href: `${NONCONFORMANCE}/new`, label: "Report a non-conformance" }] : []),
         { href: NONCONFORMANCE, label: "Non-conformance Register" },
-        ...(isQuality(user) ? [{ href: `${RELEASES}/delegates`, label: "QA Delegates" }] : []),
+        ...(isQuality(user) ? [{ href: `${RELEASES}/delegates`, label: "QA delegates" }] : []),
         ...(setUp ? [{ href: "/navigator/reports/release-figures", label: "Figures" }] : []),
       ],
     },
     {
       name: "Deviations", alone: true, paths: [DEVIATIONS], record: { prefix: `${DEVIATIONS}/`, under: DEVIATIONS, close: DEVIATIONS },
       menu: [
-        ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new`, label: "Report a Deviation" }, { href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a Planned Deviation" }] : []),
+        ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new`, label: "Report a deviation" }, { href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a planned deviation" }] : []),
         { href: DEVIATIONS, label: "Deviation Log" },
         ...(setUp ? [{ href: "/navigator/reports/deviation-figures", label: "Figures" }] : []),
       ],

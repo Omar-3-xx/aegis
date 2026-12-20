@@ -14,7 +14,7 @@ import { Send, Short } from "@/ui/quality-forms";
 import { openDeviationAction } from "../actions";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ planned?: string }> }) {
-  return { title: (await searchParams).planned === "1" ? "Ask for a Planned Deviation" : "Report a Deviation" };
+  return { title: (await searchParams).planned === "1" ? "Ask for a planned deviation" : "Report a deviation" };
 }
 
 /** DV-01: whoever finds a departure makes it safe and reports it the same day. DV-04: a planned deviation is asked for before it happens. */
@@ -28,7 +28,7 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
   const issueNo = Number(p.issue);
   const issue = quality && Number.isInteger(issueNo) && issueNo > 0 ? seenIssue(store, user, issueNo) : null;
   return (
-    <Section title={planned ? "Ask for a Planned Deviation" : "Report a Deviation"}>
+    <Section title={planned ? "Ask for a planned deviation" : "Report a deviation"}>
       {planned ? (
         <p>
           A planned deviation is a temporary, deliberate departure from a procedure, for a set time or set batches. A Quality Approver approves it before it starts. A change to a registered detail is never a planned deviation: it goes

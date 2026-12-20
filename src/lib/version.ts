@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.47.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The last two items of the ease-of-use audit of 19 December 2026 still at 5 or under. Quality opened its logs on screens with another look: each log (complaints, deviations, CAPA, changes, recalls, audits, batches received, non-conformance reports) now opens under the AEGIS head, with what it holds and what to do on it, and every menu of Quality says what it does in plain words (New complaint, Report a deviation, Receive a batch); a log keeps the name of its paper. On a phone the head of every screen took about 45% of the first screen: the mark, the name and Sign out now share one line, the person and Your password the next, and the menu one more, about a fifth of the screen at 270 pixels; the name of a printed copy breaks between the copy and its issue there rather than push the page sideways (GEN-05, GEN-06).",
+  },
+  {
     version: "1.46.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

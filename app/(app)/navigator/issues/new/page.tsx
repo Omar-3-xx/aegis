@@ -27,7 +27,7 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
         <Table
           rows={types.map((t, i) => ({ ...t, no: i + 1 }))}
           keyOf={(t) => t.id}
-          empty={can(user, "manageIssues") ? "No kind of problem is set up yet. Set them up in one step in Issue Admin." : "Quality has not set up the Issue Manager yet. Tell Quality what happened."}
+          empty={can(user, "manageIssues") ? "No kind of problem is set up yet. Set them up in one step in Issue admin." : "Quality has not set up the Issue Manager yet. Tell Quality what happened."}
           columns={[
             { label: "No.", width: "4rem", cell: (t) => <No n={t.no} /> },
             { label: "Issue type", width: "26%", cell: (t) => <Link href={`/navigator/issues/new?type=${t.id}`}><b>{t.name}</b></Link> },

@@ -10,7 +10,7 @@ export default async function NewReminder() {
   await requireUser();
   const today = cairoDay();
   return (
-    <Section title="New Reminder">
+    <Section title="New reminder">
       <ActionForm action={reminderAction}>
         <label className="fld">
           <span>Remind me of</span>

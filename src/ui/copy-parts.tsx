@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { collectBy, copyLabel, copyNo, needsReviewStamp, STANDS, STAND_TAG, type CopyRow } from "@/lib/copies";
 import { printOpen } from "@/lib/copy-work";
 import { codeWithVersion, pad } from "@/lib/documents";
@@ -10,8 +10,18 @@ import { Table, Tag, type Column } from "./ui";
 
 /** What the screens of the printed copies share (PC-01 to PC-09). Server components: no script reaches the browser from here. */
 
-/** A copy is always named with its issue: copy 01 of issue 01 and copy 01 of issue 02 are two papers. */
-export const CopyLink = ({ c }: { c: CopyRow }) => <Link className="id" href={`/documents/copies/${c.id}`} style={{ whiteSpace: "nowrap" }}>{copyLabel(c)}</Link>;
+/** A copy is always named with its issue: copy 01 of issue 01 and copy 01 of issue 02 are two papers. On a narrow phone
+ * the name breaks only between the copy and the issue. */
+export const CopyLink = ({ c }: { c: CopyRow }) => (
+  <Link className="id" href={`/documents/copies/${c.id}`}>
+    {copyLabel(c).split(", ").map((part, i, all) => (
+      <Fragment key={i}>
+        {i ? " " : null}
+        <span className="nobr">{i < all.length - 1 ? `${part},` : part}</span>
+      </Fragment>
+    ))}
+  </Link>
+);
 
 /** The day a copy of an old issue should be back, in red once it has passed. */
 export function BackBy({ store, c }: { store: Db; c: CopyRow }) {

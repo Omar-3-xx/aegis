@@ -22,7 +22,7 @@ const B = [
   ["No issue is raised under a type for a record with a log of its own", "src/lib/issue-workflow.ts", "  if (own) throw new AegisError(ownLogRefusal(own));\n", "", T, OWN_LOG],
   ["A type for a record with a log of its own is never offered to raise", "src/lib/issue-workflow.ts", "&& !ownLogOf(type.name) && (type.raised_by", "&& (type.raised_by", S, SCREEN],
   ["Report a problem points to the deviation log", "app/(app)/navigator/issues/new/page.tsx", `<Link href="/navigator/deviations/new">Report a deviation</Link>`, "Report a deviation", S, SCREEN],
-  ["Issue Types marks a type that has a log of its own", "app/(app)/navigator/issues/types/page.tsx", `{ownLogOf(t.name) ? <div className="small muted">Has a log`, `{false ? <div className="small muted">Has a log`, S, SCREEN],
+  ["Issue types marks a type that has a log of its own", "app/(app)/navigator/issues/types/page.tsx", `{ownLogOf(t.name) ? <div className="small muted">Has a log`, `{false ? <div className="small muted">Has a log`, S, SCREEN],
   ["An issue of a complaint type is not offered a complaint of its own again", "app/(app)/navigator/issues/[id]/page.tsx", `{already !== "complaint" ? (`, "{true ? (", S, SCREEN],
 ];
 let bad = 0;

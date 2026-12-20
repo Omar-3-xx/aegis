@@ -13,7 +13,7 @@ import { Send, Short } from "@/ui/quality-forms";
 import { ReportFields, StageTable, StockFields } from "@/ui/release-parts";
 import { openReportAction } from "../actions";
 
-export const metadata = { title: "Report a Non-conformance" };
+export const metadata = { title: "Report a non-conformance" };
 
 /** RL-09: whoever finds that a product fails a requirement sets it apart and reports it the same working day. */
 export default async function NewReport({ searchParams }: { searchParams: Promise<{ release?: string; issue?: string }> }) {
@@ -28,7 +28,7 @@ export default async function NewReport({ searchParams }: { searchParams: Promis
   const issueNo = Number(p.issue);
   const issue = quality && Number.isInteger(issueNo) && issueNo > 0 ? seenIssue(store, user, issueNo) : null;
   return (
-    <Section title="Report a Non-conformance">
+    <Section title="Report a non-conformance">
       <p>
         Set the stock apart first: label it Not for sale and move it to its area. Then report it here, the same working day.{" "}
         {release ? `It starts from ${release.number}. ` : ""}

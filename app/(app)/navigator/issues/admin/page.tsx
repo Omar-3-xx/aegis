@@ -7,7 +7,7 @@ import { Pick, Reason, Retire } from "@/ui/issue-forms";
 import { Table } from "@/ui/ui";
 import { listItemAction, startSetAction } from "../actions";
 
-export const metadata = { title: "Issue Admin" };
+export const metadata = { title: "Issue admin" };
 
 /** IM-02: the lists an issue chooses from. Quality writes them; nothing is deleted, an entry is retired. */
 export default async function IssueAdmin() {
