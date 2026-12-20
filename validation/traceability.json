@@ -77,6 +77,18 @@
       "method": "test",
       "meets": "Each approval, decision and closure runs only inside signed(): the password is checked first, and the change and its \"Electronic signature\" record (name, time, meaning) are kept in one step (src/lib/signature.ts)."
     },
+    "AC-13": {
+      "method": "test",
+      "meets": "The access review is started from People, Access reviews (src/lib/access-review.ts, startAccessReview): every active account is copied into ar_lines with its line manager as the confirmer, or Quality when there is none; the database keeps the copy, refuses a delete and a second open review (src/lib/store/access-review-schema.ts); To Do shows the review due P-10 months after the last one."
+    },
+    "AC-14": {
+      "method": "test",
+      "meets": "confirmAccess runs only inside signed(): each line waiting on the line manager is answered right or change, and the database refuses an answer from anyone but the named confirmer or a Quality Approver, an answer about oneself, and any later change; a line manager sees only their own lines (visibleLines)."
+    },
+    "AC-15": {
+      "method": "test",
+      "meets": "recordChangeDone records what was done for each change asked, by a System Administrator other than the person; closeAccessReview runs only inside signed(), by a Quality Approver who is not a System Administrator, and the database refuses a close while a line is unanswered or a change unrecorded, and any change after; each print is recorded (recordReviewPrint)."
+    },
     "AT-01": {
       "method": "test",
       "meets": "Every change writes its audit record in the same transaction (src/lib/audit.ts)."

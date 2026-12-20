@@ -213,6 +213,42 @@
       ]
     },
     {
+      "id": "AC-13",
+      "group": "Access control and segregation of duties",
+      "text": "Every P-10 months a System Administrator shall start an access review, shown in their To Do from 14 days before it is due. AEGIS shall keep every active account as it stands that day (name, job title, department, roles and last sign-in) and shall not let that copy change. Each line shall be confirmed by the person's line manager in AEGIS, within 10 working days; a person with no active line manager in AEGIS shall be confirmed by a Quality Approver who is not a System Administrator. Only one review shall be open at a time, and no review or line shall be deleted.",
+      "source": "Annex 11 cl. 12 (yardstick); the AEGIS computer-systems SOP, Stage 1 draft (access review every 6 months)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-21"
+      ]
+    },
+    {
+      "id": "AC-14",
+      "group": "Access control and segregation of duties",
+      "text": "Each line manager shall confirm, for every person waiting on them, that the access is right or what must change, signed with their own password (AC-12). Nobody shall confirm their own access, and no one but the named confirmer, or Quality for a person with no line manager, shall confirm a line. A confirmation once given shall not change. A line manager shall see only the people they confirm; Quality, inspectors and System Administrators shall see the whole review.",
+      "source": "Annex 11 cl. 12 (yardstick); 21 CFR 11.10(d) and 11.10(g); the AEGIS computer-systems SOP, Stage 1 draft",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-11"
+      ]
+    },
+    {
+      "id": "AC-15",
+      "group": "Access control and segregation of duties",
+      "text": "For every change asked, a System Administrator other than the person concerned shall record what was done, or why nothing was changed. The review shall close only when every line is confirmed and every change answered, signed by a Quality Approver who is not a System Administrator with a written conclusion; once closed it shall not change. The review shall be printable, each print recorded in the audit trail, and every step shall be in the audit trail.",
+      "source": "Annex 11 cl. 12 (yardstick); the AEGIS computer-systems SOP, Stage 1 draft (the QA Specialist signs the review; any correction is made with a reason)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-08",
+        "R-33"
+      ]
+    },
+    {
       "id": "AT-01",
       "group": "Audit trail",
       "text": "The system shall record automatically, without any user action, every creation, change, change of status, signature, print, export, sign-in, failed sign-in, role change and configuration change, with who, what, when, the old value, the new value and the reason.",
@@ -2255,6 +2291,12 @@
       "name": "Old printed copies handed back",
       "sop": "No time is given (QAS001, 7.3)",
       "proposal": "5 working days"
+    },
+    {
+      "id": "P-10",
+      "name": "Access review interval",
+      "sop": "Every 6 months (the AEGIS computer-systems SOP, Stage 1 draft)",
+      "proposal": "Every 6 months"
     }
   ]
 }

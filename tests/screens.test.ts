@@ -626,4 +626,35 @@ describe("the screens", () => {
     const copy = renderToStaticMarkup(createElement(CopyLink, { c: { id: 7, copy_no: 2, issue_no: 2 } as never }));
     expect(copy).toBe('<a class="id" href="/documents/copies/7"><span class="nobr">Copy 02,</span> <span class="nobr">issue 02</span></a>');
   });
+
+  it("AC-13 AC-14 AC-15 the access review: a line manager sees and confirms only their own staff, with their password; a System Administrator sees every account and starts the next", async () => {
+    const w = await makeWorld();
+    const { startAccessReview } = await import("../src/lib/access-review.ts");
+    const { default: Reviews } = await import("../app/(app)/people/access-review/page.tsx");
+    const { default: Review } = await import("../app/(app)/people/access-review/[id]/page.tsx");
+    const { default: People } = await import("../app/(app)/people/page.tsx");
+    // People leads to the reviews, and a System Administrator starts one there.
+    expect(await screen(w.db, w.admin, People, { searchParams: Promise.resolve({}) })).toContain('href="/people/access-review"');
+    const before = words(await screen(w.db, w.admin, Reviews));
+    expect(before).toContain("No access review has been held in AEGIS yet.");
+    expect(before).toContain("Start the access review");
+    expect(words(await screen(w.db, w.inspector, Reviews))).not.toContain("Start the access review");
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    // The line manager: only their two staff, each answered right or change, and one signature for all.
+    const mine = await screen(w.db, w.dm, Review, { params: Promise.resolve({ id: String(r.id) }) });
+    expect(words(mine)).toContain("Confirm their access 2 people");
+    expect(words(mine)).toContain("Ahmed Samir");
+    expect(words(mine)).toContain("Rania Fathy");
+    expect(words(mine)).not.toContain("Youssef Kamal");
+    expect(mine.match(/type="radio"[^>]*value="right"/g)).toHaveLength(2);
+    expect(mine).toContain('name="password"');
+    expect(words(mine)).toContain("Sign: confirm 2 people");
+    // A System Administrator reads every account and has nobody to confirm; nobody reads their own line to confirm it.
+    const all = words(await screen(w.db, w.admin, Review, { params: Promise.resolve({ id: String(r.id) }) }));
+    expect(all).toContain("Every account");
+    expect(all).toContain("Youssef Kamal");
+    expect(all).not.toContain("Confirm their access");
+    expect(all).toContain("Print the review");
+    expect(words(await screen(w.db, w.admin, Reviews))).toContain(`${r.number} is open.`);
+  });
 });
