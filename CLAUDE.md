@@ -5,8 +5,8 @@ record rules (§3).
 
 | Task | Command |
 | --- | --- |
-| Tests | `npm test` |
-| Tests as validation evidence | `npm run test:evidence` |
+| Tests (on the office PC, never this laptop: [AGENTS.md](AGENTS.md) §5) | `powershell -NoProfile -ExecutionPolicy Bypass -File ~/.claude/scripts/aegis-office-test.ps1` (`npm test` there) |
+| Tests as validation evidence | the same with `-Evidence` (`npm run test:evidence` there; `validation/results.json` comes back to commit) |
 | Dev server (port 3200) | `npm run dev` |
 | Demonstration (fictional people, port 3200) | `npm run demo`, or double-click `Start AEGIS.cmd`; authenticator codes (asked only when a new password is set): `node scripts/demo-code.ts DEMO-004` |
 | Demonstration store | `$env:AEGIS_DATA_DIR = ".demo-data"; node scripts/seed-demo.ts` |
