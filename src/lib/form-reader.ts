@@ -1,6 +1,7 @@
 import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
 import { PICTURES_ONLY } from "./law-151.ts";
+import { matchNames, personIn, type NameRead } from "./name-match.ts";
 import { askClaude, checksAgainst, fileContent, fileKind, readSource, type Ask } from "./sop-reader.ts";
 
 /**
@@ -11,6 +12,10 @@ import { askClaude, checksAgainst, fileContent, fileKind, readSource, type Ask }
  * choices it offers). Claude copies into each field what the file says for it, in the file's own words; a field the
  * file does not answer stays empty. AEGIS then compares every copied text with the words it read from the file, and
  * lists what is not word for word in it, exactly as DC-26 does for an SOP.
+ *
+ * A list of people is never sent (Law 151 of 2020; the owner's "Match names in AEGIS", 20 December 2026): a choice
+ * that shows a person AEGIS knows makes its field a field of people, asked for with no choices at all. Claude writes
+ * the names the file gives for it, and AEGIS matches them to the form's own choices itself (name-match.ts).
  *
  * Nothing is saved by reading. The fields are filled on the screen, the person checks them against the file and
  * saves the form as they always do; the file itself stays in the form and is kept with the record when the form
@@ -50,11 +55,22 @@ export function cleanFields(raw: unknown): FieldSpec[] {
 /** Each field is asked for by its place (f1, f2 …): a field's own name never reaches Claude, only its label. */
 const key = (i: number) => `f${i + 1}`;
 
-export function answerSchema(fields: FieldSpec[]): object {
+const NAMES = {
+  type: "array",
+  items: { type: "object", properties: { written: { type: "string" }, latin: { type: "string" } }, required: ["written", "latin"], additionalProperties: false },
+};
+
+/** Which fields list people: a choice shows the whole name of someone AEGIS knows. Their choices never reach Claude. */
+export function peopleFields(fields: FieldSpec[], known: readonly string[]): boolean[] {
+  return fields.map((f) => !!f.options?.some((o) => personIn(o, known)));
+}
+
+export function answerSchema(fields: FieldSpec[], people: boolean[] = []): object {
   const properties: Record<string, object> = {};
   fields.forEach((f, i) => {
     properties[key(i)] =
-      f.kind === "choice" ? { type: "string", enum: [...f.options!, ""] }
+      people[i] ? NAMES
+      : f.kind === "choice" ? { type: "string", enum: [...f.options!, ""] }
         : f.kind === "choices" ? { type: "array", items: { type: "string", enum: f.options! } }
           : { type: "string" };
   });
@@ -75,13 +91,15 @@ const RULES = `You fill in a form of Sato Pharma's quality management system, AE
 - A date field takes the date the document gives for it, written YYYY-MM-DD; a date that is not complete stays empty.
 - A number field takes the number only, as the document writes it.
 - A field with choices takes only one of its choices, exactly as written there, or "" when the document does not clearly say which.
-- A field with several choices (a list of people, for example) takes every choice the document clearly names, and nothing else: a name on an attendance sheet is ticked only if it is clearly the same person.
+- A field with several choices takes every choice the document clearly names, and nothing else.
+- A field of people has no choices: list each person the document names for it (for "the one person", only that one), every name in "written" exactly as the document writes it, Arabic as Arabic, and in "latin" the same name in English letters as it is usually spelt in Egypt (the same text when it is already in English letters). Leave out a title such as Dr or Eng. A name you cannot read is not listed. AEGIS matches the names to its people itself.
 - A scan or a photograph: read every word as it is printed or written. A word you cannot read is written [unreadable] where it stands, and named in "unreadable" with the field it is in.
 - If the file is not a document at all (a photograph of something else, an empty page), set "is_document" to false and leave every field empty. Otherwise "is_document" is true.`;
 
-function describe(fields: FieldSpec[]): string {
+function describe(fields: FieldSpec[], people: boolean[]): string {
   return fields
     .map((f, i) => {
+      if (people[i]) return `${key(i)}: ${f.label} (people: ${f.kind === "choices" ? "every person" : "the one person"} the document names for it)`;
       const what = { text: "short text", long: "long text", date: "date, YYYY-MM-DD", number: "number", choice: "one of these choices", choices: "any of these choices" }[f.kind];
       const choices = f.options ? `\n${f.options.map((o) => `   - ${o}`).join("\n")}` : "";
       return `${key(i)}: ${f.label} (${what})${choices}`;
@@ -104,9 +122,11 @@ const SHORT_PDF_CHARS = 20;
 /**
  * GEN-07: reads a file into the fields of a form. Nothing is saved; what came back is listed for the person to check.
  * GEN-08: `only: "picture"` (a complaint) reads a photograph and refuses any other file before anything is sent.
+ * `known`: every person whose name AEGIS keeps (knownNames), so that a list of them is matched here, never sent.
  */
-export async function readIntoFields(bytes: Uint8Array, name: string, rawFields: unknown, ask: Ask = askClaude, only?: "picture"): Promise<FormRead> {
+export async function readIntoFields(bytes: Uint8Array, name: string, rawFields: unknown, known: readonly string[], ask: Ask = askClaude, only?: "picture"): Promise<FormRead> {
   const fields = cleanFields(rawFields);
+  const people = peopleFields(fields, known);
   if (only === "picture" && !isPicture(bytes, name)) throw new AegisError(PICTURES_ONLY);
   // A form's file is often one short page (a certificate, a note): a PDF with a few words of its own is not a scan.
   const source = await readSource(bytes, name, SHORT_PDF_CHARS);
@@ -115,8 +135,8 @@ export async function readIntoFields(bytes: Uint8Array, name: string, rawFields:
     answer = JSON.parse(
       await ask({
         system: RULES,
-        content: [...fileContent(source), { type: "text", text: `The fields of the form, each with its label:\n\n${describe(fields)}` }],
-        schema: answerSchema(fields),
+        content: [...fileContent(source), { type: "text", text: `The fields of the form, each with its label:\n\n${describe(fields, people)}` }],
+        schema: answerSchema(fields, people),
       }),
     ) as Record<string, unknown>;
   } catch (error) {
@@ -127,8 +147,23 @@ export async function readIntoFields(bytes: Uint8Array, name: string, rawFields:
   if (answer.is_document === false) throw new AegisError(`${name} does not look like a document. Choose the document's own file.`);
   const values: FieldValues = {};
   const notes: string[] = [];
+  const matched: string[] = [];
   fields.forEach((f, i) => {
     const v = answer[key(i)];
+    if (people[i]) {
+      const read = Array.isArray(v) ? (v.filter((x) => x && typeof x === "object") as NameRead[]).slice(0, 300) : [];
+      if (!read.length) return;
+      const m = matchNames(read, f.options!, known);
+      if (f.kind === "choices" && m.picked.length) values[f.name] = m.picked;
+      if (f.kind === "choice" && m.picked.length === 1 && read.length === 1) values[f.name] = m.picked[0];
+      if (f.kind === "choice" && (m.picked.length !== 1 || read.length !== 1)) notes.push(`${f.label}: the file names ${read.map((r) => `“${String(r.written || r.latin).trim()}”`).join(", ")}, which AEGIS could not match to one person, so it was left for you.`);
+      else {
+        if (m.notFound.length) notes.push(`${f.label}: not ticked, as AEGIS found no one by these names among its choices: ${m.notFound.join(", ")}. Check them against the list yourself.`);
+        if (m.unsure.length) notes.push(`${f.label}: not ticked, as each fits more than one person: ${m.unsure.join("; ")}. Tick the right one yourself.`);
+      }
+      if (values[f.name] !== undefined) matched.push(f.label);
+      return;
+    }
     if (f.kind === "choices") {
       const picked = Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && f.options!.includes(x)))] : [];
       if (picked.length) values[f.name] = picked;
@@ -156,6 +191,7 @@ export async function readIntoFields(bytes: Uint8Array, name: string, rawFields:
     ...(copied.length ? checksAgainst(copied, source) : []),
     ...(dated.length ? [`Dates written as dates from the file's own wording: ${dated.map((f) => f.label).join(", ")}. Check each against the file.`] : []),
     ...(ticked.length ? [`Ticked from the names in the file: ${ticked.map((f) => `${f.label} (${(values[f.name] as string[]).length})`).join(", ")}. Check every tick against the file.`] : []),
+    ...(matched.length ? [`${matched.join(", ")}: Claude read the names in the file and AEGIS matched them to its own people. No list of people was sent to Claude.`] : []),
     ...notes,
   ];
   return { values, filled, checks, file: { file: name, sha256: sha256(bytes) } };

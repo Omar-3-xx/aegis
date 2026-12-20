@@ -823,7 +823,7 @@
     },
     "GEN-07": {
       "method": "test",
-      "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, answerSchema and readIntoFields in src/lib/form-reader.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."
+      "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, peopleFields, answerSchema and readIntoFields in src/lib/form-reader.ts; knownNames, personIn, sameName and matchNames in src/lib/name-match.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; a list showing a person AEGIS knows sent with no choices, the names Claude reads matched in AEGIS, a name ticked only when it fits one person and every other name listed; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."
     },
     "GEN-08": {
       "method": "test",
