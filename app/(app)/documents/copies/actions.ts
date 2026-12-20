@@ -14,7 +14,7 @@ import { currentUser, db } from "@/server/context";
 import { copyPaper } from "@/server/copy-paper";
 
 /** Every form of a printed copy (PC-01 to PC-08). Each calls one rule, which checks the person, the copy and the day again. */
-const HERE = ["/documents/copies", "/documents/copies/[id]", "/documents/[code]/copies", "/documents/[code]", "/"];
+const HERE = ["/documents/copies", "/documents/copies/[id]", "/documents/copies/scan", "/documents/[code]/copies", "/documents/[code]", "/"];
 const ticked = (form: FormData) => form.getAll("copy").map(Number).filter((n) => Number.isInteger(n) && n > 0);
 const copiesText = (n: number) => countOf(n, "copy", "copies");
 

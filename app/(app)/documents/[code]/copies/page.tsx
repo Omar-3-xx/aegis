@@ -118,7 +118,7 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
             </ActionForm>
           ) : null}
           {others.length ? <CopyTable store={store} rows={others} empty="" /> : null}
-          <p className="small muted">They are due back within {countOf(num(store, "P-09"), "working day")} of the day the new issue starts. One that cannot be found is reported lost on its own page.</p>
+          <p className="small muted">They are due back within {countOf(num(store, "P-09"), "working day")} of the day the new issue starts. One that cannot be found is reported lost on its own page.{quality ? <> With a scanner, <Link href="/documents/copies/scan">scan the papers</Link> as they come back.</> : null}</p>
         </Section>
       ) : null}
 
@@ -132,6 +132,9 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
             </div>
             <Send>Record that they are destroyed</Send>
           </ActionForm>
+          <p className="small muted">
+            With a scanner, <Link href="/documents/copies/scan?mode=destroy">scan each paper</Link> as it goes to the shredder.
+          </p>
         </Section>
       ) : null}
 

@@ -33,6 +33,7 @@ export const HELP: HelpPart[] = [
       { term: "The code on the paper", text: "Scan it with a phone before you work from the paper. Green means that it is the issue in use. Red means: do not work from it, hand it to Document Control." },
       { term: "When you keep a copy", text: "Sign for it on your Home once the paper is in your hands. When a new issue starts, hand the old one back. Never photocopy it, and tell Document Control at once if you cannot find it." },
       { term: "A new issue", text: "Every copy of the old one is to be collected from that moment. Document Control gives each place its new copy, takes the old one back and destroys it." },
+      { term: "Scanning papers", text: "Quality can scan the square code in the blue stamp of each paper that came back, or of each paper going to the shredder, from Scan papers that came back on Printed Copies. AEGIS names each copy and says whether it may be recorded, records the whole pile at once, and lists the copies of the same issues that are still out." },
       { term: "The forms", text: "QAS001-F02 and QAS001-F04 are written from the register: who got each copy and signed for it, and what was destroyed, when and how." },
     ],
   },

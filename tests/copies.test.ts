@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { AegisError, verifyChain } from "../src/lib/audit.ts";
 import { collectBy, copiesOfIssue, copyTasks, destroyedRows, distributionOf, eventsOf, getCopy, inView, needsReviewStamp, placesBefore, seesCopy, verdict, whyNotIssue, type CopyRow } from "../src/lib/copies.ts";
 import { stampCopies } from "../src/lib/copy-stamp.ts";
+import { addToPile, copyIdFromScan, PILE_MAX, pileFrom, pileOf, scanLine, scansCopies } from "../src/lib/copy-scan.ts";
 import { destroyCopies, handCopy, issueCopy, issueSamePlaces, loseCopy, printOpen, receiveCopy, recordCopyPrint, recordCopyPrints, returnCopies, stampReviewed, voidCopy } from "../src/lib/copy-work.ts";
 import { attachDraftFile, cancelDocument, openRevision, recordPeriodicReview, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { runReport } from "../src/lib/reports.ts";
@@ -501,6 +502,81 @@ describe("PC-09 the register and its forms", () => {
     expect(() => stampReviewed(w.db, w.controller, [c.id], TODAY, T0)).toThrow();
     expect(() => handCopy(w.db, w.controller, c.id, 9999, "Some note.", T0)).toThrow();
     expect([auditActions(w.db).length, eventsOf(w.db, c.id).length]).toEqual(was);
+  });
+});
+
+describe("PC-10 scanning the papers", () => {
+  it("PC-10 a scan reads the code in the blue stamp and refuses anything else, a copy AEGIS has not got, or a paper scanned twice", async () => {
+    const { w, issue } = await ready();
+    const c = give(w, issue.id, "Stores", w.rep);
+    for (const s of [`https://aegis.example/c/${c.id}`, ` http://localhost:3200/c/${c.id}/ \n`, `/c/${c.id}`, `HTTPS://AEGIS.EXAMPLE/C/${c.id}`]) expect(copyIdFromScan(s), s).toBe(c.id);
+    for (const s of ["", `${c.id}`, "https://aegis.example/c/0", `https://aegis.example/files/${c.id}`, `https://aegis.example/c/${c.id}?x=1`, `https://aegis.example/c/${c.id}/more`, `https://aegis.example/x/c/${c.id}`, "QAS001 copy 01"]) {
+      expect(copyIdFromScan(s), s).toBeNull();
+    }
+    expect(addToPile(w.db, [], `https://aegis.example/c/${c.id}`)).toEqual([c.id]);
+    expect(() => addToPile(w.db, [c.id], `https://aegis.example/c/${c.id}`)).toThrow("Copy 01, issue 01 of QAS001 is in the pile already.");
+    expect(() => addToPile(w.db, [], "https://aegis.example/c/999999")).toThrow(/No printed copy in AEGIS has that code/);
+    expect(() => addToPile(w.db, [], "hello")).toThrow(/not the code of a printed copy/);
+    const full = Array.from({ length: PILE_MAX }, (_, i) => 100000 + i);
+    expect(() => addToPile(w.db, full, `/c/${c.id}`)).toThrow(/at most 200 papers/);
+    expect(pileFrom(`${c.id},${c.id},x,-1,0,5`)).toEqual([c.id, 5]);
+    expect(pileFrom(undefined)).toEqual([]);
+    expect(pileFrom(`${full.join(",")},7`)).toHaveLength(PILE_MAX);
+  });
+
+  it("PC-10 each paper says whether it may be recorded, by the rules of handing back and destroying, and only Quality scans", async () => {
+    const { w, document, issue } = await ready();
+    const old = await inUse(w, issue.id, "Stores", w.rep);
+    const own = await inUse(w, issue.id, "Quality office", w.controller);
+    const lost = await inUse(w, issue.id, "Lab", w.dm);
+    loseCopy(w.db, w.approver, lost.id, TODAY, "Not on its shelf.", T0);
+    const never = give(w, issue.id, "Archive", w.dm);
+    const next = newIssue(w, document.code);
+    const now = await inUse(w, next.id, "Stores", w.rep);
+    const say = (c: CopyRow, mode: "back" | "destroy", u = w.controller) => {
+      const l = scanLine(read(w, c), w.fresh(u), mode);
+      return [l.ready, l.reason, l.says];
+    };
+    expect(say(old, "back")).toEqual([true, false, "A copy of an old issue. It comes back."]);
+    expect(say(own, "back")).toEqual([false, false, "You keep this copy. Another person in Quality records that you handed it back."]);
+    expect(say(own, "back", w.approver)).toEqual([true, false, "A copy of an old issue. It comes back."]);
+    expect(say(lost, "back")).toEqual([true, true, "It was reported lost. Say where it was found."]);
+    expect(say(now, "back")).toEqual([true, true, "Still the issue in use. It comes back only with a reason."]);
+    expect(say(never, "back")).toEqual([false, false, "Never printed, so it is not handed back."]);
+    expect(say(old, "destroy")).toEqual([false, false, "To collect. Only a copy that was handed back is destroyed: record that it is back first."]);
+    for (const u of [w.rep, w.reviewer, w.inspector, w.admin]) {
+      expect(scansCopies(w.fresh(u)), u.name).toBe(false);
+      expect(() => pileOf(w.db, w.fresh(u), [old.id], "back"), u.name).toThrow(/role does not allow/);
+    }
+    for (const u of [w.controller, w.approver]) expect(scansCopies(w.fresh(u)), u.name).toBe(true);
+  });
+
+  it("PC-10 the pile is recorded at once by the rules of PC-05, or none of it, and the copies missing from it are listed", async () => {
+    const { w, document, issue } = await ready();
+    const a = await inUse(w, issue.id, "Stores", w.rep);
+    const b = await inUse(w, issue.id, "Lab", w.dm);
+    const c = give(w, issue.id, "Archive", w.reviewer);
+    recordCopyPrint(w.db, w.controller, c.id, "", T0);
+    const next = newIssue(w, document.code);
+    const now = await inUse(w, next.id, "Stores", w.rep);
+    const pile = (ids: number[], mode: "back" | "destroy") => {
+      const p = pileOf(w.db, w.fresh(w.controller), ids, mode);
+      return { ready: p.lines.map((l) => l.ready), out: p.out.map((x) => x.id) };
+    };
+    expect(pile([a.id, b.id], "back")).toEqual({ ready: [true, true], out: [c.id] });
+    // A copy of the issue in use needs a reason: with none, nothing in the pile is recorded.
+    expect(() => returnCopies(w.db, w.controller, [a.id, now.id], day(1), "", at(2))).toThrow(/reason/i);
+    expect([a, now].map((x) => read(w, x).state)).toEqual(["received", "received"]);
+    expect(returnCopies(w.db, w.controller, [a.id, b.id], day(1), "", at(2))).toBe(2);
+    expect(pile([a.id, b.id], "back")).toEqual({ ready: [false, false], out: [c.id] });
+    expect(scanLine(read(w, a), w.fresh(w.controller), "back").says).toBe("It is handed back already. Destroy it next.");
+    expect(pile([a.id], "destroy")).toEqual({ ready: [true], out: [b.id] });
+    expect(destroyCopies(w.db, w.controller, [a.id], day(2), "Shredded", at(2))).toBe(1);
+    expect(pile([a.id], "destroy")).toEqual({ ready: [false], out: [b.id] });
+    expect(scanLine(read(w, a), w.fresh(w.controller), "destroy").says).toBe("It is destroyed already.");
+    // A copy the pile names that AEGIS has not got is left out, never guessed at.
+    expect(pile([999999, b.id], "destroy")).toEqual({ ready: [true], out: [] });
+    expect(verifyChain(w.db).ok).toBe(true);
   });
 });
 

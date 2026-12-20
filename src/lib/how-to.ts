@@ -68,6 +68,7 @@ export const HOW_TO: HowTo[] = [
       { en: "When a new issue starts, it is on your Home. Press «Print».", ar: "عند بدء إصدار جديد تجده في صفحتك الرئيسية. اضغط «Print»." },
       { en: "Press the button that gives every place its copy, then print them all together.", ar: "اضغط الزر الذي يعطي كل مكان نسخته، ثم اطبعها كلها معًا." },
       { en: "Give each person the new copy and take the old one back. Press «Record that they are back».", ar: "سلّم كل شخص النسخة الجديدة واستلم القديمة، ثم اضغط «Record that they are back»." },
+      { en: "With a scanner, press «Scan papers that came back» instead and scan the code in the blue stamp of each old paper. AEGIS lists the copies still out.", ar: "إن كان معك قارئ أكواد، اضغط «Scan papers that came back» بدلًا من ذلك وامسح الكود الموجود في الختم الأزرق على كل ورقة قديمة. يعرض النظام النسخ التي لم تُسترجع بعد." },
       { en: "Shred the old copies and press «Record that they are destroyed».", ar: "أتلف النسخ القديمة بالتقطيع، ثم اضغط «Record that they are destroyed»." },
     ],
   },

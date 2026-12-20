@@ -285,6 +285,60 @@ describe("the screens", () => {
     expect(page.match(/Copy 01(?!, issue)/g)).toBeNull();
   });
 
+  it("PC-10 the scan page adds each paper to the pile, says what is recorded and what is still out, and opens to Quality only", async () => {
+    const w = await makeWorld();
+    const { approve, givePassword, PASSWORD, storePdf } = await import("./helpers.ts");
+    const { issueCopy, recordCopyPrint, receiveCopy } = await import("../src/lib/copy-work.ts");
+    const { attachDraftFile, openRevision, recordReview, reviewsOf, sendForReview } = await import("../src/lib/documents.ts");
+    const { document, issue } = effectiveDocument(w);
+    for (const u of [w.rep, w.dm, w.controller]) await givePassword(w, u);
+    const T0 = "2026-12-14T08:00:00.000Z";
+    const inUse = async (place: string, holder: User) => {
+      const c = issueCopy(w.db, w.controller, issue.id, { department: "QA", place, holderId: holder.id }, T0);
+      recordCopyPrint(w.db, w.controller, c.id, "", T0);
+      return receiveCopy(w.db, w.fresh(holder), c.id, PASSWORD, T0);
+    };
+    const [a, b, own, out] = [await inUse("Stores", w.rep), await inUse("Lab", w.dm), await inUse("Quality office", w.controller), await inUse("Archive", w.rep)];
+    const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
+    attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${document.code} issue 02`));
+    sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+    approve(w, next.id, TODAY, "2026-12-13", TODAY);
+
+    const { default: Scan } = await import("../app/(app)/documents/copies/scan/page.tsx");
+    const open = (u: User, q: Record<string, string>) => screen(w.db, u, Scan, { searchParams: Promise.resolve(q) });
+    const sent = (u: User, q: Record<string, string>) => open(u, q).then(() => "", (e: { digest?: string }) => e.digest ?? String(e));
+    // A good scan joins the pile through the address, so reloading the page adds nothing twice.
+    expect(await sent(w.controller, { pile: `${a.id}`, scan: `https://aegis.example/c/${b.id}` })).toContain(`;/documents/copies/scan?mode=back&pile=${a.id}%2C${b.id};`);
+    expect(await sent(w.controller, { mode: "destroy", scan: `/c/${a.id}` })).toContain(`;/documents/copies/scan?mode=destroy&pile=${a.id};`);
+    for (const u of [w.rep, w.reviewer, w.inspector, w.admin]) expect(await sent(u, {}), u.name).toMatch(/NEXT_HTTP_ERROR_FALLBACK;404/);
+
+    const html = await open(w.controller, { pile: `${a.id},${b.id},${own.id}`, scan: "hello" });
+    const page = words(html);
+    expect(page).toContain("That is not the code of a printed copy.");
+    expect(cell(html, "Ahmed Samir Stores", "Recorded now")).toBe("Yes. A copy of an old issue. It comes back. Take it out of the pile");
+    expect(cell(html, "Mona Adel Quality office", "Recorded now")).toBe("No. You keep this copy. Another person in Quality records that you handed it back. Take it out of the pile");
+    expect(page).toContain("Record 2 copies handed back");
+    // Only the copies that may be recorded go to the form.
+    const sentCopies = [...html.matchAll(/name="copy" value="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(sentCopies).toEqual([a.id, b.id]);
+    // A paper scanned by mistake is taken out of the pile, and the others stay.
+    expect(html).toContain(`href="/documents/copies/scan?mode=back&amp;pile=${a.id}%2C${own.id}">Take it out of the pile</a>`);
+    expect(page).toContain("Still out, of the same issues");
+    expect(cell(html, "Archive", "Kept by")).toBe("Ahmed Samir");
+    expect(html).toContain(`href="/documents/copies/${out.id}"`);
+    expect(words(await open(w.controller, { pile: `${a.id},${own.id}` }))).toContain("Copy 03, issue 01 of QAS001 is in the pile. You keep this copy.");
+
+    const none = words(await open(w.controller, { mode: "destroy", pile: `${a.id}` }));
+    expect(none).toContain("No. To collect. Only a copy that was handed back is destroyed");
+    expect(none).toContain("Nothing in the pile can be recorded as destroyed now.");
+    expect(none).not.toContain("Record 1 copy destroyed");
+
+    const { default: Register } = await import("../app/(app)/documents/copies/page.tsx");
+    expect(words(await screen(w.db, w.controller, Register, { searchParams: Promise.resolve({}) }))).toContain("Scan papers that came back");
+    expect(words(await screen(w.db, w.rep, Register, { searchParams: Promise.resolve({}) }))).not.toContain("Scan papers");
+  });
+
   it("IM-01 IM-02 IM-03 the Issue Manager offers only problems with no log of their own, points to the logs, and names each issue by its number", async () => {
     const w = await makeWorld();
     const { loadStart, issueTypes, fieldsOf } = await import("../src/lib/issue-setup.ts");

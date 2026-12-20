@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.64.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Printed copies recorded by scanning their paper (PC-10). On Printed Copies, Scan papers that came back: Quality scans the square code in the blue stamp of each paper that came back, or of each paper going to the shredder, with a scanner that types the code. Each paper joins a pile and AEGIS names its copy, its document and the person who kept it, and says whether it may be recorded and why not, with the rules of handing back and destroying (PC-05): a copy of the issue in use or one reported lost comes back only with a reason, a person never records their own copy, and only a copy that came back is destroyed. A code that is not a copy of AEGIS, or a paper scanned twice, is refused. The pile is recorded at once, or none of it, and beside it AEGIS lists the copies of the same issues still out, or that came back and are not in the pile.",
+  },
+  {
     version: "1.63.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
