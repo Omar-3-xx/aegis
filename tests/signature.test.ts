@@ -33,10 +33,10 @@ afterEach(() => {
 const WRONG = "not the password at all";
 
 /** A CAPA whose plan waits for approval. */
-function capaForApproval(w: World): number {
+function capaForApproval(w: World, different = false): number {
   const id = openCapa(w.db, w.controller, {
     title: "Cold samples stored above 8 degrees", details: "The sample fridge read 11 degrees for nine hours.", touches: "Insulin samples, batch 2611", department: "SA", site: "", ownRef: "", ownerId: w.dm.id, issueId: null,
-    source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different: false,
+    source: "internal_audit", sourceRef: "Audit report 4 of 2026", foundOn: TODAY, priority: "major", priorityReason: "Product quality may be touched.", number: "", psmfNote: false, different,
   }, TODAY);
   savePlan(w.db, w.dm, id, {
     method: "Five whys with the team", evidence: "Temperature log, 12 December", cause: "Nobody is named to read the alarm at night.", category: "procedure", whyPossible: "", elsewhere: "no", elsewhereWhere: "", pv: false, registration: false, maker: false,
@@ -174,7 +174,7 @@ describe("electronic signatures", () => {
     expect(getRecord(w.db, id)!.state).not.toBe("approval");
 
     // Once the training is done, the late person signs again.
-    const second = capaForApproval(w);
+    const second = capaForApproval(w, true);
     await confirmRead(w.db, w.fresh(w.approver), item.id, PASSWORD, late);
     await signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.approver), second, APPROVAL, TODAY), late);
     expect(getRecord(w.db, second)!.state).not.toBe("approval");
