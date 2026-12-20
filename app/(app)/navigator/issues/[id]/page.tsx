@@ -13,7 +13,11 @@ import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { catchUpAction } from "@/server/claude-advice";
+import { draftIssueConclusionAction } from "@/server/claude-draft";
 import { currentUser, db, requireUser } from "@/server/context";
+import { ClaudeCheck } from "@/ui/claude-advice";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { Road, Section, type Step } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, IssueFields, keep, Pick, Reason } from "@/ui/issue-forms";
@@ -241,6 +245,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
                   <textarea name="conclusion" minLength={5} maxLength={2000} rows={4} required />
                   <small>What was found, and why the issue can be closed.</small>
                 </label>
+                <ClaudeDraft action={draftIssueConclusionAction.bind(null, i.id)} label="Draft the conclusion with Claude" intro="Claude drafts the conclusion from the issue, its actions and its journal, with no one's name in what is sent. You read it, correct it and clear the issue." />
                 <div className="acts">
                   <button className="btn" type="submit">
                     Clear the issue
@@ -324,6 +329,13 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   function Journal() {
     const docs = attached();
     return (
+      <>
+      <ClaudeCheck
+        action={catchUpAction.bind(null, i.id)}
+        label="Catch me up"
+        intro="Claude reads the issue, its actions and its journal, with no one's name in what is sent, and says in a few lines where it stands and what is waiting. Read the journal for the whole story."
+        none="Claude had nothing to add to what the issue says."
+      />
       <JournalList
         title="Journal"
         record="issue"
@@ -335,6 +347,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
           docs: docs.filter((d) => d.journal_id === e.id).flatMap((d) => (d.opens ? [d.opens] : [])),
         }))}
       />
+      </>
     );
   }
 

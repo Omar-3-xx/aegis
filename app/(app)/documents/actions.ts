@@ -16,6 +16,7 @@ import { sopPaperHtml } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
+import { draftedWith } from "@/server/drafted";
 import { keepUpload } from "@/server/files";
 
 const page = (code: string) => [`/documents/${code}`, "/documents", "/"];
@@ -62,7 +63,7 @@ export async function attachFormsAction(code: string, issueId: number, _: ActSta
 /** DC-20: correct the issue's line in the change history while it is Draft or In Review. */
 export async function changeSummaryAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act([...page(code), `/documents/${code}/write`], async (store, user) => {
-    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"));
+    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"), draftedWith(form, "summary"));
     await refreshPaper(store, user, issueId);
     return "The change summary is corrected. The old wording stays in the audit trail.";
   });

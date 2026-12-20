@@ -32,16 +32,22 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.61.0",
+    version: "1.64.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "Printed copies recorded by scanning their paper (PC-10). On Printed Copies, Scan papers that came back: Quality scans the square code in the blue stamp of each paper that came back, or of each paper going to the shredder, with a scanner that types the code. Each paper joins a pile and AEGIS names its copy, its document and the person who kept it, and says whether it may be recorded and why not, with the rules of handing back and destroying (PC-05): a copy of the issue in use or one reported lost comes back only with a reason, a person never records their own copy, and only a copy that came back is destroyed. A code that is not a copy of AEGIS, or a paper scanned twice, is refused. The pile is recorded at once, or none of it, and beside it AEGIS lists the copies of the same issues still out, or that came back and are not in the pile.",
   },
   {
-    version: "1.60.0",
+    version: "1.63.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "Certificates expire (TR-22). A certificate of a document is valid until the annual refresher of that document falls due: the first refresher date (P-06) after the day it was completed, with the days given to do the training (P-05). The certificate shows the day it is valid until, and after it says Expired, with the refresher that gives a new one; the list of certificates has a Valid until column and an Expired status. The day is worked out each time from the two settings, so a new refresher date set by Quality moves it. The induction, held once, does not expire. A withdrawn certificate, or one of an earlier issue, says so before it says expired. From 30 days before, Home tells the person of their own certificate, and lists for a line manager their staff's, and for Quality and the Inspector everyone's, under \"Certificates that expire\"; a newer certificate from the refresher takes the old one's place, and a withdrawn certificate or one of a person who has left is not listed.",
+  },
+  {
+    version: "1.62.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Claude drafts, and the person writes: the second wave of AEGIS - Where Claude can help, the owner's \"Build wave 2\" of 20 December 2026 (GEN-10). A draft goes only into the person's own box, marked until they change it; nothing is kept until they press the form's own button, and the record then says Claude drafted the words, with the model. Every person AEGIS knows, e-mail addresses and telephone numbers are taken out of what is sent (Law 151 of 2020). TR-23: the questions of a draft training test from the text of its issue, only those that pass AEGIS's own checks of a question, whose place the text has and that the test does not ask yet. TR-24: a test checked against its final text and against how people answer it, a question where more people chose one wrong answer than the right one named. DC-30: the change summary of a new issue drafted from what changed, part by part. DV-13: the questions of a five-whys and a cause-and-effect diagram for a deviation's investigation, never its cause. GEN-11: the conclusion of a deviation, complaint, non-conformance report or CAPA ready to close, the answer to a complainant once it is decided, and the notes of the monthly log reviews and the yearly summary of audits. CC-10: what else a change could touch, while it is assessed. AU-13: an audit report checked before it is finished, and its checklist drafted from its preparation. RC-11: the Authority's recall letter kept as evidence and read into its form. GEN-12: \"What is this?\" on Home says which log a problem belongs in, and AEGIS itself says first when a patient may have been harmed. IM-12: an issue caught up in five lines, and its conclusion drafted. NV-11: each night up to twenty scanned documents read for the search alone, the scan itself unchanged. Without the key every box is typed by hand, as before.",
   },
   {
     version: "1.59.0",

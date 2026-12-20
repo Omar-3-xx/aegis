@@ -14,6 +14,7 @@ import { sopPaperHtml } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, text, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
+import { draftedWith } from "@/server/drafted";
 
 const paths = (code: string) => [`/documents/${code}`, `/documents/${code}/write`, "/documents", "/"];
 
@@ -123,7 +124,7 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
 export async function correctLineWhileWritingAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(paths(code), async (store, user) => {
     await keep(store, user, issueId, form);
-    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"));
+    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"), draftedWith(form, "summary"));
     const issue = getIssue(store, issueId)!;
     if (issue.status === "in_review" && draftSource(store, issue) === "text") await remake(store, user, issueId);
     return "What is written is saved, and the line in the change history is corrected. The old wording stays in the audit trail.";

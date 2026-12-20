@@ -5,7 +5,9 @@ import { isQuality } from "@/lib/quality-record";
 import { cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftReviewAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { AUDITS } from "@/server/modules";
 import { countGrades } from "@/ui/audit-parts";
 import { ActionForm } from "@/ui/client";
@@ -73,6 +75,7 @@ export default async function Audits({ searchParams }: { searchParams: Promise<A
             <div style={{ height: 12 }} />
             <ActionForm action={reviewAuditLogAction}>
               <Long name="note" label="What the review found, and what is done about it" hint="Tell the owners of what is late. What is shown above is kept with the review." rows={3} required />
+              <ClaudeDraft action={draftReviewAction.bind(null, "audit")} label="Draft the note with Claude" intro="Claude drafts the note from the figures shown above, which are all that is sent. You check each against the log, add what you know, and record the review." />
               <Send>Record the review</Send>
             </ActionForm>
           </details>

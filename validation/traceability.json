@@ -234,6 +234,10 @@
       "method": "test",
       "meets": "Check the SOP (checkSop, ownChecks and claudeChecks in src/lib/sop-check.ts; checkSopAction in src/server/claude-advice.ts; ClaudeCheck in src/ui/claude-advice.tsx on the writer page and at Send for review): only the author or Document Control, while it is a draft or in review, and only an SOP with saved text; codes not in the register, cancelled, deleted or not Effective, and forms of the SOP it does not have, listed by AEGIS; abbreviations and definitions never used listed by AEGIS; a role or a form title Claude names kept only where it is in the text and not already in Responsibilities or the SOP's forms; without the key AEGIS's checks still run and the screen says so; each request in the audit trail, nothing saved; one check at a time and thirty an hour for each person (startChecking in src/lib/claude-advice.ts)."
     },
+    "DC-30": {
+      "method": "test",
+      "meets": "The change summary drafted from the differences (changesBetween and draftSummary in src/lib/summary-draft.ts; issueWords in src/lib/issue-words.ts; draftSummaryAction; correctChangeSummary in src/lib/documents.ts with the model drafted): each part added, taken out or changed listed by AEGIS, a renamed or moved part counted once; only the author or Document Control; a PDF's words compared by Claude itself, and the screen says so; the line saved says Claude drafted it."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."
@@ -321,6 +325,14 @@
     "TR-22": {
       "method": "test",
       "meets": "Worked out each time a certificate is shown, from the refresher date (P-06) and the days given (P-05); the certificate and the list show the day and say Expired after it. Home reads the same day: the person's own in the news, the others' in one list."
+    },
+    "TR-23": {
+      "method": "test",
+      "meets": "The questions of a test drafted from its text (suggestQuestions in src/lib/test-draft.ts; checkedQuestion, saveQuestion and writersOf in src/lib/training-tests.ts; placeIn and issueWords in src/lib/issue-words.ts; suggestQuestionsAction; SuggestQuestions in src/ui/suggest-questions.tsx on the test page): only Quality, only while the test is a draft, only from words AEGIS has; only questions that pass AEGIS's checks, whose place the text has and that the test does not ask yet; nothing added; a saved question's audit record says Claude drafted it, and its writer is who saved it."
+    },
+    "TR-24": {
+      "method": "test",
+      "meets": "A test checked against its text and its answers (checkTest, answerCounts, misleading and LEAST_ANSWERED in src/lib/test-draft.ts; checkTestAction; ClaudeCheck on the test page): only Quality who may read its answers, once it is sent for approval; a place the final text does not have named by AEGIS; a question misleads when, of at least five people, more chose one wrong answer than the right one; a point of Claude's kept only for the test's own questions; no one's name sent."
     },
     "SL-01": {
       "method": "test",
@@ -461,6 +473,10 @@
       "method": "test",
       "meets": "A dated message above the Navigator, audited, withdrawn with a reason."
     },
+    "NV-11": {
+      "method": "test",
+      "meets": "The scans made searchable (scansWaiting and readScans in src/lib/scan-reader.ts; the nightly step \"Scans for the search\" in scripts/daily.ts): each night at most twenty scans of documents in use, the words kept for the search alone and the file, the document and its issue unchanged; each try in the audit trail, so a scan is tried once; a scan with no words Claude can read stays a scan and is not sent again."
+    },
     "IM-01": {
       "method": "test",
       "meets": "The type gives the number, handler, dates and workflow (src/lib/issue-workflow.ts); a refused issue leaves nothing behind; Document Control receives it when the usual handler has left."
@@ -504,6 +520,10 @@
     "IM-11": {
       "method": "test",
       "meets": "Three reports read from the issues the reader may see (src/lib/issue-reports.ts); each export is audited."
+    },
+    "IM-12": {
+      "method": "test",
+      "meets": "An issue caught up, and its conclusion drafted (catchUp and draftIssueConclusion in src/lib/issue-draft.ts; catchUpAction and draftIssueConclusionAction; clearIssue in src/lib/issue-workflow.ts with the model drafted): anyone who may read it is caught up in at most five lines, with no one's name, contact or number sent; the conclusion drafted only once its actions are done and its questions answered; the journal says Claude drafted it."
     },
     "CA-01": {
       "method": "test",
@@ -577,6 +597,10 @@
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports."
     },
+    "CC-10": {
+      "method": "test",
+      "meets": "What else a change could touch (checkChangeReach in src/lib/change-check.ts; checkChangeReachAction; ClaudeCheck on the change's assessment): only its owner or Quality, only while it is assessed; a part its type asks for that nobody assesses named by AEGIS; a point of Claude's kept only for a part nobody was asked about; nothing asked or changed."
+    },
     "RC-01": {
       "method": "test",
       "meets": "Opened by Quality only and numbered by the month (src/lib/recall-work.ts). Once it is decided, the database refuses any change to the facts."
@@ -616,6 +640,10 @@
     "RC-10": {
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
+    },
+    "RC-11": {
+      "method": "test",
+      "meets": "The Authority's letter read into its form (recordAuthorityClass in src/lib/recall-work.ts; the Authority's class on the recall's page, with FillFromFile): the letter kept as the recall's evidence in the same change; the journal and audit trail say when Claude filled the form from it, with the model, and who checked it, and say nothing of Claude when the person typed every box."
     },
     "CP-01": {
       "method": "test",
@@ -700,6 +728,10 @@
     "AU-12": {
       "method": "test",
       "meets": "An inspection begins whether the preparation is written or not, and has no auditors of ours. The day the Authority set replaces the thirty days of an audit."
+    },
+    "AU-13": {
+      "method": "test",
+      "meets": "An audit report checked, and its checklist drafted (checkAuditReport and draftChecklist in src/lib/audit-check.ts; checkAuditReportAction and draftChecklistAction; savePreparation in src/lib/audit-work.ts with the model drafted): a requirement cited by no number and a missing conclusion named by AEGIS; a point of Claude's kept only for the report's own findings; the checklist drafted only by its auditors and Quality, before the audit begins, from what the preparation saves; the journal says Claude drafted it, and a later save with the same checklist says nothing of Claude; an inspection never checked."
     },
     "RL-01": {
       "method": "test",
@@ -797,6 +829,10 @@
       "method": "test",
       "meets": "The log, its figures and the month's review read the same records as the screens (src/lib/deviation.ts, src/lib/quality-reports.ts). Reports holds the log and its figures, and To Do names each person's next step with its due."
     },
+    "DV-13": {
+      "method": "test",
+      "meets": "The structure of a root-cause analysis (draftRootCause in src/lib/record-draft.ts; draftRootCauseAction; saveInvestigation in src/lib/deviation-work.ts with the model drafted): only its lead, its owner, Quality, Toll Manufacturing and pharmacovigilance, once it is classified and until its investigation is finished, never a planned deviation; the questions of a five-whys and a cause-and-effect diagram under AEGIS's categories, never a cause; no one's name sent; the journal says Claude drafted the method."
+    },
     "PC-01": {
       "method": "test",
       "meets": "One form gives a copy, and one button gives a copy to every place that kept the last issue (src/lib/copy-work.ts). The database gives the next number only, refuses any issue but the Effective one, and refuses a change to what a copy is."
@@ -848,6 +884,18 @@
     "GEN-09": {
       "method": "test",
       "meets": "Has it happened before? (similarRecords in src/lib/similar-records.ts; similarRecordsAction in src/server/claude-advice.ts; SimilarRecords in src/ui/similar-records.tsx on the investigation of a deviation, a complaint and a non-conformance report and on a CAPA's details): only its owner and Quality ask, only while it is open; the candidates are the records the person may see (seenBy), of the last 24 months, not withdrawn, the newest 300, with no person's name; a number Claude gives that AEGIS did not send is dropped; each found record is a link; each request is in the audit trail."
+    },
+    "GEN-10": {
+      "method": "test",
+      "meets": "Claude drafts, and the person writes (draftJson, needClaude, noteDrafting, draftedSaid, draftedAfter and withDrafted in src/lib/claude-draft.ts; maskPeople, knownNames and namesFor in src/lib/name-match.ts; drafting in src/server/claude-draft.ts; draftedWith in src/server/drafted.ts; ClaudeDraft in src/ui/claude-draft.tsx): every person AEGIS knows, e-mail addresses and telephone numbers taken out before anything is sent, a first name alone kept; without the key nothing is drafted and the screen says so; a reply that is not a draft said plainly; each request in the audit trail, nothing saved; one at a time and thirty an hour for each person (startChecking); the record and its audit record say Claude drafted the words, with the model, only when the person saved a box Claude drafted."
+    },
+    "GEN-11": {
+      "method": "test",
+      "meets": "Closings, answers and reviews drafted for the person who signs (draftConclusion and readyToClose, draftReply in src/lib/record-draft.ts; draftReviewNote and draftYearSummary in src/lib/review-draft.ts; draftConclusionAction, draftReplyAction, draftReviewAction and draftYearSummaryAction; closeDeviation, closeComplaint, closeReport, closeCapa, recordStep, reviewLog, reviewReport and writeSummary with the model drafted): the conclusion only for the Quality Approver who may close it and only once it is ready to close; the answer to the complainant only once decided, never with the complainant, their contact or their words; a review's note from its figures, with no one's name, for whoever may review it; the journal says Claude drafted it."
+    },
+    "GEN-12": {
+      "method": "test",
+      "meets": "What is this? on Home (whatIsThis in src/lib/what-is-this.ts; harmSaid and HARM_FIRST in src/lib/harm-words.ts; whatIsThisAction; WhatIsThis and CarryIn in src/ui/what-is-this.tsx on Home and the new deviation, complaint, non-conformance, change and issue forms; keepTitleSuggested in src/lib/quality-record.ts and titleBy in raiseIssue): harm to a patient said by AEGIS itself, in English and Arabic; only the logs the person may start offered, a pick of another dropped; nothing saved; a record opened with Claude's title says so in its journal, one typed by hand says nothing."
     }
   }
 }

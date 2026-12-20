@@ -1,4 +1,5 @@
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
+import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { getQualityIssue, mayWrite, note as issueNote, readyDocument, seenIssue, type DocumentInput, type ReadyDocument } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -268,6 +269,11 @@ export function writeNote(db: Db, user: User, kind: Kind, id: number, input: { c
  * filled the form's boxes from it, the journal says so, with the model, and that the person who reported it checked
  * them (`filledWith` is the model; null when the person typed every box).
  */
+/** GEN-12: a record opened from "What is this?" on Home kept the title Claude suggested; the journal says so. */
+export function keepTitleSuggested(db: Db, user: User, id: number, model: string | null, at = nowIso()) {
+  if (model) tx(db, () => tell(db, actorOf(user), id, "Title suggested by Claude", draftedSaid(model, user, "the title"), { after: draftedAfter(model) }, at));
+}
+
 export function keepReportedFrom(db: Db, user: User, id: number, doc: ReadyDocument, filledWith: string | null, at = nowIso()) {
   tx(db, () => {
     const said = filledWith ? `Claude (${filledWith}) filled the empty boxes of the form from it; ${user.name} checked them and reported it.` : "";

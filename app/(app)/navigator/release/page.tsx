@@ -6,7 +6,9 @@ import { DECISIONS, delegatesOf, holdsStanding, lastReview, listReleases, monthO
 import { cairoDay, MONTHS, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { draftReviewAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { NONCONFORMANCE, RELEASES } from "@/server/modules";
 import { ActionForm } from "@/ui/client";
 import { Day, Long, Send } from "@/ui/quality-forms";
@@ -88,6 +90,7 @@ export default async function Releases({ searchParams }: { searchParams: Promise
             <div style={{ height: 12 }} />
             <ActionForm action={reviewReportAction}>
               <Long name="note" label="What the review found, and what is done about it" hint="Look for one manufacturer or product that comes back: a repeat is raised with the manufacturer and may open a CAPA. What is shown above is kept with the review." rows={3} required />
+              <ClaudeDraft action={draftReviewAction.bind(null, "release")} label="Draft the note with Claude" intro="Claude drafts the note from the figures shown above, which are all that is sent. You check each against the log, add what you know, and record the review." />
               <Send>Record the review</Send>
             </ActionForm>
           </details>

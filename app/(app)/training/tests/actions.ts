@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { markAttempt, recordRetraining, startAttempt, withdrawCertificate } from "@/lib/training-attempts";
 import { approveTest, removeQuestion, returnTest, saveQuestion, sendTest, stopTest, writeTest, type QuestionInput } from "@/lib/training-tests";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 
 const PAGES = ["/training", "/training/tests", "/training/tests/[id]", "/training/test/[trainingId]", "/training/record/[hrId]", "/"];
 
@@ -27,7 +28,7 @@ function questionOf(form: FormData): QuestionInput {
 
 export async function saveQuestionAction(testId: number, questionId: number | null, _: ActState, form: FormData): Promise<ActState> {
   return act(PAGES, (store, user) => {
-    saveQuestion(store, user, testId, questionId, questionOf(form));
+    saveQuestion(store, user, testId, questionId, questionOf(form), draftedWith(form, "question"));
     return questionId ? "Question saved." : "Question added. Write the next one.";
   });
 }

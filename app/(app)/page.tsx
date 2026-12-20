@@ -8,9 +8,12 @@ import { CERT_WARN_DAYS, expiringCertificates } from "@/lib/training-attempts";
 import { subjectName } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { hasClaude } from "@/lib/sop-reader";
+import { whatIsThisAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Table, Tag } from "@/ui/ui";
+import { WhatIsThis } from "@/ui/what-is-this";
 import { removeItemsAction } from "./navigator/to-do/actions";
 
 export const metadata = { title: "Home" };
@@ -37,6 +40,8 @@ export default async function Home() {
     ...begin.quality.filter((s) => s.href !== "/navigator/recall/new"),
     { href: "/how-to", name: "How do I…?", about: "Short steps, in Arabic and English" },
   ];
+  // GEN-12: offered to whoever may report into a log.
+  const reports = begin.quality.some((s) => /\/(deviations|complaints|nonconformance|change-control|issues)\/new$/.test(s.href));
 
   return (
     <>
@@ -78,6 +83,7 @@ export default async function Home() {
           </Link>
         ))}
       </nav>
+      {reports ? <WhatIsThis action={whatIsThisAction} claude={hasClaude()} /> : null}
 
       <div className="folds">
         {news.length ? (

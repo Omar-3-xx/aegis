@@ -22,7 +22,7 @@ import { assertCan, type User } from "./users.ts";
 
 export const MATRIX_PAGE = "/training/matrix";
 
-type Part = { where: string; text: string; kind: "head" | "abbreviations" | "definitions" | "responsibilities" | "procedure" | "references" | "appendix" };
+export type Part = { where: string; text: string; kind: "head" | "abbreviations" | "definitions" | "responsibilities" | "procedure" | "references" | "appendix" };
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 

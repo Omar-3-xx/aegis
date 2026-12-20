@@ -8,10 +8,11 @@ import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
   withdrawDeviation,
 } from "@/lib/deviation-work";
-import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, keepTitleSuggested, recordFor } from "@/lib/quality-record";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
+import { draftedWith } from "@/server/drafted";
 import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
 import { hrefOf } from "@/server/record-form";
@@ -36,6 +37,7 @@ export async function openDeviationAction(_: ActState, form: FormData): Promise<
     const record = tx(store, () => {
       const made = openDeviation(store, user, { ...factsInput(form), planned: text(form, "planned") === "yes", ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, batches });
       if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
+      keepTitleSuggested(store, user, made, draftedWith(form, "title"));
       return made;
     });
     redirect(hrefOf(store, record));
@@ -103,7 +105,7 @@ export async function strikeAction(record: number, event: number, _: ActState, f
 
 export async function investigationAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    saveInvestigation(store, user, record, Object.fromEntries(INVESTIGATION_KEYS.map((k) => [k, text(form, `i_${k}`)])));
+    saveInvestigation(store, user, record, Object.fromEntries(INVESTIGATION_KEYS.map((k) => [k, text(form, `i_${k}`)])), undefined, draftedWith(form, "i_method"));
     return "The investigation is saved.";
   });
 }
@@ -138,7 +140,7 @@ export async function extendAction(record: number, _: ActState, form: FormData):
 
 export async function closeDeviationAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    await signed(store, user, text(form, "password"), () => closeDeviation(store, user, record, text(form, "conclusion")));
+    await signed(store, user, text(form, "password"), () => closeDeviation(store, user, record, text(form, "conclusion"), undefined, draftedWith(form, "conclusion")));
     return "The deviation is closed.";
   });
 }
@@ -152,7 +154,7 @@ export async function withdrawDeviationAction(record: number, _: ActState, form:
 
 export async function reviewLogAction(_: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    reviewLog(store, user, text(form, "note"));
+    reviewLog(store, user, text(form, "note"), undefined, draftedWith(form, "note"));
     return "The review of the Deviation Log is recorded.";
   });
 }

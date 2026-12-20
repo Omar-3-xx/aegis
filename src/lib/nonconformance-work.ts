@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
+import { draftedAfter, withDrafted } from "./claude-draft.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import {
@@ -305,7 +306,8 @@ function settle(db: Db, id: number, now: string) {
   if (state !== r.state) setState(db, id, state);
 }
 
-export function closeReport(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the conclusion (GEN-11). */
+export function closeReport(db: Db, user: User, id: number, conclusion: string, now = nowIso(), drafted: string | null = null) {
   const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
   sign(r.kind, r.number, `closure of ${r.number}`);
@@ -313,7 +315,7 @@ export function closeReport(db: Db, user: User, id: number, conclusion: string, 
   if (line.state !== "close") throw new AegisError(`Still missing: ${line.duties.filter((d) => !d.done && d.key !== "close").map((d) => d.what).join("; ")}.`);
   const text = lines(conclusion, "its conclusion", 5, 4000);
   tx(db, () => {
-    tell(db, actorOf(user), id, "Report closed", text, { state: "closed", after: { conclusion: text } }, now);
+    tell(db, actorOf(user), id, "Report closed", withDrafted(text, drafted, user, "the conclusion"), { state: "closed", after: { conclusion: text, ...draftedAfter(drafted) } }, now);
     endRecord(db, user, r, "closed", text, cairoDay(now), now);
     tellIssue(db, user, r.issue_id, `${r.number} is closed`, now);
   });

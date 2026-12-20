@@ -15,7 +15,9 @@ import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { accessText, folderAccess, folderPath, seenDocument } from "@/lib/navigator";
 import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
+import { draftSummaryAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
 import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
@@ -533,6 +535,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                     <textarea name="summary" defaultValue={open.change_summary} maxLength={500} rows={2} required />
                     <small>This is the issue&apos;s line in the change history, printed on the paper. The old wording stays in the audit trail.</small>
                   </label>
+                  {eff && eff.id !== open.id ? <ClaudeDraft action={draftSummaryAction.bind(null, open.id)} label="Draft the line with Claude" intro="AEGIS compares this issue with the Effective one, part by part; Claude words the line from what changed, and says what the line as saved leaves out." /> : null}
                   <label className="fld">
                     <span>Reason for the correction</span>
                     <input name="reason" minLength={5} required />

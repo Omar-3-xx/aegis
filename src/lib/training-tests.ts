@@ -1,4 +1,5 @@
 import { AegisError, audit, recordEvent, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import type { TrainingRow } from "./training.ts";
@@ -97,7 +98,8 @@ export function writeTest(db: Db, quality: User, issueId: number | null): number
 
 export type QuestionInput = { text: string; place: string; many: boolean; answers: Answer[] };
 
-function checkedQuestion(input: QuestionInput): QuestionInput {
+/** AEGIS's own checks of a question: what every question must pass, typed or drafted (TR-23). */
+export function checkedQuestion(input: QuestionInput): QuestionInput {
   const text = input.text.trim().slice(0, 600);
   const place = input.place.trim().slice(0, 120);
   const answers = input.answers.map((a) => ({ text: a.text.trim().slice(0, 300), right: a.right })).filter((a) => a.text || a.right);
@@ -113,8 +115,11 @@ function checkedQuestion(input: QuestionInput): QuestionInput {
   return { text, place, many: input.many, answers };
 }
 
-/** Adds a question, or changes one while the test is a draft. One answer is right, or several when the question says so. */
-export function saveQuestion(db: Db, quality: User, testId: number, questionId: number | null, input: QuestionInput): number {
+/**
+ * Adds a question, or changes one while the test is a draft. One answer is right, or several when the question says so.
+ * `drafted` is the model when Claude drafted the question (TR-23): whoever saves it is still its writer (writersOf).
+ */
+export function saveQuestion(db: Db, quality: User, testId: number, questionId: number | null, input: QuestionInput, drafted: string | null = null): number {
   assertCan(quality, "manageTraining");
   const test = inState(db, testId, "draft");
   const q = checkedQuestion(input);
@@ -130,8 +135,8 @@ export function saveQuestion(db: Db, quality: User, testId: number, questionId: 
       id = Number(db.prepare("INSERT INTO tt_questions (test_id, no, text, place, many, answers, saved_by) VALUES (?, ?, ?, ?, ?, ?, ?)").run(testId, n, q.text, q.place, q.many ? 1 : 0, JSON.stringify(q.answers), quality.id).lastInsertRowid);
     }
     audit(db, actorOf(quality), {
-      action: old ? "Test question changed" : "Test question added", entity: "training test", ref: refOf(test), summary: `A question was ${old ? "changed in" : "added to"} ${testName(test)}.`,
-      before: old ? { text: old.text, place: old.place, many: !!old.many, answers: old.answers } : undefined, after: q,
+      action: old ? "Test question changed" : "Test question added", entity: "training test", ref: refOf(test), summary: `A question was ${old ? "changed in" : "added to"} ${testName(test)}.${drafted ? ` ${draftedSaid(drafted, quality, "it")}` : ""}`,
+      before: old ? { text: old.text, place: old.place, many: !!old.many, answers: old.answers } : undefined, after: { ...q, ...draftedAfter(drafted) },
     });
     return id;
   });

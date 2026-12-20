@@ -8,6 +8,7 @@ import { db, requireUser } from "@/server/context";
 import { DEVIATIONS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
+import { CarryIn } from "@/ui/what-is-this";
 import { BatchFields, ClassTable, DeviationFields } from "@/ui/deviation-parts";
 import { StartFromFile } from "@/ui/fill-from-file";
 import { MoreRows } from "@/ui/issue-forms";
@@ -53,6 +54,7 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <StartFromFile skip={["owner", "number", "finder"]} />
         <DeviationFields store={store} planned={planned} asks="new" />
+        {planned ? null : <CarryIn />}
         <h3>The batches it touches</h3>
         <p className="small muted">Each batch it touches is held at once, labelled and set apart. Leave the row empty when it touches no batch.</p>
         <MoreRows add="Add another batch" rows={Array.from({ length: BATCH_ROWS }, (_, n) => <BatchFields key={n} store={store} no={n} />)} />

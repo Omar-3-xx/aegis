@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canDeleteDraft, formsOf, getDocument, neverApproved, openIssue, pad, STATUS_LABELS } from "@/lib/documents";
+import { canDeleteDraft, effectiveIssue, formsOf, getDocument, neverApproved, openIssue, pad, STATUS_LABELS } from "@/lib/documents";
 import { draftSource } from "@/lib/pack";
 import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, startingText, typeWord, writtenKind } from "@/lib/sop-text";
 import { showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { checkSopAction } from "@/server/claude-advice";
+import { draftSummaryAction } from "@/server/claude-draft";
 import { ClaudeCheck } from "@/ui/claude-advice";
 import { ActionForm } from "@/ui/client";
 import { SopWriter } from "@/ui/sop-writer";
@@ -160,6 +161,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
         save={saveSopAction.bind(null, doc.code, issue.id)}
         addForm={hasForms && can(user, "manageDocuments") && issue.status === "draft" ? addFormWhileWritingAction.bind(null, doc.code, issue.id) : null}
         correctLine={mayCorrect ? correctLineWhileWritingAction.bind(null, doc.code, issue.id) : null}
+        draftLine={mayCorrect && (effectiveIssue(store, doc.id)?.id ?? issue.id) !== issue.id ? draftSummaryAction.bind(null, issue.id) : null}
         importWord={importWordAction.bind(null, doc.code, issue.id)}
         stillWriting={stillWritingAction}
       />

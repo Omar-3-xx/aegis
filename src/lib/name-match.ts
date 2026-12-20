@@ -154,3 +154,73 @@ export function matchNames(read: readonly NameRead[], choices: readonly string[]
   }
   return { picked, notFound, unsure };
 }
+
+// ── Names kept out of what is sent (wave 2, Law 151 of 2020) ──
+
+const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
+const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().-]{7,}\d(?![\p{L}\p{N}])/gu;
+export const MASK = "[a person]";
+
+/**
+ * Free text written in AEGIS (a journal, a finding, what happened), with the people AEGIS knows taken out before it is
+ * sent to Claude: a run of words that fits one of them (their first name, then any of their further names in order,
+ * or a title and their first name) becomes "[a person]", and an e-mail address or a telephone number is taken out too.
+ * A first name on its own stays: many are also words. What a person typed with no name in it is unchanged.
+ */
+export function maskPeople(text: string, known: readonly string[]): string {
+  const people = known.map(wordsOf).filter((w) => w.length >= 2);
+  const byFirst = new Map<string, string[][][]>();
+  for (const p of people) for (const f of p[0]) byFirst.set(f, [...(byFirst.get(f) ?? []), p]);
+  const raw = [...text.matchAll(/[\p{L}\p{M}]+/gu)].map((m) => ({ at: m.index!, end: m.index! + m[0].length, plain: plain(m[0]) }));
+  // Abd, Abu and El are joined to the word they belong to, as a name's own words are (wordsOf).
+  const tokens: typeof raw = [];
+  for (let i = 0; i < raw.length; i++) {
+    const t = { ...raw[i] };
+    if (JOINS.has(t.plain) && i + 1 < raw.length) {
+      let j = i + 1;
+      if (PARTICLES.has(raw[j].plain) && j + 1 < raw.length) j++;
+      t.plain += raw[j].plain;
+      t.end = raw[j].end;
+      i = j;
+    }
+    tokens.push(t);
+  }
+  const formsAt = tokens.map((t) => (TITLES.has(t.plain) || PARTICLES.has(t.plain) || t.plain.length < 2 ? [] : forms(t.plain)));
+  const spans: [number, number][] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const titled = TITLES.has(tokens[i].plain);
+    const start = i;
+    const first = titled ? i + 1 : i;
+    if (first >= tokens.length) continue;
+    const cands = formsAt[first].flatMap((f) => byFirst.get(f) ?? []);
+    if (!cands.length) continue;
+    let best = titled ? first : -1;
+    for (const p of cands) {
+      let k = 1;
+      let last = first;
+      for (let j = first + 1; j < tokens.length && k < p.length; j++) {
+        if (PARTICLES.has(tokens[j].plain)) continue;
+        while (k < p.length && !same(formsAt[j], p[k])) k++;
+        if (k >= p.length) break;
+        last = j;
+        k++;
+      }
+      if (last > first && last > best) best = last;
+    }
+    if (best < 0) continue;
+    spans.push([tokens[start].at, tokens[best].end]);
+    i = best;
+  }
+  let out = "";
+  let from = 0;
+  for (const [a, b] of spans) {
+    out += text.slice(from, a) + MASK;
+    from = b;
+  }
+  return (out + text.slice(from)).replace(EMAIL, "[an e-mail address]").replace(PHONE, "[a telephone number]");
+}
+
+/** The names to keep out of a text about one complaint: AEGIS's people and the complainant. */
+export function namesFor(db: Db, complainant?: string | null): string[] {
+  return complainant?.trim() ? [...knownNames(db), complainant] : knownNames(db);
+}

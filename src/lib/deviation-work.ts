@@ -1,5 +1,6 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
+import { draftedAfter, draftedSaid, withDrafted } from "./claude-draft.ts";
 import {
   batchesSaid, batchOpen, CAUSES, CLASSES, DECISIONS, deviationOf, dvLine, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, listDeviations, mayHold, mayInvestigate,
   mayWriteStep, ORIGINS, stepLabel, stepOpen, STEPS, trendOf, TYPES, BATCH_ROWS, type DvLine, type Investigation, type StepKind,
@@ -330,7 +331,8 @@ export function strikeStep(db: Db, user: User, id: number, eventId: number, reas
 
 // ── Part C: the investigation (DV-05, DV-06) ──
 
-export function saveInvestigation(db: Db, user: User, id: number, answers: Record<string, string>, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the questions of "How it was investigated" (DV-13). */
+export function saveInvestigation(db: Db, user: User, id: number, answers: Record<string, string>, now = nowIso(), drafted: string | null = null) {
   const { line } = open(db, user, id, now);
   if (!mayInvestigate(user, line)) throw new AegisError("The investigation is written by its lead, its owner, Quality, Toll Manufacturing and pharmacovigilance.");
   if (line.dev.planned) throw new AegisError("A planned deviation is approved, not investigated.");
@@ -346,7 +348,7 @@ export function saveInvestigation(db: Db, user: User, id: number, answers: Recor
   tx(db, () => {
     db.prepare("UPDATE dv_deviations SET investigation = ? WHERE record_id = ?").run(JSON.stringify(next), id);
     const left = investigationMissing({ dev: { ...line.dev, investigation: next }, class: line.class }).length;
-    tell(db, actorOf(user), id, "Investigation written", left ? `${left} of the answers its class asks for still to write.` : "Every answer its class asks for is written.", { before: line.dev.investigation, after: next }, now);
+    tell(db, actorOf(user), id, "Investigation written", withDrafted(left ? `${left} of the answers its class asks for still to write.` : "Every answer its class asks for is written.", next.method ? drafted : null, user, "the method"), { before: line.dev.investigation, after: { ...next, ...draftedAfter(next.method ? drafted : null) } }, now);
   });
 }
 
@@ -442,7 +444,8 @@ function settle(db: Db, id: number, now: string) {
 }
 
 /** A Quality Approver closes it once everything is done and a second person of Quality checked it. */
-export function closeDeviation(db: Db, user: User, id: number, conclusion: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the conclusion (GEN-11). */
+export function closeDeviation(db: Db, user: User, id: number, conclusion: string, now = nowIso(), drafted: string | null = null) {
   const sign = signature(db, user);
   const { r, line } = open(db, user, id, now);
   sign(r.kind, r.number, `closure of ${r.number}`);
@@ -451,7 +454,7 @@ export function closeDeviation(db: Db, user: User, id: number, conclusion: strin
   if (line.step("checked")?.by_id === user.id) throw new AegisError("You checked it, so another Quality Approver closes it.");
   const text = lines(conclusion, "its conclusion", 5, 4000);
   tx(db, () => {
-    tell(db, actorOf(user), id, "Deviation closed", text, { state: "closed", after: { conclusion: text } }, now);
+    tell(db, actorOf(user), id, "Deviation closed", withDrafted(text, drafted, user, "the conclusion"), { state: "closed", after: { conclusion: text, ...draftedAfter(drafted) } }, now);
     endRecord(db, user, r, "closed", text, cairoDay(now), now);
     tellIssue(db, user, r.issue_id, `${r.number} is closed`, now);
   });
@@ -482,14 +485,15 @@ export function withdrawDeviation(db: Db, user: User, id: number, reason: string
 // ── The review of the log (DV-12) ──
 
 /** Every month the QA Manager reads the Deviation Log: what is open, what is overdue, what repeats. What it showed is kept with the review. */
-export function reviewLog(db: Db, user: User, note: string, now = nowIso()) {
+/** `drafted` is the model when Claude drafted the note (GEN-11). */
+export function reviewLog(db: Db, user: User, note: string, now = nowIso(), drafted: string | null = null) {
   assertCan(user, "approveQuality");
   const text = lines(note, "what the review found, and what is done about it", 5, 4000);
   const today = cairoDay(now);
   const t = trendOf(listDeviations(db, user, { view: "all" }, now), addMonths(today, -1), today, today);
   tx(db, () => audit(db, actorOf(user), {
     action: "Deviation Log reviewed", entity: "deviation-log", ref: today,
-    summary: `${user.name} reviewed the Deviation Log: ${t.open.length} open, ${t.overdue.length} overdue, ${t.repeats.length} repeats in the month. ${text}`, after: { ...t, note: text },
+    summary: `${user.name} reviewed the Deviation Log: ${t.open.length} open, ${t.overdue.length} overdue, ${t.repeats.length} repeats in the month. ${text}${drafted ? ` ${draftedSaid(drafted, user, "the note")}` : ""}`, after: { ...t, note: text, ...draftedAfter(drafted) },
   }, now));
 }
 

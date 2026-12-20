@@ -13,7 +13,11 @@ import { isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
+import { checkAuditReportAction } from "@/server/claude-advice";
+import { draftChecklistAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { ClaudeCheck } from "@/ui/claude-advice";
+import { ClaudeDraft } from "@/ui/claude-draft";
 import { AUDITS, CAPA } from "@/server/modules";
 import { FindingFields, findingFacts, GradeTable, LeadPick, monthOptions, Records, roadOf, ScopeFields } from "@/ui/audit-parts";
 import { Road, Section } from "@/ui/bar";
@@ -180,6 +184,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
               )}
               <Long name="agenda" label={inspection ? "Who hosts it, who takes notes, and the room" : "Agenda"} hint={inspection ? "And who brings the documents that are asked for." : "The opening meeting, what is looked at and when, and the closing meeting."} value={a.agenda} rows={4} max={10000} />
               <Long name="checklist" label={inspection ? "What is made ready before it" : "Checklist"} hint={inspection ? "Such as the Quality Manual, the organisation chart and the procedures in force." : "One question on each line."} value={a.checklist} rows={6} max={10000} />
+              {inspection ? null : <ClaudeDraft action={draftChecklistAction.bind(null, r.id)} label="Draft the checklist with Claude" intro="While the checklist is empty, Claude drafts its questions from the scope, the criteria, the risks and the sampling as saved, with no one's name in what is sent." />}
               {r.step("notice") ? <Short name="reason" label="Why it is changed" hint="The auditee was told. A change of the scope, the dates or the head needs its reason: tell them too." max={500} /> : null}
               <Send>Save the preparation</Send>
             </ActionForm>
@@ -472,6 +477,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
         {writes && r.step("closing") ? (
           <Section title={inspection ? "The Authority's Report" : "Finish It"}>
             <Missing title="Still to write" items={missing} />
+            {inspection ? null : <ReportCheck />}
             {missing.length ? null : (
               <ActionForm action={finishAuditReportAction.bind(null, r.id)} confirm="Finish the report? What it says, and its findings, are locked after it.">
                 <p>It carries {countOf(r.standing.length, "finding")}{r.standing.length ? `: ${r.standing.map((f) => `${shortName(f)}, ${GRADES[f.grade].toLowerCase()}`).join("; ")}` : ""}.</p>
@@ -496,6 +502,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
                 <Send>{inspection ? "Confirm the findings" : "Approve the report"}</Send>
               </ActionForm>
             ) : other(inspection ? "confirms the findings" : "approves the report")}
+            {approver && !inspection ? <ReportCheck /> : null}
             {approver || work ? (
               <details className="panel noprint" style={{ marginTop: 12 }}>
                 <summary>{approver ? "Return it to be corrected" : "Take it back to correct it"}</summary>
@@ -508,6 +515,17 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
           </Section>
         ) : null}
       </>
+    );
+  }
+
+  function ReportCheck() {
+    return (
+      <ClaudeCheck
+        action={checkAuditReportAction.bind(null, r.id)}
+        label="Check the report"
+        intro="AEGIS lists a finding with no requirement or no evidence; Claude reads the findings, their evidence and grades and the conclusion, with no one's name in what is sent, and says where they do not fit. The auditors correct, and the approver decides."
+        none="Nothing to point out in the report as saved."
+      />
     );
   }
 
