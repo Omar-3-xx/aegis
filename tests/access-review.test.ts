@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  accessReview, canSeeReview, closeAccessReview, CONFIRM_WORKING_DAYS, confirmAccess, linesOf, nextReviewDue, recordChangeDone, recordReviewPrint,
+  accessReview, canSeeReview, closeAccessReview, CONFIRM_WORKING_DAYS, confirmAccess, confirmersNow, linesOf, nextReviewDue, recordChangeDone, recordReviewPrint,
   startAccessReview, visibleLines, waitingOn, whyNotClose, type AccessLine,
 } from "../src/lib/access-review.ts";
 import { lockedNow } from "../src/lib/seals.ts";
@@ -8,7 +8,7 @@ import { setParam } from "../src/lib/settings.ts";
 import { addMonths, addWorkingDays } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { actorOf, changeLineManager, createUser, disableUser, getUser, grantRole } from "../src/lib/users.ts";
-import { auditActions, lastAudit, makeWorld, TODAY, type World } from "./helpers.ts";
+import { auditActions, givePassword, lastAudit, makeWorld, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => {
   delete process.env.AEGIS_BUILDER_HR_ID;
@@ -192,5 +192,18 @@ describe("the access review", () => {
     const r = startAccessReview(w.db, w.admin, TODAY);
     expect(line(linesOf(w.db, r.id), "Nour Hassan")).toMatchObject({ confirmer: "Laila Mansour" });
     expect(waitingOn(w.db, w.dm, r.id).map((l) => l.name)).toEqual(["Ahmed Samir", "Nour Hassan", "Rania Fathy"]);
+  });
+  it("AC-13 before a review starts, AEGIS shows who would confirm whom, and who cannot sign yet because they have no password", async () => {
+    const w = await makeWorld();
+    expect(confirmersNow(w.db)).toEqual([
+      { name: "Laila Mansour", staff: 2, canSign: false },
+      { name: "Quality", staff: 9, canSign: false },
+    ]);
+    await givePassword(w, w.dm);
+    await givePassword(w, w.approver);
+    expect(confirmersNow(w.db)).toEqual([
+      { name: "Laila Mansour", staff: 2, canSign: true },
+      { name: "Quality", staff: 9, canSign: true },
+    ]);
   });
 });

@@ -11,7 +11,7 @@ const L = "src/lib/access-review.ts";
 const DB = "src/lib/store/access-review-schema.ts";
 const B = [
   ["Only active accounts are kept in the review", L, `const people = listUsers(db).filter((u) => u.status === "active");`, "const people = listUsers(db);", A],
-  ["A person's line manager confirms them, Quality when the manager is not active", L, `const confirmer = manager && manager.status === "active" && manager.id !== p.id ? manager.id : null;`, "const confirmer = manager ? manager.id : null;", A],
+  ["A person's line manager confirms them, Quality when the manager is not active", L, `return manager && manager.status === "active" && manager.id !== p.id ? manager : null;`, "return manager;", A],
   ["The line managers have 10 working days", L, "export const CONFIRM_WORKING_DAYS = 10;", "export const CONFIRM_WORKING_DAYS = 5;", A],
   ["The next review falls due P-10 months after the last one", L, `return last ? addMonths(last.started_on, num(db, "P-10")) : today;`, "return today;", A],
   ["Only one review is open at a time", L, "  if (open) throw new AegisError(`${open.number} is still open. Close it before starting the next.`);\n", "", A],

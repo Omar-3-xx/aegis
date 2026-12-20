@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CONFIRM_WORKING_DAYS, linesOf, listAccessReviews, nextReviewDue, openAccessReview } from "@/lib/access-review";
+import { CONFIRM_WORKING_DAYS, confirmersNow, linesOf, listAccessReviews, nextReviewDue, openAccessReview } from "@/lib/access-review";
 import { num } from "@/lib/settings";
 import { cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -20,6 +20,8 @@ export default async function AccessReviews() {
   const due = nextReviewDue(store);
   const late = !open && due < cairoDay();
   const months = num(store, "P-10");
+  const confirmers = open ? [] : confirmersNow(store);
+  const waiting = confirmers.filter((c) => !c.canSign);
 
   return (
     <>
@@ -46,6 +48,26 @@ export default async function AccessReviews() {
           <p>
             Due <Day on={due} late={late} />. {reviews.length ? `Every ${countOf(months, "month")} from the start of the last one (P-10).` : "No access review has been held in AEGIS yet."}
           </p>
+          <p>
+            <b>
+              {confirmers.length - waiting.length} of {countOf(confirmers.length, "confirmer")} can sign today.
+            </b>{" "}
+            {waiting.length
+              ? `${countOf(waiting.length, "has", "have")} not set a password yet, so cannot sign until they do: ${countOf(waiting.reduce((n, c) => n + c.staff, 0), "person", "people")} wait on them.`
+              : "Every confirmer has set their password."}
+          </p>
+          {waiting.length ? (
+            <details className="fold">
+              <summary>Who has no password yet</summary>
+              <ul>
+                {waiting.map((c) => (
+                  <li key={c.name}>
+                    {c.name}, {countOf(c.staff, "person", "people")} to confirm
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           {can(user, "manageUsers") ? (
             <ActionForm action={startReviewAction} className="acts">
               <button className="btn" type="submit">

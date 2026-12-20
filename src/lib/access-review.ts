@@ -50,6 +50,34 @@ export function linesOf(db: Db, reviewId: number): AccessLine[] {
   return db.prepare(`${LINE} WHERE l.review_id = ? ORDER BY l.name, l.id`).all(reviewId) as AccessLine[];
 }
 
+/** The line manager who confirms a person: their line manager in AEGIS when that account is active, else Quality (null). */
+function confirmerOf(db: Db, p: User): User | null {
+  const manager = p.manager_hr_id ? userByHrId(db, p.manager_hr_id) : null;
+  return manager && manager.status === "active" && manager.id !== p.id ? manager : null;
+}
+
+export type Confirmer = { name: string; staff: number; canSign: boolean };
+
+/**
+ * Who a review started today would ask to confirm, and whether each can sign: a person who has not set their password
+ * yet cannot sign until they do. Quality is counted as one confirmer, able to sign when one of its Quality Approvers can.
+ */
+export function confirmersNow(db: Db): Confirmer[] {
+  const people = listUsers(db).filter((u) => u.status === "active");
+  const by = new Map<number, Confirmer>();
+  let quality = 0;
+  for (const p of people) {
+    const m = confirmerOf(db, p);
+    if (!m) { quality += 1; continue; }
+    const c = by.get(m.id) ?? { name: m.name, staff: 0, canSign: !!m.has_password };
+    c.staff += 1;
+    by.set(m.id, c);
+  }
+  const out = [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (quality) out.push({ name: "Quality", staff: quality, canSign: people.some((u) => confirmsForQuality(u) && !!u.has_password) });
+  return out;
+}
+
 /** The day the next review is due: P-10 months after the last one started, or today when there has been none. */
 export function nextReviewDue(db: Db, today = cairoDay()): string {
   const last = db.prepare("SELECT started_on FROM ar_reviews ORDER BY started_on DESC, id DESC LIMIT 1").get() as { started_on: string } | undefined;
@@ -134,8 +162,7 @@ export function startAccessReview(db: Db, user: User, today = cairoDay()): Acces
     const add = db.prepare("INSERT INTO ar_lines (review_id, user_id, name, job_title, department, roles, last_sign_in_at, confirmer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     let byQuality = 0;
     for (const p of people) {
-      const manager = p.manager_hr_id ? userByHrId(db, p.manager_hr_id) : null;
-      const confirmer = manager && manager.status === "active" && manager.id !== p.id ? manager.id : null;
+      const confirmer = confirmerOf(db, p)?.id ?? null;
       if (!confirmer) byQuality += 1;
       add.run(id, p.id, p.name, p.job_title, p.department, p.roles.map((r) => ROLE_LABELS[r]).join(", "), p.last_sign_in_at, confirmer);
     }
