@@ -138,6 +138,16 @@ export const HELP: HelpPart[] = [
     ],
   },
   {
+    id: "access-review", title: "The Access Review",
+    lines: [
+      { term: "What it is", text: "Every six months each line manager confirms that their staff hold the right access in AEGIS: the roles each person has, for the job they do today." },
+      { term: "If you manage people", text: "When a review starts, it comes to your To Do list with the people waiting on you. For each one choose right for the job, or «Something must change» and write what. Then sign with your own password: «Sign: confirm». You have ten working days." },
+      { term: "Who confirms whom", text: "Each person's line manager in AEGIS. Quality confirms the people with no line manager in AEGIS. Nobody confirms their own access, and a confirmation is never changed." },
+      { term: "System Administrators", text: "Start it from People, «Access reviews», «Start the access review», once the line managers can sign: Home and that page count who has not set a password yet. A person added by hand, such as a consultant, gets their line manager on their page, «Change the line manager», so that someone else confirms them. Make each change asked on the person's page, then «Record» what was done. Another System Administrator records a change to your own access.", for: (u) => can(u, "manageUsers") },
+      { term: "The close", text: "Once everyone is confirmed and every change is answered, a Quality Approver signs the review closed. «Print the review» keeps a paper copy, and the print is recorded." },
+    ],
+  },
+  {
     id: "navigator", title: "The Document Navigator", for: controller,
     lines: [
       { term: "The sidebar", text: "The documents by department, then by kind. Press a folder to open it, and a document to open its page, where it is read. The button beside the module list hides or shows the sidebar." },

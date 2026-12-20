@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { searchAudit } from "@/lib/audit";
 import { ROLES } from "@/lib/store/schema";
 import { showDate, showTime, datesIn } from "@/lib/time";
-import { getUser, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/users";
+import { getUser, inStaffList, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/users";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
-import { disableAction, enableAction, grantAction, jobTitleAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
+import { disableAction, enableAction, grantAction, jobTitleAction, lineManagerAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
 
 export const metadata = { title: "Person" };
 
@@ -70,6 +70,37 @@ export default async function Person({ params }: { params: Promise<{ id: string 
           </button>
         </ActionForm>
       </Section>
+
+      {inStaffList(store, person.hr_id) ? null : (
+        <Section title="Line manager">
+          <ActionForm action={lineManagerAction.bind(null, person.id)} className="f">
+            <div className="row">
+              <label className="fld">
+                <span>Line manager</span>
+                <select name="manager" defaultValue={manager?.hr_id ?? ""}>
+                  <option value="">No line manager in AEGIS</option>
+                  {listUsers(store)
+                    .filter((u) => u.status === "active" && u.id !== person.id)
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((u) => (
+                      <option key={u.id} value={u.hr_id}>
+                        {u.name}, {u.job_title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="fld">
+                <span>Reason</span>
+                <input name="reason" required />
+              </label>
+            </div>
+            <p className="small muted">For a person added by hand. The line manager confirms their access in each access review; with none, Quality does.</p>
+            <button className="btn" type="submit">
+              Change the line manager
+            </button>
+          </ActionForm>
+        </Section>
+      )}
 
       <Section title="Roles">
         <Table

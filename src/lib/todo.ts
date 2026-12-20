@@ -1,4 +1,5 @@
 import { AegisError } from "./audit.ts";
+import { changesToMake, linesOf, nextReviewDue, openAccessReview, startDetail, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
 import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, type DocType } from "./documents.ts";
 import { copyTasks } from "./copies.ts";
 import { stageOf, travelsWith } from "./pack.ts";
@@ -37,7 +38,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -127,6 +128,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   auditsToDo(db, user, today, add);
   releasesToDo(db, user, today, add);
   deviationsToDo(db, user, today, add);
+  accessToDo(db, user, today, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -154,6 +156,34 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
 }
 
 type Add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => void;
+
+/** The access review comes into the System Administrators' list this many days before it is due. */
+const ACCESS_REVIEW_DAYS = 14;
+
+/** AC-13 to AC-15: starting the access review, confirming one's staff, the changes asked, and the close. */
+function accessToDo(db: Db, user: User, today: string, add: Add) {
+  const admin = can(user, "manageUsers");
+  const r = openAccessReview(db);
+  if (!r) {
+    const due = nextReviewDue(db, today);
+    if (admin && addDays(due, -ACCESS_REVIEW_DAYS) <= today) {
+      add({ key: `access-start:${due}`, group: "incoming", module: "Access", title: "The access review", detail: startDetail(db), href: "/people/access-review", due, since: `${addDays(due, -ACCESS_REVIEW_DAYS)}T00:00:00.000Z` });
+    }
+    return;
+  }
+  const href = `/people/access-review/${r.id}`;
+  const mine = waitingOn(db, user, r.id);
+  if (mine.length) {
+    add({ key: `access-confirm:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Confirm the access of ${countOf(mine.length, "person", "people")}`, href, due: r.due_on, since: r.started_at });
+  }
+  const changes = changesToMake(linesOf(db, r.id)).filter((l) => l.user_id !== user.id);
+  if (admin && changes.length) {
+    add({ key: `access-changes:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Make the ${countOf(changes.length, "change")} asked, and record what was done`, href, due: r.due_on, since: r.started_at });
+  }
+  if (has(user, "quality_approver") && !has(user, "system_admin") && !accessLeft(db, r.id).length) {
+    add({ key: `access-close:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: "Everyone is confirmed: sign it closed", href, due: null, since: r.started_at });
+  }
+}
 
 /** What an open training item waits for: the person, or Quality. */
 function trainingStep(db: Db, t: TrainingRow): Pick<TodoItem, "group" | "detail"> {
