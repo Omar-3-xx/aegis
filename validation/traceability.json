@@ -809,6 +809,10 @@
       "method": "test",
       "meets": "The register, the lists, the reports and To Do read the same records (src/lib/copies.ts). The database refuses any change to the history, and the deletion of a copy."
     },
+    "PC-10": {
+      "method": "test",
+      "meets": "Scan papers on Printed Copies (copy-scan.ts): each scanned code is read as the link in the stamp, the copy is named and checked with the rules of returnCopies and destroyCopies, and the pile is recorded by them in one transaction; the copies of the same issues still out are listed beside it."
+    },
     "GEN-07": {
       "method": "test",
       "meets": "Fill this form from the file (FillFromFile in src/ui/fill-from-file.tsx beside every file box; fillFromFileAction in src/server/fill-from-file.ts; cleanFields, answerSchema and readIntoFields in src/lib/form-reader.ts; checksAgainst and fileContent in src/lib/sop-reader.ts): fields asked for by their labels only, choices limited to the form's own; answers outside the choices dropped; a date that is not a date left for the person; every copied text compared with the file and what is not in it listed; a short PDF compared with its own words; a file that is not a document refused; nothing saved; one reading at a time and twenty an hour for each person."

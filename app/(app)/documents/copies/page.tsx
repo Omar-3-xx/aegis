@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { allCopies, collectBy, copiesHeldBy, COPY_VIEWS, inView, seesCopies, type CopyView } from "@/lib/copies";
+import { scansCopies } from "@/lib/copy-scan";
 import { codeWithVersion, getDocument, register } from "@/lib/documents";
 import { departments } from "@/lib/settings";
 import { cairoDay } from "@/lib/time";
@@ -55,6 +56,13 @@ export default async function Copies({ searchParams }: { searchParams: Promise<{
       {late ? (
         <p className="note">
           <b>{late === 1 ? "One copy of an old issue is" : `${late} copies of old issues are`} late.</b> <Link href={link("collect")}>See who keeps {late === 1 ? "it" : "them"}</Link>
+        </p>
+      ) : null}
+      {scansCopies(user) ? (
+        <p className="acts">
+          <Link className="btn ghost" href="/documents/copies/scan">
+            Scan papers that came back
+          </Link>
         </p>
       ) : null}
       {controller ? (

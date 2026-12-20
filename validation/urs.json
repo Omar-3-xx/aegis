@@ -726,6 +726,18 @@
       ]
     },
     {
+      "id": "PC-10",
+      "group": "Numbered printed copies",
+      "text": "Quality shall be able to record a pile of printed copies as handed back, or as destroyed, by scanning the code on each paper. Each scan shall name the copy and say whether it may be recorded and why not, with the rules of PC-05. A code that is not a copy of AEGIS, or a paper scanned twice, shall be refused. The pile shall be recorded at once or not at all, and AEGIS shall list the copies of the same issues still out, or that came back and are not in the pile.",
+      "source": "Owner's request, 20/12/2026; QAS001, 7.3 (withdrawal and destruction); AmpleLogic comparison, 16/12/2026",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-70",
+        "R-72"
+      ]
+    },
+    {
       "id": "NV-01",
       "group": "Document Navigator",
       "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and addresses.",
