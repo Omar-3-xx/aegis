@@ -410,15 +410,32 @@ function duties(blocks: Block[], structural: (l: Line) => number | null, level: 
   return out;
 }
 
-type Reader = { blocks: Block[]; found: Key[]; sections: Map<Key, Block[]>; secList: string | null; secLevel: number };
+/**
+ * Quality's template lists its appendices in a section of their own ("7. Appendices List"), before the procedure.
+ * AEGIS prints the appendices themselves, so the list is known as a heading and left out, never read as forms.
+ */
+const LIST_OF_APPENDICES = /^(appendices list|appendix list|list of appendices|annexes list|list of annexes|attachments list|list of attachments)$/;
+
+/** "N/A", "None", "Not applicable" or a dash: a section the paper says it does not have, never a form or a row. */
+export function saysNothing(text: string): boolean {
+  return /^(n\.?\s?\/?\s?a\.?|none\.?|nil\.?|not applicable\.?|[-–—]+)$/i.test(text.trim());
+}
+
+type Reader = {
+  blocks: Block[]; found: Key[]; sections: Map<Key, Block[]>; secList: string | null; secLevel: number;
+  /** Headings at the level of the sections that are none of the template's: the file is laid out another way. */
+  unknown: string[];
+};
 
 /** Splits the body at the section headings. What comes before the first heading (the header table) is left out. */
 function sections(blocks: Block[]): Reader {
   const found: Key[] = [];
+  const unknown: string[] = [];
   const map = new Map<Key, Block[]>();
   let current: Key | null = null;
   let secList: string | null = null;
   let secLevel = 0;
+  let byStyle = false;
   for (const b of blocks) {
     const key = b.kind === "line" ? sectionOf(b.text) : null;
     if (b.kind === "line" && key && !map.has(key)) {
@@ -428,6 +445,7 @@ function sections(blocks: Block[]): Reader {
         if (!found.length) {
           secList = b.list;
           secLevel = b.list ? b.ilvl : b.heading ?? 0;
+          byStyle = !b.list && b.heading !== null;
         }
         found.push(key);
         map.set(key, []);
@@ -435,9 +453,20 @@ function sections(blocks: Block[]): Reader {
         continue;
       }
     }
+    // A line numbered in the sections' own list at their level, or styled as their heading, is a section heading too.
+    const atSectionLevel = b.kind === "line" && found.length > 0 && !key && b.text.length <= 60 && !b.bullet &&
+      (secList !== null ? b.list === secList && b.ilvl === secLevel : byStyle && b.list === null && b.heading === secLevel);
+    if (atSectionLevel) {
+      const words = b.text.toLowerCase().replace(/^\s*(\d{1,2}(\.\d{1,2})*|[a-z])\s*[.)\-–:]\s*/, "").replace(/[\s:.\-–—]+$/, "").replace(/\s+/g, " ").trim();
+      if (LIST_OF_APPENDICES.test(words)) {
+        current = null;
+        continue;
+      }
+      unknown.push(b.text.replace(/:\s*$/, ""));
+    }
     if (current) map.get(current)!.push(b);
   }
-  return { blocks, found, sections: map, secList, secLevel };
+  return { blocks, found, sections: map, secList, secLevel, unknown };
 }
 
 /** The level a line holds in the document's own outline: its level in the sections' list, or its heading level. */
@@ -467,8 +496,10 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
   const text: SopText = structuredClone(EMPTY_SOP_TEXT);
   text.purpose = written(of("purpose"), "", (l) => below(l, r.secLevel));
   text.scope = written(of("scope"), "", (l) => below(l, r.secLevel));
-  text.abbreviations = pairs(of("abbreviations"));
-  text.definitions = pairs(of("definitions"));
+  // "N/A" under a heading says the section is empty: it is never a row, a reference, an appendix or a form.
+  const real = (p: Pair) => !saysNothing(`${p.term} ${p.meaning}`) && !(saysNothing(p.term) && !p.meaning.trim()) && !(!p.term.trim() && saysNothing(p.meaning));
+  text.abbreviations = pairs(of("abbreviations")).filter(real);
+  text.definitions = pairs(of("definitions")).filter(real);
   text.responsibilities = duties(of("responsibilities"), outline, r.secLevel);
 
   // The Procedure: a line one level below the section heading (or a Word heading under it) starts a step.
@@ -484,7 +515,7 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
   }
   text.procedure = steps.map((s, i): Step => ({ heading: s.heading, text: written(s.blocks, `7.${i + 1}`, (l) => below(l, r.secLevel + 1)) }));
 
-  text.references = of("references").flatMap((b) => (b.kind === "table" ? b.rows.map((row) => row.map((c) => c.join(" ")).filter(Boolean).join(" – ")) : [b.text.replace(/^[-•*]\s*/, "")]));
+  text.references = of("references").flatMap((b) => (b.kind === "table" ? b.rows.map((row) => row.map((c) => c.join(" ")).filter(Boolean).join(" – ")) : [b.text.replace(/^[-•*]\s*/, "")])).filter((r) => !saysNothing(r));
 
   // Appendices: "Appendix I …" starts one; the same label again with nothing under it yet only renames it.
   const apps: { no: number; title: string; blocks: Block[] }[] = [];
@@ -499,7 +530,9 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
       apps[apps.length - 1].blocks.push(b);
     }
   }
-  text.appendices = apps.map((a): Appendix => ({ title: a.title, text: written(a.blocks, "", listDepth) }));
+  text.appendices = apps
+    .map((a): Appendix => ({ title: a.title, text: written(a.blocks, "", listDepth) }))
+    .filter((a) => !(saysNothing(a.text) && !a.title.trim()) && !(saysNothing(a.title) && !a.text.trim()));
 
   const forms = of("forms").flatMap((b) => {
     if (b.kind === "line") return [{ code: "", title: b.text }];
@@ -511,11 +544,28 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
   })
     // A title is a name, not a sentence: Word's closing full stop ("SOPs Master List.") never reaches the register.
     .map((f) => ({ ...f, title: f.title.replace(/[\s.;,:]+$/, "") }))
-    .filter((f) => f.title);
+    .filter((f) => f.title && !saysNothing(f.title));
 
   const found = r.found.map((k) => PAPER_NAMES[k]);
   const notFound = (["purpose", "scope", "abbreviations", "definitions", "responsibilities", "procedure", "references", "appendices"] as Key[]).filter((k) => !r.found.includes(k)).map((k) => PAPER_NAMES[k]);
   return { text: normaliseSopText(text), found, notFound, forms, file: { file: fileName, sha256: sha256(bytes) } };
+}
+
+/**
+ * DC-23, DC-26: a Word file is in Quality's template when AEGIS finds at least three of its sections by their headings
+ * AND every heading at the level of the sections is one of the template's. Then AEGIS reads it itself, word for word.
+ * A file laid out another way ("Field of Application", "Method of Work") gives null, and Claude places it: read by
+ * AEGIS, each unknown heading would be swallowed by the section before it, the whole procedure inside Definitions.
+ */
+export function sopInTemplate(bytes: Uint8Array, fileName: string): Imported | null {
+  let read: Imported;
+  try {
+    read = sopFromWord(bytes, fileName);
+  } catch (error) {
+    if (error instanceof AegisError) return null;
+    throw error;
+  }
+  return read.found.length >= 3 && !sections(readWord(bytes)).unknown.length ? read : null;
 }
 
 /**

@@ -4,7 +4,7 @@ import { AegisError } from "@/lib/audit";
 import { correctChangeSummary, getDocument, getIssue } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
 import { addForm, draftSource } from "@/lib/pack";
-import { formFromWord, sopFromWord, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
+import { formFromWord, sopInTemplate, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
 import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
 import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type TextSource } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
@@ -99,15 +99,8 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
     // DC-27: a policy, a manual, a report or an appendix has no template of Quality's to read it by: Claude reads it.
     if (kind !== "Document" && fileKind(bytes, name).kind === "docx") {
       if (kind === "Form") read = formFromWord(bytes, name, doc.title);
-      else {
-        try {
-          const exact = sopFromWord(bytes, name);
-          // Three of the template's sections found by their headings: the file is in Quality's template.
-          if (exact.found.length >= 3) read = exact;
-        } catch (error) {
-          if (!(error instanceof AegisError)) throw error;
-        }
-      }
+      // In Quality's template, AEGIS reads it itself; laid out another way, Claude places it (sopInTemplate).
+      else read = sopInTemplate(bytes, name);
     }
     if (read) {
       const missing = read.notFound.length ? ` Not in the file: ${read.notFound.join(", ")}.` : "";

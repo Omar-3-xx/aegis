@@ -213,6 +213,22 @@ describe("any document is read for the template (DC-26)", () => {
     await expect(readAnyDocument(PNG, "blank.png", "Document", fakeClaude({ scope: "only an SOP part" }).ask)).rejects.toThrow(/to put in the document's sections/);
   });
 
+  it("DC-26 what Claude placed is tidied as AEGIS tidies a Word file: no closing colon on a heading, and \"N/A\" is never a form, a reference or an appendix", async () => {
+    const claude = fakeClaude({
+      purpose: "To keep data complete.",
+      procedure: [{ heading: "ALCOA+ principles:", text: "1. Attributable." }, { heading: "Archiving System", text: "1. Keep the originals." }],
+      references: ["N/A"],
+      appendices: [{ title: "", text: "N/A" }, { title: "Stamps:", text: "| Stamp | Colour |\n| Original | Green |" }],
+      forms: [{ code: "", title: "N/A" }, { code: "QAS003-F01", title: "Data review log" }],
+    });
+    const read = await readAnyDocument(PNG, "QAS003 page.png", "SOP", claude.ask);
+    expect(read.text.procedure.map((s) => s.heading)).toEqual(["ALCOA+ principles", "Archiving System"]);
+    expect(read.text.references).toEqual([]);
+    expect(read.text.appendices).toEqual([{ title: "Stamps", text: "| Stamp | Colour |\n| Original | Green |" }]);
+    expect(read.forms).toEqual([{ code: "QAS003-F01", title: "Data review log" }]);
+    expect(read.notFound).toContain("References");
+  });
+
   it("DC-26 with no key on the server, reading says so plainly; a Word file in the template needs none", async () => {
     const kept = process.env.ANTHROPIC_API_KEY;
     delete process.env.ANTHROPIC_API_KEY;

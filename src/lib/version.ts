@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.48.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Starting an SOP from a file (DC-23, DC-26), from the owner's check of 20 December 2026 with Quality's own files. A Word file is read by AEGIS itself only when it is in Quality's template: every heading at the level of its sections must be one of the template's. A Word file laid out another way (\"Field of Application\", \"Method of Work\") now goes to Claude, which places each part where it belongs; before, AEGIS read it and each unknown heading was swallowed by the section before it, so a whole procedure could land inside Definitions with Scope and Procedure left empty. Quality's \"Appendices List\" heading is known and left out, and \"N/A\" under an empty section is never read as a form, a row, a reference or an appendix: QAS004 offered \"Appendices List\" and \"N/A\" as two forms to register, and QAS003 offered \"N/A\" as a form and an appendix. What Claude places loses a heading's closing colon, as a Word file does.",
+  },
+  {
     version: "1.47.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

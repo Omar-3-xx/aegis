@@ -7,7 +7,7 @@ import { journalOf } from "../src/lib/journal.ts";
 import {
   assertReady, createWithForms, draftSource, onTheirWay, packOf, recordPackApproval, recordPackReview, requestSigned, sendPack, stageOf, stillToDo, writtenForms,
 } from "../src/lib/pack.ts";
-import { formFromWord, sopFromWord, wordFileName } from "../src/lib/sop-import.ts";
+import { formFromWord, saysNothing, sopFromWord, sopInTemplate, wordFileName } from "../src/lib/sop-import.ts";
 import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, type SopText } from "../src/lib/sop-text.ts";
 import { typedDay, typedOf } from "../src/lib/time.ts";
 import { zipRead, zipWrite } from "../src/lib/word.ts";
@@ -157,6 +157,66 @@ describe("an SOP read from a Word file (DC-23)", () => {
     expect(zipRead(bomb, { only: (n) => n === "word/styles.xml", maxBytes: 10_000 })).toEqual([]);
     expect(() => sopFromWord(new Uint8Array(15 * 1024 * 1024 + 1), "big.docx")).toThrow(/larger than 15 MB/);
     expect(wordFileName("C:\\Users\\someone\\QAS001\u0007.docx")).toBe("QAS001.docx");
+  });
+
+  it("DC-23 DC-26 a Word file laid out another way is not taken for Quality's template: an unknown heading at the sections' level sends it to Claude", () => {
+    // Another company's layout: four of its headings are names AEGIS knows, three are not, all numbered in one list.
+    const sec = (text: string) => p(text, { num: [1, 0] });
+    const other = docx([
+      sec("Objective:"), p("To back up every electronic record."),
+      sec("Field of Application"), p("Every computer that holds GMP data."),
+      sec("Glossary:"), tbl([["Term", "Definition"], ["Backup", "A copy kept elsewhere."]]),
+      sec("Who Does What"), tbl([["Role", "Responsibilities"], ["IT Specialist", "Runs the backup."]]),
+      sec("Method of Work"), p("Preparation", { num: [1, 1] }), p("Close every file first."),
+      sec("Related Documents:"), p("QAS003 Data Integrity"),
+      sec("Attachments:"), p("N/A"),
+    ].join(""));
+    // Read by AEGIS, the unknown headings vanish into the section before them: the method of work inside the Glossary.
+    const exact = sopFromWord(other, "Backup procedure.docx");
+    expect(exact.found).toEqual(["Purpose", "Definitions", "References", "Appendices"]);
+    expect(JSON.stringify(exact.text.definitions)).toMatch(/Close every file first/);
+    // So the file is not in Quality's template: Claude places it, every part where it belongs.
+    expect(sopInTemplate(other, "Backup procedure.docx")).toBeNull();
+    // Quality's own template is still read by AEGIS itself, word for word, as before.
+    expect(sopInTemplate(SOP_DOCX, "QAS901.docx")).toEqual(sopFromWord(SOP_DOCX, "QAS901.docx"));
+    // A file with no heading of the template, or fewer than three, is Claude's too; a file that is not Word is never AEGIS's.
+    expect(sopInTemplate(docx(p("Dear colleague, please find the SOP attached.")), "letter.docx")).toBeNull();
+    expect(sopInTemplate(docx([h1("Purpose"), p("To test."), h1("Scope"), p("All.")].join("")), "two.docx")).toBeNull();
+    expect(sopInTemplate(pdfBytes("a PDF"), "a.docx")).toBeNull();
+  });
+
+  it("DC-23 Quality's \"Appendices List\" heading and \"N/A\" lines are never read as forms, rows, references or appendices", () => {
+    // Quality's template as in QAS003 and QAS004: sections numbered in one list, "N/A" under the empty ones.
+    const sec = (text: string) => p(text, { num: [1, 0] });
+    const quality = docx([
+      sec("Purpose:"), p("To back up every electronic record."),
+      sec("Scope"), p("Every computer that holds GMP data."),
+      sec("Definitions:"), tbl([["Term", "Definition"], ["N/A", ""]]),
+      sec("Abbreviations:"), tbl([["Abbreviation", "Full Term / Meaning"], ["IT", "Information Technology"]]),
+      sec("Responsibilities"), tbl([["Role", "Responsibilities"], ["IT Specialist", "Runs the backup."]]),
+      sec("Forms List:"), tbl([["Code", "Title"], ["QAS004-F01/V01", "Data Backup logbook"]]),
+      sec("Appendices List:"), p("N/A"),
+      sec("Procedure"), p("Preparation", { num: [1, 1] }), p("Close every file first."),
+      sec("References:"), p("N/A."),
+      sec("Appendices:"), p("N/A"),
+      sec("Change History:"), tbl([["Issue No.", "Issue Date", "List of Changes"], ["01", "26/11/2026", "First issue"]]),
+    ].join(""));
+    const read = sopInTemplate(quality, "QAS004 Backup SOP.docx");
+    expect(read).not.toBeNull();
+    expect(read!.forms).toEqual([{ code: "QAS004-F01/V01", title: "Data Backup logbook" }]);
+    expect(read!.text.definitions).toEqual([]);
+    expect(read!.text.abbreviations).toEqual([{ term: "IT", meaning: "Information Technology" }]);
+    expect(read!.text.references).toEqual([]);
+    expect(read!.text.appendices).toEqual([]);
+    expect(read!.text.procedure).toEqual([{ heading: "Preparation", text: "Close every file first." }]);
+    expect(JSON.stringify(read!.text)).not.toMatch(/N\/A|Appendices List/);
+    // Only a whole "N/A" says nothing: a line that mentions it is kept as written.
+    expect(saysNothing("N/A")).toBe(true);
+    expect(saysNothing(" n/a. ")).toBe(true);
+    expect(saysNothing("Not applicable")).toBe(true);
+    expect(saysNothing("—")).toBe(true);
+    expect(saysNothing("N/A for sites without a laboratory")).toBe(false);
+    expect(saysNothing("NAFDAC")).toBe(false);
   });
 
   it("DC-23 the save that keeps a text read from Word names the file and its fingerprint in the audit trail", async () => {

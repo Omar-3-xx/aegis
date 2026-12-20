@@ -1,6 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
-import { parseXml, wordAsText, type Imported } from "./sop-import.ts";
+import { parseXml, saysNothing, wordAsText, type Imported } from "./sop-import.ts";
 import { normaliseSopText, type SopText, type WrittenKind } from "./sop-text.ts";
 import { zipRead } from "./word.ts";
 
@@ -507,10 +507,16 @@ export async function readAnyDocument(bytes: Uint8Array, name: string, kind: Wri
       : kind === "Document" ? { purpose: answer.purpose, procedure: answer.procedure, references: answer.references, appendices: answer.appendices }
         : answer,
   );
+  // As in a Word file AEGIS reads itself: a heading's closing colon is not printed, and "N/A" is an empty part.
+  text.procedure = text.procedure.map((s) => ({ ...s, heading: s.heading.replace(/\s*:\s*$/, "") }));
+  text.references = text.references.filter((r) => !saysNothing(r));
+  text.appendices = text.appendices
+    .map((a) => ({ ...a, title: a.title.replace(/\s*:\s*$/, "") }))
+    .filter((a) => !(saysNothing(a.text) && !a.title.trim()) && !(saysNothing(a.title) && !a.text.trim()));
   const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 300)) : []);
   const forms = kind === "Form" || !Array.isArray(answer.forms) ? [] : (answer.forms as { code?: unknown; title?: unknown }[])
     .map((f) => ({ code: String(f?.code ?? "").trim().slice(0, 40), title: String(f?.title ?? "").trim().slice(0, 300) }))
-    .filter((f) => f.title);
+    .filter((f) => f.title && !saysNothing(f.title));
   const names: [keyof SopText, string][] = kind === "Form"
     ? [["purpose", "how to fill it in"], ["appendices", "the form"]]
     : kind === "Document"
