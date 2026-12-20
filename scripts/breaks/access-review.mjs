@@ -10,7 +10,7 @@ const V = ["tests/screens.test.ts", "AC-13 AC-14 AC-15"];
 const L = "src/lib/access-review.ts";
 const DB = "src/lib/store/access-review-schema.ts";
 const B = [
-  ["Only active accounts are kept in the review", L, `const people = listUsers(db).filter((u) => u.status === "active");`, "const people = listUsers(db);", A],
+  ["Only active accounts are kept in the review", L, `const people = listUsers(db).filter((u) => u.status === "active");\n  if (!people.length) throw`, "const people = listUsers(db);\n  if (!people.length) throw", A],
   ["A person's line manager confirms them, Quality when the manager is not active", L, `return manager && manager.status === "active" && manager.id !== p.id ? manager : null;`, "return manager;", A],
   ["The line managers have 10 working days", L, "export const CONFIRM_WORKING_DAYS = 10;", "export const CONFIRM_WORKING_DAYS = 5;", A],
   ["The next review falls due P-10 months after the last one", L, `return last ? addMonths(last.started_on, num(db, "P-10")) : today;`, "return today;", A],
