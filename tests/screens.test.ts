@@ -316,8 +316,8 @@ describe("the screens", () => {
     const html = await open(w.controller, { pile: `${a.id},${b.id},${own.id}`, scan: "hello" });
     const page = words(html);
     expect(page).toContain("That is not the code of a printed copy.");
-    expect(cell(html, "Ahmed Samir Stores", "Recorded now")).toBe("Yes. A copy of an old issue. It comes back.");
-    expect(cell(html, "Mona Adel Quality office", "Recorded now")).toBe("No. You keep this copy. Another person in Quality records that you handed it back.");
+    expect(cell(html, "Ahmed Samir Stores", "Recorded now")).toBe("Yes. A copy of an old issue. It comes back. Take it out of the pile");
+    expect(cell(html, "Mona Adel Quality office", "Recorded now")).toBe("No. You keep this copy. Another person in Quality records that you handed it back. Take it out of the pile");
     expect(page).toContain("Record 2 copies handed back");
     // Only the copies that may be recorded go to the form.
     const sentCopies = [...html.matchAll(/name="copy" value="(\d+)"/g)].map((m) => Number(m[1]));
