@@ -32,22 +32,28 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
-    version: "1.56.0",
+    version: "1.60.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "Certificates expire (TR-22). A certificate of a document is valid until the annual refresher of that document falls due: the first refresher date (P-06) after the day it was completed, with the days given to do the training (P-05). The certificate shows the day it is valid until, and after it says Expired, with the refresher that gives a new one; the list of certificates has a Valid until column and an Expired status. The day is worked out each time from the two settings, so a new refresher date set by Quality moves it. The induction, held once, does not expire. A withdrawn certificate, or one of an earlier issue, says so before it says expired. From 30 days before, Home tells the person of their own certificate, and lists for a line manager their staff's, and for Quality and the Inspector everyone's, under \"Certificates that expire\"; a newer certificate from the refresher takes the old one's place, and a withdrawn certificate or one of a person who has left is not listed.",
   },
   {
-    version: "1.55.0",
+    version: "1.59.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "Two issues of a document compared (DC-28), from the comparison with AmpleLogic's document product. A new issue under review links to what changed from the issue in use, and Quality compares any two issues from Every issue on the document's page. Each changed paragraph shows, word by word, what was taken out (struck through) and what was put in (underlined in red), under the section it sits in; the whole text can be shown with its changes. Each issue is read from the text written in AEGIS, its Word file or the words of its PDF, and the screen says which. Only issues the person may read are offered, and nothing is stored.",
   },
   {
-    version: "1.54.0",
+    version: "1.58.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
     notes: "Training out of date blocks a signature (TR-20), from the comparison with AmpleLogic's training product. Nobody signs an approval, a decision or a closure of a quality record while their training on the SOP it is done under is overdue: deviations QAS006, CAPA QAS007, changes QAS008, complaints QAS009, recalls QAS010, audits and the Yearly Audit Plan QAS011, batch release and non-conformance QAS012. The record's screen names the training and the day it was due above the password, and the step refuses with nothing kept. Training not yet due stops nothing, so a new issue does not hold up work before its day.",
+  },
+  {
+    version: "1.57.0",
+    releasedOn: "2026-12-20",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "No list of people is sent to Claude, the owner's \"Match names in AEGIS\" of 20 December 2026 (Law 151 of 2020). When a form is filled from its file (GEN-07), a list whose choices show a person AEGIS knows, its staff, the contacts of issues and recalls or its auditors, goes to Claude with no choices at all: Claude writes the names the file gives, as written and in English letters, and AEGIS matches them to the form's own choices itself. A name is ticked only when it fits one person by its words: the same first name, and each further word one of the person's own names, in order, the usual English spellings of one Arabic name taken as the same and a title left out. A name of one word, a name that fits more than one person and a name that fits no one are listed for the person to tick by hand. Who attended a training session and who approved a document are filled this way; a list that names no person, such as a priority or a company, is offered to Claude as before.",
   },
   {
     version: "1.53.0",
