@@ -1,8 +1,11 @@
 name: ci
 
 # Every change to AEGIS is type-checked, tested and built here before it may be deployed (NF-03).
+# Each change is checked once: on its pull request, and again on main once merged. A branch push is not checked on its
+# own as well, which ran every check twice and showed each failure twice (owner, 21 December 2026: "Run CI once").
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
