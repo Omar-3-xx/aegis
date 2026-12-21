@@ -12,8 +12,8 @@
 
 **Live since 14 December 2026:** https://web-production-4e8e91ae.up.railway.app (project `aegis`, service `web`, disk
 `web-volume-yD9l` at `/data`, all in Europe, `europe-west4`). The code: the private repository `Omar-3-xx/aegis`, whose
-checks (type check, tests, build, secret scan) run on every push. The store starts empty: nobody can sign in until
-the first System Administrator is set up (First start, below).
+checks (type check, tests, build, secret scan) run once on every pull request and again on main once it is merged.
+The store starts empty: nobody can sign in until the first System Administrator is set up (First start, below).
 
 
 | Piece | Where |
