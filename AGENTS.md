@@ -67,6 +67,12 @@ their audit trail. A careless change here is a data-integrity finding at an insp
 - Every change runs `npm run test:evidence` once its code is committed, and commits `validation/results.json` on its
   own. CI refuses saved results of another release, missing a test that runs, listing one that no longer runs, or
   holding a failure (`node scripts/evidence.ts check`).
+- **The code and its results are pushed together** (owner, 21 December 2026: "Push with evidence"). When a change
+  moves the release, adds, renames or removes a test, or brings main in, nothing of it is pushed until its results are
+  committed after it; then the code and the results go up in one push, and its pull request is never red only for
+  waiting on them. The test machines are sent the commits from this checkout, so nothing has to be on GitHub first.
+  Only when neither machine can run the tests (exit 6, below) is the code pushed alone; say that its pull request
+  stays red on the saved evidence until the results follow.
 - A test protecting a record counts only after the protection was broken on purpose and the test was seen to fail.
 - **The tests never run on the owner's laptop; they follow Phoenix's office hours** (owner, 20 December 2026: "Yes,
   set that up", then "make the AEGIS tests follow the same office hours"). Sunday to Thursday, 09:00 to 17:00 Cairo
