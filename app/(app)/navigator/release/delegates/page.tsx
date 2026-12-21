@@ -7,7 +7,7 @@ import { RELEASES } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { Pick, Reason } from "@/ui/issue-forms";
-import { Lines, Long, qualityPeople, Send } from "@/ui/quality-forms";
+import { deputyPeople, Lines, Long, Send } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
 import { clock } from "@/ui/step-parts";
 import { Table } from "@/ui/ui";
@@ -23,7 +23,7 @@ export default async function Delegates() {
   const writes = can(user, "approveQuality");
   const list = delegatesOf(store);
   const named = new Set(list.filter((d) => !d.ended_at).map((d) => d.user_id));
-  const choices = qualityPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id);
+  const choices = deputyPeople(store).filter((p) => !named.has(Number(p.value)) && Number(p.value) !== user.id);
   return (
     <>
       <Section title="QA delegates" count={named.size} tools={<RefreshButton />}>

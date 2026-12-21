@@ -15,7 +15,7 @@ export type ScanMode = keyof typeof SCAN_MODES;
 export const PILE_MAX = 200;
 
 /** Quality takes copies back and destroys them (PC-05), so Quality scans them. */
-export const scansCopies = (user: User): boolean => can(user, "manageIssues");
+export const scansCopies = (user: User): boolean => can(user, "takeBackCopies");
 
 /** The code in the stamp is the link to the copy, `<site>/c/<number>` (copy-paper.ts). Anything else is not a copy of AEGIS. */
 export function copyIdFromScan(scanned: string): number | null {

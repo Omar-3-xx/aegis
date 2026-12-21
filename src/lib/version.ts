@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.65.0",
+    releasedOn: "2026-12-21",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The System Administrator holds every right except approving (AC-07, owner's decision of 21 December 2026). A System Administrator now writes, creates and runs documents as Document Control does, the SOP writing page and reading any file into the template (DC-26) included; runs training and the training matrix; runs the Issue Manager and the quality records Quality handles; and sees the overdue lists. A System Administrator still never approves, never reviews the audit trail and never changes Quality's settings (AC-08), and still never holds the Quality Approver role. Printed copies stay with Document Control (and their return, loss and destruction with Quality), because the database itself asks for that role of the person who records them; no database guard was changed.",
+  },
+  {
     version: "1.64.0",
     releasedOn: "2026-12-20",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

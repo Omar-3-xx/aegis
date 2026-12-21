@@ -101,9 +101,20 @@ export function has(user: Pick<User, "roles" | "status"> | null, ...roles: Role[
   return !!user && user.status === "active" && roles.some((r) => user.roles.includes(r));
 }
 
-/** Who may do what. The Inspector is read-only everywhere (CM-02). */
+/**
+ * Who may do what. The Inspector is read-only everywhere (CM-02).
+ *
+ * AC-07 (owner, 21 December 2026): a System Administrator holds every right except approving. It writes and runs
+ * documents, training, the Issue Manager and the overdue lists as Document Control does. It never approves, reviews the
+ * audit trail or changes Quality's settings (AC-08), and printed copies stay with Document Control, whose role the
+ * database itself asks of the person who issues, prints or hands one out (src/lib/store/copy-schema.ts).
+ */
 export const CAN = {
-  manageDocuments: ["document_controller"] as Role[],
+  manageDocuments: ["document_controller", "system_admin"] as Role[],
+  /** PC-01 to PC-10: printed copies. Only Document Control: the database refuses any other role (copy-schema.ts). */
+  manageCopies: ["document_controller"] as Role[],
+  /** PC-05, PC-10: copies taken back, lost or destroyed, and scanned. Quality only, as the database asks. */
+  takeBackCopies: ["document_controller", "quality_approver"] as Role[],
   approveQuality: ["quality_approver"] as Role[],
   /**
    * The roles that read every document: its Effective and Obsolete issues, its history and its signed originals. The
@@ -112,12 +123,12 @@ export const CAN = {
   readAllIssues: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   /** DC-09, CM-02: the roles that also read an issue in Draft, In Review or Approved, or one cancelled. Never the Inspector. */
   readOpenIssues: ["document_controller", "quality_approver", "system_admin"] as Role[],
-  manageTraining: ["document_controller", "quality_approver"] as Role[],
-  seeOverdue: ["document_controller", "quality_approver", "inspector"] as Role[],
+  manageTraining: ["document_controller", "quality_approver", "system_admin"] as Role[],
+  seeOverdue: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   /** NV-10: the message shown to everyone above the Navigator. */
   broadcast: ["document_controller", "quality_approver", "system_admin"] as Role[],
   /** IM-01 to IM-11: Quality runs the Issue Manager; the same roles that read the audit trail read every issue. */
-  manageIssues: ["document_controller", "quality_approver"] as Role[],
+  manageIssues: ["document_controller", "quality_approver", "system_admin"] as Role[],
   readEveryIssue: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   manageUsers: ["system_admin"] as Role[],
   readAudit: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],

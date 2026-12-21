@@ -6,6 +6,8 @@ import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
 import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
 import { noticesFor } from "../src/lib/notices.ts";
 import { publicMessage } from "../src/lib/errors.ts";
+import { nameDelegate } from "../src/lib/release-work.ts";
+import { canWriteSop } from "../src/lib/sop-text.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
@@ -205,6 +207,24 @@ describe("accounts and access", () => {
       ["approve as a reviewer", () => recordApproval(w.db, w.reviewer, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "scan2"), effectiveDate: TODAY }, TODAY)],
     ];
     for (const [, attempt] of tries) expect(attempt).toThrow(/role does not allow/);
+  });
+
+  it("AC-07 AC-08 a System Administrator holds every right of Document Control and Quality except approving, and printed copies stay with Document Control", async () => {
+    const w = await makeWorld();
+    for (const right of ["manageDocuments", "manageTraining", "manageIssues", "seeOverdue", "manageUsers", "runOperations"] as const) expect(can(w.admin, right), right).toBe(true);
+    for (const right of ["approveQuality", "reviewAudit", "manageSettings", "manageCopies", "takeBackCopies"] as const) expect(can(w.admin, right), right).toBe(false);
+
+    // The administrator creates a document and writes its draft, as Document Control does (DC-19, DC-26).
+    const { document, issue } = createDocument(w.db, w.admin, { type: "SOP", department: "QA", title: "Written by the administrator", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01-2026-099" });
+    expect(canWriteSop(w.db, w.admin, issue.id)).toBe(true);
+    addToMatrix(w.db, w.admin, "Medical Representative", document.id, "The administrator runs training too.");
+
+    // Never as the approver: the approver holds the Quality Approver role, which an administrator never holds.
+    const review = documentInReview(w);
+    expect(() => recordApproval(w.db, w.controller, review.issue.id, { approverId: w.admin.id, approvedOn: "2026-12-10", scanHash: storePdf(w, "scan"), effectiveDate: TODAY }, TODAY)).toThrow(/Quality Approver/);
+    expect(() => grantRole(w.db, w.admin2, w.admin.id, "quality_approver", "Trying.")).toThrow(/cannot also be/);
+    // Nor as the QA delegate who decides batches in the QA Manager's place (RL-06).
+    expect(() => nameDelegate(w.db, w.approver, w.admin2.id, "Letter QA-2026-07, signed by the QA Manager.")).toThrow(/never a System Administrator/);
   });
 
   it("AC-08 the author never reviews or approves, an administrator never approves, and the builder holds only Inspector", async () => {

@@ -22,7 +22,7 @@ export default async function Copies({ searchParams }: { searchParams: Promise<{
   const store = db();
   const p = await searchParams;
   const all = seesCopies(user);
-  const controller = can(user, "manageDocuments");
+  const controller = can(user, "manageCopies");
   if (p.for && all && getDocument(store, p.for)) redirect(`/documents/${encodeURIComponent(p.for)}/copies`);
   const head = (
     <PageHead

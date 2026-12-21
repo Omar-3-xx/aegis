@@ -232,9 +232,9 @@ export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
     if (c.stand === "to_sign") out.push({ ...base, key: `pc-sign:${c.id}`, group: "incoming", detail: `Sign that you have printed ${inWords(c).slice(0, -1)}`, due: null, since: eventsOf(db, c.id).at(-1)!.at });
     if (c.stand === "to_collect") out.push({ ...base, key: `pc-back:${c.id}`, group: "incoming", detail: `Hand printed ${inWords(c)} back to Document Control. Do not work from it`, due: collectBy(db, c), since: `${c.obsolete_on}T00:00:00.000Z` });
   }
-  if (!can(user, "manageIssues")) return out;
+  if (!can(user, "takeBackCopies")) return out;
 
-  const controller = can(user, "manageDocuments");
+  const controller = can(user, "manageCopies");
   const all = allCopies(db);
   for (const issueId of new Set(all.map((c) => c.issue_id))) {
     const list = all.filter((c) => c.issue_id === issueId);

@@ -36,7 +36,7 @@ export async function samePlacesAction(issueId: number, _: ActState, __: FormDat
 
 /** The paper is made before the print is recorded, so a file that cannot be stamped leaves no trace of a print. */
 async function canStamp(store: Db, user: User, ids: number[]) {
-  assertCan(user, "manageDocuments");
+  assertCan(user, "manageCopies");
   const copies = ids.map((n) => getCopy(store, n)).filter((c) => c !== null);
   if (!copies.length) throw new AegisError("Please choose a copy to print.");
   if (copies.some((c) => c.issue_id !== copies[0].issue_id)) throw new AegisError("Only copies of one issue are printed together.");

@@ -12,6 +12,7 @@ export type HowTo = {
 };
 
 const controller = (u: User) => can(u, "manageDocuments");
+const copier = (u: User) => can(u, "manageCopies");
 const staff = (u: User) => !has(u, "inspector");
 
 export const HOW_TO: HowTo[] = [
@@ -54,7 +55,7 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "copy", href: "/documents/copies", en: "Give a printed copy of an SOP", ar: "تسليم نسخة مطبوعة مرقّمة من تعليمة", for: controller,
+    id: "copy", href: "/documents/copies", en: "Give a printed copy of an SOP", ar: "تسليم نسخة مطبوعة مرقّمة من تعليمة", for: copier,
     steps: [
       { en: "Open the SOP and press «Print a numbered copy».", ar: "افتح التعليمة واضغط «Print a numbered copy»." },
       { en: "Choose who keeps it and where, and press «Give it the next number».", ar: "اختر من يحتفظ بها ومكانها، ثم اضغط «Give it the next number»." },
@@ -63,7 +64,7 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "old-copies", href: "/documents/copies?view=collect", en: "Change the printed copies when a new issue starts", ar: "استبدال النسخ المطبوعة عند بدء إصدار جديد", for: controller,
+    id: "old-copies", href: "/documents/copies?view=collect", en: "Change the printed copies when a new issue starts", ar: "استبدال النسخ المطبوعة عند بدء إصدار جديد", for: copier,
     steps: [
       { en: "When a new issue starts, it is on your Home. Press «Print».", ar: "عند بدء إصدار جديد تجده في صفحتك الرئيسية. اضغط «Print»." },
       { en: "Press the button that gives every place its copy, then print them all together.", ar: "اضغط الزر الذي يعطي كل مكان نسخته، ثم اطبعها كلها معًا." },

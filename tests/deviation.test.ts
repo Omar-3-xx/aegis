@@ -144,7 +144,8 @@ describe("DV-02 the batches and their hold", () => {
     const id = report(w);
     const [b] = dv(w, id).batches;
     expect(() => holdBatch(w.db, w.dm, id, b.id, { hold: "held", note: "Shelf Q2" }, h(1))).toThrow(/not in your list/);
-    expect(() => holdBatch(w.db, w.admin2, id, b.id, { hold: "held", note: "Shelf Q2" }, h(1))).toThrow(/held by the store/);
+    // A System Administrator holds Quality's rights (AC-07); the Inspector, who sees every record, holds none.
+    expect(() => holdBatch(w.db, w.inspector, id, b.id, { hold: "held", note: "Shelf Q2" }, h(1))).toThrow(/reads only/);
     holdBatch(w.db, w.rep, id, b.id, { hold: "held", note: "Quarantine shelf Q2, 40 packs" }, h(1));
     expect(() => holdBatch(w.db, w.rep, id, b.id, { hold: "elsewhere", note: "Sold" }, h(1))).toThrow(/already written/);
     expect(() => w.db.prepare("UPDATE dv_batches SET hold_note = 'Gone' WHERE id = ?").run(b.id)).toThrow(/hold is never taken back/);
@@ -261,7 +262,7 @@ describe("DV-05 the investigation", () => {
     expect(() => investigate(w, id, 1, {}, w.controller)).toThrow(/classified first/);
     classed(w, id);
     expect(() => investigate(w, id, 3, {}, w.dm)).toThrow(/not in your list/);
-    expect(() => investigate(w, id, 3, {}, w.admin2)).toThrow(/written by its lead/);
+    expect(() => investigate(w, id, 3, {}, w.inspector)).toThrow(/reads only/);
     saveInvestigation(w.db, w.rep2, id, { cause: "The timer was reset.", category: "people", correction: "Set again." }, h(3));
     expect(() => finish(w, id)).toThrow(/Why the error was possible/);
     expect(() => w.db.prepare("INSERT INTO dv_events (record_id, kind, at, by_id, recorded_at, journal_id) VALUES (?, 'report', ?, ?, ?, (SELECT MAX(id) FROM qa_journal))").run(id, h(4), w.rep2.id, h(4))).toThrow(/Human error is never a root cause on its own/);

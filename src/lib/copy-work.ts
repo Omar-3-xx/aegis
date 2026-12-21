@@ -50,7 +50,7 @@ export type NewCopy = { department: string; place: string; holderId: number };
 
 /** PC-01: AEGIS gives the next number. The earlier copy kept in the same place is the one this copy replaces (QAS001-F02). */
 export function issueCopy(db: Db, controller: User, issueId: number, input: NewCopy, at = nowIso()): CopyRow {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   const issue = getIssue(db, issueId);
   const stop = whyNotIssue(db, issue);
   if (stop) throw new AegisError(stop);
@@ -79,7 +79,7 @@ export function issueCopy(db: Db, controller: User, issueId: number, input: NewC
 
 /** PC-01: one copy of this issue for every place that kept the issue before it. A place whose person left is told apart, not guessed at. */
 export function issueSamePlaces(db: Db, controller: User, issueId: number, at = nowIso()): { given: CopyRow[]; left: CopyRow[] } {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   const places = placesBefore(db, issueId);
   if (!places.length) throw new AegisError("Every place that kept the issue before this one already has its copy.");
   return tx(db, () => ({
@@ -90,7 +90,7 @@ export function issueSamePlaces(db: Db, controller: User, issueId: number, at = 
 
 /** PC-02: a print is recorded before the paper opens. Another print says why, because the earlier sheets are destroyed. */
 export function recordCopyPrint(db: Db, controller: User, id: number, reason: string, at = nowIso()): CopyRow {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   const c = need(db, id);
   const stop = whyNotPrint(c) ?? whyNotIssue(db, getIssue(db, c.issue_id));
   if (stop) throw new AegisError(stop);
@@ -115,7 +115,7 @@ const PRINT_OPEN_MS = 10 * 60_000;
 /** PC-02: the stamped paper opens only for the person who recorded the print, and only for ten minutes. */
 export function printOpen(db: Db, user: User, id: number, now = nowIso()): { copy: CopyRow; print: CopyEvent } | null {
   const c = getCopy(db, id);
-  if (!c || !can(user, "manageDocuments") || whyNotPrint(c)) return null;
+  if (!c || !can(user, "manageCopies") || whyNotPrint(c)) return null;
   const print = lastEvent(eventsOf(db, id), "printed");
   return print && print.by_id === user.id && Date.parse(now) - Date.parse(print.at) < PRINT_OPEN_MS ? { copy: c, print } : null;
 }
@@ -148,7 +148,7 @@ function mayReceive(c: CopyRow, user: User, more: string) {
 
 /** PC-07: the copy stays in its place and another person keeps it from now on. They sign for it again. */
 export function handCopy(db: Db, controller: User, id: number, holderId: number, reason: string, at = nowIso()): CopyRow {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   const c = need(db, id);
   if (c.stand !== "to_print" && c.stand !== "to_sign" && c.stand !== "in_use") throw new AegisError(`${stands(c)}, so it is not given to another person.`);
   const next = getUser(db, holderId);
@@ -167,7 +167,7 @@ export function handCopy(db: Db, controller: User, id: number, holderId: number,
 
 /** PC-08: after a review with no change, the copies in use are stamped Reviewed by hand, and it is recorded here. */
 export function stampReviewed(db: Db, controller: User, ids: number[], day: string, at = nowIso()): number {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   return tx(db, () => each(ids).map((id) => {
     const c = need(db, id);
     if (!needsReviewStamp(c)) throw new AegisError(`${named(c)} needs no Reviewed stamp.`);
@@ -181,7 +181,7 @@ export function stampReviewed(db: Db, controller: User, ids: number[], day: stri
 
 /** PC-05: Quality takes copies back, never the person who kept them, so no one signs for both sides. */
 export function returnCopies(db: Db, quality: User, ids: number[], day: string, note: string, at = nowIso()): number {
-  assertCan(quality, "manageIssues");
+  assertCan(quality, "takeBackCopies");
   return tx(db, () => each(ids).map((id) => {
     const c = need(db, id);
     if (c.stand !== "to_sign" && c.stand !== "in_use" && c.stand !== "to_collect" && c.stand !== "lost") throw new AegisError(`${stands(c)}, so it is not handed back.`);
@@ -197,7 +197,7 @@ export function returnCopies(db: Db, quality: User, ids: number[], day: string, 
 
 /** PC-06: a copy that cannot be found. The Quality Approver is told in their To Do. */
 export function loseCopy(db: Db, quality: User, id: number, day: string, reason: string, at = nowIso()): CopyRow {
-  assertCan(quality, "manageIssues");
+  assertCan(quality, "takeBackCopies");
   const c = need(db, id);
   if (c.stand !== "to_sign" && c.stand !== "in_use" && c.stand !== "to_collect") throw new AegisError(`${stands(c)}, so it is not reported lost.`);
   const why = requireReason(reason);
@@ -211,7 +211,7 @@ export function loseCopy(db: Db, quality: User, id: number, day: string, reason:
 
 /** PC-05: the copies that were handed back are destroyed, and each is a line of QAS001-F04. */
 export function destroyCopies(db: Db, quality: User, ids: number[], day: string, how: string, at = nowIso()): number {
-  assertCan(quality, "manageIssues");
+  assertCan(quality, "takeBackCopies");
   const way = line(how);
   if (way.length < 5 || way.length > 200) throw new AegisError("Please say how they were destroyed, for example Shredded.");
   return tx(db, () => each(ids).map((id) => {
@@ -226,7 +226,7 @@ export function destroyCopies(db: Db, quality: User, ids: number[], day: string,
 
 /** PC-06: a number that was given and never printed. It stays in the register and is not given again. */
 export function voidCopy(db: Db, controller: User, id: number, reason: string, at = nowIso()): CopyRow {
-  assertCan(controller, "manageDocuments");
+  assertCan(controller, "manageCopies");
   const c = need(db, id);
   if (c.state !== "issued" || c.prints) throw new AegisError("Only a copy that was never printed is set aside. A printed one is handed back, then destroyed.");
   const why = requireReason(reason);

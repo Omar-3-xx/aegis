@@ -207,7 +207,7 @@
     {
       "id": "AC-07",
       "group": "Access control and segregation of duties",
-      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only). An Inspector shall see the Effective and Obsolete issues of documents only, never one in preparation.",
+      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only). An Inspector shall see the Effective and Obsolete issues of documents only, never one in preparation. A System Administrator shall also hold every right of Document Control and of Quality except approving: it shall write, create and run documents, training, the Issue Manager and the overdue lists, and shall never approve, review the audit trail or change Quality's settings (AC-08); printed copies shall stay with Document Control.",
       "source": "QAS003",
       "criticality": "High",
       "depth": "Full",

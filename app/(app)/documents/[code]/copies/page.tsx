@@ -25,7 +25,7 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
   const doc = getDocument(store, decodeURIComponent((await params).code));
   if (!doc) notFound();
   if (!seesCopies(user)) redirect("/documents/copies");
-  const controller = can(user, "manageDocuments");
+  const controller = can(user, "manageCopies");
   const quality = can(user, "manageIssues");
   const issue = effectiveIssue(store, doc.id);
   const all = copiesOf(store, doc.id);
