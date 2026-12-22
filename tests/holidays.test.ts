@@ -104,6 +104,8 @@ describe("the official holidays (GEN-13)", () => {
     addHoliday(w.db, w.admin, { from: CHRISTMAS, to: "", name: "Coptic Christmas" }, TODAY);
     expect(asked()).toEqual([]);
     expect(yearToWrite(w.db, "2027-02-01")).toBeNull();
+    // Asked for from 1 December, never earlier: until the year is close, the list of the next one is not announced.
+    expect(yearToWrite(w.db, "2027-11-30")).toBeNull();
     expect(yearToWrite(w.db, "2027-12-01")).toMatchObject({ year: 2028 });
   });
 
