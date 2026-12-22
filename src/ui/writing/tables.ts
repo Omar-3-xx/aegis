@@ -50,6 +50,24 @@ function leastWidths(node: Node, dom: HTMLTableElement): number[] {
 }
 const tableDom = (view: EditorView, pos: number) => (view.nodeDOM(pos) as HTMLElement).querySelector("table")!;
 
+/** The tables that came in from Word or a file: a column Word had narrower than its longest word here gets its room, in the same Undo. */
+export function roomForWords(view: EditorView, old: Set<Node> = new Set()): void {
+  const { doc, tr } = view.state;
+  doc.descendants((node, pos) => {
+    if (node.type !== N.table) return !node.isTextblock;
+    if (old.has(node)) return false;
+    const cols = widthsOf(node), least = leastWidths(node, tableDom(view, pos));
+    if (cols.some((c, i) => c < least[i] - 0.01)) tr.setNodeMarkup(pos, null, { ...node.attrs, cols: fitWidths(cols, least) });
+    return false;
+  });
+  if (tr.docChanged) view.dispatch(tr);
+}
+export const tablesIn = (doc: Node) => {
+  const all = new Set<Node>();
+  doc.descendants((node) => (node.type === N.table ? (all.add(node), false) : !node.isTextblock));
+  return all;
+};
+
 /** A column added or taken away: the others give or take the room. */
 export const column = (kind: "before" | "after" | "less"): Command => (state, dispatch, view) => {
   if (!isInTable(state)) return false;

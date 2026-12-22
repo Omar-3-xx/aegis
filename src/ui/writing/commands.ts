@@ -223,6 +223,15 @@ export const dropNumber: Command = (state, dispatch) => {
   if ($cursor.parent.type === N.step) return setBlockType(N.paragraph)(state, dispatch);
   return !!listAt(state) && !$cursor.index($cursor.depth - 1) && liftListItem(N.list_item)(state, dispatch);
 };
+/** Enter at the end of a heading goes to the empty line that waits under it, rather than leaving that line behind. */
+export const underHeading: Command = (state, dispatch) => {
+  const { $cursor } = state.selection as TextSelection;
+  if ($cursor?.parent.type !== N.step || $cursor.parentOffset < $cursor.parent.content.size) return false;
+  const under = state.doc.resolve($cursor.after()).nodeAfter;
+  if (under?.type !== N.paragraph || under.content.size) return false;
+  dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, $cursor.after() + 1)).scrollIntoView());
+  return true;
+};
 export const lineEnd: Command = (state, dispatch) => {
   if (!state.selection.$from.parent.inlineContent) return false;
   dispatch?.(state.tr.replaceSelectionWith(N.hard_break.create()).scrollIntoView());

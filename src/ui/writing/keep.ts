@@ -59,8 +59,8 @@ export type Keeper = {
 const QUIET = 3000, LATEST = 15_000, NEAR = 300;
 /** Under review nothing is kept on the way, so the session is told at most this often that somebody types (AC-06). */
 const PING = 4 * 60_000;
-/** Away longer than this, somebody else may be writing by now, so this window asks again. */
-const AWAY = 5 * 60_000;
+/** Away longer than this, another window or another person may be writing by now, so this one asks before a word is typed. */
+const AWAY = 20_000;
 /** What a browser still sends while its page closes. */
 const LAST_WORDS = 60_000;
 

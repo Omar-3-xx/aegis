@@ -15,14 +15,14 @@ import type { PaperPieces } from "@/paper/paper";
 import { contentsHtml } from "@/paper/rich-paper";
 import {
   align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, linkLine, listAt, M, marked, moveBy, N, nameStep,
-  nextCell, numbering, numbersIn, NUMBERS, outdent, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underline,
+  nextCell, numbering, numbersIn, NUMBERS, outdent, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underHeading, underline,
 } from "./commands";
 import { el, hasWords } from "./dom";
 import { look } from "./look";
 import { endPages, PAGES, pagesPlugin } from "./pages-plugin";
 import { lose, readPaste, type KeepPicture, type Struck } from "./paste";
 import { printable } from "../picture";
-import { column, columnDrag, evenColumns, headingRow, isHeading, rowLess, TableView } from "./tables";
+import { column, columnDrag, evenColumns, headingRow, isHeading, roomForWords, rowLess, tablesIn, TableView } from "./tables";
 import { AutoView, PictureView, RefView, SectionView, type Fills } from "./views";
 
 /**
@@ -149,7 +149,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     }),
     "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo, "Mod-b": bold, "Mod-i": italic, "Mod-u": underline, "Mod-a": selectSection,
     "Mod-Alt-1": did(() => tools.step()), "Shift-Alt-ArrowUp": did(() => tools.up()), "Shift-Alt-ArrowDown": did(() => tools.down()), "Mod-Enter": did(() => tools.page()), "Mod-s": did(setup.save), "Shift-Enter": lineEnd,
-    Tab: tab(nextCell, linkedFirst(indent)), "Shift-Tab": tab(lastCell, linkedFirst(outdent)), Enter: splitListItem(N.list_item),
+    Tab: tab(nextCell, linkedFirst(indent)), "Shift-Tab": tab(lastCell, linkedFirst(outdent)), Enter: chainCommands(underHeading, splitListItem(N.list_item)),
     Backspace: chainCommands(undoInputRule, clearAcross, dropNumber), Delete: clearAcross,
   });
 
@@ -345,7 +345,15 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     };
   }
   const withTall = () => N.doc.create({ ...view.state.doc.attrs, tall: measured?.tall.length ?? 0 }, view.state.doc.content);
-  const words = () => (view.state.doc.textBetween(0, view.state.doc.content.size, " ", " ").match(/\S+/g) ?? []).length;
+  /** The author's own words: the headings of a table that the template gives are not. */
+  const words = () => {
+    let n = 0;
+    view.state.doc.descendants((node) => {
+      if (node.isTextblock) n += (node.textBetween(0, node.content.size, " ", " ").match(/\S+/g) ?? []).length;
+      return node.type !== N.table_header;
+    });
+    return n;
+  };
   function settleSoon() {
     clearTimeout(settle);
     settle = window.setTimeout(() => {
@@ -458,7 +466,9 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     }
     const moved = { from: selection.from, to: selection.to };
     if (back) waiting.add(moved);
+    const old = tablesIn(view.state.doc);
     view.pasteHTML(html);
+    roomForWords(view, old);
     if (back) {
       waiting.delete(moved);
       view.dispatch(view.state.tr.setSelection(Selection.between(view.state.doc.resolve(moved.from), view.state.doc.resolve(moved.to))));
@@ -495,7 +505,6 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     doc = linkSteps(doc, typedAs, typedAs.size > 0);
     replaceWhole(doc);
     if (titles.length) setup.listed(titles);
-    desk.scrollTop = paperTop();
     await tellChanges(tracked);
     const whole = came > 4;
     setup.say(`${whole ? `The whole SOP came: ${came}` : came} sections${whole ? "," : " came,"} each in its own place. AEGIS writes the cover and the change history.${whole && kept.length ? ` Not found in what you copied, so left as they were: ${kept.join(", ")}.` : ""}${lostText(lost)} Undo brings the old text back.`);
@@ -505,6 +514,9 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(1), 1)));
     const fixed = fixTables(view.state);
     if (fixed) view.dispatch(fixed);
+    roomForWords(view);
+    // Another text is read from its first section.
+    desk.scrollTop = paperTop();
   }
   const lostText = (n: number) => (!n ? "" : n === 1 ? " One picture did not come: a line in bold says where it was." : ` ${n} pictures did not come: a line in bold says where each one was.`);
   /** What Word had struck does not come; the author reads which words those were, and what else was still open. */
@@ -539,9 +551,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     merge: command(mergeCells), split: command(splitCell), heading: command(headingRow), even: command(evenColumns), tableLess: command(deleteTable),
     larger: wider(10), smaller: wider(-10), pictureLess: use(() => view.dispatch(view.state.tr.deleteSelection())),
   };
-  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const paperTop = () => paper.getBoundingClientRect().top - desk.getBoundingClientRect().top + desk.scrollTop - EDGE / 2;
-  const bringTo = (e: Element | null) => e?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" });
   function goTo(pos: number) {
     const { doc } = view.state;
     view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(Math.max(0, Math.min(pos, doc.content.size))), 1)).scrollIntoView());
@@ -605,7 +615,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       const at = Selection.near(view.state.doc.resolve(part.pos + 1), 1);
       if (part.key !== "forms" && part.key !== "history") view.dispatch(view.state.tr.setSelection(at));
       view.focus();
-      bringTo(view.dom.querySelector(`[data-sec="${no}"]`));
+      view.dom.querySelector(`[data-sec="${no}"]`)?.scrollIntoView({ block: "start" });
     },
     zoom(by) {
       fit = !by;

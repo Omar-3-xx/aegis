@@ -39,8 +39,7 @@ export const look = (paper: string) => `${paper}
   .wr .imh { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px; background: #C23A1E; border: 2px solid #fff; cursor: nwse-resize; opacity: 0; touch-action: none; }
   .wr .im:hover .imh, .wr .ProseMirror-selectednode .imh { opacity: 1; }
   .wr .sec { position: relative; }
-  .wr .addt { position: absolute; right: 0; top: 0; height: 6.4mm; padding: 0 8px; border: 1px solid #15181B; background: #fff; color: #15181B; font: 400 12px "Barlow Semi Condensed", "Arial Narrow", sans-serif; cursor: pointer; }
-  .wr .sec + .sec > .addt { top: 7mm; }
+  .wr .addt { position: absolute; right: 0; top: .8mm; height: 6mm; padding: 0 8px; border: 1px solid #15181B; background: #fff; color: #15181B; font: 400 12px "Barlow Semi Condensed", "Arial Narrow", sans-serif; cursor: pointer; }
   .wr .addt:hover { background: #15181B; color: #fff; }
   .wr .addt:focus-visible { outline: 2px solid #C23A1E; outline-offset: 1px; }
   .reading .addt, .reading .imh { display: none; }
