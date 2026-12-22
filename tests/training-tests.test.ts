@@ -562,7 +562,7 @@ describe("TR-22 Home tells of a certificate that expires", () => {
     const home = async (u: User) => {
       signedIn.store = w.db;
       signedIn.user = w.fresh(u);
-      return words(renderToStaticMarkup((await Home()) as Parameters<typeof renderToStaticMarkup>[0]));
+      return words(renderToStaticMarkup((await Home({ searchParams: Promise.resolve({}) })) as Parameters<typeof renderToStaticMarkup>[0]));
     };
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

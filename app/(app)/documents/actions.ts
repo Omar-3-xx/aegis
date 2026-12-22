@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, opensDocument, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { confirmSignature, decideEffect } from "@/lib/effect-day";
@@ -197,12 +197,17 @@ export async function addFormAction(code: string, issueId: number, _: ActState, 
 }
 
 export async function reviewAction(code: string, reviewId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(page(code), (store, user) => {
+  let shut = false;
+  const state = await act(page(code), (store, user) => {
     const outcome = text(form, "outcome") === "comments" ? "comments" : "no_comments";
     const issue = recordPackReview(store, user, reviewId, outcome, text(form, "comments"), text(form, "read"));
+    shut = !opensDocument(store, user, issue.document_id);
     const now = issue.status === "draft" ? "back" : stageOf(store, issue);
     return `Your review is recorded.${now === "back" ? " Everyone has answered, and it went back to its author with the comments." : now === "sign" ? " Everyone has answered, and it goes to its signature." : ""}`;
   });
+  // DC-09, DC-33: back in Draft, a first issue is not the reviewer's to see. Home says what happened, or they would be told it is not theirs.
+  if (state?.ok && shut) redirect(`/?reviewed=${encodeURIComponent(code)}`);
+  return state;
 }
 
 export async function returnAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {

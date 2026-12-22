@@ -7,7 +7,9 @@ import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
+import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/documents.ts";
 import { reportsFor } from "../src/lib/reports.ts";
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { getDb } from "../src/lib/store/db.ts";
 import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/users.ts";
 
@@ -22,6 +24,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => ({ aegis_session: session.token, aegis_setup: session.setUp }[name] ? { value: { aegis_session: session.token, aegis_setup: session.setUp }[name] } : undefined), set: () => undefined, delete: () => undefined }),
   headers: async () => new Headers(),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 // The router lives in the browser. Sending a person away, and "nothing of that name", stay the real ones.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -194,5 +197,24 @@ describe("every screen, as every person", () => {
     const { answered, broken } = await openAll(inside);
     expect(broken).toEqual([]);
     expect([...answered].filter(([, how]) => how[0] !== "sent away").map(([page]) => page)).toEqual([]);
+  }, 60_000);
+
+  // Last, because it changes the store the screens above were opened on.
+  it("DC-09 DC-33 a reviewer whose comments send a first issue back is told so on Home, never that the document is not theirs", async () => {
+    const db = getDb(), document = getDocument(db, "PVS002")!, issue = openIssue(db, document.id)!;
+    const [own, ...others] = latestRound(db, issue.id).filter((r) => !r.responded_at);
+    expect([effectiveIssue(db, document.id), issue.status, others]).toEqual([null, "in_review", []]);
+    who(people.find((u) => u.id === own.reviewer_id)!.name);
+    const form = new FormData();
+    for (const [name, value] of [["outcome", "comments"], ["comments", "Say how many days the search covers."], ["read", whatIsReadTogether(db, issue.id)]]) form.set(name, value);
+    const { reviewAction } = await import("../app/(app)/documents/actions.ts");
+    await expect(reviewAction("PVS002", own.id, null, form)).rejects.toMatchObject({ digest: expect.stringContaining("/?reviewed=PVS002") });
+    expect(openIssue(db, document.id)!.status).toBe("draft");
+    expect(await open("(app)/documents/[code]", "PVS002")).toBe("nothing there");
+    const { default: Home } = (await import("../app/(app)/page.tsx")) as { default: (props: unknown) => Promise<ReactElement> };
+    const home = async () => renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ reviewed: "PVS002" }) }));
+    expect(await home()).toContain("Your review of PVS002 Weekly Search of the Medical Literature is recorded.");
+    who("Salma Nabil"); // she never reviewed it, so its name is not hers to read
+    expect(await home()).not.toContain("PVS002");
   }, 60_000);
 });

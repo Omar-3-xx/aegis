@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dueForReview } from "@/lib/documents";
+import { dueForReview, getDocument, isReviewerOf, openIssue } from "@/lib/documents";
 import { homeFor, startsFor, type Task } from "@/lib/home";
 import { cairoDay, showDate } from "@/lib/time";
 import type { TodoItem } from "@/lib/todo";
@@ -22,9 +22,13 @@ export const metadata = { title: "Home" };
 const SHOWN = 8;
 
 /** GEN-06: what to do now, what to start, and where to look. Everything else is folded under them. */
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ reviewed?: string }> }) {
   const user = await requireUser();
   const store = db();
+  // DC-33: a reviewer whose answer sent a first issue back to its author comes here, for its own page is closed to them.
+  const back = getDocument(store, (await searchParams).reviewed ?? "");
+  const backIssue = back ? openIssue(store, back.id) : null;
+  const reviewed = backIssue?.status === "draft" && isReviewerOf(store, user.id, backIssue.id) ? back : null;
   const today = cairoDay();
   const { now, waiting, news } = homeFor(store, user, today);
   const late = can(user, "seeOverdue") ? overdue(store, today) : isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
@@ -60,6 +64,11 @@ export default async function Home() {
         }
       />
 
+      {reviewed ? (
+        <p className="note" role="status">
+          Your review of {reviewed.code} {reviewed.title} is recorded. Everyone has answered, and it went back to its author with the comments.
+        </p>
+      ) : null}
       {now.length ? <Tasks rows={now.slice(0, SHOWN)} today={today} /> : <p className="lead">Nothing waits for you.</p>}
       {now.length > SHOWN ? (
         <details className="fold">

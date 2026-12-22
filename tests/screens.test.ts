@@ -721,7 +721,7 @@ describe("the screens", () => {
     expect(before).toContain("Laila Mansour, 2 people to confirm");
     // Home says it too, on the start of the review.
     const { default: Home } = await import("../app/(app)/page.tsx");
-    expect(words(await screen(w.db, w.admin, Home))).toContain("None of the 2 confirmers can sign yet. Start it once they have set a password");
+    expect(words(await screen(w.db, w.admin, Home, { searchParams: Promise.resolve({}) }))).toContain("None of the 2 confirmers can sign yet. Start it once they have set a password");
     expect(words(await screen(w.db, w.inspector, Reviews))).not.toContain("Start the access review");
     const r = startAccessReview(w.db, w.admin, TODAY);
     // The line manager: only their two staff, each answered right or change, and one signature for all.

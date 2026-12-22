@@ -35,7 +35,7 @@ export const RELEASES = [
     version: "1.68.1",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
-    notes: "The writing page opens again (DC-36). Under 1.68.0 it showed an error instead of the page for any SOP, policy, manual, report or appendix whose text had not yet been saved from the new page, which was every one of them: the text was handed to the browser as an object the browser part refuses. It is now handed over as plain data. No text, version, signature or record was touched by the error or by this release. The test that opens every screen as every person now also checks that each screen hands the browser nothing but plain data; it fails on 1.68.0.",
+    notes: "The writing page opens again (DC-36). Under 1.68.0 it showed an error instead of the page for any SOP, policy, manual, report or appendix whose text had not yet been saved from the new page, which was every one of them: the text was handed to the browser as an object the browser part refuses. It is now handed over as plain data. No text, version, signature or record was touched by the error or by this release. The test that opens every screen as every person now also checks that each screen hands the browser nothing but plain data; it fails on 1.68.0. A reviewer whose comments send a first issue back to its author is now taken to Home and told that the review is recorded, instead of being shown that the document is not theirs (DC-33).",
   },
   {
     version: "1.68.0",
