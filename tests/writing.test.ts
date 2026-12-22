@@ -21,7 +21,8 @@ import {
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { paperOf, sopPaperHtml } from "../src/paper/paper.ts";
-import { guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, startSection, stepsToName } from "../src/ui/writing/commands.ts";
+import { guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, startSection, stepsToName, underHeading } from "../src/ui/writing/commands.ts";
+import { column, fitWidths, widthsOf } from "../src/ui/writing/tables.ts";
 import { approve, auditActions, beforeSchema25, lastAudit, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
 
 /**
@@ -199,7 +200,7 @@ describe("no typed word is lost, and nobody writes over anybody (DC-36)", () => 
     expect(saveWords(w.db, w.author, id, { tab: ONE, revision: two.revision, base: two.sha256, text: saying("Two") }, at(2))).toMatchObject({ saved: false, version: 2 });
     const back = saveWords(w.db, w.author, id, { tab: ONE, revision: two.revision + 1, base: two.sha256, text: saying("One"), source: { version: 1 } }, at(3));
     expect(back).toMatchObject({ saved: true, version: 3, sha256: one.sha256 });
-    expect(lastAudit(w.db).summary).toBe("Text of QAS001 issue 01 saved (version 3, Draft), brought back from version 1, saved 14 December 2026 by Dina Lotfy.");
+    expect(lastAudit(w.db).summary).toBe("Text of QAS001 issue 01 saved (version 3, Draft), brought back from version 1, saved 14 Dec 2026 by Dina Lotfy.");
     expect(textVersions(w.db, id).map((v) => v.no)).toEqual([1, 2, 3]);
     // Words typed and then taken away again leave nothing to save.
     const kept = keepWords(w.db, w.author, id, { tab: ONE, revision: back.revision, text: saying("Three") }, at(4));
@@ -442,6 +443,41 @@ describe("AEGIS writes every number, and a line that names a step follows it (DC
     let key = "";
     empty.state.doc.forEach((s) => { if (s.attrs.key === "definitions") key = s.lastChild!.type.name; });
     expect(key).toBe("paragraph");
+  });
+
+  it("DC-37 Enter after a heading goes to the empty line that waits under it, and leaves no empty line behind", () => {
+    const text = { ...FULL, procedure: [{ heading: "Reading", text: "" }, { heading: "Telling Quality", text: "7.2.1. Tell QA." }] };
+    const h = handOn(richFrom(text, "SOP")).to("Reading", true), was = h.state.doc;
+    h.dispatch(h.state.tr.insert(h.state.selection.$from.after(), richSchema.nodes.paragraph.create()));
+    const waiting = h.state.doc;
+    expect(was.eq(waiting)).toBe(false);
+    expect(underHeading(h.state, h.dispatch)).toBe(true);
+    expect(h.state.doc.eq(waiting)).toBe(true);
+    h.type("Read it at 9.");
+    expect(h.steps()[0]).toEqual(["Reading", "Read it at 9."]);
+    // In the middle of a heading, and over a line that has words, Enter does what it does everywhere.
+    expect(underHeading(h.to("Reading").state, h.dispatch)).toBe(false);
+    expect(underHeading(h.to("Telling Quality", true).state, h.dispatch)).toBe(false);
+  });
+
+  it("DC-38 the columns of a table always fill the page, and none is narrower than its longest word", () => {
+    const all = (w: number[]) => Math.round(w.reduce((a, b) => a + b, 0) * 100) / 100;
+    const w = fitWidths([5, 60, 35], [20, 10, 10]);
+    expect(all(w)).toBe(100);
+    expect(w[0]).toBeCloseTo(20, 1);
+    expect(w[1]).toBeGreaterThan(w[2]);
+    expect(fitWidths([1, 1, 2], [4, 4, 4])).toEqual([25, 25, 50]);
+    // When no widths can hold them all, they stay as the author set them.
+    expect(fitWidths([30, 70], [60, 60])).toEqual([30, 70]);
+    const h = handOn(richFrom(FULL, "SOP")).to("17:00"), table = () => {
+      const { $from } = h.state.selection;
+      for (let d = $from.depth; d; d--) if ($from.node(d).type.name === "table") return $from.node(d);
+      throw new Error("The cursor is not in a table.");
+    };
+    column("after")(h.state, h.dispatch);
+    expect([widthsOf(table()).length, all(widthsOf(table()))]).toEqual([3, 100]);
+    column("less")(h.state, h.dispatch);
+    expect([widthsOf(table()).length, all(widthsOf(table()))]).toEqual([2, 100]);
   });
 
   it("DC-28 DC-37 a step put in moves the numbers under it, and the comparison names only the step put in", async () => {

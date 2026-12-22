@@ -170,6 +170,8 @@ export function openKeeper(s: Setup): Keeper {
     clearTimeout(timer);
     if (busy) return busy.then(() => (dirty ? keep() : undefined));
     if (!dirty || !draft || where.mode !== "writing" || closed) return Promise.resolve();
+    // The last message may have arrived and its answer not. AEGIS is asked what it has before more is sent.
+    if (where.words === "offline") return ask().then(() => (where.words === "offline" ? undefined : keep()));
     dirty = false;
     since = 0;
     const text = s.text();
@@ -248,8 +250,9 @@ export function openKeeper(s: Setup): Keeper {
   };
   /** The page closes: the last words go with the message that says so, when they are few enough for a browser to send. */
   const bye = () => {
-    if (closed || !draft || where.mode !== "writing") return;
+    if (closed) return;
     jot();
+    if (!draft || where.mode !== "writing") return;
     const body = JSON.stringify(dirty ? { tab, revision, text: s.text() } : { tab });
     const small = new Blob([body]).size < LAST_WORDS;
     void fetch(`${at}leave`, { method: "POST", headers: { "Content-Type": "application/json" }, body: small ? body : JSON.stringify({ tab }), keepalive: true }).catch(() => undefined);
@@ -284,6 +287,11 @@ export function openKeeper(s: Setup): Keeper {
       try {
         await busy;
         clearTimeout(timer);
+        if (where.words === "offline") {
+          await ask();
+          if ((where as Where).words === "offline") throw new TypeError("no answer");
+          clearTimeout(timer);
+        }
         const text = s.text();
         dirty = false;
         sent = JSON.stringify(text);
