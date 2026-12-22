@@ -181,7 +181,7 @@
       "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person could open before shall still be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, the System Administrators and the Inspector shall read English.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); Owner's decision on the language, 22/12/2026",
       "criticality": "Low",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
         "R-26",
         "R-30"
@@ -364,7 +364,7 @@
       "text": "An account locked after wrong passwords or codes shall be in the To Do of every System Administrator until it is unlocked, with the word to ask the person first whether it was them. The person's line manager shall be told that they cannot sign in, and why.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); AC-05",
       "criticality": "Medium",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
         "R-15",
         "R-32"
@@ -776,7 +776,7 @@
       "text": "A person shall be able to compare two issues of a document they may read, and see what changed paragraph by paragraph and, within a changed paragraph, word by word: what was taken out and what was put in. Each issue shall be read from the text written in AEGIS (for an approved issue, the text its signed paper was made from), else its Word file, else the words of its PDF, and the screen shall say which. An issue the person may not read shall never be offered or shown, and nothing shall be changed.",
       "source": "QAS001 (review of a new issue); the comparison with AmpleLogic's document product, 20 December 2026",
       "criticality": "Medium",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
         "R-30"
       ]
@@ -2552,7 +2552,7 @@
       "text": "Only a System Administrator shall choose whom AEGIS is open to in Phoenix: a line manager's team, Quality, or everyone. Until then it shall be open to nobody and no message shall be prepared. Each choice shall be in the audit trail. The Staff link screen shall show, for the last 7 days, how many messages were prepared, taken by Phoenix and opened, and who was told at least twice and opened nothing.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
       "criticality": "Medium",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
         "R-105",
         "R-108"
