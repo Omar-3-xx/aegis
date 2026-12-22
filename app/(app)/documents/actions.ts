@@ -190,7 +190,7 @@ async function copiesNow(store: Db) {
 
 /** DC-21: a form of a Draft, from its title alone. */
 export async function addFormAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(page(code), (store, user) => {
+  return act([...page(code), `/documents/${code}/write`], (store, user) => {
     const made = addForm(store, user, issueId, text(form, "formTitle"));
     return `${made.code} ${made.title} is added.`;
   });

@@ -45,7 +45,12 @@ export type Keeper = {
   sendPicture: (picture: Blob) => Promise<{ sha: string; width: number; height: number }>;
   /** Goes on writing here in place of another window, or of a person who stopped. */
   take: () => Promise<void>;
+  /** Under review: the author means to change the text. */
+  change: () => void;
+  /** Asks AEGIS again: a session came back, or a connection. */
   again: () => void;
+  /** Sends the last words now, before the page is left. */
+  flush: () => Promise<void>;
   leaveOut: () => void;
   close: () => void;
 };
@@ -318,7 +323,11 @@ export function openKeeper(s: Setup): Keeper {
         s.say(error instanceof Refused ? error.message : "AEGIS did not answer. Try again in a moment.");
       }
     },
+    change() {
+      if (where.mode === "review") tell({ mode: "writing" });
+    },
     again: () => void ask(),
+    flush: () => keep(),
     leaveOut() {
       forget();
       forget(before);

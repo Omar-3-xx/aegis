@@ -1,9 +1,9 @@
 "use server";
 
 import { AegisError } from "@/lib/audit";
-import { correctChangeSummary, getDocument, getIssue } from "@/lib/documents";
+import { getDocument, getIssue } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
-import { addForm, draftSource } from "@/lib/pack";
+import { draftSource } from "@/lib/pack";
 import { formFromWord, sopInTemplate, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
 import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
 import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type FileSource } from "@/lib/sop-text";
@@ -13,7 +13,6 @@ import { paperOf } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, text, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
-import { draftedWith } from "@/server/drafted";
 
 const paths = (code: string) => [`/documents/${code}`, `/documents/${code}/write`, "/documents", "/"];
 
@@ -48,7 +47,7 @@ async function keep(store: Db, user: User, issueId: number, form: FormData): Pro
   return r;
 }
 
-/** DC-19: saves the SOP's text as a new version (the audit trail records its fingerprint). */
+/** DC-25: saves a form's text as a new version (the audit trail records its fingerprint). An SOP is saved from its own page (DC-36, words/route.ts). */
 export async function saveSopAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(paths(code), async (store, user) => {
     const r = await keep(store, user, issueId, form);
@@ -64,15 +63,6 @@ export async function saveSopAction(code: string, issueId: number, _: ActState, 
  */
 export async function stillWritingAction(): Promise<boolean> {
   return !!(await currentUser());
-}
-
-/** DC-21: saves what is written, then adds a form to the SOP from its title. */
-export async function addFormWhileWritingAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(paths(code), async (store, user) => {
-    await keep(store, user, issueId, form);
-    const made = addForm(store, user, issueId, text(form, "formTitle"));
-    return `${made.code} ${made.title} is added.`;
-  });
 }
 
 /**
@@ -117,15 +107,4 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
   } catch (error) {
     return { ok: false, message: publicMessage(error), at };
   }
-}
-
-/** DC-20 while writing: saves what is written, then corrects this issue's line in the change history. */
-export async function correctLineWhileWritingAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(paths(code), async (store, user) => {
-    await keep(store, user, issueId, form);
-    correctChangeSummary(store, user, issueId, text(form, "summary"), text(form, "reason"), draftedWith(form, "summary"));
-    const issue = getIssue(store, issueId)!;
-    if (issue.status === "in_review" && draftSource(store, issue) === "text") await remake(store, user, issueId);
-    return "What is written is saved, and the line in the change history is corrected. The old wording stays in the audit trail.";
-  });
 }

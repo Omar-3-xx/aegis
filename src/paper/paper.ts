@@ -260,7 +260,7 @@ function controlBlocks(f: SopFacts, savedOn: string, toc: readonly string[] = SO
     table([["Step", 26], ["Name and title", 62], ["Signature"], ["Date", 26]], signRows, "sig"),
     f.copy === "effective"
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
-      : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
+      : `<div class="note"><span class="k tech">Status of this copy</span><p>${savedOn ? `This paper was made in AEGIS from the text saved on ${esc(savedOn)}.` : "AEGIS makes this paper from the text once it is saved."} Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
     contentsHtml(toc),
     `<div class="br"></div>`,
