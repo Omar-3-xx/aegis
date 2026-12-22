@@ -107,7 +107,7 @@ export function draftSource(db: Db, issue: IssueRow): "text" | "file" | null {
 function leftIn(db: Db, doc: DocumentRow, issue: IssueRow): string[] {
   // DC-39: words nobody saved yet are on no paper, so they are saved (or left out) before it goes.
   const unsaved = unsavedWords(db, issue.id);
-  if (unsaved) return [`what ${unsaved.by} wrote last, which is not saved yet (open it and press Save)`];
+  if (unsaved) return [`the last words ${unsaved.by} wrote, which are not saved yet (open the text and press Save)`];
   const source = draftSource(db, issue);
   if (source === "file") return [];
   if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, writtenKind(doc.type));

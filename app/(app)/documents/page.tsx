@@ -4,7 +4,8 @@ import { parseQuery, searchDocuments } from "@/lib/doc-search";
 import { codeWithVersion, getDocument, myDocuments, registerFor, STATUS_LABELS, wasDeleted } from "@/lib/documents";
 import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
 import { departments } from "@/lib/settings";
-import { canWriteSop, isWritten, latestSopText } from "@/lib/sop-text";
+import { canWriteSop, isWritten } from "@/lib/sop-text";
+import { isBegun } from "@/lib/sop-writing";
 import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -121,7 +122,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                   width: "16rem",
                   cell: (m) =>
                     m.stage === "write" && isWritten(m.doc.type) && canWriteSop(store, user, m.issue.id) ? (
-                      <Link href={`/documents/${m.doc.code}/write`}>{latestSopText(store, m.issue.id) ? "Continue writing" : "Start writing"}</Link>
+                      <Link href={`/documents/${m.doc.code}/write`}>{isBegun(store, m.issue.id) ? "Continue writing" : "Start writing"}</Link>
                     ) : (
                       STAGE_LABELS[m.stage]
                     ),

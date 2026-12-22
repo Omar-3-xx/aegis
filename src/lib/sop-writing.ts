@@ -188,6 +188,9 @@ export function unsavedWords(db: Db, issueId: number): { by: string; at: string 
   return row?.content && getIssue(db, issueId)?.status === "draft" ? { by: getUser(db, row.content_by!)!.name, at: row.content_at! } : null;
 }
 
+/** Has anyone begun to write this issue's text? Words nobody saved yet count: they are there when it is opened. */
+export const isBegun = (db: Db, issueId: number): boolean => !!latestSopText(db, issueId) || !!unsavedWords(db, issueId);
+
 /** Whose answers end when this text is changed under review, and are asked again (DC-31). */
 export const answersThatEnd = (db: Db, issueId: number): string[] =>
   getIssue(db, issueId)?.status === "in_review" ? [...new Set(reviewedTogether(db, issueId).flatMap((p) => latestRound(db, p.issue.id).filter((r) => r.responded_at).map((r) => r.reviewer_name)))] : [];
