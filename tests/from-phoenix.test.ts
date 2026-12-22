@@ -6,7 +6,7 @@ import { chooseWho, EVERYONE, forPhoenix, teamOf, type Message } from "../src/li
 import { enterFromPhoenix, ENDED, holderOfPass, PASS_MINUTES, phoenixKey, readTicket, setPasswordFromPhoenix, type Ticket } from "../src/lib/phoenix-entry.ts";
 import type { Db } from "../src/lib/store/db.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { actorOf, createSession, disableUser, getUser, grantRole, issueSetupCode, sessionUser, signIn, type User } from "../src/lib/users.ts";
+import { actorOf, changeOwnPassword, createSession, disableUser, getUser, grantRole, issueSetupCode, sessionUser, signIn, type User } from "../src/lib/users.ts";
 import { auditActions, givePassword, lastAuditOf, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
 
 /** AC-17: the browser of the person who comes: its cookies, and where it is sent. */
@@ -81,10 +81,13 @@ describe("a password chosen from inside Phoenix (AC-17)", () => {
     expect(notices(w, w.dm)).toEqual(["A password was set from Phoenix: Ahmed Samir"]);
     expect(notices(w, w.admin)).toEqual([]);
     expect(messages(w, w.rep)).toMatchObject([{ kind: "password", href: "/account", body: "أُنشئت كلمة مرور لحسابك في AEGIS من Phoenix الساعة 10:00. إن لم تكن أنت من فعل ذلك، فأبلغ الجودة فورًا." }]);
-    expect(messages(w, w.dm)).toMatchObject([{ kind: "password", href: "/" }]);
+    expect(messages(w, w.dm)).toMatchObject([{ kind: "team", href: "/" }]);
     // The name of the person is in AEGIS, and never in what goes out to Phoenix.
     expect(messages(w, w.dm)[0].body).not.toContain("Ahmed");
-    expect(forPhoenix(w.db, NOW + 1000).messages.map((m) => m.hrId)).toEqual(["T-08", "T-07"]);
+    expect(forPhoenix(w.db, NOW + 1000).messages.map((m) => [m.hrId, m.urgent])).toEqual([["T-08", true], ["T-07", false]]);
+    // Whoever chose it may have opened both to hide them: they are given all the same.
+    w.db.prepare("UPDATE messages SET opened_at = ?").run(new Date(NOW + 2000).toISOString());
+    expect(forPhoenix(w.db, NOW + 3000).messages).toHaveLength(2);
     const lines = [w.rep, w.dm].map((u) => todoFor(w.db, w.fresh(u), TODAY).find((i) => /password/.test(i.title))!.module);
     expect(lines).toEqual(["Access", "Access"]);
   });
@@ -167,7 +170,10 @@ describe("who may not come in this way (AC-17, AC-04)", () => {
     const w = await opened();
     chooseWho(w.db, w.admin, [EVERYONE]);
     for (const u of [w.admin, w.admin2, w.controller, w.approver]) expect(() => enterFromPhoenix(w.db, ticket(u.hr_id), key, NOW), u.name).toThrow(/set-up code from a System Administrator and an authenticator/);
-    expect(forPhoenix(w.db, NOW).people.filter((p) => !p.mayChoose).map((p) => p.hrId).sort()).toEqual(["T-01", "T-02", "T-03", "T-04"]);
+    // The Inspector reads every record, and a QA delegate decides batches: a code, not Phoenix.
+    w.db.prepare("INSERT INTO br_delegates (user_id, letter, named_at, named_by) VALUES (?, 'Letter QA-7 of December', ?, ?)").run(w.reviewer.id, new Date(NOW).toISOString(), w.approver.id);
+    for (const u of [w.inspector, w.reviewer]) expect(() => enterFromPhoenix(w.db, ticket(u.hr_id), key, NOW), u.name).toThrow("Your role sets its password with a set-up code from a System Administrator, not from Phoenix.");
+    expect(forPhoenix(w.db, NOW).people.filter((p) => !p.mayChoose).map((p) => p.hrId).sort()).toEqual(["T-01", "T-02", "T-03", "T-04", "T-05", "T-10"]);
     const { pass } = enterFromPhoenix(w.db, ticket("T-08"), key, NOW);
     grantRole(w.db, w.admin, w.rep.id, "quality_approver", "Promoted meanwhile.");
     expect(holderOfPass(w.db, pass, NOW)).toBeNull();
@@ -181,16 +187,42 @@ describe("who may not come in this way (AC-17, AC-04)", () => {
     w.db.prepare("UPDATE users SET locked = 1 WHERE id = ?").run(w.rep.id);
     expect(() => enterFromPhoenix(w.db, ticket("T-08"), key, NOW)).toThrow(/locked after wrong passwords/);
     const { pass } = enterFromPhoenix(w.db, ticket("T-09"), key, NOW);
+    // The administrator closes AEGIS to that team while the page is open, then opens it again.
+    chooseWho(w.db, w.admin, []);
+    expect(holderOfPass(w.db, pass, NOW)).toBeNull();
+    chooseWho(w.db, w.admin, [teamOf(w.dm.hr_id)]);
+    expect(holderOfPass(w.db, pass, NOW)!.user.id).toBe(w.rep2.id);
     disableUser(w.db, actorOf(w.admin), w.rep2.id, TODAY, "Left the company.");
     expect(holderOfPass(w.db, pass, NOW)).toBeNull();
     // Both of these say the same thing: nobody learns from it which HR ids exist.
     expect(() => enterFromPhoenix(w.db, ticket("T-09"), key, NOW)).toThrow(ENDED);
     expect(() => enterFromPhoenix(w.db, ticket("T-99"), key, NOW)).toThrow(ENDED);
+    // A ticket Phoenix signed for someone AEGIS has not read yet has a line of its own, and no refusal is written twice in an hour.
+    expect(lastAuditOf(w.db, "Way in from Phoenix refused")).toMatchObject({ entity: "security", entity_ref: "T-99", summary: "A way in from Phoenix was refused: Phoenix signed it, and no account in AEGIS has this HR id. Read the staff list." });
+    const refused = () => auditActions(w.db).filter((a) => a === "Way in from Phoenix refused").length;
+    const before = refused();
+    for (let i = 0; i < 5; i += 1) for (const hr of ["T-99", "T-06"]) expect(() => enterFromPhoenix(w.db, ticket(hr), key, NOW + i * 1000)).toThrow();
+    expect(refused()).toBe(before);
+    expect(() => enterFromPhoenix(w.db, ticket("T-06", { iat: Math.floor(NOW / 1000) + 3700, exp: Math.floor(NOW / 1000) + 3800 }), key, NOW + 3_700_000)).toThrow(/not open to you/);
+    expect(refused()).toBe(before + 1);
+  });
+
+  it("AC-17 a password that was set, however it was, closes every ticket still open for the person", async () => {
+    const w = await opened();
+    const [first, second] = [1, 2].map(() => enterFromPhoenix(w.db, ticket("T-08"), key, NOW).pass);
+    await setPasswordFromPhoenix(w.db, first, NEW, NOW);
+    expect(holderOfPass(w.db, second, NOW)).toBeNull();
+    const third = enterFromPhoenix(w.db, ticket("T-08"), key, NOW).pass;
+    await givePassword(w, w.rep, PASSWORD, NOW);
+    expect(holderOfPass(w.db, third, NOW)).toBeNull();
+    const fourth = enterFromPhoenix(w.db, ticket("T-08"), key, NOW).pass;
+    await changeOwnPassword(w.db, w.fresh(w.rep), PASSWORD, "another passphrase of my own", "a session of the test", NOW);
+    expect(holderOfPass(w.db, fourth, NOW)).toBeNull();
   });
 });
 
 describe("the pages of it (AC-17)", () => {
-  it("AC-17 the ticket is spent by the page, a pass no script can read takes its place, and the password opens Home", async () => {
+  it("AC-17 the ticket is spent by the page, a pass no script can read takes its place, and the password signs nobody in", async () => {
     const w = await opened();
     vi.stubEnv("AEGIS_PHOENIX_KEY", PUBLIC);
     const iat = Math.floor(Date.now() / 1000);
@@ -209,10 +241,16 @@ describe("the pages of it (AC-17)", () => {
 
     const form = (password: string, again: string) => Object.entries({ password, again }).reduce((f, [k, v]) => (f.set(k, v), f), new FormData());
     expect(await sent(phoenixPasswordAction(null, form(NEW, `${NEW}!`)))).toBe("كلمتا المرور غير متطابقتين.");
-    expect(await sent(phoenixPasswordAction(null, form(NEW, NEW)))).toBe("to /");
+    // Somebody else was signed in on this browser: their session does not go on under the new password.
+    browser.jar.set(SESSION_COOKIE, { value: createSession(w.db, w.dm.id, "full") });
+    expect(await sent(phoenixPasswordAction(null, form(NEW, NEW)))).toBe("to /sign-in?ready=1");
     expect(browser.jar.has(PHOENIX_COOKIE)).toBe(false);
-    expect(sessionUser(w.db, browser.jar.get(SESSION_COOKIE)!.value)!.id).toBe(w.rep.id);
-    expect(lastAuditOf(w.db, "Signed in").summary).toBe("Ahmed Samir signed in.");
+    expect(browser.jar.has(SESSION_COOKIE)).toBe(false);
+    expect(auditActions(w.db)).not.toContain("Signed in");
+    const { default: SignIn } = await import("../app/sign-in/page.tsx");
+    const next = renderToStaticMarkup(await SignIn({ searchParams: Promise.resolve({ ready: "1" }) } as never));
+    expect(next).toContain("كلمة مرورك جاهزة. سجّل الدخول بها الآن.");
+    expect(await signIn(w.db, "T-08", NEW)).toMatchObject({ ok: true });
     vi.unstubAllEnvs();
   });
 

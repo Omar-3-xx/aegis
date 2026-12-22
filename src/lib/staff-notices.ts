@@ -18,11 +18,18 @@ export const TOLD_OF_STAFF = [
   { department: "QPPV", office: "Pharmacovigilance" },
 ] as const;
 
-/** Whoever heads a department: its people whose line manager is not one of it. */
-export function headsOf(users: User[], department: string): User[] {
-  const its = users.filter((u) => u.status === "active" && u.department?.trim().toLowerCase() === department.toLowerCase());
+/**
+ * Whoever heads a department: the one active person of it whose line manager is not of it, whether that manager is still here
+ * or not, so a head who left never makes heads of their team. Of two such people, the one who manages others there. Nobody
+ * when the list still leaves it open: the news of the staff never goes to somebody guessed.
+ */
+export function headOf(users: User[], department: string): User | null {
+  const its = users.filter((u) => u.department?.trim().toLowerCase() === department.toLowerCase());
   const ids = new Set(its.map((u) => u.hr_id.toLowerCase()));
-  return its.filter((u) => !u.manager_hr_id || !ids.has(u.manager_hr_id.toLowerCase()));
+  const working = its.filter((u) => u.status === "active");
+  const top = working.filter((u) => !u.manager_hr_id || !ids.has(u.manager_hr_id.toLowerCase()));
+  const leads = top.filter((h) => working.some((u) => u.manager_hr_id?.toLowerCase() === h.hr_id.toLowerCase()));
+  return top.length === 1 ? top[0] : leads.length === 1 ? leads[0] : null;
 }
 
 /** What a leaving day written in Phoenix, moved or taken back says. The change of the account itself comes on the day. */
@@ -54,12 +61,12 @@ export type Done = {
   has?: StillHas;
 };
 
-function linesOf(db: Db, d: Done): { managers: (string | null)[]; name: string; says: string; toManager: string; toAdmins?: string } {
+function linesOf(db: Db, d: Done): { managers: (string | null)[]; hrId: string; says: string; toManager: string; toAdmins?: string } {
   const c = d.change;
   const named = (hr: string | null) => (hr ? userByHrId(db, hr)?.name ?? "not in AEGIS" : "none");
   if (c.kind === "joiner") {
     const says = `${c.person.fullName} joined as ${c.person.jobTitle || "a new employee"}. Training given: ${d.given ?? 0}.`;
-    return { managers: [c.person.managerHrId], name: c.person.fullName, says, toManager: says };
+    return { managers: [c.person.managerHrId], hrId: c.person.hrId, says, toManager: says };
   }
   if (c.kind === "mover") {
     const [was, now] = [c.before, c.person];
@@ -72,14 +79,14 @@ function linesOf(db: Db, d: Done): { managers: (string | null)[]; name: string; 
     ].filter(Boolean).join(" ");
     const says = `${now.fullName} moved. ${moved}`;
     const roles = userByHrId(db, now.hrId)?.roles.filter((r) => r !== "employee").map((r) => ROLE_LABELS[r]).join(", ");
-    return { managers: [was.managerHrId, now.managerHrId], name: now.fullName, says, toManager: says, toAdmins: roles ? `${now.fullName} moved and keeps these roles in AEGIS: ${roles}. Check whether the new job still needs them.` : undefined };
+    return { managers: [was.managerHrId, now.managerHrId], hrId: now.hrId, says, toManager: says, toAdmins: roles ? `${now.fullName} moved and keeps these roles in AEGIS: ${roles}. Check whether the new job still needs them.` : undefined };
   }
   if (c.kind === "leaving") {
     const says = c.staying ? `${c.person.fullName} is staying: the leaving day was taken back.` : `${c.person.fullName} leaves on ${showDate(c.person.leavingDate)}.`;
-    return { managers: [c.person.managerHrId], name: c.person.fullName, says, toManager: c.staying ? says : `${says}${d.has ? has_(d.has) : ""}` };
+    return { managers: [c.person.managerHrId], hrId: c.person.hrId, says, toManager: c.staying ? says : `${says}${d.has ? has_(d.has) : ""}` };
   }
   const says = `${c.name} has left${c.leftOn ? `, on ${showDate(c.leftOn)}` : ""}. The account is closed.`;
-  return { managers: [userByHrId(db, c.hrId)?.manager_hr_id ?? null], name: c.name, says, toManager: `${says}${d.has ? has_(d.has) : ""}` };
+  return { managers: [userByHrId(db, c.hrId)?.manager_hr_id ?? null], hrId: c.hrId, says, toManager: `${says}${d.has ? has_(d.has) : ""}` };
 }
 
 /** SL-07: tells them, inside the same transaction as the changes. Returns how many people were told. */
@@ -88,23 +95,23 @@ export function tellOfStaff(db: Db, done: Done[], today: string, at: string): nu
   const users = listUsers(db);
   const active = new Map(users.filter((u) => u.status === "active").map((u) => [u.hr_id.toLowerCase(), u]));
   const letters = new Map<number, { user: User; lines: string[] }>();
-  const say = (user: User | undefined, about: string, line: string) => {
-    if (!user || user.name === about) return; // nobody is told of their own move or leaving here
+  const say = (user: User | null, about: string, line: string) => {
+    if (!user || user.hr_id.toLowerCase() === about.toLowerCase()) return; // nobody is told of their own move or leaving here
     if (!letters.has(user.id)) letters.set(user.id, { user, lines: [] });
     const { lines } = letters.get(user.id)!;
     if (!lines.includes(line)) lines.push(line);
   };
-  const offices = TOLD_OF_STAFF.map((o) => ({ ...o, heads: headsOf(users, o.department) }));
+  const offices = TOLD_OF_STAFF.map((o) => ({ ...o, head: headOf(users, o.department) }));
   const admins = [...active.values()].filter((u) => has(u, "system_admin"));
   for (const l of done.map((d) => linesOf(db, d))) {
     const managers = l.managers.flatMap((hr) => active.get(hr?.toLowerCase() ?? "") ?? []);
-    for (const m of managers) say(m, l.name, l.toManager);
-    for (const o of offices) for (const h of o.heads) if (!managers.some((m) => m.id === h.id)) say(h, l.name, l.says);
-    if (l.toAdmins) for (const a of admins) say(a, l.name, l.toAdmins);
+    for (const m of managers) say(m, l.hrId, l.toManager);
+    for (const o of offices) if (!managers.some((m) => m.id === o.head?.id)) say(o.head, l.hrId, l.says);
+    if (l.toAdmins) for (const a of admins) say(a, l.hrId, l.toAdmins);
   }
-  // An office with nobody in it is itself told, to those who can put it right: an unheard change is the fault this rule is for.
-  const unheard = offices.filter((o) => !o.heads.length).map((o) => o.office);
-  if (unheard.length) for (const a of admins) say(a, "", `Nobody of ${unheard.join(" or ")} could be told: AEGIS has no active person in that department.`);
+  // An office with no head is itself told, to those who can put it right: an unheard change is the fault this rule is for.
+  const unheard = offices.filter((o) => !o.head).map((o) => o.office);
+  if (unheard.length) for (const a of admins) say(a, "", `Nobody of ${unheard.join(" or ")} could be told: the staff list does not show one head of that department. Tell them yourself.`);
   for (const { user, lines } of letters.values()) notice(db, user.id, `${STAFF_CHANGES}, ${today}`, lines.join("\n"), at);
   audit(db, SYSTEM, {
     action: "Staff changes told", entity: "staff-link", ref: today,

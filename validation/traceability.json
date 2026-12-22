@@ -405,16 +405,16 @@
     },
     "MS-01": {
       "method": "test",
-      "meets": "src/lib/messages.ts (forPhoenix, openMessage, morningText); app/api/phoenix/messages with its own token (src/server/phoenix.ts); app/m/[id]. The table messages refuses any change but the first opening.",
+      "meets": "src/lib/messages.ts (forPhoenix, openMessage, morningText); app/api/phoenix/messages with its own token (src/server/phoenix.ts); app/m/[id]. The table messages refuses any change but the moment Phoenix first took it and the moment it was first opened.",
       "evidence": "The Phoenix half: its own pull request and tests"
     },
     "MS-02": {
       "method": "test",
-      "meets": "prepareMorning and lookOnce in src/lib/messages.ts, asked every minute by src/server/message-clock.ts; the table message_steps holds what each person was already told of each piece of work."
+      "meets": "prepareMorning and lookOnce in src/lib/messages.ts, asked every minute by src/server/message-clock.ts; the table message_steps holds what each person was already told of each piece of work, and reachedThem asks whether Phoenix took it."
     },
     "MS-03": {
       "method": "test",
-      "meets": "tellNow in src/lib/messages.ts: the work marked harm or recall on the list of NV-05 (its first two places), and the lines whose step goes to the Authority on their last day."
+      "meets": "tellNow in src/lib/messages.ts: the work marked harm or recall on the list of NV-05 (its first two places) but for the steps CAN_WAIT names in src/lib/todo.ts, and the steps TO_AUTHORITY names there, on their last day. tellUnopened tells the System Administrators of what nobody opened."
     },
     "MS-04": {
       "method": "test",
@@ -422,7 +422,7 @@
     },
     "MS-05": {
       "method": "test",
-      "meets": "tellQuiet in src/lib/messages.ts; the list admins that forPhoenix gives.",
+      "meets": "tellQuiet and tellFailed in src/lib/messages.ts; lookedAt and the list admins that forPhoenix gives.",
       "evidence": "The Phoenix half: its own pull request and tests"
     },
     "RT-01": {
@@ -985,7 +985,7 @@
     },
     "AC-17": {
       "method": "test",
-      "meets": "src/lib/phoenix-entry.ts: readTicket checks Phoenix's Ed25519 signature with the public key on the host; enterFromPhoenix spends the ticket once (table phoenix_entries, by fingerprint); setPasswordFromPhoenix reads the pass again inside the write. whyNotFromPhoenix (src/lib/messages.ts) refuses the privileged roles, a locked account and whoever AEGIS is not open to. Pages app/set-up/phoenix and /password; the pass is a cookie no script reads, sent only to them.",
+      "meets": "src/lib/phoenix-entry.ts: readTicket checks Phoenix's Ed25519 signature with the public key on the host; enterFromPhoenix spends the ticket once (table phoenix_entries, by fingerprint); setPasswordFromPhoenix reads the pass again inside the write. whyNotFromPhoenix (src/lib/messages.ts) refuses the privileged roles, a QA delegate, the Inspector, a locked account and whoever AEGIS is not open to; grantRole and every password that is set close the tickets still open (spendPasses in src/lib/users.ts). Pages app/set-up/phoenix and /password; the pass is a cookie no script reads, sent only to them.",
       "evidence": "The Phoenix half: its own pull request and tests"
     },
     "AT-08": {

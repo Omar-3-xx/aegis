@@ -208,7 +208,7 @@ describe("every screen, as every person", () => {
     // And the page of the password opens on a pass from Phoenix (AC-17).
     chooseWho(getDb(), people.find((u) => u.roles.includes("system_admin"))!, [EVERYONE]);
     const phoenix = generateKeyPairSync("ed25519"), iat = Math.floor(Date.now() / 1000);
-    const says = Buffer.from(JSON.stringify({ aud: "aegis", hr: people.find((u) => u.name === "Ahmed Lotfy")!.hr_id, by: "password", iat, exp: iat + 60, jti: "a-ticket-of-this-test" })).toString("base64url");
+    const says = Buffer.from(JSON.stringify({ aud: "aegis", hr: people.find((u) => u.status === "active" && !u.locked && u.roles.every((r) => r === "employee"))!.hr_id, by: "password", iat, exp: iat + 60, jti: "a-ticket-of-this-test" })).toString("base64url");
     session.pass = enterFromPhoenix(getDb(), `${says}.${sign(null, Buffer.from(`aegis-entry.v1.${says}`), phoenix.privateKey).toString("base64url")}`, phoenix.publicKey).pass;
     const { answered } = await openAll(PAGES.filter((p) => !p.startsWith("(app)")));
     session.setUp = session.pass = "";

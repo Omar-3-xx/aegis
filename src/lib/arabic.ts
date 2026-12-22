@@ -120,6 +120,7 @@ Object.assign(SAME, {
   "Your account is locked after wrong passwords. A System Administrator unlocks it first.": "حسابك مقفول بعد محاولات خاطئة. مسؤول النظام يفتحه أولًا.",
   "AEGIS is not open to you from Phoenix yet.": "AEGIS لم يُفتح لك من Phoenix بعد.",
   "Your role sets its password with a set-up code from a System Administrator and an authenticator, not from Phoenix.": "صلاحيتك تحتاج رمزًا من مسؤول النظام وتطبيق المصادقة، وليس من Phoenix.",
+  "Your role sets its password with a set-up code from a System Administrator, not from Phoenix.": "صلاحيتك تحتاج رمزًا من مسؤول النظام، وليس من Phoenix.",
   "Your password was changed. Every other session of yours was ended; this one goes on.": "تم تغيير كلمة المرور. تم الخروج من كل جهاز آخر، وهذا الجهاز كما هو.",
   "This is no longer in your list, or nobody else can do it.": "هذا لم يعد في قائمتك، أو لا يستطيع غيرك أن يفعله.",
   "Choose another person of AEGIS.": "اختر شخصًا آخر له حساب في AEGIS.",

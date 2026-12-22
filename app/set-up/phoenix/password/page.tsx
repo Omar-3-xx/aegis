@@ -46,7 +46,7 @@ export default async function PasswordFromPhoenix() {
             <PasswordBox lang={lang} name="again" autoComplete="new-password" minLength={MIN_PASSWORD} required />
           </label>
           <button className="btn" type="submit">
-            {say("Save and open AEGIS", "حفظ وفتح AEGIS")}
+            {say("Save the password", "حفظ كلمة المرور")}
           </button>
         </ActionForm>
       </InLang>

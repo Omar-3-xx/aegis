@@ -265,6 +265,9 @@ export function builderHrId(): string | null {
 /**
  * AC-08 and AC-09: a role is granted only by an administrator, with a reason, within segregation of duties. Nobody
  * gives a role to themselves: another System Administrator gives it.
+ *
+ * AC-04, AC-17: the first role that controls documents, approves or administers AEGIS ends a password that was chosen without
+ * an authenticator, and every session of it. The person sets a new one with a set-up code and an authenticator.
  */
 export function grantRole(db: Db, admin: User, userId: number, role: Role, reason: string) {
   assertCan(admin, "manageUsers");
@@ -281,10 +284,17 @@ export function grantRole(db: Db, admin: User, userId: number, role: Role, reaso
     throw new AegisError("The builder of AEGIS holds no role in the live system other than Inspector.");
   }
   const at = nowIso();
+  const first = PRIVILEGED.includes(role) && !target.roles.some((r) => PRIVILEGED.includes(r));
   tx(db, () => {
     db.prepare("INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, ?, ?)").run(userId, role, at);
+    if (first) {
+      db.prepare("UPDATE users SET password_hash = NULL WHERE id = ?").run(userId);
+      db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+      spendPasses(db, userId, at);
+    }
     audit(db, actorOf(admin), {
-      action: "Role granted", entity: "user", ref: target.name, summary: `${ROLE_LABELS[role]} given to ${target.name}.`,
+      action: "Role granted", entity: "user", ref: target.name,
+      summary: `${ROLE_LABELS[role]} given to ${target.name}.${first && target.has_password ? " Their password was ended: they set a new one with a set-up code and an authenticator." : ""}`,
       before: { roles: held }, after: { roles: [...held, role] }, reason: why,
     }, at);
   });
@@ -359,6 +369,11 @@ export function enableUser(db: Db, admin: User, userId: number, reason: string) 
     db.prepare("UPDATE users SET status = 'active', left_on = NULL WHERE id = ?").run(userId);
     audit(db, actorOf(admin), { action: "Account enabled", entity: "user", ref: target.name, summary: `Account of ${target.name} enabled again.`, before: { status: "disabled" }, after: { status: "active" }, reason: why }, at);
   });
+}
+
+/** AC-17: every way in from Phoenix that is still open for this person is closed. A password that was set, or a role, ends them all. */
+export function spendPasses(db: Db, userId: number, at: string) {
+  db.prepare("UPDATE phoenix_entries SET used_at = ? WHERE user_id = ? AND used_at IS NULL").run(at, userId);
 }
 
 function hashToken(token: string): string {
@@ -531,6 +546,7 @@ export async function setPasswordWithCode(
     db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
     // C4: whoever was signed in as this person is signed out, and the person is told whose code set the password.
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
+    spendPasses(db, user.id, nowIso(now));
     const issued = codeIssuer(db, user);
     const how = need === "none" ? "with a set-up code" : "with a set-up code and an authenticator code";
     const from = issued ? ` issued by ${issued.by} on ${showTime(issued.at)}` : "";
@@ -595,6 +611,11 @@ export async function signIn(db: Db, login: string, password: string, now = Date
   if (user.locked) {
     recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: the account of ${user.name} is locked${good ? "" : " (and the password was wrong)"}.` }, at);
     return { ok: false, message: good ? "This account is locked. Ask a System Administrator to unlock it." : GENERIC_REFUSAL };
+  }
+  if (!user.has_password) {
+    // Nothing can be guessed here, so nothing is counted: anybody could otherwise lock people out before their first password.
+    recordEvent(db, SYSTEM, { action: "Failed sign-in", entity: "user", ref: user.name, summary: `Sign-in refused: ${user.name} has not set a password yet.` }, at);
+    return { ok: false, message: GENERIC_REFUSAL };
   }
   if (!good) {
     const failures = user.failed_attempts + 1;
@@ -719,6 +740,7 @@ export async function changeOwnPassword(db: Db, user: User, current: string, nex
     const changed = db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0 WHERE id = ? AND status = 'active' AND locked = 0").run(hash, user.id);
     if (changed.changes !== 1) throw new AegisError("This account cannot change its password now. Ask a System Administrator.");
     db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?").run(user.id, keepToken ? hashToken(keepToken) : null);
+    spendPasses(db, user.id, at);
     audit(db, actorOf(user), { action: "Password changed", entity: "user", ref: user.name, summary: `${user.name} changed their own password. Every other session of theirs was ended.` }, at);
     db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(
       user.id, "Your AEGIS password was changed",

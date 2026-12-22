@@ -5,7 +5,7 @@ import { goesTo, tellOfPassword, whyNotFromPhoenix } from "./messages.ts";
 import { alertAdmins, notice } from "./notices.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso, showTime } from "./time.ts";
-import { actorOf, getUser, userByHrId, type User } from "./users.ts";
+import { actorOf, getUser, spendPasses, userByHrId, type User } from "./users.ts";
 
 /**
  * AC-17: an employee chooses their AEGIS password from inside Phoenix, where they have signed in and just typed their
@@ -17,8 +17,8 @@ import { actorOf, getUser, userByHrId, type User } from "./users.ts";
  * opens the page where the password is chosen, once. It never signs a person in, and never opens anything else.
  *
  * It is not for whoever controls documents, approves, or administers AEGIS, who set a password with a code and their
- * authenticator as before (AC-04); not for a locked or a closed account; and only for the people a System Administrator
- * opened AEGIS to in Phoenix (MS-04). The person and their line manager are told at once.
+ * authenticator as before (AC-04), nor for the QA delegate or the Inspector; not for a locked or a closed account; and only
+ * for the people a System Administrator opened AEGIS to in Phoenix (MS-04). The person and their line manager are told at once.
  */
 export const TICKET_SECONDS = 120;
 export const PASS_MINUTES = 15;
@@ -58,11 +58,12 @@ export function readTicket(ticket: string, key: KeyObject, now = Date.now()): Ti
   return { hr: t.hr.trim(), iat: t.iat, exp: t.exp, jti: t.jti };
 }
 
-/** A refusal is kept in the audit trail. A ticket nobody signed is written once an hour at most, or anyone could fill the trail. */
+const REFUSED = "Way in from Phoenix refused";
+/** A refusal is kept in the audit trail. The same one, for the same person or for no one, is written once an hour at most, or anyone could fill the trail. */
 function refuse(db: Db, ref: string, entity: "user" | "security", why: string, says: string, now: number): never {
-  const since = nowIso(now - 3_600_000);
-  if (entity === "user" || !db.prepare("SELECT 1 FROM audit_events WHERE action = 'Way in from Phoenix refused' AND entity = 'security' AND at >= ? LIMIT 1").get(since)) {
-    recordEvent(db, SYSTEM, { action: "Way in from Phoenix refused", entity, ref, summary: `A way in from Phoenix was refused: ${why}` }, nowIso(now));
+  const summary = `A way in from Phoenix was refused: ${why}`;
+  if (!db.prepare("SELECT 1 FROM audit_events WHERE action = ? AND entity = ? AND entity_ref = ? AND summary = ? AND at >= ? LIMIT 1").get(REFUSED, entity, ref, summary, nowIso(now - 3_600_000))) {
+    recordEvent(db, SYSTEM, { action: REFUSED, entity, ref, summary }, nowIso(now));
   }
   throw new AegisError(says);
 }
@@ -72,8 +73,8 @@ export function enterFromPhoenix(db: Db, ticket: string, key: KeyObject | null =
   const t = key ? readTicket(ticket, key, now) : null;
   if (!t) refuse(db, "ticket", "security", key ? "the ticket was not signed by Phoenix, or its two minutes had passed." : "the key of Phoenix is not set.", ENDED, now);
   const user = userByHrId(db, t.hr);
-  if (!user || user.status !== "active") refuse(db, user?.name ?? t.hr.slice(0, 60), user ? "user" : "security", user ? "the account is disabled." : "no account has this HR id.", ENDED, now);
-  const why = whyNotFromPhoenix(user, goesTo(db));
+  if (!user || user.status !== "active") refuse(db, user?.name ?? t.hr.slice(0, 60), user ? "user" : "security", user ? "the account is disabled." : "Phoenix signed it, and no account in AEGIS has this HR id. Read the staff list.", ENDED, now);
+  const why = whyNotFromPhoenix(db, user, goesTo(db));
   if (why) refuse(db, user.name, "user", why, why, now);
   const pass = randomBytes(32).toString("base64url");
   const spent = tx(db, () => {
@@ -97,7 +98,7 @@ export function holderOfPass(db: Db, pass: string, now = Date.now()): { user: Us
   if (!entry || entry.used_at || entry.ends_at < now) return null;
   const user = getUser(db, entry.user_id);
   // Asked again each time: a role given, a lock or a leaving since the ticket closes the way (AEGIS reaches nobody who left).
-  return user && !whyNotFromPhoenix(user, goesTo(db)) ? { user, entry } : null;
+  return user && !whyNotFromPhoenix(db, user, goesTo(db)) ? { user, entry } : null;
 }
 
 /** The second half: the password is kept, whoever was signed in as this person is signed out, and they are told. */
@@ -113,7 +114,8 @@ export async function setPasswordFromPhoenix(db: Db, pass: string, password: str
     const { user } = holder;
     const first = !user.has_password;
     db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0 WHERE id = ?").run(hash, user.id);
-    // A code still waiting is not a second way in, and no older session goes on.
+    // Another ticket or a code still waiting is not a second way in, and no older session goes on.
+    spendPasses(db, user.id, at);
     db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(user.id);
     db.prepare("DELETE FROM sessions WHERE user_id = ?").run(user.id);
     audit(db, actorOf(user), {

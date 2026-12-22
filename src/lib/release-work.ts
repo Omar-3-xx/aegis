@@ -227,7 +227,8 @@ export function decidesAs(db: Db, user: User, line: Pick<ReleaseLine, "batch">):
   if (!mayWrite(user)) return { stop: "The Inspector role reads only." };
   if (line.batch.receipt_by_id === user.id) return { stop: "You checked its receipt, so somebody else decides on it." };
   if (has(user, "quality_approver") && line.batch.checked_by_id !== user.id) return { delegate: false };
-  if (isDelegate(db, user.id)) return { delegate: true };
+  // Asked again on the day, as when they were named: a role taken away since, or given, ends it.
+  if (isDelegate(db, user.id) && mayDeputise(user)) return { delegate: true };
   return { stop: line.batch.checked_by_id === user.id && has(user, "quality_approver") ? "You completed its checklist, so another Quality Approver, or the QA delegate, decides on it." : "A batch is decided by the QA Manager, or by the QA delegate named in writing." };
 }
 

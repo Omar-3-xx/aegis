@@ -6,7 +6,7 @@ import { arabicOf } from "@/lib/arabic";
 import { AegisError } from "@/lib/audit";
 import { publicMessage } from "@/lib/errors";
 import { ENDED, enterFromPhoenix, holderOfPass, setPasswordFromPhoenix } from "@/lib/phoenix-entry";
-import { checkSetupCode, completeSignIn, createSession, endSession, setPasswordWithCode, signIn, startEnrolment } from "@/lib/users";
+import { checkSetupCode, createSession, endSession, setPasswordWithCode, signIn, startEnrolment } from "@/lib/users";
 import type { ActState } from "./act";
 import { text } from "./act";
 import { afterSignIn } from "./sign-in-first";
@@ -78,7 +78,7 @@ export async function fromPhoenixAction(ticket: string): Promise<ActState> {
   }
 }
 
-/** AC-17: the password chosen from Phoenix. The person goes on to their Home with it, as they would by signing in. */
+/** AC-17: the password chosen from Phoenix. It signs nobody in: the person types it once at sign-in, and knows that it is theirs. */
 export async function phoenixPasswordAction(_: ActState, form: FormData): Promise<ActState> {
   const pass = await readPass();
   const store = db();
@@ -88,12 +88,12 @@ export async function phoenixPasswordAction(_: ActState, form: FormData): Promis
     if (!pass) throw new AegisError(ENDED);
     const password = text(form, "password");
     if (password !== text(form, "again")) throw new AegisError("The two passwords are not the same.");
-    const user = await setPasswordFromPhoenix(store, pass, password);
+    await setPasswordFromPhoenix(store, pass, password);
     const jar = await cookies();
     jar.delete({ name: PHOENIX_COOKIE, path: PHOENIX_PATH });
-    completeSignIn(store, user);
-    jar.set(SESSION_COOKIE, createSession(store, user.id, "full"), cookieBase());
-    redirect("/");
+    // Whoever was signed in on this browser before is not mistaken for this person.
+    jar.delete(SESSION_COOKIE);
+    redirect("/sign-in?ready=1");
   } catch (error) {
     unstable_rethrow(error);
     return { ok: false, message: say(publicMessage(error)), at: Date.now() };

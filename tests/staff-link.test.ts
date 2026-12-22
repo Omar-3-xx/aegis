@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
 import { applyFeed, decideHeldRead, diff, fetchFeed, parseFeed, staffReads, type Feed, type FeedPerson } from "../src/lib/staff-link.ts";
 import { addToMatrix, trainingOf } from "../src/lib/training.ts";
-import { actorOf, createUser, getUser, grantRole, listUsers, userByHrId } from "../src/lib/users.ts";
+import { actorOf, createUser, disableUser, getUser, grantRole, listUsers, userByHrId } from "../src/lib/users.ts";
 import { issueCopy, recordCopyPrint } from "../src/lib/copy-work.ts";
-import { headsOf } from "../src/lib/staff-notices.ts";
+import { headOf } from "../src/lib/staff-notices.ts";
 import { auditActions, effectiveDocument, lastAuditOf, makeWorld, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -225,7 +225,7 @@ describe("who is told of a joiner, a mover and a leaver (SL-07)", () => {
     const both = `Staff changes, ${TODAY}|Nour Hassan joined as Medical Representative. Training given: 1.\nOmnia Said joined as Medical Representative. Training given: 1.`;
     expect(letters(w)).toEqual({ "Laila Mansour": both, "Dina Lotfy": both, "Salma Hegazy": both });
     expect(lastAuditOf(w.db, "Staff changes told").summary).toBe("2 staff changes told to Laila Mansour, Dina Lotfy, Salma Hegazy.");
-    expect(headsOf(listUsers(w.db), "human resources").map((u) => u.name)).toEqual(["Dina Lotfy"]);
+    expect(headOf(listUsers(w.db), "human resources")!.name).toBe("Dina Lotfy");
     // The same list read again changes nothing, so nobody is told again.
     clear(w);
     applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
@@ -277,7 +277,29 @@ describe("who is told of a joiner, a mover and a leaver (SL-07)", () => {
     applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
     clear(w);
     applyFeed(w.db, feedOf(w, (p) => [...p, joiner]), "Phoenix", TODAY);
-    expect(letters(w)["Hana Mostafa"]).toContain("Nobody of Human Resources or Pharmacovigilance could be told: AEGIS has no active person in that department.");
+    expect(letters(w)["Hana Mostafa"]).toContain("Nobody of Human Resources or Pharmacovigilance could be told: the staff list does not show one head of that department. Tell them yourself.");
     expect(lastAuditOf(w.db, "Staff changes told").summary).toContain("Nobody of Human Resources or Pharmacovigilance could be told.");
+  });
+
+  it("SL-07 a head who left makes no heads of their team, of two the one who manages others is told, and a namesake still hears", async () => {
+    const w = await withOffices();
+    const head = () => headOf(listUsers(w.db), "Human Resources")?.name ?? null;
+    // Two of the department have their manager outside it: the one who manages somebody there heads it.
+    w.db.prepare("UPDATE users SET department = 'Human Resources' WHERE id IN (?, ?)").run(w.rep.id, w.rep2.id);
+    expect(head()).toBe("Dina Lotfy");
+    // Nobody there answers to the other two, and each answers to someone outside: nobody is guessed.
+    w.db.prepare("UPDATE users SET department = 'Sales' WHERE id IN (?, ?)").run(w.author.id, w.inspector.id);
+    expect(head()).toBeNull();
+    w.db.prepare("UPDATE users SET department = NULL WHERE id IN (?, ?)").run(w.rep.id, w.rep2.id);
+    w.db.prepare("UPDATE users SET department = 'Human Resources' WHERE id IN (?, ?)").run(w.author.id, w.inspector.id);
+    // The head leaves. The people she managed do not become heads by it, and the administrators are told instead.
+    disableUser(w.db, actorOf(w.admin), w.author.id, TODAY, "Left the company.");
+    expect(head()).toBeNull();
+    clear(w);
+    // The new person has the name of the head of Pharmacovigilance: she is told of them all the same.
+    applyFeed(w.db, feedOf(w, (p) => [...p.map((x) => (x.hrId === "T-06" ? { ...x, status: "left" as const, leavingDate: TODAY } : x)), { ...joiner, fullName: "Salma Hegazy" }]), "Phoenix", TODAY);
+    expect(letters(w)["Hana Mostafa"]).toContain("Nobody of Human Resources could be told");
+    const told = (w.db.prepare("SELECT body FROM outbox WHERE to_user_id = ?").all(w.reviewer.id) as { body: string }[]).map((o) => o.body).join("\n");
+    expect(told).toContain("Salma Hegazy joined as Medical Representative.");
   });
 });

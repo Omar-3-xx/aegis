@@ -19,7 +19,11 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     <Gate>
       <p className="gate-word">AEGIS</p>
       <p className="gate-sub">Sato Quality Management System</p>
-      {ready ? <p className="msg">Your password is set. Sign in with it now.</p> : null}
+      {ready ? (
+        <p className="msg">
+          Your password is set. Sign in with it now. <span lang="ar" dir="rtl">كلمة مرورك جاهزة. سجّل الدخول بها الآن.</span>
+        </p>
+      ) : null}
       {copy ? <p className="msg" style={{ marginBottom: 18 }}>Sign in to see whether this printed copy is still in use.</p> : null}
       {message ? (
         <p className="msg" style={{ marginBottom: 18 }}>

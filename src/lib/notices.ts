@@ -10,7 +10,7 @@ export const STAFF_CHANGES = "Staff changes";
 /** MS-02, TR-09: what a person was already told of a piece of work. Each step of it is said once. */
 export const wasTold = (db: Db, userId: number, item: string, step: MessageStep): boolean => !!db.prepare("SELECT 1 FROM message_steps WHERE user_id = ? AND item = ? AND step = ?").get(userId, item, step);
 export function told(db: Db, userId: number, item: string, step: MessageStep, at: string) {
-  db.prepare("INSERT OR IGNORE INTO message_steps (user_id, item, step, at) VALUES (?, ?, ?, ?)").run(userId, item, step, at);
+  db.prepare("INSERT INTO message_steps (user_id, item, step, at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, item, step) DO UPDATE SET at = excluded.at").run(userId, item, step, at);
 }
 
 /** One notice on a person's Home. */

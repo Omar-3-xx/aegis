@@ -224,7 +224,7 @@
     {
       "id": "AC-04",
       "group": "Access control and segregation of duties",
-      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. Signing in asks for the password only. The authenticator keys shall stay on the hosting platform: no backup, and no copy of one, shall hold them.",
+      "text": "Users holding the Document Controller, Quality Approver or System Administrator role shall give a second factor (a code from an authenticator application) whenever they set a new password with a set-up code: their first password, or one that replaces a forgotten password. The first of these roles given to a person shall end a password they chose without one, and every session of it. Signing in asks for the password only. The authenticator keys shall stay on the hosting platform: no backup, and no copy of one, shall hold them.",
       "source": "Annex 11 cl. 12 (yardstick)",
       "criticality": "High",
       "depth": "Full",
@@ -235,7 +235,7 @@
     {
       "id": "AC-05",
       "group": "Access control and segregation of duties",
-      "text": "An account shall lock after 5 consecutive wrong passwords, at sign-in or at an electronic signature, and shall be unlocked only by a System Administrator: on the People screen, or, for a System Administrator's own account when no System Administrator can sign in, with the unlock command on the host and a recorded reason. Each lock and unlock shall be recorded.",
+      "text": "An account shall lock after 5 consecutive wrong passwords, at sign-in or at an electronic signature, and shall be unlocked only by a System Administrator. An account whose password was never set has nothing to guess and shall not lock at sign-in. The unlocking is on the People screen, or, for a System Administrator's own account when no System Administrator can sign in, with the unlock command on the host and a recorded reason. Each lock and unlock shall be recorded.",
       "source": "QAS003",
       "criticality": "Medium",
       "depth": "Full",
@@ -373,7 +373,7 @@
     {
       "id": "AC-17",
       "group": "Access control and segregation of duties",
-      "text": "A person who holds none of the roles of AC-04 shall be able to choose their first password, or a new one in place of a forgotten one, from inside Phoenix, with no code sent or handed over. Phoenix shall confirm who they are again at that moment, by their Phoenix password and by nothing else, and shall sign a ticket that names them, valid for 2 minutes and one use; AEGIS shall accept only a ticket Phoenix signed. The ticket shall open one page, once and for 15 minutes at most, where the person chooses the password; it shall sign nobody in and open nothing else. It shall be refused for the roles of AC-04, for a locked or closed account, and for anyone AEGIS is not yet open to in Phoenix (MS-04). Setting the password shall end every other session of the person, shall tell the person and their line manager (the System Administrators when there is none) at once, and shall be in the audit trail. The password shall be chosen on a page of AEGIS and shall never be sent to Phoenix.",
+      "text": "A person who holds none of the roles of AC-04 shall be able to choose their first password, or a new one in place of a forgotten one, from inside Phoenix, with no code sent or handed over. Phoenix shall confirm who they are again at that moment, by their Phoenix password and by nothing else, and shall sign a ticket that names them, valid for 2 minutes and one use; AEGIS shall accept only a ticket Phoenix signed. The ticket shall open one page, once and for 15 minutes at most, where the person chooses the password; it shall sign nobody in and open nothing else. It shall be refused for the roles of AC-04, for a QA delegate (RL-06), for the Inspector, for a locked or closed account, and for anyone AEGIS is not yet open to in Phoenix (MS-04). Setting the password shall end every session of the person and every other ticket still open for them, shall tell the person and their line manager (the System Administrators when there is none) at once, and shall be in the audit trail. The password shall be chosen on a page of AEGIS and shall never be sent to Phoenix.",
       "source": "Owner's decision on how employees come in, 22/12/2026 (\"From inside Phoenix\")",
       "criticality": "High",
       "depth": "Full",
@@ -1929,7 +1929,7 @@
     {
       "id": "RL-06",
       "group": "Batch release",
-      "text": "The QA Manager shall name a QA delegate in writing, with the letter, and end the naming with a reason; a delegate shall stay in sight. Only a delegate named at the time shall sign in the QA Manager's absence. A delegate's release shall be reviewed by the QA Manager before the release closes.",
+      "text": "The QA Manager shall name a QA delegate in writing, with the letter, and end the naming with a reason; a delegate shall stay in sight. Only a delegate named at the time, who still holds a role that may be named, shall sign in the QA Manager's absence. A delegate's release shall be reviewed by the QA Manager before the release closes.",
       "source": "Owner's request, 17/12/2026; QAS012 (release, reject or hold); QAM001-A2",
       "criticality": "High",
       "depth": "Full",
@@ -2501,7 +2501,7 @@
     {
       "id": "SL-07",
       "group": "Staff link from Phoenix",
-      "text": "When a read finds a joiner, a mover or a leaver, or a leaving day written, moved or taken back, AEGIS shall tell whoever heads Human Resources and Pharmacovigilance, and the person's line manager, the old one and the new one. The line manager of a leaver shall read how many printed copies and how much open work the leaver still has. The System Administrators shall be told when a mover keeps a role in AEGIS, so that they check whether the new job still needs it. One read shall give each of them one notice. When one of the two departments has nobody in AEGIS, the System Administrators shall be told that it was not told.",
+      "text": "When a read finds a joiner, a mover or a leaver, or a leaving day written, moved or taken back, AEGIS shall tell whoever heads Human Resources and Pharmacovigilance, and the person's line manager, the old one and the new one. The line manager of a leaver shall read how many printed copies and how much open work the leaver still has. The System Administrators shall be told when a mover keeps a role in AEGIS, so that they check whether the new job still needs it. One read shall give each of them one notice. When the staff list does not show one head of one of the two departments, the System Administrators shall be told that it was not told.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5); EDA inspection finding (HR to PV)",
       "criticality": "High",
       "depth": "Full",
@@ -2514,7 +2514,7 @@
     {
       "id": "MS-01",
       "group": "Messages inside Phoenix",
-      "text": "AEGIS shall prepare, for the people it is open to in Phoenix (MS-04), messages that Phoenix reads with its own token and shows to them inside Phoenix. AEGIS shall never write to Phoenix (SL-01). A message shall say how many things wait and by when, in the language of the person's pages, and shall name no patient, product, document or person. It shall lead to the one thing it is about, or to Home, and shall open only after sign-in and only for the person it is for. What was told, to whom, when, and the first time it was opened shall be kept and shall never be changed or deleted.",
+      "text": "AEGIS shall prepare, for the people it is open to in Phoenix (MS-04), messages that Phoenix reads with its own token and shows to them inside Phoenix. AEGIS shall never write to Phoenix (SL-01). A message shall say how many things wait and by when, in the language of the person's pages, and shall name no patient, product, document or person. It shall lead to the one thing it is about, or to Home, and shall open only after sign-in and only for the person it is for. What was told, to whom, when, and the first time Phoenix took it and the person opened it shall be kept and shall never be changed or deleted.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5); Owner's decision on where people are told (inside Phoenix), 22/12/2026",
       "criticality": "Medium",
       "depth": "Full",
@@ -2526,7 +2526,7 @@
     {
       "id": "MS-02",
       "group": "Messages inside Phoenix",
-      "text": "A person shall have one message a day at most, between 09:00 and 20:00 Cairo time on a working day, and only when something new waits for them, something of theirs is due in 3 days or less, AEGIS told them something new on their Home, or work that someone else has is late and they may give it to another. Each of these shall be told once.",
+      "text": "A person shall have one message a day at most, between 09:00 and 20:00 Cairo time on a working day, and only when something new waits for them, something of theirs is due in 3 days or less or before the next working day has passed, AEGIS told them something new on their Home, or work that someone else has is late and they may give it to another. Each of these shall be told once, and again when its day moves or when Phoenix never took the message.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
       "criticality": "Medium",
       "depth": "Scripted",
@@ -2538,7 +2538,7 @@
     {
       "id": "MS-03",
       "group": "Messages inside Phoenix",
-      "text": "Harm to a patient and a recall shall be told, to whoever has the work, within minutes of being recorded, at any hour and on any day, whether or not the daily messages reach that person; what goes to the Authority shall be told on the morning of its last day, a holiday included. Each shall be told once, and marked urgent for Phoenix.",
+      "text": "Harm to a patient and a recall shall be told, to whoever has the work, within minutes of being recorded, at any hour and on any day, whether or not the daily messages reach that person. A step of them that protects no patient by itself shall wait for the daily message, and one that comes back every few days shall be told on the morning of its day. What goes to the Authority shall be told on the morning of its last day, a holiday included, and still when that day has passed. Each shall be told once, and marked urgent for Phoenix. When nobody has opened such a message for 2 hours and its work still waits, the System Administrators shall be told once, between 09:00 and 20:00.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
       "criticality": "High",
       "depth": "Full",
@@ -2550,7 +2550,7 @@
     {
       "id": "MS-04",
       "group": "Messages inside Phoenix",
-      "text": "Only a System Administrator shall choose whom AEGIS is open to in Phoenix: a line manager's team, Quality, or everyone. Until then it shall be open to nobody and no message shall be prepared. Each choice shall be in the audit trail. The Staff link screen shall show, for the last 7 days, how many messages were prepared and opened, and who was told at least twice and opened nothing.",
+      "text": "Only a System Administrator shall choose whom AEGIS is open to in Phoenix: a line manager's team, Quality, or everyone. Until then it shall be open to nobody and no message shall be prepared. Each choice shall be in the audit trail. The Staff link screen shall show, for the last 7 days, how many messages were prepared, taken by Phoenix and opened, and who was told at least twice and opened nothing.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
       "criticality": "Medium",
       "depth": "Scripted",
@@ -2562,7 +2562,7 @@
     {
       "id": "MS-05",
       "group": "Messages inside Phoenix",
-      "text": "When Phoenix has not read the messages for an hour, the System Administrators shall be told once a day. AEGIS shall give Phoenix the order in which the System Administrators are told when AEGIS does not answer: Phoenix tells the first after 15 minutes and the others after an hour.",
+      "text": "When Phoenix has not read the messages for an hour, the System Administrators shall be told once a day. When the work of one person cannot be read, everyone else shall still be told, and the System Administrators shall be told once a day who was not. AEGIS shall tell Phoenix when it last looked at the work, so that Phoenix also tells them when AEGIS answers and has stopped looking. AEGIS shall give Phoenix the order in which the System Administrators are told when AEGIS does not answer: Phoenix tells the first after 15 minutes and the others after an hour.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
       "criticality": "Medium",
       "depth": "Scripted",

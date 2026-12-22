@@ -13,7 +13,7 @@ import { CHECK_KEYS, delegatesOf, holdsStanding, keptUntil, lastReview, listRele
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addHours, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { getUser, grantRole, type User } from "../src/lib/users.ts";
+import { getUser, grantRole, revokeRole, type User } from "../src/lib/users.ts";
 import { makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** 10:00 on Monday 14 December 2026 in Cairo. Every time below is so many hours after it. */
@@ -283,6 +283,10 @@ describe("RL-06 RL-07 QA delegates and saleable stock", () => {
     expect(getRecord(w.db, id)!.state).toBe("stock");
     step(w, id, "manager_review", 6, w.approver, { detail: "Read on return: in order." });
     expect(getRecord(w.db, id)).toMatchObject({ state: "closed", closed_by: w.approver.id });
+    // A role taken away since ends the right as well, whatever the letter says.
+    revokeRole(w.db, w.admin, w.controller.id, "document_controller", "Moves to another job.");
+    expect(decidesAs(w.db, w.fresh(w.controller), line(w, id, 3))).toEqual({ stop: "A batch is decided by the QA Manager, or by the QA delegate named in writing." });
+    grantRole(w.db, w.admin, w.controller.id, "document_controller", "Stays after all.");
     endDelegate(w.db, w.approver, delegatesOf(w.db)[0].id, "The QA Manager is back.", h(7));
     const next = enter(w, { batch: "2612B" });
     received(w, next, 8);

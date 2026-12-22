@@ -79,7 +79,7 @@ export default async function StaffLink() {
 
       <Section title="Messages in Phoenix">
         <p className="small muted">
-          What waits for a person in AEGIS is told where they already are. Once each working morning at most, and at once for harm to a patient, a recall, and the last day at the Authority. The same people choose their password from Phoenix, with no code. AEGIS prepares the lines and Phoenix reads them: a line says how many and by when, never about whom or what.
+          What waits for a person in AEGIS is told where they already are. Once each working morning at most, and at once for harm to a patient, a recall, and the last day at the Authority. These three go to whoever has the work, chosen here or not. One that nobody opens for two hours is told to you. The same people choose their password from Phoenix, with no code. AEGIS prepares the lines and Phoenix reads them: a line says how many and by when, never about whom or what.
         </p>
         <Facts
           items={[
@@ -117,6 +117,7 @@ export default async function StaffLink() {
           columns={[
             { label: "Day", width: "12rem", cell: (d) => showDate(d.day) },
             { label: "Messages", width: "8rem", cell: (d) => d.sent },
+            { label: "Taken by Phoenix", width: "9rem", cell: (d) => d.handed },
             { label: "Opened", cell: (d) => d.opened },
           ]}
         />

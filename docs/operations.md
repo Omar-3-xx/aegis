@@ -202,22 +202,36 @@ AEGIS never writes to Phoenix (SL-01). It keeps the lines it prepared, and Phoen
   day, from 09:00 Cairo time, each person who has something new, something due in three days or less, or work of others
   that is late and that they can give to someone else, has one message. Harm to a patient, a recall, and the last day of
   something for the Authority never wait for the morning. A message says how many and by when; it names no patient,
-  product, document or person.
+  product, document or person. The log says how many were told; "could not be prepared" there names an account by its
+  number, and the System Administrators are told once a day.
+- **When nobody opens an urgent one** for two hours and its work still waits, the System Administrators are told, once and
+  between 09:00 and 20:00. Call the person, or let somebody else take the step.
 - **Whom they go to** is chosen on the Staff link screen by a System Administrator: a team, Quality, or everyone. Nobody
   is chosen when the release is installed. Start with one small team, look at "Opened" on that screen for a week, then add.
+  From the first choice on, what cannot wait goes to whoever has the work, in the chosen team or not.
 - **How Phoenix reads them:** `GET /api/phoenix/messages` with `Authorization: Bearer <AEGIS_MESSAGES_TOKEN>`. An hour
-  without a read is told to the System Administrators with the next morning. When AEGIS does not answer, it is Phoenix that
-  tells them.
+  without a read is told to the System Administrators with the next morning. When AEGIS does not answer, or answers and has
+  not looked at the work for fifteen minutes (`lookedAt` in the answer), it is Phoenix that tells them. What Phoenix never
+  took is given again when it comes back, and what was done meanwhile is left out.
+- **To change the token**: set the new one on AEGIS and on Phoenix on the same day. Between the two, Phoenix is refused (401)
+  and nothing is lost.
 - **A password from Phoenix** (AC-17): the person presses "Make your AEGIS password" in Phoenix and confirms who they are
   there. Phoenix signs a ticket for that person, good for two minutes and one use, and AEGIS opens the page where they
   choose a password. Quality and the administrators keep the set-up code and the authenticator (AC-04). To close this way
   at once, take `AEGIS_PHOENIX_KEY` off the host: messages go on, and everyone sets a password with a code again.
 - **The key.** Made once: `node -e "const c=require('crypto'),k=c.generateKeyPairSync('ed25519');console.log(k.publicKey.export({format:'jwk'}).x);console.log(k.privateKey.export({format:'jwk'}).d)"`.
   The first line is `AEGIS_PHOENIX_KEY` here; the second is the private half, and is set on Phoenix only. AEGIS cannot
-  make a ticket: it holds the public half. A new pair replaces both on the same day.
+  make a ticket: it holds the public half. A new pair replaces both on the same day; a ticket already signed ends with the
+  old one. **Every copy of AEGIS has a pair of its own**: a rehearsal or demonstration copy that held the live public key
+  would take a ticket Phoenix signed for the live one.
+- **A Phoenix password that somebody reset is a way in.** Whoever signs in to Phoenix as a person can choose that person's
+  AEGIS password. A reset is in the audit log of Phoenix, not of AEGIS; the person and their line manager are told in both
+  places the moment an AEGIS password is chosen. When somebody says "it was not me": lock nothing by hand, disable the
+  account on the People screen, then read both audit logs.
 - **Who is told of a joiner, a mover and a leaver** (SL-07): whoever heads Human Resources and Pharmacovigilance (the
   department QPPV in Phoenix), and the line manager, the old and the new. The heads are read from the staff list: the
-  people of the department whose line manager is not in it. With nobody there, the administrators are told so.
+  one active person of the department whose line manager is not in it, or, of several, the one who manages others there.
+  When the list does not show one, the administrators are told so.
 
 ## Official holidays (GEN-13, release 1.66.0)
 
