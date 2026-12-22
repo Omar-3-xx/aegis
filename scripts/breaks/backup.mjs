@@ -13,7 +13,7 @@ const X = [
   ["BR-02 changed file found", S, "if (sha256(bytes) !== f.sha256) changed.push(", "if (false) changed.push(", FILES],
   ["BR-02 missing file found", S, "if (!existsSync(path)) { missing.push(", "if (!existsSync(path)) { if (0) missing.push(", FILES],
   ["BR-02 problem recorded", S, "    recordEvent(db, SYSTEM, {\n      action: \"Stored file changed or missing\"", `    ${off}(db, SYSTEM, {\n      action: "Stored file changed or missing"`, FILES],
-  ["BR-02 administrators alerted", S, "alertAdmins(db, \"A stored file was changed or is missing\"", `${off}(db, "A stored file was changed or is missing"`, FILES],
+  ["BR-02 administrators alerted", S, "alertTamper(db, \"A stored file was changed or is missing\"", `${off}(db, "A stored file was changed or is missing"`, FILES],
   ["BR-02 the step fails", S, "throw new Error(`${problems.length} of", "if (0) throw new Error(`${problems.length} of", FILES],
   ["BR-02 clean night recorded", S, "recordEvent(db, SYSTEM, { action: \"Stored files checked\"", `${off}(db, SYSTEM, { action: "Stored files checked"`, NIGHT],
   ["BR-01 below 15% warns", S, "share < LOW_SPACE_SHARE || ", "", DISK],

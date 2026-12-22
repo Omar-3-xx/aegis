@@ -285,16 +285,43 @@ only by Quality's decision.
 - Every other device, and every PDF AEGIS stamps on the server, uses the open pair shipped inside AEGIS under the SIL
   Open Font License: **Source Serif 4** for headlines and **Barlow Semi Condensed** for labels and numerals (the
   `@fontsource` packages; the stamp reads `src/fonts/*.woff`, which must ship with the service).
+- The text of a written document, on the writing page and on its paper, is set in **Noto Serif** (the same licence,
+  `@fontsource/noto-serif`) on every device: the lines end in the same place on both only because the face is the same
+  (DC-38). A change of this face, of its version or of a width in `src/paper/pages.mjs` moves the page ends of every Draft.
 
 ## SOP papers (DC-19, release 1.1.0)
 
-- An SOP is written in AEGIS (**Write the SOP in AEGIS** on its document page): the author fills in the template's
-  sections, and AEGIS lays them out as the controlled paper in the AEGIS identity. Only the signatures are handwritten.
-- **Save and make the PDF** prints the paper with headless Chromium (installed in the image, with `fonts-dejavu-core`)
-  and attaches it as the issue's draft, so review, approval and the signed original follow the usual route.
+- An SOP is written in AEGIS (**Start writing** on its document page), on the pages that are printed: AEGIS writes the
+  cover, the codes and every number, and lays the text out as the controlled paper in the AEGIS identity. Only the
+  signatures are handwritten.
+- When the document is sent for review, the server prints the paper with headless Chromium (installed in the image, with
+  `fonts-dejavu-core`) and attaches it as the issue's draft, so review, approval and the signed original follow the usual
+  route.
 - If the browser is missing, the text still saves and the page says the browser that prints it is missing: install Chromium or
   set `AEGIS_CHROME`.
 - Every saved text is kept (`sop_texts`, append-only); each paper's record names the exact text it was made from.
+
+## The writing page (DC-36 to DC-39, release 1.68.0)
+
+- **What the author types** is kept in their browser within a second and in AEGIS (`sop_drafts`) within 15 seconds, one
+  row for each Draft. It is not a record and no version: only **Save** makes one (`sop_texts`). It is in every backup, and
+  it is emptied when the text is saved.
+- **Somebody else is writing it**: one person writes a text at a time, in one window. Once ten minutes pass with no key
+  pressed there, whoever else may write it takes it over from the page itself, and the audit trail says so. Nothing is
+  unlocked from the host.
+- **Words that were not saved in time** (a closed laptop, no connection, signed out) wait in the browser they were typed
+  in, for that person only, and are offered to them when they open the page there again. They are in no other browser and
+  in no backup, so nobody can bring them back from the host.
+- **Pictures** of a text are stored files like every other (`files/<sha256>`), named for their document in
+  `sop_pictures` and never changed or deleted. PNG and JPEG only; the browser makes a large one smaller first.
+- **A text written before this release** opens on the pages with every word it has. What was saved stays as it was saved;
+  the page shape is kept from the author's next Save.
+- **Going back to an earlier release** (`--back`) keeps every word: beside the pages, each saved text holds its plain
+  parts, which the earlier release reads. It shows them without the bold words, the pictures and the merged cells
+  of a table, and a text saved there loses these in that version only. Words waiting in `sop_drafts` are not shown there: have
+  each author press Save before going back.
+- The page is built on ProseMirror (the `prosemirror-*` packages, MIT licence, fixed versions in `package.json`). It
+  runs in the browser alone and calls no other server.
 
 ## Claude (DC-26, GEN-07 to GEN-12, DC-29, DC-30, TR-21, TR-23, TR-24, CA-09, DV-13, CC-10, AU-13, RC-11, IM-12, NV-11; releases 1.35.0 to 1.62.0)
 

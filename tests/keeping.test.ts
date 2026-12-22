@@ -299,4 +299,23 @@ describe("no typed word is lost, on the side of the browser (DC-36)", () => {
     const b = await s.open(s.author, a.session);
     expect([b.where.mode, purpose(b.text), purpose(b.offered?.text)]).toEqual(["review", "", "A change under review, longer."]);
   });
+
+  it("DC-36 AEGIS answers only its own page, and only somebody who may write the text", async () => {
+    const s = await sop();
+    const ask = async (user: User | null, origin: string | null, issue = s.id) => {
+      server.user = user;
+      const r = await POST(new Request(`${SITE}/documents/${s.code}/write/words?issue=${issue}&do=keep`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-host": "aegis.test", ...(origin ? { origin } : {}) }, body: JSON.stringify({ tab: "window-one-0000000", revision: 0, text: saying("Written from elsewhere.") }),
+      }), { params: Promise.resolve({ code: s.code }) });
+      return [r.status, ((await r.json()) as { why?: string }).why];
+    };
+    expect(await ask(s.author, "https://elsewhere.test")).toEqual([403, "refused"]);
+    expect(await ask(s.author, null)).toEqual([403, "refused"]);
+    expect(await ask(null, SITE)).toEqual([401, "signedOut"]);
+    expect(await ask(s.w.rep, SITE)).toEqual([409, "moved"]);
+    expect(await ask(s.author, SITE, s.id + 1)).toEqual([409, "moved"]);
+    expect(s.has()).toBe("");
+    expect(await ask(s.author, SITE)).toEqual([200, undefined]);
+    expect(s.has()).toBe("Written from elsewhere.");
+  });
 });

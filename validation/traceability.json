@@ -192,7 +192,7 @@
     },
     "DC-19": {
       "method": "test",
-      "meets": "Documents, Write the SOP: the template sections as a form (src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint. Once the issue is approved, the Effective copy (makeEffectiveCopy in src/lib/sop-text.ts) is printed again from the same approved text with Effective on its cover and control page and served as the issue's file; the signed draft stays as signed and readable by Quality and the Inspector, and the schema allows only that one copy after approval (issues_effective_copy_after_approval). An uploaded paper gets its Effective copy from Document Control after approval (attachEffectiveCopy in src/lib/documents.ts): a PDF, once, never the draft file or the signed scan."
+      "meets": "Documents, Write the SOP: the template sections on their own pages (DC-36 to DC-39; src/lib/sop-text.ts), every save kept in sop_texts (append-only, refused after approval by the schema) and audited with its fingerprint; the controlled paper in the AEGIS identity (src/paper/paper.ts) printed to PDF on the server (src/paper/print.ts) and attached as the draft, its audit record carrying the text fingerprint. Once the issue is approved, the Effective copy (makeEffectiveCopy in src/lib/sop-text.ts) is printed again from the same approved text with Effective on its cover and control page and served as the issue's file; the signed draft stays as signed and readable by Quality and the Inspector, and the schema allows only that one copy after approval (issues_effective_copy_after_approval). An uploaded paper gets its Effective copy from Document Control after approval (attachEffectiveCopy in src/lib/documents.ts): a PDF, once, never the draft file or the signed scan."
     },
     "DC-20": {
       "method": "test",
@@ -204,11 +204,11 @@
     },
     "DC-22": {
       "method": "test",
-      "meets": "Writing the SOP (section 00) and the document page, Details and history: Correct the title (correctTitle in src/lib/documents.ts), Document Control or the author of the open issue only, with a reason, audited with the old and the new title; refused once any issue of the document is approved, also while a later issue is open."
+      "meets": "The writing page (Document control) and the document page, Details and history: Correct the title (correctTitle in src/lib/documents.ts), Document Control or the author of the open issue only, with a reason, audited with the old and the new title; refused once any issue of the document is approved, also while a later issue is open."
     },
     "DC-23": {
       "method": "test",
-      "meets": "Writing the SOP or the form: Read the SOP (or the form) from a Word file (sopFromWord and formFromWord in src/lib/sop-import.ts, importWordAction): sections by their headings, tables, roles and numbered steps; the forms it lists offered with Use this title; nothing saved until Save, which records the file's name and fingerprint (readFromWord in saveSopText); zipRead stops a part over its limit; a damaged, non-Word or over-15-MB file is refused in plain words."
+      "meets": "The writing page (Read a file) and the page of a form (Start the form from a file) (sopFromWord and formFromWord in src/lib/sop-import.ts, importWordAction): sections by their headings, tables, roles and numbered steps; the forms it lists offered with Use this title; nothing saved until Save, which records the file's name and fingerprint (readFromWord in saveSopText); zipRead stops a part over its limit; a damaged, non-Word or over-15-MB file is refused in plain words."
     },
     "DC-24": {
       "method": "test",
@@ -216,15 +216,15 @@
     },
     "DC-25": {
       "method": "test",
-      "meets": "Writing a form in AEGIS (src/ui/sop-writer.tsx in its Form mode; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (formBlocks in src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
+      "meets": "Writing a form in AEGIS (src/ui/sop-writer.tsx, its own page; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (formBlocks in src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
     },
     "DC-26": {
       "method": "test",
-      "meets": "Start the SOP (or the form) from a file (importWordAction; fileKind, readSource, excelText, slidesText, csvText, htmlText, checksFor, readAnyDocument and startReading in src/lib/sop-reader.ts; wordAsText in src/lib/sop-import.ts; asJpeg in src/ui/picture.ts): a Word file in the template still read by AEGIS itself; any other file placed by Claude, its tables kept as rows and a PDF or picture sent whole; the text compared with the file and every line, figure and web address not in it listed, never refused; a scan said to be unchecked; nothing saved until Save, which records the file, its fingerprint and with: Claude; an older Office file, a HEIC photo the browser cannot open, a missing key, a refusal or an over-long answer refused in plain words; one reading at a time and twenty an hour for each person."
+      "meets": "The writing page (Read a file) and the page of a form (Start the form from a file) (importWordAction; fileKind, readSource, excelText, slidesText, csvText, htmlText, checksFor, readAnyDocument and startReading in src/lib/sop-reader.ts; wordAsText in src/lib/sop-import.ts; asJpeg in src/ui/picture.ts): a Word file in the template still read by AEGIS itself; any other file placed by Claude, its tables kept as rows and a PDF or picture sent whole; the text compared with the file and every line, figure and web address not in it listed, never refused; a scan said to be unchecked; nothing saved until Save, which records the file, its fingerprint and with: Claude; an older Office file, a HEIC photo the browser cannot open, a missing key, a refusal or an over-long answer refused in plain words; one reading at a time and twenty an hour for each person."
     },
     "DC-27": {
       "method": "test",
-      "meets": "Write a policy, a manual, a report or an appendix (isWritten, writtenKind, typeWord and missingParts in src/lib/sop-text.ts; SopWriter kind Document in src/ui/sop-writer.tsx; importWordAction sends it to Claude; DOCUMENT_RULES and readAnyDocument in src/lib/sop-reader.ts; documentParts and documentBlocks in src/paper/paper.ts): its own sections kept in order under their own headings, an SOP's parts never asked of it nor kept from Claude's answer; a changed line named by its section; the paper titled with the document's own type, its headings escaped, with the control page, forms, references, appendices and change history."
+      "meets": "Write a policy, a manual, a report or an appendix (isWritten, writtenKind, typeWord and missingParts in src/lib/sop-text.ts; the writing page of DC-36, its sections and headings in the author's own order; importWordAction sends it to Claude; DOCUMENT_RULES and readAnyDocument in src/lib/sop-reader.ts; documentParts and documentBlocks in src/paper/paper.ts): its own sections kept in order under their own headings, an SOP's parts never asked of it nor kept from Claude's answer; a changed line named by its section; the paper titled with the document's own type, its headings escaped, with the control page, forms, references, appendices and change history."
     },
     "DC-28": {
       "method": "test",
@@ -232,7 +232,7 @@
     },
     "DC-29": {
       "method": "test",
-      "meets": "Check the SOP (checkSop, ownChecks and claudeChecks in src/lib/sop-check.ts; checkSopAction in src/server/claude-advice.ts; ClaudeCheck in src/ui/claude-advice.tsx on the writer page and at Send for review): only the author or Document Control, while it is a draft or in review, and only an SOP with saved text; codes not in the register, cancelled, deleted or not Effective, and forms of the SOP it does not have, listed by AEGIS; abbreviations and definitions never used listed by AEGIS; a role or a form title Claude names kept only where it is in the text and not already in Responsibilities or the SOP's forms; without the key AEGIS's checks still run and the screen says so; each request in the audit trail, nothing saved; one check at a time and thirty an hour for each person (startChecking in src/lib/claude-advice.ts)."
+      "meets": "Check the SOP (checkSop, ownChecks and claudeChecks in src/lib/sop-check.ts; checkSopAction in src/server/claude-advice.ts; ClaudeCheck in src/ui/claude-advice.tsx on the writing page and at Send for review): only the author or Document Control, while it is a draft or in review, and only an SOP with saved text; codes not in the register, cancelled, deleted or not Effective, and forms of the SOP it does not have, listed by AEGIS; abbreviations and definitions never used listed by AEGIS; a role or a form title Claude names kept only where it is in the text and not already in Responsibilities or the SOP's forms; without the key AEGIS's checks still run and the screen says so; each request in the audit trail, nothing saved; one check at a time and thirty an hour for each person (startChecking in src/lib/claude-advice.ts)."
     },
     "DC-30": {
       "method": "test",
@@ -257,6 +257,22 @@
     "DC-35": {
       "method": "test",
       "meets": "src/lib/effect-day.ts: unsigned and beforeTheDay (who has not signed, asked from two working days before), decideEffect (let it take effect with a reason, or wait), runEffectiveSwitch (waits by itself and writes a held record once the date is past; one signed original together), takeEffect (the day it did is its effective date, and its Effective copy is made again by the night: makeMissingCopies in src/lib/sop-text.ts). The database lets the date move only on a held issue, forward, as it takes effect."
+    },
+    "DC-36": {
+      "method": "test",
+      "meets": "The writing page (src/ui/writing/writing-page.tsx). src/ui/writing/keep.ts keeps the words in the browser 0.3 seconds after a key and in AEGIS 3 seconds after the last one, 15 at the latest (hold, take, keep, leave and save, answered by app/(app)/documents/[code]/write/words/route.ts to AEGIS's own page only). src/lib/sop-writing.ts: hold and heldBy (one window at a time), takeOver (after SILENT_MINUTES, recorded), keepWords and saveWords (only on the latest revision and version), addPicture. The working copy is the table sop_drafts, only while the issue is a Draft, and the pictures the table sop_pictures, both held by triggers (schema 25, src/lib/store/writing-schema.ts)."
+    },
+    "DC-37": {
+      "method": "test",
+      "meets": "numbersOf in src/lib/rich.ts gives every number, read by the page, the paper and the comparison; a line that names a step holds the step itself (linkSteps, stepsNamed); the template's sections held by guard, and moveBy, indent and nameStep in src/ui/writing/commands.ts. readPaste in src/ui/writing/paste.ts reads what Word puts on the clipboard: the text cut at its titles, its numbers replaced, Track Changes settled and listed, pictures from the RTF beside it."
+    },
+    "DC-38": {
+      "method": "test",
+      "meets": "One file, src/paper/pages.mjs (measure), says where each page ends, on the writing page and in the paper before it is printed; both print the same elements in the same faces and widths (src/paper/rich-paper.ts, src/paper/paper.ts, src/ui/writing/views.ts). richFrom in src/lib/rich.ts brings a text of before onto its pages; the saved text is not touched."
+    },
+    "DC-39": {
+      "method": "test",
+      "meets": "toFinish in src/lib/rich.ts: each thing with its section and its place, shown under To finish on the writing page; the ones that block are asked by missingParts (src/lib/sop-text.ts) and stillToDo (src/lib/pack.ts) before a document is sent. unsavedWords in src/lib/sop-writing.ts and the trigger issues_review_what_is_saved keep it from going over words nobody saved."
     },
     "TR-01": {
       "method": "test",

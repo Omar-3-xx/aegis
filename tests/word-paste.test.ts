@@ -151,7 +151,7 @@ say([...document.querySelectorAll(".page .body")].map((b) => ({ over: b.scrollHe
     const table = pages.filter((x) => /row \d+, and written/.test(x.text));
     expect(table.length).toBeGreaterThan(3);
     for (const x of table.slice(1)) expect(x.text).toMatch(/^fridge what is done Fridge \d+/i);
-    // A heading is never left alone at the foot of a page.
-    for (const x of pages) expect(x.text).not.toMatch(/Fridges$/);
+    // A heading is never left alone at the foot of a page, nor with the heading row of its table.
+    for (const x of pages) expect(x.text).not.toMatch(/Fridges( Fridge What is done)?$/i);
   });
 });

@@ -813,6 +813,51 @@
       ]
     },
     {
+      "id": "DC-36",
+      "group": "Document control",
+      "text": "No word an author types shall be lost, and nobody shall write over anybody. What is typed in a document shall be kept in the browser within one second and in AEGIS within 15 seconds, without the author saving. When the connection, the session, the page or the computer stops, the words shall be there when the page is opened again; words that cannot be put back by themselves shall be offered to their author, never written over newer ones. One person shall write a text at a time, in one window; whoever else may write it shall read it with the writer's name, and may take it over after ten minutes without a key pressed, which the audit trail shall record. Saving shall stay the author's own act and shall make the version of DC-19; any version shall be there to read and to bring back as a new one. Only a Draft shall hold words nobody saved; a change under review shall be saved whole and shall end the answers given (DC-31). A picture of a text shall be kept once by its fingerprint and shall never be changed or deleted.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 3); Quality's lost words, 19/12/2026",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-07"
+      ]
+    },
+    {
+      "id": "DC-37",
+      "group": "Document control",
+      "text": "AEGIS shall write every number of a text: its sections, headings, steps, lines and appendices. When one is added, moved, copied or taken out, every number after it and every line that names a step or an appendix shall follow; a line whose step is no longer there shall be shown to its author, and a number that belongs to another document shall stay as it was typed. The sections of the SOP template shall be fixed. What is pasted from Word shall arrive with its headings, lists, tables and pictures, its typed numbers replaced by AEGIS's own; words struck by Track Changes shall be left out and listed to the author, and a picture that does not arrive shall leave a line in its place.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 3); QAS001, Appendix II (SOP template)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-38",
+      "group": "Document control",
+      "text": "An author shall write on the pages that are printed: the same sheet, faces, widths, numbers and page ends, so that a line on the screen stands on the page it is printed on. No line shall be cut at the end of a page, a heading shall not be left alone at its foot, and a table that goes on shall have its headings again at the head of the next page. A text written before in boxes shall be brought onto the pages with every word, list, table and number it has, and what was saved shall stay as it was saved.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 3)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-39",
+      "group": "Document control",
+      "text": "AEGIS shall say what is not finished in a text and where it is: a section it must have with nothing in it, a line, a heading or a table with no words, a term without its meaning or a role without its duties, a picture that did not arrive, a step named that is no longer there, and a row or a picture taller than a page. A document shall not go for review while one of these stands, nor while its last words are not saved, which the database shall refuse as well. An empty row, a heading with nothing under it and a form named that does not exist shall be shown and shall not stop it.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 3)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
       "id": "PC-01",
       "group": "Numbered printed copies",
       "text": "Document Control shall give numbered printed copies of the Effective issue only. AEGIS shall give each copy the next number of its issue, with its department, its place and the person who keeps it, and shall never use a number twice. When a new issue starts, AEGIS shall offer a copy to every place that kept the issue before it. The number, the issue and the place of a copy shall never change.",
