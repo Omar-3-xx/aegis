@@ -820,8 +820,7 @@
       "criticality": "High",
       "depth": "Full",
       "risks": [
-        "R-04",
-        "R-07"
+        "R-04"
       ]
     },
     {
