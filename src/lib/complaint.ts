@@ -2,7 +2,7 @@ import { mayWrite } from "./issue-manager.ts";
 import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import { capasNaming, keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addHours, addMonths, addWorkingDays, cairoDay, endOfCairoDay, nowIso, showDate } from "./time.ts";
+import { addAuthorityDays, addDays, addHours, addMonths, addWorkingDays, cairoDay, endOfCairoDay, nowIso, showDate } from "./time.ts";
 import { has, type User } from "./users.ts";
 
 /**
@@ -273,7 +273,7 @@ function dutiesOf(line: ComplaintLine, now: string, capaAt?: string, recallAt?: 
   const said = classes[0].at;
   if (critical) once("ceo_told", "Tell the Chief Executive Officer", dayEnd(critical.said));
   if (k.hold) once("held", "Hold the stock, and ask the distributors to stop", dayEnd((classes.slice(classes.findLastIndex((x) => !x.hold) + 1)[0]).at));
-  if (k.authority || step("authority")) once("authority", "Send the defect report to the Authority", critical ? workingDays(critical.clock, DAYS.authorityCritical) : calendarDays(c.received_at, DAYS.authorityOther));
+  if (k.authority || step("authority")) once("authority", "Send the defect report to the Authority", critical ? endOfCairoDay(addAuthorityDays(cairoDay(critical.clock), DAYS.authorityCritical)) : calendarDays(c.received_at, DAYS.authorityOther));
   if (k.kind !== "distribution") once("maker_told", "Tell the manufacturer, and ask for its investigation", critical ? dayEnd(critical.said) : workingDays(said, DAYS.maker));
   const investigator: Part = k.kind === "distribution" ? "store" : "maker";
   if (critical) once("findings", "Have the first findings", workingDays(critical.clock, DAYS.findings), investigator);

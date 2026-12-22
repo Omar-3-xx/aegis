@@ -318,10 +318,10 @@ const monthEnd = (year: number, month: number) => addDays(addMonths(`${year}-${S
 export const monthName = (month: number | null) => (month ? MONTHS[month - 1] : "");
 
 /** The last day to tell the auditee: ten working days before the first day, or before its month ends while no day is set. A for-cause audit may come without one. */
-export function noticeDue(a: Pick<Audit, "type" | "starts_on" | "month" | "plan_year">): string | null {
+export function noticeDue({ audit: a, opened_on }: Pick<AuditLine, "opened_on"> & { audit: Pick<Audit, "type" | "starts_on" | "month" | "plan_year"> }): string | null {
   if (a.type === "for_cause" || a.type === "inspection") return null;
   const first = a.starts_on ?? (a.month && a.plan_year ? monthEnd(a.plan_year, a.month) : null);
-  return first ? workingDaysBefore(first, DAYS.notice) : null;
+  return first ? workingDaysBefore(first, DAYS.notice, opened_on) : null;
 }
 /** Until when the findings are answered: thirty days from the report, or the day the Authority set. */
 export function answerDue(line: Pick<AuditLine, "step" | "audit">): string | null {
@@ -354,7 +354,7 @@ function dutiesOf(line: AuditLine, now: string): AuditDuty[] {
     return out;
   }
   const opening = step("opening");
-  const notice = noticeDue(a);
+  const notice = noticeDue(line);
   const noticeEnd = notice ? endOfCairoDay(notice) : null;
   const firstDay = a.starts_on ? endOfCairoDay(a.starts_on) : null;
   if (!opening) {

@@ -1,4 +1,5 @@
 import { ACCESS_REVIEWS } from "./access-review-schema.ts";
+import { CALENDAR } from "./calendar-schema.ts";
 import { AUDIT_RULES, AUDITS } from "./audit-schema.ts";
 import { COMPLAINT_RULES, COMPLAINTS } from "./complaint-schema.ts";
 import { COPIES } from "./copy-schema.ts";
@@ -16,7 +17,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 export const ROLES = [
   "system_admin",
@@ -619,6 +620,8 @@ ${HANDS}
 ${SEALS}
 
 ${ACCESS_REVIEWS}
+
+${CALENDAR}
 `;
 
 /**
@@ -746,4 +749,6 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   21: ISSUE_NUMBERS,
   // 22: AC-13 to AC-15, the access review. New tables only; nothing that was there before is touched.
   22: ACCESS_REVIEWS,
+  // 23: GEN-13, the official holidays of the working calendar. A new table only; no record and no date already given is touched.
+  23: CALENDAR,
 };

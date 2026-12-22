@@ -348,15 +348,15 @@ describe("AU-05 the notice and the preparation", () => {
     const w = await makeProgramme();
     const id = writtenPlan(w);
     approvePlan(w.db, w.approver, 2027, signed, h(1));
-    expect(noticeDue(line(w, id).audit)).toBe("2027-03-17");
+    expect(noticeDue(line(w, id))).toBe("2027-03-17");
     prepare(w, id, { startsOn: "2027-03-14", endsOn: "2027-03-16" });
     // Sunday 14 March: ten working days before it, over two weekends, is Sunday 28 February.
-    expect(noticeDue(line(w, id).audit)).toBe("2027-02-28");
-    expect(workingDaysBefore("2027-03-14", 10)).toBe("2027-02-28");
+    expect(noticeDue(line(w, id))).toBe("2027-02-28");
+    expect(workingDaysBefore("2027-03-14", 10, "2027-01-03")).toBe("2027-02-28");
     const late = auditLine(w.db, getRecord(w.db, id)!, on("2027-03-01"));
     expect(late.duties.find((d) => d.key === "notice")).toMatchObject({ late: true, who: "Laila Mansour" });
     expect(() => prepare(w, id, { startsOn: "2027-04-14", endsOn: "" })).toThrow("planned for March 2027");
-    expect(noticeDue(line(w, start(w)).audit)).toBeNull();
+    expect(noticeDue(line(w, start(w)))).toBeNull();
   });
 
   it("AU-05 it opens only when it is announced, prepared and led by somebody independent, and is then locked", async () => {
@@ -1296,7 +1296,7 @@ describe("AU-06 to AU-09 what the findings, the report and the end refuse", () =
     approveReport(w.db, w.approver, second, { ceo: "" }, h(92));
     expect(journalOfRecord(w.db, id)[0].comment).toBe(`The report of follow-up audit ${numberOf(w, second)} was approved`);
     expect(duty(w, id, "follow", 92)).toMatchObject({ done: h(92), what: "Have its critical findings checked by a follow-up audit" });
-    expect(noticeDue(line(w, second).audit)).toBe("2026-12-02");
+    expect(noticeDue(line(w, second))).toBe("2026-12-02");
   });
 
   it("AU-09 who audited does not close it, and a plan being written lets Quality take an audit out", async () => {
@@ -1348,7 +1348,7 @@ describe("AU-10 and AU-11 the clocks, the lists and the reports", () => {
     const planning = writtenPlan(next);
     approvePlan(next.db, next.approver, 2027, signed, h(1));
     expect(duty(next, planning, "prepare", 60)).toMatchObject({ what: "Choose its dates. It is planned for March", due: end("2027-03-17") });
-    expect(noticeDue(line(next, planning).audit)).toBe("2027-03-17");
+    expect(noticeDue(line(next, planning))).toBe("2027-03-17");
   });
 
   it("AU-10 the log is filtered by type, by what is late and by what is mine", async () => {

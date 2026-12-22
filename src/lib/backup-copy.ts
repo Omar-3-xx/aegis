@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { AegisError, audit, SYSTEM, verifyChainAgainst } from "./audit.ts";
 import { backup, backupsDir, listBackups, type Manifest } from "./backup.ts";
 import { filesDir, sha256 } from "./files.ts";
-import { alertAdmins } from "./notices.ts";
+import { alertAdmins, alertTamper } from "./notices.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso, showTime } from "./time.ts";
 import { showCompleted, trainingOf } from "./training.ts";
@@ -262,7 +262,7 @@ export function checkOffHostAnchor(db: Db, seq: number, hash: string, where: str
         action: "Audit chain differs from the copy away from the host", entity: "audit", ref: `record ${seq}`,
         summary: `The audit chain on the host does not reach record ${seq} of the copy kept on ${place}: ${chain.problem}`, after: { seq, hash, where: place },
       }, at);
-      alertAdmins(db, "The audit chain differs from the copy away from the host", `${chain.problem} Tell Quality now: the copies away from the host hold the record as it was.`);
+      alertTamper(db, "The audit chain differs from the copy away from the host", `${chain.problem} The copies away from the host hold the record as it was.`);
       return { ok: false, message: chain.problem };
     }
     audit(db, SYSTEM, {

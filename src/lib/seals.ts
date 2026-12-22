@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { audit, recordEvent, SYSTEM, type AuditRow } from "./audit.ts";
-import { alertAdmins } from "./notices.ts";
+import { alertTamper } from "./notices.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import { countOf } from "./words.ts";
@@ -199,7 +199,7 @@ export function runSealCheck(db: Db, at = nowIso()): string {
       summary: `${countOf(problems.length, "locked record")} no longer match their seals: ${shown}.`,
       after: { changed: check.changed.length, missing: check.missing.length, forged: check.forged.length },
     }, at);
-    alertAdmins(db, "A locked record was changed outside AEGIS", `${shown}. Tell Quality now: compare these records with the newest copy away from the host.`);
+    alertTamper(db, "A locked record was changed outside AEGIS", `${shown}. Compare these records with the newest copy away from the host.`);
     throw new Error(`${problems.length} locked records no longer match their seals: ${shown}`);
   }
   const sealed = sealLocked(db, at);

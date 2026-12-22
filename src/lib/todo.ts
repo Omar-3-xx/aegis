@@ -18,6 +18,7 @@ import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
+import { yearToWrite } from "./holidays.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, addWorkingDays, cairoDay, endOfCairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
@@ -38,7 +39,7 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "System" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -130,6 +131,10 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     }
   }
 
+  lockedToDo(db, user, add);
+  const list = can(user, "runOperations") ? yearToWrite(db, today) : null;
+  if (list) add({ key: `holidays:${list.year}`, group: "incoming", module: "System", title: `Official holidays of ${list.year}`, detail: "Write them, so a deadline never falls on one", href: "/system#holidays", due: list.due, since: `${list.since}T00:00:00.000Z` });
+
   for (const t of copyTasks(db, user, today)) add({ ...t, module: "Documents" });
   testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
@@ -193,6 +198,24 @@ function accessToDo(db: Db, user: User, today: string, add: Add) {
   }
   if (has(user, "quality_approver") && !has(user, "system_admin") && !accessLeft(db, r.id).length) {
     add({ key: `access-close:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: "Everyone is confirmed: sign it closed", href, due: null, since: r.started_at });
+  }
+}
+
+/**
+ * AC-16: a locked account is somebody's work. Each System Administrator has it to unlock, once they have asked the person
+ * who was trying; the person's line manager is told why they cannot sign in.
+ */
+function lockedToDo(db: Db, user: User, add: Add) {
+  const admin = can(user, "manageUsers");
+  const locked = db.prepare(
+    `SELECT u.id, u.name, u.manager_hr_id,
+       (SELECT MAX(e.at) FROM audit_events e WHERE e.action = 'Account locked' AND e.entity = 'user' AND e.entity_ref = u.name) AS since
+     FROM users u WHERE u.locked = 1 AND u.status = 'active' AND u.id <> ? ORDER BY u.name`,
+  ).all(user.id) as { id: number; name: string; manager_hr_id: string | null; since: string | null }[];
+  for (const p of locked) {
+    const since = p.since ?? nowIso();
+    if (admin) add({ key: `unlock:${p.id}`, group: "incoming", module: "Access", title: `Unlock the account of ${p.name}`, detail: "Locked after wrong passwords or codes. Ask them first whether it was them", href: `/people/${p.id}`, due: null, since, urgent: true });
+    else if (p.manager_hr_id && p.manager_hr_id.toLowerCase() === user.hr_id.toLowerCase()) add({ key: `locked-staff:${p.id}:${since}`, group: "notifications", module: "Access", title: `${p.name} cannot sign in`, detail: "The account is locked after wrong passwords or codes. A System Administrator unlocks it", href: "/", due: null, since, clearable: true });
   }
 }
 
@@ -370,12 +393,12 @@ function auditsToDo(db: Db, user: User, today: string, add: Add) {
     skip: (d, due, r) => {
       const kind = d.key.split(":")[0];
       if (d.key === "plan" || (Object.hasOwn(AUDIT_STEPS, kind) && !stepOpen(r, kind as AuditStep))) return true;
-      return !r.step("opening") && early(noticeDue(r.audit) ?? due);
+      return !r.step("opening") && early(noticeDue(r) ?? due);
     },
   }, today, add);
   if (has(user, "inspector")) return;
   for (const r of rows) {
-    const mine = r.closed_at || r.state === "planned" || early(noticeDue(r.audit)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at);
+    const mine = r.closed_at || r.state === "planned" || early(noticeDue(r)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at);
     if (mine) add({ key: `au-word:${mine.id}`, group: "incoming", module: "Audits", title: `${r.number} ${r.title}`, detail: `You are in its team. Say that you have no part in the work: ${aboutAudit(r)}`, href: recordHref(r, "prepare"), due: r.audit.starts_on, since: r.opened_at });
   }
   for (const d of programmeDuties(db, today)) {

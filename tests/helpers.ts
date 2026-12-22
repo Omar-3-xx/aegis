@@ -6,6 +6,7 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
+import { CALENDAR } from "../src/lib/store/calendar-schema.ts";
 import { AUDITS } from "../src/lib/store/audit-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_11, QUALITY_RECORDS_12, QUALITY_RECORDS_14, QUALITY_RECORDS_15, QUALITY_RECORDS_9 } from "../src/lib/store/quality-schema.ts";
 import { COMPLAINTS } from "../src/lib/store/complaint-schema.ts";
@@ -23,9 +24,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 23: no official holidays (GEN-13). */
+export function beforeSchema23(sql: string): string {
+  const out = sql.replace(CALENDAR, "");
+  if (out.includes("holidays")) throw new Error("beforeSchema23 left part of schema 23 behind.");
+  return out;
+}
+
 /** The schema as it was before 22: no access review (AC-13 to AC-15). */
 export function beforeSchema22(sql: string): string {
-  const out = sql.replace(ACCESS_REVIEWS, "");
+  const out = beforeSchema23(sql).replace(ACCESS_REVIEWS, "");
   if (out.includes("ar_reviews") || out.includes("ar_lines")) throw new Error("beforeSchema22 left part of schema 22 behind.");
   return out;
 }

@@ -107,7 +107,7 @@ describe("backup and restore", () => {
     expect(subjects(w)).not.toContain("A stored file was changed or is missing");
   });
 
-  it("BR-02 BR-03 a stored file changed or lost after its first backup is found that night, recorded and told to every System Administrator", async () => {
+  it("BR-02 BR-03 a stored file changed or lost after its first backup is found that night, recorded and told to every System Administrator and Quality Approver", async () => {
     const w = await makeWorld();
     effectiveDocument(w);
     const m = backup(w.db, w.dataDir);
@@ -125,7 +125,7 @@ describe("backup and restore", () => {
     expect(event.summary).toMatch(/no longer matches its fingerprint/);
     expect(event.summary).toMatch(/is missing/);
     const alerts = w.db.prepare("SELECT to_user_id, body FROM outbox WHERE subject = 'A stored file was changed or is missing'").all() as { to_user_id: number; body: string }[];
-    expect(alerts.map((a) => a.to_user_id).sort()).toEqual([w.admin.id, w.admin2.id].sort());
+    expect(alerts.map((a) => a.to_user_id).sort()).toEqual([w.admin.id, w.admin2.id, w.approver.id].sort());
     expect(alerts[0].body).toMatch(/no longer matches its fingerprint.*is missing/);
   });
 

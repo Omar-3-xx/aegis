@@ -2,6 +2,8 @@
 //
 //   node scripts/backup-out.ts                     writes the newest backup (a new one if it is older than 26 hours)
 //                                                  as one ZIP to standard output, and nothing else to it
+//   node scripts/backup-out.ts --newest             writes the name of that backup, so the laptop asks for it only when it does not
+//                                                  keep it already
 //   node scripts/backup-out.ts --checked <backup name> <sha256 of the ZIP> <where>
 //                                                  records, after the laptop checked its copy against the manifest,
 //                                                  that the backup is now kept away from the host
@@ -34,8 +36,10 @@ if (args[0] === "--checked") {
   const result = checkOffHostAnchor(db, Number(seq), hash, where.join(" "));
   console.error(result.message);
   if (!result.ok) process.exit(1);
+} else if (args[0] === "--newest") {
+  console.log(latestBackup(db, dataDir()).name);
 } else if (args.length) {
-  console.error("Usage: node scripts/backup-out.ts  |  --checked <backup name> <sha256> <where>  |  --anchor <record number> <sha256> <where>");
+  console.error("Usage: node scripts/backup-out.ts  |  --newest  |  --checked <backup name> <sha256> <where>  |  --anchor <record number> <sha256> <where>");
   process.exit(2);
 } else {
   const manifest = latestBackup(db, dataDir());

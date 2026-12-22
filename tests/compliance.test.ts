@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { register } from "../instrumentation.ts";
 import { complianceMatrix, evidenceProblems, REQUIREMENT_ID, type EvidenceRun, type Requirement, type Results } from "../src/lib/compliance.ts";
 import { getParam, setParam } from "../src/lib/settings.ts";
@@ -17,9 +17,14 @@ const testNames = readdirSync(join(root, "tests"))
 
 describe("the start of the server", () => {
   const shared = globalThis as { __aegisDb?: Db; __aegisPrepared?: boolean };
-  afterEach(() => {
+  const stopped = () => {
     delete shared.__aegisDb;
     delete shared.__aegisPrepared;
+  };
+  // Every file of the suite runs in one process: a test that opened a screen before this one leaves a server started.
+  beforeEach(stopped);
+  afterEach(() => {
+    stopped();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -58,7 +63,7 @@ describe("compliance matrix", () => {
   it("CM-01 every requirement of the URS is traced to the function that meets it", () => {
     const m = complianceMatrix(root);
     expect(m.document).toBe("AEGIS-URS-001");
-    expect(m.rows).toHaveLength(221);
+    expect(m.rows).toHaveLength(226);
     for (const row of m.rows) {
       expect(row.meets, row.id).not.toBe("Not traced");
       expect(["test", "inspection", "procedure"], row.id).toContain(row.method);
@@ -153,7 +158,7 @@ describe("compliance matrix", () => {
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {
     const m = complianceMatrix(root);
     const count = (d: string) => m.rows.filter((r) => r.depth === d).length;
-    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([166, 49, 6]);
+    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([169, 51, 6]);
   });
 
   it("CM-03 the version shown is the released version, and each release is listed with its change control reference", async () => {

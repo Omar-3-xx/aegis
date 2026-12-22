@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.66.0",
+    releasedOn: "2026-12-22",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The safety net, before anything else changes (step 1 of the approved design). Official holidays (GEN-13): a System Administrator writes them on System, a deadline in working days skips them, a deadline already given never moves, and a deadline at the Authority never waits for one; from 1 December the list of the next year is in their To Do. The night (BR-07): the nightly run says that it finished as its last act; one that stops in the middle is started once more before the working day, and if that one stops too every System Administrator is told. Before, the day was marked done as the run started, so a run that stopped was never repeated and nobody knew. An update is rehearsed first (BR-08): the host takes a backup, the update opens a copy of it, and one changed or lost row, or work that moves in a person's To Do without being meant, stops it; going back to an earlier release is one command, rehearsed the same way. A locked account is in the To Do of every System Administrator, and the line manager is told (AC-16). A record, a file or the audit chain changed outside AEGIS is told to the System Administrators and the Quality Approvers together (AT-08). The copy kept on the laptop is now the backup of that same night, not the one of the night before. Every screen is now opened in the tests as nine different people, and the nine processes are walked from their first step to their last.",
+  },
+  {
     version: "1.65.0",
     releasedOn: "2026-12-21",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

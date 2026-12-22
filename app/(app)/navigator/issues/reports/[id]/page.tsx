@@ -10,5 +10,5 @@ export default async function IssueReport(props: Parameters<typeof ReportPage>[0
   const user = await requireUser();
   const { id } = await props.params;
   if (!reportsFor(db(), user, "Issue Manager").some((r) => r.id === id)) notFound();
-  return <ReportPage {...props} />;
+  return ReportPage(props);
 }

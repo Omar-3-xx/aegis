@@ -21,10 +21,10 @@ The store starts empty: nobody can sign in until the first System Administrator 
 | The image | `Dockerfile`: Node 24, `pnpm install --frozen-lockfile`, `pnpm build` (which type-checks everything first), then `next start` on the host's port |
 | The data | the service's disk, mounted at `/data` (`AEGIS_DATA_DIR`): `aegis.db`, `files/`, `backups/` |
 | The release list | `instrumentation.ts` records the running release when the server starts (`src/server/start.ts`), before it answers anyone (CM-03) |
-| The nightly run | `instrumentation-node.ts` runs `scripts/daily.ts` once a day after 00:30 Cairo time (`AEGIS_NIGHTLY=on`, set in the image); `nightly-last-day.txt` on the disk stops a second run after a restart |
+| The nightly run | `instrumentation-node.ts` runs `scripts/daily.ts` once a day after 00:30 Cairo time (`AEGIS_NIGHTLY=on`, set in the image); `nightly.json` on the disk says how far it went, so a finished night never runs twice and one that stopped is started once more (BR-07) |
 | The health page | `/api/healthz`: `ok`, `store`, `revision` (the commit, `AEGIS_REVISION`) and `lastBackup`. Open to everyone; it says nothing about any person or record |
 | Disk backups | Railway's daily (6 days) and weekly (27 days), switched on in the disk's settings: the second layer under AEGIS's own nightly backup |
-| A deploy | `node scripts/deploy.mjs https://<address>`: from a clean `main` only, linked to `aegis` only; it waits until the health page reports the new commit |
+| A deploy | `node scripts/deploy.mjs https://<address>`: from a clean `main` only, linked to `aegis` only; it is rehearsed on a backup of the live store first (**Putting an update on the host**, below), and waits until the health page reports the new commit |
 
 Setting it up once, from `F:\AEGIS` on main:
 
@@ -39,6 +39,25 @@ node scripts/deploy.mjs https://<the address railway domain printed>
 
 Scale to Europe **before** adding the disk: the disk is made where the service is. Then, in Railway's settings for
 the service, set the health check to `/api/healthz`, and switch on the disk's daily and weekly backups.
+
+## Putting an update on the host (BR-08, release 1.66.0)
+
+`node scripts/deploy.mjs https://<address>` does it all, in this order:
+
+1. The host takes a backup, and the backup is brought here into a temporary folder.
+2. The update opens a copy of that backup, as the host would, and `scripts/rehearse.ts` compares it with the backup:
+   every row of every table is still there and unchanged, the audit chain is intact and reaches the record the backup
+   ended with, and each person's To Do holds the same work with the same due days as the running release gives it.
+3. Only then is the update uploaded. Whatever happens, the temporary folder is deleted: it holds every person's record.
+
+- One changed or lost row stops it: nothing is uploaded, and the site runs what it ran.
+- An update that is meant to change what people have in their To Do says so:
+  `--lists-change "<why>"`. The lines that differ are shown either way, without naming anyone.
+- `--rehearse-only` does steps 1 and 2 and uploads nothing.
+- **The way back:** the last line of every deploy gives it: `node scripts/deploy.mjs https://<address> --back <commit>`.
+  It puts that earlier release on the host after the same backup and the same rehearsal. The store stays as it is: an
+  update only adds to it, so the earlier release opens it and what the update added waits there.
+- It reaches the host over ssh with the key of the laptop copy (`AEGIS_HOST_KEY`, `AEGIS_HOST` for another key or host).
 
 ## Settings
 
@@ -138,6 +157,12 @@ Claude's key), the audit-chain check, the seals of locked
 records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
 the System Administrators and the others still run. Each result is in the audit trail.
 
+- **A run that never finished** (BR-07): the run writes each step it reaches in `<data>/nightly.json`, and its end as its
+  last act ("Nightly run finished"). One that stopped before that, or hung for three hours, is started once more from
+  05:00 Cairo time ("Nightly run started again"). If that one stops too, every System Administrator is told ("Nightly run
+  did not finish"), with the step it stopped at: read the server log, then run `node scripts/daily.ts` by hand. Doing
+  the night twice does nothing twice. The System screen shows how the last night ended.
+
 - **The audit chain** runs before the backup, and the live chain must still reach the last record of every backup kept on
   the host. On its own the chain cannot see records cut off its end; the backups still hold them.
 - **The seals of locked records** (table `record_seals`, `src/lib/seals.ts`): every record locked for good (an approved
@@ -145,18 +170,26 @@ the System Administrators and the others still run. Each result is in the audit 
   SHA-256 fingerprint on its first night, and one audit record ("Locked records sealed") carries the fingerprint of that
   night's seals. Every later night each record is compared with its seal. A difference is a change made in the
   database file behind AEGIS's back: it is recorded ("Locked record changed outside AEGIS"), every System Administrator
-  is told, and the step fails. Compare the record with the newest copy away from the host, and tell Quality.
+  and every Quality Approver is told (AT-08), and the step fails. Compare the record with the newest copy away from the host.
 - **The stored files** (BR-02, BR-03, `src/lib/store-health.ts`): every file in `files/` is read and hashed against the
   fingerprint recorded for it in the `files` table. Opening a file checks it too, and the backup checks a file only the
   first time it copies it, so without this a file changed or lost after its first backup would wait for someone to open
   it. Each night is recorded ("Stored files checked"). A file that differs or is gone is recorded ("Stored file changed
-  or missing", with its name), every System Administrator is told, and the step fails. Put the file back from
-  `backups/files/<sha256>` or the newest copy away from the host (its name is its fingerprint), and tell Quality.
+  or missing", with its name), every System Administrator and every Quality Approver is told (AT-08), and the step fails.
+  Put the file back from `backups/files/<sha256>` or the newest copy away from the host (its name is its fingerprint).
 - **The disk** (BR-01): the free space on the disk of the data folder is recorded every night ("Disk space checked").
   Below 15% free or below 2 GB free, whichever comes first, it is recorded as "Disk space low", every System
   Administrator is told, and the step fails, so the nightly run ends in failure, every night until there is room again
   (since release 1.23.0; before it the run still passed). The backup after it is still attempted. Make the volume larger
   on the hosting platform: when it is full AEGIS can save no record, no file and no backup.
+
+## Official holidays (GEN-13, release 1.66.0)
+
+A System Administrator writes the holidays of each year on the System screen from the list the Cabinet announces; from
+1 December the list of the next year waits in their To Do. A deadline in working days skips them. A holiday counts only
+for the deadlines given after the day it is written, and the database refuses one written on its day or later, so a
+deadline already given never moves. When the Cabinet moves a holiday, take the old day off with the reason and write
+the new one. A deadline at the Authority never waits for a holiday: AEGIS cannot know that the Authority does.
 
 ## Backups (BR-01 to BR-05)
 
@@ -215,8 +248,10 @@ The owner's laptop keeps the weekly copy away from Railway, every day:
 - Before it fetches anything, it reads the last record of the newest copy it keeps and has AEGIS check that the live
   chain still reaches it (`node scripts/backup-out.ts --anchor <record> <hash> <where>`, recorded as "Audit chain
   checked against the copy away from the host"). A chain rebuilt on the host no longer reaches it: AEGIS records
-  "Audit chain differs from the copy away from the host", tells every System Administrator, and the run stops with
+  "Audit chain differs from the copy away from the host", tells every System Administrator and Quality Approver, and the run stops with
   `FAIL` in the log, keeping every copy it has.
+- A run asks the host for the name of its newest backup (`--newest`) until the laptop keeps the one taken that day, so the
+  copy is of last night's backup and not of the one before it. Nothing is fetched twice.
 - `scripts/off-host/copy-off-host.ps1` fetches the newest backup over ssh (`scripts/backup-out.ts`, base64 on the
   wire), checks the database and every file against the manifest, keeps it in `F:\AEGIS Backups`, and only then
   records "Backup copied away from the host" in AEGIS (`node scripts/backup-out.ts --checked ...`).

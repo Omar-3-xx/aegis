@@ -2,6 +2,7 @@
 
 import { recordEvent } from "@/lib/audit";
 import { backup, restoreTest } from "@/lib/backup";
+import { addHoliday, holidaysWritten, removeHoliday } from "@/lib/holidays";
 import { addDepartment, setParam, type ParamId } from "@/lib/settings";
 import { dataDir } from "@/lib/store/db";
 import { actorOf, assertCan } from "@/lib/users";
@@ -30,6 +31,17 @@ export async function paramAction(id: ParamId, _: ActState, form: FormData): Pro
   return act("/system", (store, user) => {
     setParam(store, user, id, text(form, "value"), text(form, "reason"));
     return `${id} changed.`;
+  });
+}
+
+export async function holidayAction(_: ActState, form: FormData): Promise<ActState> {
+  return act("/system", (store, user) => holidaysWritten(addHoliday(store, user, { from: text(form, "from"), to: text(form, "to"), name: text(form, "name") })));
+}
+
+export async function removeHolidayAction(id: number, _: ActState, form: FormData): Promise<ActState> {
+  return act("/system", (store, user) => {
+    removeHoliday(store, user, id, text(form, "reason"));
+    return "Taken off the list. The deadlines already given keep their day.";
   });
 }
 
