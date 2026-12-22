@@ -100,6 +100,7 @@ const B = [
   ["88 a head who left makes heads of their team", SN, "const its = users.filter((u) => u.department?.trim()", "const its = users.filter((u) => u.status === \"active\" && u.department?.trim()", S, "SL-07 a head who left"],
   ["89 with two heads one is guessed", SN, ": leads.length === 1 ? leads[0] : null;", ": leads[0] ?? top[0] ?? null;", S, "SL-07 a head who left"],
   ["90 the last day at the Authority rings before nine", ME, "i.due <= today && morning) out", "i.due <= today) out", M, "MS-03 the last day"],
+  ["91 what is late is called the nearest day", ME, "day_!.late ? (ar", "false ? (ar", M, "MS-01 it says how many"],
 ];
 // node scripts/breaks/in-phoenix.mjs 7,28 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

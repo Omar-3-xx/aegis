@@ -130,6 +130,14 @@ describe("one message in the morning, and only when there is something to say (M
     const other = { ...work[0], key: "cp:1:x", detail: "Classify the complaint" };
     expect(morningText("en", day({ now: work }), TODAY).body).toBe("1 document to read and sign, by 13 Jan 2027.");
     expect(morningText("en", day({ now: [...work, other] }), TODAY).body).toBe("Two things to do. The soonest: by 13 Jan 2027.");
+    // The same words for two as for eleven, and for what is late as for what is near.
+    const both = (due: string) => day({ now: [...work, other].map((i) => ({ ...i, due })) });
+    expect(morningText("ar", day({ now: [...work, other] }), TODAY).body).toBe("أمامك شيئان. أقرب موعد: قبل 13 يناير 2027.");
+    expect(morningText("ar", both(TODAY), TODAY).body).toBe("أمامك شيئان. أقرب موعد: اليوم.");
+    expect(morningText("ar", both(addDays(TODAY, -4)), TODAY).body).toBe("أمامك شيئان. أكثر تأخير: 4 أيام.");
+    expect(morningText("en", both(addDays(TODAY, -4)), TODAY).body).toBe("Two things to do. The oldest is 4 days late.");
+    expect(morningText("ar", day({ now: work.map((i) => ({ ...i, due: addDays(TODAY, -4) })) }), TODAY).body).toBe("وثيقة واحدة تنتظر قراءتك وتوقيعك، تأخرت 4 أيام.");
+    expect(morningText("ar", day({ now: [{ ...other, due: addDays(TODAY, -4) }] }), TODAY).body).toBe("أمامك شيء واحد، تأخر 4 أيام.");
     expect(morningText("en", day({ others: 1 }), TODAY).body).toBe("1 piece of work with others is late, and you can give it to someone else.");
     expect(morningText("en", day({ others: 3 }), TODAY).body).toBe("3 pieces of work with others are late, and you can give them to someone else.");
     expect(morningText("ar", day({ others: 1 }), TODAY).body).toBe("عمل عند غيرك تأخر، ويمكنك أن تعطيه لشخص آخر.");

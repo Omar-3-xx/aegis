@@ -134,8 +134,11 @@ export function morningText(lang: Lang, day: Day, today: string): { title: strin
       ? ar ? countAr(n, "وثيقة واحدة تنتظر قراءتك وتوقيعك", "وثيقتان تنتظران قراءتك وتوقيعك", "وثائق تنتظر قراءتك وتوقيعك", "وثيقة تنتظر قراءتك وتوقيعك") : `${countOf(n, "document")} to read and sign`
       : howMany(lang, n).replace(/\.$/, "");
     const soonest = day.now.filter((i) => i.due).sort((a, b) => a.due!.localeCompare(b.due!))[0];
-    const by = soonest ? dueWords(lang, { due: soonest.due, urgent: false }, today)!.says.replace(/^./, (c) => c.toLowerCase()) : null;
-    says.push(!by ? `${what}.` : n === 1 ? `${what}${ar ? "،" : ","} ${by}.` : `${what}. ${ar ? "أقربها" : "The soonest"}: ${by}.`);
+    const day_ = soonest ? dueWords(lang, { due: soonest.due, urgent: false }, today)! : null;
+    const by = day_?.says.replace(/^./, (c) => c.toLowerCase());
+    // Of two or of many, and whatever they are: the words name the day, not the thing.
+    const ofAll = !by ? "" : day_!.late ? (ar ? by.replace("متأخر", "أكثر تأخير:") : `The oldest is ${by}`) : ar ? `أقرب موعد: ${by.replace("آخر موعد ", "")}` : `The soonest: ${by}`;
+    says.push(!by ? `${what}.` : n === 1 ? `${what}${ar ? "،" : ","} ${by.replace("متأخر", read ? "تأخرت" : "تأخر")}.` : `${what}. ${ofAll}.`);
   }
   if (day.others) says.push(ar ? (day.others === 1 ? "عمل عند غيرك تأخر، ويمكنك أن تعطيه لشخص آخر." : `${countAr(day.others, "", "عملان", "أعمال", "عملًا")} عند غيرك تأخرت، ويمكنك أن تعطيها لأشخاص آخرين.`) : `${countOf(day.others, "piece")} of work with others ${day.others === 1 ? "is" : "are"} late, and you can give ${day.others === 1 ? "it" : "them"} to someone else.`);
   const about = (start: string) => day.news.some((i) => i.title.startsWith(start));
