@@ -258,6 +258,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     follow = false;
     frontPages();
     putSheets(measured);
+    if (opening) desk.scrollTop = paperTop();
     if (measured.tall.length > tallSaid) setup.say("One row or picture is taller than a page, so its end would be cut. Make it smaller or split it.");
     if (measured.tall.length !== tallSaid) settleSoon();
     tallSaid = measured.tall.length;
@@ -557,6 +558,10 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   watch.observe(desk);
   const fontsCame = () => dirty();
   document.fonts.addEventListener("loadingdone", fontsCame);
+  // It opens on the first section: the pages before it are AEGIS's own. It stays there while its faces arrive, until somebody moves it.
+  let opening = true;
+  const opened = () => (opening = false);
+  for (const act of ["wheel", "pointerdown", "keydown"]) desk.addEventListener(act, opened, { once: true, passive: true });
   size();
   layout();
   settleSoon();
