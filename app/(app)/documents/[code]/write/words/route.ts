@@ -40,11 +40,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
     const what = url.searchParams.get("do");
     if (what === "picture") return answer(addPicture(store, user, issueId, dataDir(), new Uint8Array(await request.arrayBuffer())));
     const body = (await request.json()) as Record<string, unknown>;
-    if (what === "hold") return answer(hold(store, user, issueId, body.tab));
+    if (what === "hold") return answer(hold(store, user, issueId, body.tab, { revision: body.revision, base: body.base }));
     if (what === "take") return answer(takeOver(store, user, issueId, body.tab));
     if (what === "keep") return answer(keepWords(store, user, issueId, { tab: body.tab, revision: body.revision, text: body.text }));
     if (what === "leave") {
-      leave(store, user, issueId, body.tab);
+      leave(store, user, issueId, { tab: body.tab, revision: body.revision, text: body.text });
       return answer({});
     }
     if (what === "version") {

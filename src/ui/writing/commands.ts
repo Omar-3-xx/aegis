@@ -244,6 +244,55 @@ export const marked = (s: EditorState, mark: (typeof M)[string]) => {
 };
 export const bold = toggleMark(M.strong), italic = toggleMark(M.em), underline = toggleMark(M.underline);
 
+// ── Moving a step, a line or a row (DC-37): every number follows it ──
+
+/**
+ * Moves what the cursor is in one place up or down: the row of a table, a line of a list with the lines under it, or a step
+ * with everything written under its heading.
+ */
+export function moveBy(h: Hand, by: 1 | -1): string | void {
+  const { state } = h, $f = state.selection.$from, away = state.selection.from;
+  const swap = (from: number, mid: number, to: number) => {
+    // The two pieces change places; the cursor goes with the one that moved.
+    const a = state.doc.slice(from, mid).content, b = state.doc.slice(mid, to).content;
+    const tr = state.tr.replaceWith(from, to, b.append(a)), at = by > 0 ? away + (to - mid) : away - (mid - from);
+    const lands = tr.doc.resolve(Math.max(0, Math.min(at, tr.doc.content.size)));
+    h.dispatch(tr.setSelection(state.selection instanceof NodeSelection && lands.nodeAfter?.eq(state.selection.node) ? NodeSelection.create(tr.doc, at) : Selection.near(lands)).scrollIntoView());
+  };
+  const beside = (depth: number) => {
+    const up = $f.node(depth - 1), i = $f.index(depth - 1), pos = $f.before(depth), node = $f.node(depth), other = up.maybeChild(i + by);
+    return other ? { pos, node, other, i } : null;
+  };
+  const cell = cellDepth($f), list = listAt(state);
+  if (list) {
+    const d = depthOf($f, N.list_item), x = beside(d);
+    if (!x) return by < 0 ? "This is the first line of its list." : "This is the last line of its list.";
+    return by < 0 ? swap(x.pos - x.other.nodeSize, x.pos, x.pos + x.node.nodeSize) : swap(x.pos, x.pos + x.node.nodeSize, x.pos + x.node.nodeSize + x.other.nodeSize);
+  }
+  if (cell) {
+    const row = cell - 1, table = $f.node(row - 1), x = beside(row), heading = (n: Node) => n.firstChild?.type === N.table_header && n.lastChild?.type === N.table_header;
+    if (heading($f.node(row))) return "The heading of a table stays at its head.";
+    if (!x || heading(x.other)) return by < 0 ? "This is the first row of its table." : "This is the last row of its table.";
+    let merged = false;
+    table.forEach((r) => r.forEach((c) => { if (c.attrs.rowspan > 1) merged = true; }));
+    if (merged) return "This table has cells merged over its rows. Split them first, then move the row.";
+    return by < 0 ? swap(x.pos - x.other.nodeSize, x.pos, x.pos + x.node.nodeSize) : swap(x.pos, x.pos + x.node.nodeSize, x.pos + x.node.nodeSize + x.other.nodeSize);
+  }
+  const sec = sectionAt($f);
+  if (!sec) return;
+  // The headings of the section cut it into steps; what stands above the first one is not a step.
+  const cuts: number[] = [];
+  let tail = sec.end;
+  sec.node.forEach((c, o) => { if (c.type === N.step) cuts.push(sec.start + o); });
+  if (hasTail(sec.node)) tail -= sec.node.lastChild!.nodeSize;
+  const k = cuts.findLastIndex((p) => p <= $f.pos);
+  if (k < 0) return "Put the cursor in a step, a line of a list or a row of a table first.";
+  if (!cuts[k + by]) return by < 0 ? "This is the first step of its section." : "This is the last step of its section.";
+  const end = (i: number) => cuts[i + 1] ?? tail;
+  if (by < 0) swap(cuts[k - 1], cuts[k], end(k));
+  else swap(cuts[k], cuts[k + 1], end(k + 1));
+}
+
 // ── Putting a block in ──
 
 /** Puts a block after the one a place is in, or in its place when that is an empty line. `into` lets it go inside a cell. */

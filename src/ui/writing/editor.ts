@@ -10,18 +10,18 @@ import { EditorState, NodeSelection, Selection, type Command, type SelectionBook
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
 import { idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
-import { BODY_MM, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "@/paper/pages.mjs";
+import { chrome, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "@/paper/pages.mjs";
 import type { PaperPieces } from "@/paper/paper";
 import { contentsHtml } from "@/paper/rich-paper";
 import {
-  align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkLine, listAt, M, marked, N, nameStep,
+  align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkLine, listAt, M, marked, moveBy, N, nameStep,
   nextCell, numbering, numbersIn, NUMBERS, outdent, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underline,
 } from "./commands";
 import { el, hasWords } from "./dom";
 import { look } from "./look";
 import { endPages, PAGES, pagesPlugin } from "./pages-plugin";
 import { lose, readPaste, type KeepPicture, type Struck } from "./paste";
-import { printable } from "./picture";
+import { printable } from "../picture";
 import { column, columnDrag, evenColumns, headingRow, isHeading, rowLess, TableView } from "./tables";
 import { AutoView, PictureView, RefView, SectionView, type Fills } from "./views";
 
@@ -81,7 +81,7 @@ export type Editor = {
   close: () => void;
 };
 export type Act =
-  | "undo" | "redo" | "step" | "bold" | "italic" | "underline" | "sup" | "sub" | "numbers" | "bullets" | "in" | "out" | "left" | "center" | "right" | "note" | "page"
+  | "undo" | "redo" | "step" | "bold" | "italic" | "underline" | "sup" | "sub" | "numbers" | "bullets" | "in" | "out" | "left" | "center" | "right" | "note" | "page" | "up" | "down"
   | "rowAbove" | "rowBelow" | "rowLess" | "columnLeft" | "columnRight" | "columnLess" | "merge" | "split" | "heading" | "even" | "tableLess" | "larger" | "smaller" | "pictureLess";
 
 const FACES = ["300 17pt 'Barlow Semi Condensed'", "400 10pt 'Barlow Semi Condensed'", "600 9pt 'Barlow Semi Condensed'", "400 9.6pt 'Source Serif 4'", "italic 400 9.6pt 'Source Serif 4'", "600 10.5pt 'Source Serif 4'"];
@@ -148,7 +148,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       setup.say("Tab now goes on to the next button, and Shift+Tab goes back. Alt+F10 goes to the tools.");
     }),
     "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo, "Mod-b": bold, "Mod-i": italic, "Mod-u": underline, "Mod-a": selectSection,
-    "Mod-Alt-1": did(() => tools.step()), "Mod-Enter": did(() => tools.page()), "Mod-s": did(setup.save), "Shift-Enter": lineEnd,
+    "Mod-Alt-1": did(() => tools.step()), "Shift-Alt-ArrowUp": did(() => tools.up()), "Shift-Alt-ArrowDown": did(() => tools.down()), "Mod-Enter": did(() => tools.page()), "Mod-s": did(setup.save), "Shift-Enter": lineEnd,
     Tab: tab(nextCell, indent), "Shift-Tab": tab(lastCell, outdent),
     // "see step 7.2.1" at the end of a line is that step as well, when Enter closes the line.
     Enter: (_s, _d, v) => (linkLine(v!), splitListItem(N.list_item)(v!.state, v!.dispatch, v)),
@@ -280,6 +280,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     const toc = control.querySelector("nav.toc");
     if (toc) toc.outerHTML = contentsHtml(now);
     front.replaceChildren(cover.content.firstElementChild!);
+    front.querySelector(".cv-chrome")!.innerHTML = chrome(pieces.look, 0, true);
     const pages = flowPages(Array.from(control.children), () => front.appendChild(blankSheet()));
     fronts = pages.length;
     pages.forEach((pg) => (pg.dataset.no = pg._sec.no));
@@ -317,15 +318,15 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     if (!showing) showing = requestAnimationFrame(() => {
       showing = 0;
       if (closed) return;
-      const now = look_(), sig = JSON.stringify(now);
+      const now = seenNow(), sig = JSON.stringify(now);
       if (sig !== said) {
         said = sig;
         setup.seen(now);
       }
     });
   }
-  function look_(): Seen {
-    const s = view.state, table = isInTable(s), list = listAt(s)?.node.type, part = sectionAt(s.selection.$from), pageOf = measured?.pageOf;
+  function seenNow(): Seen {
+    const s = view.state, table = isInTable(s), list = listAt(s)?.node.type, pageOf = measured?.pageOf;
     let page = 0;
     try {
       page = Math.floor((view.coordsAtPos(s.selection.head).top - paper.getBoundingClientRect().top) / zoom / PITCH);
@@ -339,7 +340,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       picture: s.selection instanceof NodeSelection && s.selection.node.type === N.image,
       merge: table && mergeCells(s), split: table && splitCell(s), heading: table && isHeading(selectedRect(s).table),
       align: alignedTo(s), undo: undoDepth(s) > 0, redo: redoDepth(s) > 0,
-      at: numbersIn(s).parts.findLast((p) => p.pos <= s.selection.from)?.no ?? (part ? "" : ""),
+      at: numbersIn(s).parts.findLast((p) => p.pos <= s.selection.from)?.no ?? "",
       page: Math.max(0, Math.min(pages - 1, page)) + fronts + 2, pages: pages + fronts + 1,
       parts: numbersIn(s).parts.map((p) => ({ no: p.no, name: p.name, key: p.key, page: (pageOf?.get(p.no) ?? 0) + fronts + 2 })), zoom: Math.round(zoom * 100),
     };
@@ -534,6 +535,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     undo: command(undo), redo: command(redo), step: use(() => toggleStep(view)), bold: command(bold), italic: command(italic), underline: command(underline), sup: command(sup), sub: command(sub),
     numbers: use(() => toggleList(view, N.ordered_list)), bullets: use(() => toggleList(view, N.bullet_list)), in: command(indent), out: command(outdent),
     left: use(() => align(view, null)), center: use(() => align(view, "center")), right: use(() => align(view, "right")), note: use(() => toggleNote(view)), page: use(() => insertBreak(view)),
+    up: use(() => moveBy(view, -1)), down: use(() => moveBy(view, 1)),
     rowAbove: command(addRowBefore), rowBelow: command(addRowAfter), rowLess: command(rowLess), columnLeft: command(column("before")), columnRight: command(column("after")), columnLess: command(column("less")),
     merge: command(mergeCells), split: command(splitCell), heading: command(headingRow), even: command(evenColumns), tableLess: command(deleteTable),
     larger: wider(10), smaller: wider(-10), pictureLess: use(() => view.dispatch(view.state.tr.deleteSelection())),
@@ -623,5 +625,3 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
 
 const pictureAt = (code: string, sha: string) => `/documents/${encodeURIComponent(code)}/picture/${sha}`;
 const picturesOf = (d: DataTransfer | null) => Array.from(d?.files ?? []).filter((f) => f.type.startsWith("image/"));
-/** The height of a page of text, for the desk. */
-export const PAGE_HEIGHT_MM = BODY_MM;

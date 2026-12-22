@@ -3,7 +3,7 @@ import { getIssue, issueLabel, latestRound, type DocumentRow, type IssueRow } fr
 import { filesDir, storeFile } from "./files.ts";
 import { reviewedTogether } from "./review-round.ts";
 import { picturesIn, readRich, RichError, richFrom, type Rich, type RichKind } from "./rich.ts";
-import { latestSopText, needWritable, picturesOf, saveSopText, startingText, writtenKind, type SopText, type TextSource } from "./sop-text.ts";
+import { latestSopText, needWritable, picturesOf, saveSopText, startingText, textVersions, writtenKind, type SopText, type TextSource, type TextVersion } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import { actorOf, getUser, type User } from "./users.ts";
@@ -56,7 +56,7 @@ function take(db: Db, user: User, issueId: number, tab: string, at: string) {
 }
 
 /** What the writing page shows when it opens. `text` is the last words there are, saved or not. */
-export type Opened = { held: Held | null; revision: number; text: Rich; from: "unsaved" | "saved" | "previous" | "template"; base: string | null; unsaved: { by: string; at: string } | null };
+export type Opened = { revision: number; text: Rich; from: "unsaved" | "saved" | "previous" | "template"; base: string | null; unsaved: { by: string; at: string } | null };
 
 /** The text as the writing page opens it, for a person who may write it. Nothing is held or written here. */
 export function openText(db: Db, user: User, issueId: number): Opened {
@@ -65,22 +65,28 @@ export function openText(db: Db, user: User, issueId: number): Opened {
   if (kind === "Form") throw new AegisError("A form is written on its own page.");
   const row = issue.status === "draft" ? rowOf(db, issueId) : undefined;
   const base = latestSopText(db, issueId)?.sha256 ?? null;
-  if (row?.content) return { held: null, revision: row.revision, text: JSON.parse(row.content) as Rich, from: "unsaved", base, unsaved: { by: getUser(db, row.content_by!)!.name, at: row.content_at! } };
+  if (row?.content) return { revision: row.revision, text: JSON.parse(row.content) as Rich, from: "unsaved", base, unsaved: { by: getUser(db, row.content_by!)!.name, at: row.content_at! } };
   const start = startingText(db, issue);
-  return { held: null, revision: row?.revision ?? 0, text: onItsPages(start.text, kind), from: start.from, base, unsaved: null };
+  return { revision: row?.revision ?? 0, text: onItsPages(start.text, kind), from: start.from, base, unsaved: null };
 }
 /** A text on its pages: as it was written there, or brought onto them from the boxes of before with every word it has. */
 export const onItsPages = (text: SopText, kind: RichKind): Rich => text.rich ?? (richFrom(text, kind).toJSON() as Rich);
 
-/** This window asks to write. It holds the text when nobody else does; else it is told who, and reads it meanwhile. */
-export function hold(db: Db, user: User, issueId: number, tab: unknown, now = new Date()): { held: Held | null; revision: number } {
+/** What a window has on its page: the text as it was kept at `revision`, on the saved version `base`. */
+export type Seen = { revision?: unknown; base?: unknown };
+
+/**
+ * This window asks to write. It holds the text when nobody else does; else it is told who, and reads it meanwhile. When what
+ * it shows is not the latest there is (a page kept by the browser, a laptop that slept), the latest comes with the answer.
+ */
+export function hold(db: Db, user: User, issueId: number, tab: unknown, seen: Seen = {}, now = new Date()): { held: Held | null; revision: number; status: IssueRow["status"]; latest: Opened | null } {
   const own = checked(tab);
   return tx(db, () => {
     const { issue } = needWritable(db, user, issueId);
-    if (issue.status !== "draft") return { held: null, revision: 0 };
-    const row = rowOf(db, issueId), held = heldBy(db, row, user, own, now);
-    if (!held) take(db, user, issueId, own, now.toISOString());
-    return { held, revision: row?.revision ?? 0 };
+    const draft = issue.status === "draft", row = draft ? rowOf(db, issueId) : undefined, held = draft ? heldBy(db, row, user, own, now) : null;
+    if (draft && !held) take(db, user, issueId, own, now.toISOString());
+    const last = openText(db, user, issueId);
+    return { held, revision: last.revision, status: issue.status, latest: last.revision === seen.revision && last.base === (seen.base ?? null) ? null : last };
   });
 }
 
@@ -139,9 +145,16 @@ export function keepWords(db: Db, user: User, issueId: number, input: { tab: unk
   });
 }
 
-/** This window is closed: whoever comes next may write at once. What it did not save stays. */
-export function leave(db: Db, user: User, issueId: number, tab: unknown): void {
-  db.prepare("UPDATE sop_drafts SET tab = NULL WHERE issue_id = ? AND tab = ? AND writer_id = ?").run(issueId, checked(tab), user.id);
+/** This window is closed: its last words are kept, then whoever comes next may write at once. */
+export function leave(db: Db, user: User, issueId: number, input: { tab: unknown; revision?: unknown; text?: unknown }, now = new Date()): void {
+  const own = checked(input.tab);
+  try {
+    if (input.text) keepWords(db, user, issueId, { tab: own, revision: input.revision, text: input.text }, now);
+  } catch (error) {
+    // They stay in that browser, which offers them back; the text is let go all the same.
+    if (!(error instanceof NotKept || error instanceof AegisError)) throw error;
+  }
+  db.prepare("UPDATE sop_drafts SET tab = NULL WHERE issue_id = ? AND tab = ? AND writer_id = ?").run(issueId, own, user.id);
 }
 
 /**
@@ -150,7 +163,7 @@ export function leave(db: Db, user: User, issueId: number, tab: unknown): void {
  */
 export function saveWords(
   db: Db, user: User, issueId: number, input: { tab: unknown; revision: unknown; base: unknown; text: unknown; source?: TextSource }, now = new Date(),
-): { saved: boolean; sha256: string; missing: string[]; revision: number; status: IssueRow["status"] } {
+): { saved: boolean; sha256: string; missing: string[]; revision: number; status: IssueRow["status"]; version: number; versions: TextVersion[] } {
   const own = checked(input.tab);
   return tx(db, () => {
     const { issue, doc } = needWritable(db, user, issueId);
@@ -164,7 +177,8 @@ export function saveWords(
     if ((input.base ?? null) !== base) throw new NotKept(issue.status === "draft" ? "behind" : "moved", `${doc.code} was saved by someone else since this page was opened. Load the page again: what you wrote is kept in this browser.`);
     const r = saveSopText(db, user, issueId, { rich: input.text }, input.source);
     db.prepare("UPDATE sop_drafts SET content = NULL, content_by = NULL, content_at = NULL, revision = revision + 1 WHERE issue_id = ?").run(issueId);
-    return { ...r, revision: rowOf(db, issueId)?.revision ?? 0, status: issue.status };
+    const versions = textVersions(db, issueId);
+    return { ...r, revision: rowOf(db, issueId)?.revision ?? 0, status: issue.status, version: versions.length, versions };
   });
 }
 
