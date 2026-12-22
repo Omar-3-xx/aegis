@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ReactElement } from "react";
+import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
@@ -60,6 +60,31 @@ const LEAD_ON = ["navigator/document/[code]", "navigator/help"];
 /** A report is not a record: the list is the one the Reports screen offers. */
 const REPORTS = ["navigator/issues/reports/[id]", "navigator/reports/[id]"];
 
+/**
+ * What a screen hands to the parts that run in the browser travels there as plain data, and React refuses anything else:
+ * the person sees an error instead of the screen. The pages above are drawn here without that journey, so it is checked
+ * by itself: the same rule, on every value handed over (react-server-dom, renderModelDestructive).
+ */
+const UI = resolve(import.meta.dirname, "../src/ui");
+const inBrowser = new Set<unknown>();
+const BUILT_IN = [Date, Map, Set, Promise, Error, FormData];
+function refused(value: unknown, at: string): string[] {
+  if (typeof value !== "object" || value === null || isValidElement(value) || BUILT_IN.some((kind) => value instanceof kind)) return [];
+  if (Array.isArray(value)) return value.flatMap((v, i) => refused(v, `${at}[${i}]`));
+  const proto = Object.getPrototypeOf(value) as object | null;
+  if (proto === null || (proto !== Object.prototype && Object.getPrototypeOf(proto) !== null)) return [at];
+  return Object.entries(value).flatMap(([key, v]) => refused(v, `${at}.${key}`));
+}
+/** Follows a screen the way the server does, down to each part that runs in the browser. */
+function handedOver(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(handedOver);
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  const { type, props } = node;
+  if (typeof type === "function" && !inBrowser.has(type)) return handedOver((type as (p: unknown) => unknown)(props));
+  const wrong = inBrowser.has(type) ? Object.entries(props).flatMap(([key, v]) => refused(v, `${(type as { name: string }).name} ${key}`)) : [];
+  return [...wrong, ...Object.values(props).flatMap(handedOver)];
+}
+
 const place = (page: string) => page.replace(/^\(app\)\/?/, "");
 const nameIn = (page: string) => /\[(\w+)\]/.exec(page)?.[1];
 /** The part of an address up to and with the name in it. */
@@ -73,7 +98,10 @@ let people: User[];
 async function open(page: string, value: string | null, query = ""): Promise<Opened> {
   const { default: Page } = (await import(pathToFileURL(join(ROOT, page, "page.tsx")).href)) as { default: (props: unknown) => Promise<ReactElement> };
   try {
-    const html = renderToStaticMarkup(await Page({ params: Promise.resolve(value === null ? {} : { [nameIn(page)!]: value }), searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))) }));
+    const screen = await Page({ params: Promise.resolve(value === null ? {} : { [nameIn(page)!]: value }), searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))) });
+    const [wrong] = handedOver(screen);
+    if (wrong) throw new Error(`It hands the browser something that is not plain data: ${wrong}.`);
+    const html = renderToStaticMarkup(screen);
     const words = html.replace(/<(script|style|textarea)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
     const gap = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(words);
     if (gap) throw new Error(`It shows "${words.slice(Math.max(0, gap.index - 60), gap.index + 40).replace(/\s+/g, " ")}".`);
@@ -104,7 +132,10 @@ async function openAll(pages: string[]) {
   return { answered, broken };
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  for (const file of readdirSync(UI, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && readFileSync(join(UI, f), "utf8").startsWith('"use client"'))) {
+    for (const part of Object.values((await import(pathToFileURL(join(UI, file)).href)) as object)) inBrowser.add(part);
+  }
   const dir = mkdtempSync(join(tmpdir(), "aegis-demo-"));
   execFileSync(process.execPath, ["--no-warnings", "scripts/seed-demo.ts"], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, AEGIS_DATA_DIR: dir }, stdio: ["ignore", "ignore", "inherit"] });
   vi.stubEnv("AEGIS_DATA_DIR", dir);
@@ -125,6 +156,7 @@ const who = (name: string) => {
 describe("every screen, as every person", () => {
   it("GEN-01 AC-07 the test knows which records a screen with a name in its address opens", () => {
     expect(PAGES.length).toBeGreaterThanOrEqual(100);
+    expect(inBrowser.size).toBeGreaterThanOrEqual(16);
     expect(PAGES.filter((p) => nameIn(p) && !ids.has(upTo(p)))).toEqual([]);
   });
 

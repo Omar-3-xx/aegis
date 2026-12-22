@@ -5,7 +5,7 @@ import {
 } from "./documents.ts";
 import { filesDir, readFile, sha256, storeFile } from "./files.ts";
 import { changing, says } from "./review-round.ts";
-import { docOf, EMPTY_SOP_TEXT, plainOf, picturesIn, readRich, RichError, toFinish, type Rich, type RichKind } from "./rich.ts";
+import { asRich, docOf, EMPTY_SOP_TEXT, plainOf, picturesIn, readRich, RichError, toFinish, type Rich, type RichKind } from "./rich.ts";
 import { departments } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
@@ -103,7 +103,7 @@ function onPages(rich: unknown): SopText {
   const kind: RichKind = (rich as Rich).attrs?.kind === "Document" ? "Document" : "SOP";
   try {
     const doc = readRich(rich, kind);
-    return { ...plainOf(doc), rich: doc.toJSON() as Rich };
+    return { ...plainOf(doc), rich: asRich(doc) };
   } catch (error) {
     if (error instanceof RichError) throw new AegisError(error.message);
     throw error;

@@ -188,6 +188,9 @@ const MAX_RICH = 4_000_000;
 const MAX_DEPTH = 40;
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
+/** A text as plain data. The editor's own objects have no prototype, and a screen is refused an object of that kind. */
+export const asRich = (doc: Node): Rich => JSON.parse(JSON.stringify(doc.toJSON())) as Rich;
+
 /** Reads a text that came from a browser or from the store. Anything that is not this template's shape is refused whole. */
 export function readRich(value: unknown, kind: RichKind): Node {
   const json = JSON.stringify(value ?? null);
