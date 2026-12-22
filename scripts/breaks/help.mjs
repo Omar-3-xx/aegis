@@ -7,17 +7,17 @@ const F = "GEN-06 AEGIS has one help";
 const P = "app/(app)/how-to/page.tsx";
 const H = "src/lib/help.ts";
 const B = [
-  ["The help has a contents list", P, `<nav className="help-contents" aria-label="Contents">`, `<nav className="gone" aria-label="Contents">`],
+  ["The help has a contents list", P, `<nav className="help-contents" aria-label=`, `<nav className="gone" aria-label=`],
   ["Deviations are in the help", H, `id: "deviations", title: "Deviations",`, `id: "deviation-log", title: "Deviations",`],
   ["Training is in the help", H, `id: "training", title: "Training",`, `id: "learning", title: "Training",`],
   ["A document's feedback is named as its button", H, `Open the document and press «Give feedback» to tell`, `Open it and press the speech mark to tell`],
-  ["A problem is reported from Home", H, `On Home, press «Report a problem»: choose the kind,`, `Press Quality, then Report a problem: choose the type,`],
-  ["The Navigator's screen is explained to Document Control only", H, `id: "navigator", title: "The Document Navigator", for: controller,`, `id: "navigator", title: "The Document Navigator",`],
+  ["A problem is reported from Report it", H, `Press «Report it», then «Report a problem»: choose the kind,`, `Press Quality, then Report a problem: choose the type,`],
+  ["The tools are explained to Document Control only", H, `{ term: "Tools", for: controller, text:`, `{ term: "Tools", text:`],
   ["A folder of your own is explained to Document Control only", H, `the link always opens the Effective issue.", for: controller },`, `the link always opens the Effective issue." },`],
   ["A part asked for is drawn open", P, `open={p.id === first}`, `open={false}`],
   ["A part this person has not got opens the first task instead", P, "[...tasks, ...parts].some((x) => x.id === open) ? open : tasks[0]?.id", "open ?? tasks[0]?.id"],
   ["The Navigator's help sends to How to", "app/(app)/navigator/help/page.tsx", `redirect("/how-to?open=navigator#navigator");`, `redirect("/navigator");`],
-  ["The Navigator's strip links to How to", "src/ui/shell.tsx", `{ href: "/how-to", label: "How to" }`, `{ href: "/navigator/help", label: "Help" }`],
+  ["The foot of every screen links to How to", "app/(app)/layout.tsx", `<Link href="/how-to">`, `<Link href="/navigator/help">`],
 ];
 let bad = 0;
 for (const [name, file, from, to] of B) {

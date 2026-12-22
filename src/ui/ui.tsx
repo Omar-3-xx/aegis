@@ -1,9 +1,19 @@
 import type { ReactNode } from "react";
+import type { Lang } from "@/lib/arabic";
 import { showTime } from "@/lib/time";
 
 /** The shared parts of every screen. Server components: no script reaches the browser from here. */
 
-export function PageHead({ eyebrow, title, code, lead, children }: { eyebrow: string; title: ReactNode; code?: string; lead?: ReactNode; children?: ReactNode }) {
+/** GEN-16: one of the pages an employee reads in Arabic or English. Every other screen is English, as the frame says. */
+export function InLang({ lang, className, children }: { lang: Lang; className?: string; children: ReactNode }) {
+  return (
+    <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className={className}>
+      {children}
+    </div>
+  );
+}
+
+export function PageHead({ eyebrow, title, code, lead, children }: { eyebrow: ReactNode; title: ReactNode; code?: string; lead?: ReactNode; children?: ReactNode }) {
   return (
     <header className="ph">
       <p className="eyebrow">{eyebrow}</p>
@@ -94,7 +104,7 @@ function FactRow({ label, value }: { label: string; value: ReactNode }) {
 /** GEN-03: every print states who printed it, when, and in which time zone. Shown only on paper. */
 export function PrintHead({ title, by }: { title: string; by: string }) {
   return (
-    <div className="printhead" aria-hidden="true">
+    <div className="printhead" aria-hidden="true" lang="en" dir="ltr">
       <span>AEGIS · Sato Pharma · {title}</span>
       <span>
         Printed by {by} on {showTime(new Date().toISOString())}

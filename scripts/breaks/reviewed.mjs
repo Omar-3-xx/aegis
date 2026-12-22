@@ -28,7 +28,7 @@ const B = [
   ["21 a reviewer who still has time is replaced", RR, "return r.due_on < today ? `${p.name} has not answered by", "return r.due_on <= \"9999\" ? `${p.name} has not answered by", T, "DC-32"],
   ["22 a reviewer who left keeps the document waiting", RR, "if (p.status !== \"active\") return `${p.name} no longer has an active account.`;", "", T, "DC-32"],
   ["23 nobody is told of a silent reviewer", TD, "for (const r of silentReviews(db, today)) {", "for (const r of silentReviews(db, today).slice(0, 0)) {", T, "DC-32"],
-  ["24 Quality never sees a silent reviewer", TD, "else if (addDays(r.due_on, DAYS_BEFORE_QUALITY_SEES) < today) add(", "else if (false) add(", T, "DC-32"],
+  ["24 Quality never sees a silent reviewer", TD, "else if (addDays(r.due_on, DAYS_BEFORE_QUALITY_SEES) < today) {", "else if (false) {", T, "DC-32"],
   ["25 the report does not say who it waits for", RP, "STATUS_LABELS[r.status], r.author, who,", "STATUS_LABELS[r.status], r.author, \"\",", T, "DC-32"],
   ["26 comments stay in review until somebody notices", PA, "if (rows.every((r) => r.responded_at) && rows.some((r) => r.outcome === \"comments\")) for", "if (false) for", T, "DC-33"],
   ["27 an author sends back a form somebody else wrote", PA, ".every((i) => i.author_id === user.id);", ".some((i) => i.author_id === user.id);", T, "DC-33"],

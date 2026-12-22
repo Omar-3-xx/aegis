@@ -27,12 +27,13 @@ import { addMonths, cairoDay, cairoMinute } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
 import { listUsers, type User } from "../src/lib/users.ts";
-import { givePassword, makeWorld, PASSWORD, storePdf, type World, NOBODYS_JOB } from "./helpers.ts";
+import { givePassword, makeWorld, PASSWORD, storePdf, type World, NOBODYS_JOB, wrongHands } from "./helpers.ts";
 
 /**
  * The nine roads of AEGIS, each walked from its first step to its last by the people whose steps they are. After every
  * step the record is somebody's work: it is under Incoming on the To Do of at least one person. A record that is open and
- * on nobody's list is one that is forgotten. Once it is closed it is on nobody's.
+ * on nobody's list is one that is forgotten. Once it is closed it is on nobody's. Nothing anyone may do falls off their
+ * list on the way, and what several may do stands before one of them (GEN-14).
  */
 const START = "2026-12-06T08:00:00.000Z"; // a Sunday, 10:00 in Cairo
 const at = (days: number, hours = 0) => new Date(Date.parse(START) + days * 86_400_000 + hours * 3_600_000).toISOString();
@@ -52,6 +53,7 @@ async function walk(w: World, nameOf: () => string, steps: Step[]) {
     if (until) vi.setSystemTime(new Date(until));
     const people = withWhom(w, nameOf());
     if (i < steps.length - 1 ? !people.length : people.length) forgotten.push(i < steps.length - 1 ? `after "${what}" it is on nobody's list` : `it is closed and still with ${people.join(", ")}`);
+    forgotten.push(...wrongHands(w.db).map((wrong) => `after "${what}": ${wrong}`));
   }
   expect(forgotten).toEqual([]);
 }

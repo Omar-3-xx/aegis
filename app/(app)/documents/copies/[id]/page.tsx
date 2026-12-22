@@ -1,16 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { arabicOf, dateIn, inside, timeIn } from "@/lib/arabic";
 import { COPY_EVENTS, copyLabel, copyNo, eventsOf, getCopy, lastEvent, needsReviewStamp, seesCopies, seesCopy, verdict } from "@/lib/copies";
 import { codeWithVersion, pad } from "@/lib/documents";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
+import { speakTo } from "@/server/lang";
 import { ActionForm } from "@/ui/client";
 import { OpenPaper, Stands } from "@/ui/copy-parts";
 import { Pick, Reason } from "@/ui/issue-forms";
 import { Lines, people, Send, Short } from "@/ui/quality-forms";
-import { Facts, PageHead, Section, Table } from "@/ui/ui";
+import { Facts, InLang, PageHead, Section, Table } from "@/ui/ui";
 import { destroyCopiesAction, handCopyAction, loseCopyAction, printCopyAction, receiveCopyAction, returnCopiesAction, stampReviewedAction, voidCopyAction } from "../actions";
 
 export const metadata = { title: "A printed copy" };
@@ -23,6 +25,7 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
   const c = /^[1-9]\d{0,8}$/.test(id) ? getCopy(store, Number(id)) : null;
   if (!c) notFound();
   const { good, says } = verdict(c);
+  const { lang, say } = await speakTo(user);
   const full = seesCopy(user, c);
   const holder = c.holder_id === user.id;
   const controller = can(user, "manageCopies");
@@ -35,12 +38,12 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
   const me = <input type="hidden" name="copy" value={c.id} />;
 
   return (
-    <>
-      <PageHead eyebrow={`Printed copy ${copyNo(c)}`} code={codeWithVersion(c, c.issue_no)} title={c.title}>
+    <InLang lang={lang}>
+      <PageHead eyebrow={say(`Printed copy ${copyNo(c)}`, `نسخة مطبوعة رقم ${copyNo(c)}`)} code={codeWithVersion(c, c.issue_no)} title={<bdi>{c.title}</bdi>}>
         <p className={good ? "verdict" : "verdict bad"}>
-          <b>{says}</b>
+          <b>{say(says, arabicOf(says) ?? says)}</b>
           <span>
-            Copy {copyNo(c)}, issue {pad(c.issue_no, 2)}
+            {say(`Copy ${copyNo(c)}, issue ${pad(c.issue_no, 2)}`, `النسخة ${copyNo(c)}، الإصدار ${pad(c.issue_no, 2)}`)}
           </span>
         </p>
       </PageHead>
@@ -48,22 +51,26 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
       {!full ? (
         <p className="acts">
           <Link className="btn" href={`/documents/${c.code}`}>
-            Open the issue in use
+            {say("Open the issue in use", "فتح الإصدار الساري")}
           </Link>
         </p>
       ) : null}
 
       {holder && c.stand === "to_sign" ? (
-        <Section title="Sign for it">
+        <Section title={say("Sign for it", "توقيع الاستلام")}>
           <ActionForm action={receiveCopyAction.bind(null, c.id)}>
             <p>
-              Sign only when the paper is in your hands. Signing records: <b>&ldquo;I received copy {copyNo(c)} of {codeWithVersion(c, c.issue_no)} issue {pad(c.issue_no, 2)}.&rdquo;</b> Keep it at {c.place}, do not photocopy it, and hand it back when a new issue starts.
+              {say("Sign only when the paper is in your hands. Signing records:", "وقّع فقط والورقة في يدك. يُسجَّل بتوقيعك:")}{" "}
+              <b>
+                <bdi lang="en">&ldquo;I received copy {copyNo(c)} of {codeWithVersion(c, c.issue_no)} issue {pad(c.issue_no, 2)}.&rdquo;</bdi>
+              </b>{" "}
+              {say(`Keep it at ${c.place}, do not photocopy it, and hand it back when a new issue starts.`, `احفظها في ${inside(c.place)}، ولا تصوّرها، وأعدها عند بدء إصدار جديد.`)}
             </p>
             <label className="fld">
-              <span>Your password, to sign</span>
+              <span>{say("Your password, to sign", "كلمة المرور الخاصة بك، وهي توقيعك")}</span>
               <input type="password" name="password" autoComplete="current-password" required />
             </label>
-            <Send>Sign: I received it</Send>
+            <Send>{say("Sign: I received it", "توقيع: استلمتها")}</Send>
           </ActionForm>
         </Section>
       ) : null}
@@ -113,21 +120,21 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
       ) : null}
 
       {full ? (
-        <Section title="The copy">
+        <Section title={say("The copy", "النسخة")}>
           <Facts
             items={[
-              ["Where it stands", <Stands key="s" store={store} c={c} />],
-              ["Kept at", `${c.place}, ${c.department_name}`],
-              ["Kept by", c.holder_active ? c.holder : `${c.holder}, who left`],
-              ["Signed for", given && given.holder_id === c.holder_id ? showTime(given.at) : "Not yet"],
-              ["Given by", `${c.issuer}, ${showTime(c.issued_at)}`],
-              ["Printed", c.prints ? `${c.prints === 1 ? "Once" : `${c.prints} times`}, last on ${showTime(lastEvent(events, "printed")?.at)}` : "Not yet"],
-              ...(c.reviewed_on ? [["Reviewed stamp", `For the review of ${showDate(c.reviewed_on)}`] as [string, string]] : []),
-              ...(c.replaces_id ? [["In place of", <Link key="r" className="id" href={`/documents/copies/${c.replaces_id}`}>the copy kept there before</Link>] as [string, ReactNode]] : []),
-              ["Document", <Link key="d" className="id" href={seesCopies(user) ? `/documents/${c.code}/copies` : `/documents/${c.code}`}>{c.code}</Link>],
+              [say("Where it stands", "حالتها"), <Stands key="s" store={store} c={c} lang={lang} />],
+              [say("Kept at", "مكانها"), <bdi key="p">{`${c.place}, ${c.department_name}`}</bdi>],
+              [say("Kept by", "عند"), c.holder_active ? c.holder : `${c.holder}, who left`],
+              [say("Signed for", "توقيع الاستلام"), given && given.holder_id === c.holder_id ? timeIn(lang, given.at) : say("Not yet", "ليس بعد")],
+              [say("Given by", "سلّمها"), say(`${c.issuer}, ${showTime(c.issued_at)}`, `${inside(c.issuer)}، ${timeIn("ar", c.issued_at)}`)],
+              [say("Printed", "طُبعت"), c.prints ? say(`${c.prints === 1 ? "Once" : `${c.prints} times`}, last on ${showTime(lastEvent(events, "printed")?.at)}`, `عدد المرات ${c.prints}، آخرها ${timeIn("ar", lastEvent(events, "printed")!.at)}`) : say("Not yet", "ليس بعد")],
+              ...(c.reviewed_on ? [[say("Reviewed stamp", "ختم المراجعة"), say(`For the review of ${showDate(c.reviewed_on)}`, `لمراجعة ${dateIn("ar", c.reviewed_on)}`)] as [string, string]] : []),
+              ...(c.replaces_id ? [[say("In place of", "بدلًا من"), <Link key="r" className="id" href={`/documents/copies/${c.replaces_id}`}>{say("the copy kept there before", "النسخة السابقة في المكان نفسه")}</Link>] as [string, ReactNode]] : []),
+              [say("Document", "الوثيقة"), <Link key="d" className="id" href={seesCopies(user) ? `/documents/${c.code}/copies` : `/documents/${c.code}`}>{c.code}</Link>],
             ]}
           />
-          {holder && c.stand === "in_use" ? <p className="small muted">You keep this copy. If you change your place, leave it behind or lose it, tell Document Control at once.</p> : null}
+          {holder && c.stand === "in_use" ? <p className="small muted">{say("You keep this copy. If you change your place, leave it behind or lose it, tell Document Control at once.", "هذه النسخة عندك. إذا غيّرت مكانك أو تركتها أو فقدتها، أبلغ ضبط الوثائق فورًا.")}</p> : null}
         </Section>
       ) : null}
 
@@ -192,6 +199,6 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
           />
         </Section>
       ) : null}
-    </>
+    </InLang>
   );
 }

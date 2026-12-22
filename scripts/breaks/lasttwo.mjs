@@ -10,13 +10,13 @@ const B = [
   ["The head says what the log holds", "src/ui/quality-list.tsx", `<>Every {HEADS[kind]}, <em>and who acts next.</em></>`, `<>{title}</>`],
   ["A new complaint is asked for in plain words", "src/server/modules.ts", `label: "New complaint"`, `label: "New Complaint"`],
   ["A deviation is reported in plain words", "src/server/modules.ts", `label: "Report a deviation"`, `label: "Report a Deviation"`],
-  ["A reminder is asked for in plain words", "src/server/modules.ts", `label: "New reminder"`, `label: "New Reminder"`],
-  ["On a phone the head is a grid of two short lines", CSS, `    grid-template-areas: "brand out" "me pw";\n`, ``],
-  ["On a phone the line under AEGIS is left out", CSS, `  .brand-sub {\n    display: none;\n  }\n  .who {\n    display: contents;`, `  .brand-sub {\n    display: block;\n  }\n  .who {\n    display: contents;`],
-  ["On a phone the role is left out", CSS, `  .who > span br,\n  .who .roles {\n    display: none;`, `  .who > span br,\n  .who .roles {\n    display: inline;`],
+  ["A reminder is asked for in plain words", "src/server/modules.ts", `label: say("New reminder", `, `label: say("New Reminder", `],
+  ["On a phone the head is one short line", CSS, `    min-height: 52px;\n`, ``],
+  ["On a phone the line under AEGIS is left out", CSS, `  .brand-sub,\n  .bar .nav,\n  .who .rep,`, `  .bar .nav,\n  .who .rep,`],
+  ["On a phone the places stand under the thumb", CSS, `  .thumbbar {\n    display: flex;\n    position: fixed;`, `  .thumbbar {\n    display: flex;\n    position: static;`],
   ["On a phone a copy's name may take two lines", CSS, `  .id {\n    white-space: normal;\n  }\n}`, `  .id {\n    white-space: nowrap;\n  }\n}`],
   ["A copy's name breaks only between the copy and its issue", "src/ui/copy-parts.tsx", "<span className=\"nobr\">", "<span>"],
-  ["On a phone the menu stays on one line", CSS, `  .nav-in {\n    flex-wrap: nowrap;\n    padding: 0 4px;`, `  .nav-in {\n    flex-wrap: wrap;\n    padding: 0 4px;`],
+  ["On a phone a finger can hit each place", CSS, `    min-height: 56px;\n`, `    min-height: 30px;\n`],
 ];
 let bad = 0;
 for (const [name, file, from, to] of B) {

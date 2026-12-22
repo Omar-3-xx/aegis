@@ -119,6 +119,18 @@ describe("the access review", () => {
     expect(() => w.db.prepare("UPDATE ar_lines SET answer = 'right', answered_by = ?, answered_at = ? WHERE id = ?").run(w.approver.id, TODAY, youssef.id)).toThrow(/CHECK/);
   });
 
+  it("GEN-14 AC-14 the people with no line manager stand before one Quality Approver, and before the other when only that one is left", async () => {
+    const w = await makeWorld();
+    const approver2 = secondApprover(w);
+    const r = startAccessReview(w.db, w.admin, TODAY);
+    const line = (u: typeof w.approver) => todoFor(w.db, w.fresh(u), TODAY).filter((i) => i.key === `access-quality:${r.id}`).map((i) => [i.group, i.with?.name]);
+    expect([line(w.approver), line(approver2), line(w.dm)]).toEqual([[["incoming", undefined]], [["outgoing", "Youssef Kamal"]], []]);
+    confirmAccess(w.db, w.approver, r.id, allRight(waitingOn(w.db, w.approver, r.id)));
+    // Nobody confirms their own access: Youssef Kamal's own line is the other approver's.
+    expect(waitingOn(w.db, approver2, r.id).map((l) => l.name)).toEqual(["Youssef Kamal"]);
+    expect([line(w.approver), line(approver2)]).toEqual([[], [["incoming", undefined]]]);
+  });
+
   it("AC-14 a change asked says what must change, and a confirmation is never changed", async () => {
     const w = await makeWorld();
     const r = startAccessReview(w.db, w.admin, TODAY);

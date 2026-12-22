@@ -1,34 +1,32 @@
+import { sayIn, type Lang } from "@/lib/arabic";
 import { readsProgramme } from "@/lib/audit-record";
 import { issueNames } from "@/lib/issue-manager";
 import { canRaise } from "@/lib/issue-workflow";
 import { isQuality } from "@/lib/quality-record";
 import { reportsFor } from "@/lib/reports";
-import type { ModuleLink } from "@/lib/screens";
+import { ISSUES, type ModuleLink } from "@/lib/screens";
 import type { Db } from "@/lib/store/db";
-import { TODO_GROUPS, TODO_LABELS, type TodoItem } from "@/lib/todo";
+import { TODO_GROUPS, TODO_LABELS, TODO_LABELS_AR, type TodoItem } from "@/lib/todo";
 import { can, type User } from "@/lib/users";
 
 /**
- * A part of the Navigator with a menu of its own beside the screen (NV-01). The full Navigator, its strip, sidebar and
- * home, is Document Control's tool; everyone else meets each part as an AEGIS screen with its own short menu (GEN-06),
- * as the ease-of-use audit of 19 December 2026 asked: one application, not two.
+ * A part of AEGIS with a short menu of its own beside the screen (NV-01, GEN-06), the same for everyone who may open it:
+ * one application, not two.
  */
 export type ModuleDef = {
   name: string;
+  /** GEN-16: the language of its menu, when its pages are in the person's own. */
+  lang?: Lang;
   /** The addresses this part owns. */
   paths: string[];
   menu: ModuleLink[];
-  /** GEN-06: a part of Quality. It stands on its own, without the Navigator's title, strip and sidebar around it. */
-  alone?: boolean;
   /** What is set once and rarely touched again: shown folded, under the everyday links. */
   setUp?: ModuleLink[];
   /** The open record is shown in the menu, under this link, with a cross that closes it: a document by its code, an issue by its number, ISS-2026-001. */
   record?: { prefix: string; under: string; label?: string; close: string; names?: Record<string, string> };
 };
 
-/** IM-03: the Issue Manager is in no menu, since every kind of record Quality follows has a log of its own. Its screens still open by their address, from To Do and from a record that came from an issue. */
-export const ISSUES = "/navigator/issues";
-/** CA-08, CC-09, CP-09, RC-10, AU-10: the other logs of Quality stand beside it. */
+/** CA-08, CC-09, CP-09, RC-10, AU-10: the other logs of Quality stand beside the Issue Manager. */
 export const CAPA = "/navigator/capa";
 export const CHANGES = "/navigator/change-control";
 export const COMPLAINTS = "/navigator/complaints";
@@ -38,10 +36,9 @@ export const RELEASES = "/navigator/release";
 export const NONCONFORMANCE = "/navigator/nonconformance";
 export const DEVIATIONS = "/navigator/deviations";
 
-export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
+export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "en"): ModuleDef[] {
+  const say = sayIn(lang);
   const controller = can(user, "manageDocuments");
-  /** Everyone but Document Control: the part stands alone, under the AEGIS head and menu. */
-  const plain = !controller;
   const setUp = can(user, "readEveryIssue");
   const tools: ModuleLink[] = [
     ...(controller ? [{ href: "/navigator/folder", label: "New Folder" }, { href: "/navigator/tools/presets", label: "Quick Links for All" }, { href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
@@ -49,21 +46,21 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
   ];
   return [
     {
-      name: "To Do", alone: plain, paths: ["/navigator/to-do"],
+      name: say("To Do", "القائمة كاملة"), paths: ["/navigator/to-do"], lang,
       menu: [
-        { href: "/navigator/to-do/reminder", label: "New reminder" },
-        { href: "/navigator/to-do", label: `All (${todo.length})` },
-        ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${TODO_LABELS[g]} (${todo.filter((t) => t.group === g).length})` })),
+        { href: "/navigator/to-do/reminder", label: say("New reminder", "تذكير جديد") },
+        { href: "/navigator/to-do", label: `${say("All", "الكل")} (${todo.length})` },
+        ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${say(TODO_LABELS[g], TODO_LABELS_AR[g])} (${todo.filter((t) => t.group === g).length})` })),
       ],
     },
     {
-      name: "Documents", alone: plain,
-      // Without the Navigator's home, its search, changes and folders are screens of Documents.
-      paths: plain ? ["/navigator", "/navigator/feedback", "/navigator/search", "/navigator/changes"] : ["/navigator/feedback"],
+      name: "Documents",
+      paths: ["/navigator", "/navigator/feedback", "/navigator/search", "/navigator/changes"],
       menu: [
         ...(controller ? [{ href: "/documents/new", label: "New Document" }] : []),
         { href: "/documents", label: "Documents" },
-        ...(plain ? [{ href: "/navigator/search", label: "Search" }] : []),
+        { href: "/navigator", label: "By department" },
+        { href: "/navigator/search", label: "Search" },
         ...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress", label: "In Progress" }] : []),
         ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/review-due", label: "Review Due" }] : []),
         { href: "/navigator/changes", label: "Document Changes" },
@@ -72,7 +69,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Issue Manager", alone: true, paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES, names: issueNames(db, user) },
+      name: "Issue Manager", paths: [ISSUES], record: { prefix: `${ISSUES}/`, under: ISSUES, label: "Issue", close: ISSUES, names: issueNames(db, user) },
       menu: [
         ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New issue" }] : []),
         { href: ISSUES, label: "Issues" },
@@ -81,7 +78,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and contacts" }, { href: `${ISSUES}/types`, label: "Issue types" }, { href: `${ISSUES}/admin`, label: "Issue admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
     {
-      name: "CAPA", alone: true, paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
+      name: "CAPA", paths: [CAPA], record: { prefix: `${CAPA}/`, under: CAPA, close: CAPA },
       menu: [
         ...(isQuality(user) ? [{ href: `${CAPA}/new`, label: "New CAPA" }] : []),
         { href: CAPA, label: "CAPA Log" },
@@ -89,7 +86,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Change Control", alone: true, paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
+      name: "Change Control", paths: [CHANGES], record: { prefix: `${CHANGES}/`, under: CHANGES, close: CHANGES },
       menu: [
         ...(canRaise(user) ? [{ href: `${CHANGES}/new`, label: "Propose a change" }] : []),
         { href: CHANGES, label: "Change Log" },
@@ -97,7 +94,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Complaints", alone: true, paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
+      name: "Complaints", paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
       menu: [
         ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New complaint" }] : []),
         { href: COMPLAINTS, label: "Complaint Log" },
@@ -105,7 +102,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Recall", alone: true, paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
+      name: "Recall", paths: [RECALLS], record: { prefix: `${RECALLS}/`, under: RECALLS, close: RECALLS },
       menu: [
         ...(isQuality(user) ? [{ href: `${RECALLS}/new`, label: "New recall" }] : []),
         { href: RECALLS, label: "Recall Log" },
@@ -113,7 +110,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Internal Audit", alone: true, paths: [AUDITS], record: { prefix: `${AUDITS}/`, under: AUDITS, close: AUDITS },
+      name: "Internal Audit", paths: [AUDITS], record: { prefix: `${AUDITS}/`, under: AUDITS, close: AUDITS },
       menu: [
         ...(isQuality(user) ? [{ href: `${AUDITS}/new`, label: "New audit" }] : []),
         { href: AUDITS, label: "Audit Log" },
@@ -123,7 +120,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Batch Release", alone: true, paths: [RELEASES, NONCONFORMANCE], record: { prefix: `${RELEASES}/`, under: RELEASES, close: RELEASES },
+      name: "Batch Release", paths: [RELEASES, NONCONFORMANCE], record: { prefix: `${RELEASES}/`, under: RELEASES, close: RELEASES },
       menu: [
         ...(canRaise(user) ? [{ href: `${RELEASES}/new`, label: "Receive a batch" }] : []),
         { href: RELEASES, label: "Release Register" },
@@ -134,14 +131,14 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[]): ModuleDef[] {
       ],
     },
     {
-      name: "Deviations", alone: true, paths: [DEVIATIONS], record: { prefix: `${DEVIATIONS}/`, under: DEVIATIONS, close: DEVIATIONS },
+      name: "Deviations", paths: [DEVIATIONS], record: { prefix: `${DEVIATIONS}/`, under: DEVIATIONS, close: DEVIATIONS },
       menu: [
         ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new`, label: "Report a deviation" }, { href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a planned deviation" }] : []),
         { href: DEVIATIONS, label: "Deviation Log" },
         ...(setUp ? [{ href: "/navigator/reports/deviation-figures", label: "Figures" }] : []),
       ],
     },
-    { name: "Reports", alone: plain, paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
-    { name: "Tools", alone: plain, paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
+    { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
+    { name: "Tools", paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
   ];
 }

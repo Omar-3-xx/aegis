@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { qualityLists, startsFor } from "@/lib/home";
-import { can } from "@/lib/users";
+import { alsoHere, hasAdministration, isOfQuality } from "@/lib/screens";
 import { db, requireUser } from "@/server/context";
-import { PageHead } from "@/ui/ui";
+import { PageHead, Section } from "@/ui/ui";
 
-export const metadata = { title: "Quality" };
+export const metadata = { title: "Records" };
 
-/** GEN-06: one page for what went wrong and what should change: what to start, then the eight logs with what is open in each. */
+/** GEN-06, GEN-16: one page for what went wrong and what should change: what to start, then the eight logs with what is open in each. */
 export default async function Quality() {
   const user = await requireUser();
   const store = db();
@@ -15,7 +15,7 @@ export default async function Quality() {
   return (
     <>
       <PageHead
-        eyebrow="Quality"
+        eyebrow="Records"
         title={
           <>
             What went wrong, <em>what should change.</em>
@@ -43,10 +43,18 @@ export default async function Quality() {
           </li>
         ))}
       </ul>
-      {can(user, "readEveryIssue") ? (
-        <p className="small">
-          <Link href="/navigator/reports">Reports and figures</Link>
-        </p>
+      {/* Whoever runs the system has these in Administration. */}
+      {isOfQuality(user) && !hasAdministration(user) ? (
+        <Section title="Behind the records">
+          <nav className="starts" aria-label="Behind the records" style={{ marginTop: 0 }}>
+            {alsoHere(user).map((d) => (
+              <Link key={d.href} href={d.href}>
+                <b>{d.label}</b>
+                <span>{d.about}</span>
+              </Link>
+            ))}
+          </nav>
+        </Section>
       ) : null}
     </>
   );

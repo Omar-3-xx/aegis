@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { favouriteAction } from "../../app/(app)/navigator/actions";
+import { sayIn, type Lang } from "@/lib/arabic";
 import { readHref } from "@/lib/openings";
 import { Icon } from "./icons";
 
@@ -13,7 +14,8 @@ import { Icon } from "./icons";
  * carries the reader's name and the time, and the opening is recorded as read on its page (DC-11). A device that
  * cannot show a PDF inside a page (most phones) gets a button that opens it.
  */
-export function Reader({ title, issueId, closeHref }: { title: string; issueId: number; closeHref: string }) {
+export function Reader({ title, issueId, closeHref, lang = "en" }: { title: string; issueId: number; closeHref: string; lang?: Lang }) {
+  const say = sayIn(lang);
   const router = useRouter();
   const [inside, setInside] = useState<boolean | null>(null);
   const file = `/files/${issueId}/file`;
@@ -24,19 +26,19 @@ export function Reader({ title, issueId, closeHref }: { title: string; issueId: 
     <div className="reader">
       <p className="acts">
         <Link className="btn ghost" href={closeHref}>
-          Close the document
+          {say("Close the document", "إغلاق الوثيقة")}
         </Link>
         <a className="btn ghost" href={`${file}?download=1`}>
-          Save a copy
+          {say("Save a copy", "حفظ نسخة")}
         </a>
         <a className="btn ghost" href={file} target="_blank" rel="noopener">
-          Print, or open in its own window
+          {say("Print, or open in its own window", "طباعة، أو فتح في نافذة وحدها")}
         </a>
       </p>
       {inside ? <iframe src={`${readHref(issueId)}#toolbar=0&navpanes=0&view=FitH`} title={title} onLoad={() => router.refresh()} /> : null}
       {inside === false ? (
         <a className="btn" href={file} target="_blank" rel="noopener">
-          Open the document
+          {say("Open the document", "فتح الوثيقة")}
         </a>
       ) : null}
     </div>
@@ -44,7 +46,8 @@ export function Reader({ title, issueId, closeHref }: { title: string; issueId: 
 }
 
 /** NV-04: a document kept among the person's Favourites, found again in Search and in the Navigator. */
-export function FavouriteButton({ code, favourite }: { code: string; favourite: boolean }) {
+export function FavouriteButton({ code, favourite, lang = "en" }: { code: string; favourite: boolean; lang?: Lang }) {
+  const say = sayIn(lang);
   const [refused, setRefused] = useState("");
   const [busy, start] = useTransition();
   return (
@@ -60,7 +63,7 @@ export function FavouriteButton({ code, favourite }: { code: string; favourite: 
         })}
       >
         <Icon name="star" size={16} solid={favourite} />
-        {favourite ? "In your Favourites" : "Add to Favourites"}
+        {favourite ? say("In your Favourites", "في المفضلة") : say("Add to Favourites", "إضافة إلى المفضلة")}
       </button>
       {refused ? (
         <span className="msg err" role="alert">

@@ -1,0 +1,183 @@
+import { cairoDay, showDate, showTime } from "./time.ts";
+
+/**
+ * GEN-16: the pages of every employee are in Arabic, with one button that turns them into English. Quality works in English,
+ * the language of its records and of the Authority's inspectors. What a person wrote, the title of a document and the
+ * statement they sign stay in the language they were written in: they are the record.
+ */
+export type Lang = "en" | "ar";
+export type Say = (en: string, ar: string) => string;
+export const sayIn = (lang: Lang): Say => (en, ar) => (lang === "ar" ? ar : en);
+
+/** A name, a code or a date inside an Arabic sentence keeps its own direction, so the words around it stay in their order. */
+export const inside = (s: string | number): string => `\u2068${s}\u2069`;
+
+const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const DAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "24 Dec 2026" or "24 ديسمبر 2026". */
+export function dateIn(lang: Lang, day: string): string {
+  if (lang === "en") return showDate(day);
+  const [y, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS_AR[m - 1]} ${y}`;
+}
+
+/** "Thursday, 24 Dec 2026" or "الخميس، 24 ديسمبر 2026". */
+export function weekdayIn(lang: Lang, day: string): string {
+  const n = new Date(`${day}T12:00:00.000Z`).getUTCDay();
+  return lang === "ar" ? `${DAYS_AR[n]}، ${dateIn(lang, day)}` : `${DAYS_EN[n]}, ${showDate(day)}`;
+}
+
+/** "24 Dec 2026, 14:05 Cairo time" or "24 ديسمبر 2026، 14:05". */
+export function timeIn(lang: Lang, iso: string): string {
+  if (lang === "en") return showTime(iso);
+  return `${dateIn(lang, cairoDay(iso))}، ${showTime(iso).slice(13, 18)}`;
+}
+
+/** "3 days" in Arabic: the word follows the number. */
+export function countAr(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  const end = n % 100;
+  return `${n} ${end >= 3 && end <= 10 ? few : many}`;
+}
+export const daysAr = (n: number) => countAr(n, "يوم واحد", "يومين", "أيام", "يومًا");
+
+const SAME: Record<string, string> = {
+  // Training
+  "Read it and confirm": "قراءة الوثيقة ثم التوقيع عليها",
+  "Read it, then take its test": "قراءة الوثيقة ثم أداء اختبارها",
+  "Go on with its test": "الاختبار بدأ ولم يكتمل",
+  "Take its test": "أداء الاختبار",
+  "Training to complete": "تدريب مطلوب. الجودة تسجّله بعد حضوره",
+  "Test passed. Sign that you have read and understood it": "تم اجتياز الاختبار. يبقى التوقيع",
+  "Induction, including pharmacovigilance awareness": "التدريب التعريفي، ومعه التوعية باليقظة الدوائية",
+  // Documents
+  "Draft for your review": "مسودة تنتظر مراجعتك",
+  "Changed since you answered. Read what changed and answer again": "تغيّرت بعد ردك. المطلوب قراءة ما تغيّر والرد من جديد",
+  "Your draft to finish": "مسودتك لم تكتمل بعد",
+  "Reviewed, waiting for approval": "تمت المراجعة، وتنتظر الاعتماد",
+  "New document for your job, now Effective": "وثيقة جديدة لوظيفتك، وأصبحت سارية",
+  // Records whose steps an employee may have
+  "Finish the investigation": "إنهاء التحقيق",
+  "Do the correction": "تنفيذ التصحيح",
+  "Read the history of the batch": "قراءة تاريخ التشغيلة",
+  "Have the sample, and write where it is kept": "استلام العينة وكتابة مكان حفظها",
+  "Label it Not for sale and move it to its area": "وضع ملصق «Not for sale» ونقلها إلى منطقتها",
+  "Hold the other affected stock": "حجز باقي المخزون المتأثر",
+  "Suspend its sale and distribution": "وقف البيع والتوزيع",
+  "Carry out the disposition, with its evidence": "تنفيذ القرار مع إرفاق ما يثبته",
+  "Reconcile the quantities": "مطابقة الكميات",
+  "Record how it was carried out": "تسجيل كيف تم التنفيذ",
+  "List everyone who received the batch": "كتابة كل من استلم التشغيلة",
+  "Trace the whole batch": "تتبّع التشغيلة كلها",
+  "Notify every customer": "إبلاغ كل العملاء",
+  "Tell Pharmacovigilance": "إبلاغ اليقظة الدوائية",
+  "Stop promotion of the batch, and count the samples": "وقف الترويج للتشغيلة وعدّ العينات",
+  "Check the delivery on the receiving form": "مراجعة الشحنة على نموذج الاستلام",
+  "Have the complete batch file": "استلام ملف التشغيلة كاملًا",
+  "Chase the batch file": "متابعة ملف التشغيلة",
+  "Move the batch into saleable stock, on the signed certificate": "نقل التشغيلة إلى المخزون القابل للبيع بالشهادة الموقّعة",
+  "Its follow-up day has come": "حان يوم المتابعة",
+  "The account is locked after wrong passwords or codes. A System Administrator unlocks it": "الحساب مقفول بعد محاولات خاطئة. مسؤول النظام يفتحه",
+};
+
+Object.assign(SAME, {
+  // The answers of the pages an employee works on
+  "The test is open.": "تم فتح الاختبار.",
+  "You have passed this test. Sign the training to complete it.": "اجتزت هذا الاختبار. يبقى أن توقّع على التدريب.",
+  "Quality arranges retraining first. The test opens again once it is on record.": "ترتّب الجودة إعادة التدريب أولًا، ثم يُفتح الاختبار من جديد بعد تسجيلها.",
+  "You know the answers of this test, so you do not take it.": "أنت تعرف إجابات هذا الاختبار، فلا تؤدّيه.",
+  "There is no test to take here.": "لا يوجد اختبار هنا.",
+  "This test is not yours.": "هذا الاختبار ليس لك.",
+  "This attempt is already marked.": "تم تصحيح هذه المحاولة بالفعل.",
+  "This training is already closed. A newer issue may have replaced it.": "هذا التدريب مغلق بالفعل. ربما صدر إصدار أحدث.",
+  "Signed. The copy is in use, and you keep it.": "تم التوقيع. النسخة الآن مستخدمة، وهي عندك.",
+  "Tick the notifications or reminders to remove.": "اختر ما تريد إزالته أولًا.",
+  "Work that waits for you leaves the list when it is done. Only notifications and reminders can be removed.": "العمل المطلوب منك يخرج من القائمة عندما يتم. يمكنك إزالة الجديد والتذكيرات فقط.",
+  "Please say what to remind you of.": "اكتب بماذا نذكّرك.",
+  "Please give the day of the reminder.": "اختر يوم التذكير.",
+  "That day has already passed.": "هذا اليوم مضى بالفعل.",
+  // PC-04: what the page of a printed copy says first
+  "This is a copy of the issue in use.": "هذه نسخة من الإصدار الساري.",
+  "This is a copy of an old issue. Do not work from it. Hand it to Document Control.": "هذه نسخة من إصدار قديم. لا تعمل بها، وسلّمها إلى ضبط الوثائق.",
+  "This copy was reported lost. Do not work from it. Hand it to Document Control.": "أُبلغ عن فقد هذه النسخة. لا تعمل بها، وسلّمها إلى ضبط الوثائق.",
+  "This copy is not in use any more. Do not work from it. Hand it to Document Control.": "هذه النسخة لم تعد مستخدمة. لا تعمل بها، وسلّمها إلى ضبط الوثائق.",
+  "That password is not right. Nothing was signed.": "كلمة المرور غير صحيحة. لم يتم التوقيع.",
+  "This training is not yours.": "هذا التدريب ليس لك.",
+  "This training is already closed.": "هذا التدريب مغلق بالفعل.",
+  "This issue is no longer current.": "هذا الإصدار لم يعد ساريًا.",
+  "The two new passwords are not the same.": "كلمتا المرور الجديدتان غير متطابقتين.",
+  "That password is too long.": "كلمة المرور طويلة جدًا.",
+  "Your password was changed. Every other session of yours was ended; this one goes on.": "تم تغيير كلمة المرور. تم الخروج من كل جهاز آخر، وهذا الجهاز كما هو.",
+  "This is no longer in your list, or nobody else can do it.": "هذا لم يعد في قائمتك، أو لا يستطيع غيرك أن يفعله.",
+  "Choose another person of AEGIS.": "اختر شخصًا آخر له حساب في AEGIS.",
+  "Say in a few words why it is not yours.": "اكتب في كلمات قليلة لماذا ليس من عملك.",
+  "Say in a few words why it is not yours, or choose who it is for.": "اكتب في كلمات قليلة لماذا ليس من عملك، أو اختر لمن هو.",
+  "Something went wrong on our side. Nothing was changed. Please try again, or tell the System Administrator.": "حدث خطأ من جهتنا ولم يتغير شيء. حاول مرة أخرى، أو أبلغ مسؤول النظام.",
+});
+
+const T = "([\\s\\S]+?)";
+/** Sentences with a name, a day or a number inside. The first that fits is taken. */
+const SENTENCES: [string, (...m: string[]) => string][] = [
+  [`With ${T}, to write the test of this issue`, (a) => `الاختبار عند ${inside(a)} لكتابته`],
+  [`Not passed\\. With ${T}, to arrange your retraining`, (a) => `لم يتم الاجتياز هذه المرة. ${inside(a)} يرتّب إعادة التدريب`],
+  [`Test passed\\. With ${T}, to record the day it was held`, (a) => `تم اجتياز الاختبار. يبقى أن يسجّل ${inside(a)} يوم التدريب`],
+  [`Your certificate expired on ${T}\\. Passing the yearly refresher gives a new one`, (d) => `انتهت شهادتك في ${inside(d)}. اجتياز التدريب السنوي يعطي شهادة جديدة`],
+  [`Your certificate expires on ${T}\\. Passing the yearly refresher gives a new one`, (d) => `تنتهي شهادتك في ${inside(d)}. اجتياز التدريب السنوي يعطي شهادة جديدة`],
+  [`Issue (\\d+) is now Effective`, (n) => `الإصدار ${inside(n)} أصبح ساريًا`],
+  [`${T} asked for changes\\. Make them or answer, then send it back`, (a) => `تعديلات مطلوبة من ${inside(a)}. المطلوب تنفيذها أو الرد عليها، ثم إعادة الإرسال`],
+  [`With ${T}, to send for review`, (a) => `عند ${inside(a)} لإرسالها للمراجعة`],
+  [`With ${T}, to send it again: it changed after its review`, (a) => `عند ${inside(a)} لإعادة إرسالها: تغيّرت بعد المراجعة`],
+  [`In review with ${T}`, (a) => `قيد المراجعة عند ${inside(a)}`],
+  [`The paper of ${T} is to be made again, then its reviewers can answer`, (a) => `يلزم إعادة تجهيز ورقة ${inside(a)} ليتمكن المراجعون من الرد`],
+  [`With ${T}, to answer your feedback`, (a) => `ملاحظتك عند ${inside(a)} للرد عليها`],
+  [`${T} answered your feedback`, (a) => `وصل رد ${inside(a)} على ملاحظتك`],
+  [`Sign that you have printed (.+)`, (c) => `التوقيع باستلام النسخة المطبوعة (${inside(c)})`],
+  [`Hand printed (.+) back to Document Control\\. Do not work from it`, (c) => `إعادة النسخة المطبوعة (${inside(c)}) إلى ضبط الوثائق، وعدم العمل بها`],
+  [`Confirm the access of (\\d+) (?:person|people)`, (n) => `تأكيد صلاحيات ${countAr(Number(n), "شخص واحد", "شخصين", "أشخاص", "شخصًا")} في فريقك`],
+  [`${T} cannot sign in`, (a) => `${inside(a)} لا يمكنه الدخول`],
+  [`You raised it\\. ${T} handles it`, (a) => `هذا بلاغك، ويتابعه ${inside(a)}`],
+  [`Assess it: ${T}`, (a) => `كتابة تأثير التغيير على: ${inside(a)}`],
+  [`Answer ${T}: its cause, and what else it may affect`, (a) => `الرد على ${inside(a)}: السبب، وما الذي قد يتأثر أيضًا`],
+  [`You are in its team\\. Say that you have no part in the work: ${T}`, (a) => `أنت ضمن فريق التدقيق. المطلوب تأكيد أنه لا علاقة لك بالعمل محل التدقيق: ${inside(a)}`],
+  [`Being assessed by ${T}`, (a) => `تقييم أثره عند ${inside(a)}`],
+  // A step of Quality has no Arabic: whoever waits for it reads who has it, never half a sentence in another language.
+  [`With ${T}: ${T}`, (a, b) => { const step = arabicOf(b.charAt(0).toUpperCase() + b.slice(1)); return `عند ${inside(a)}${step ? `: ${step}` : ""}`; }],
+  [`With ${T} too, until one of you does it`, (a) => `عند ${inside(a)} أيضًا، حتى ينهيه أحدكما`],
+  [`You said it is not yours: ${T}`, (r) => `قلت إنه ليس من عملك: ${inside(r)}`],
+  [`You passed it on: ${T}`, (r) => `أحلته إلى غيرك: ${inside(r)}`],
+  [`${T} sent it back to you: ${T}`, (a, r) => `أعاده ${inside(a)} إليك: ${inside(r)}`],
+  [`From ${T}: ${T}`, (a, r) => `من ${inside(a)}: ${inside(r)}`],
+  [`${T} says it is not theirs\\. Give it to the right person, or send it back`, (a) => `يقول ${inside(a)} إنه ليس من عمله. أعطه لصاحبه، أو أعده إليه`],
+  [`(\\d+) items? removed from your list\\.`, (n) => (n === "1" ? "تمت إزالته من قائمتك." : `تمت إزالة ${countAr(Number(n), "شيء واحد", "شيئين", "أشياء", "شيئًا")} من قائمتك.`)],
+  [`Passed with (\\d+)%\\.`, (n) => `تم الاجتياز بنسبة ${n}%.`],
+  [`Not passed: (\\d+)%\\.`, (n) => `لم يتم الاجتياز: ${n}%.`],
+  [`Please answer question ([\\d, ]+)\\. Nothing was marked\\.`, (n) => `لم تُجب عن السؤال: ${inside(n)}. لم يتم التصحيح بعد.`],
+  [`Question (\\d+) takes one answer\\. Nothing was marked\\.`, (n) => `السؤال ${n} له إجابة واحدة. لم يتم التصحيح بعد.`],
+  [`A password needs at least (\\d+) characters\\.`, (n) => `كلمة المرور ${n} حرفًا على الأقل.`],
+  [`${T} cannot do this work\\. Choose one of the names shown\\.`, (a) => `لا يستطيع ${inside(a)} أن يفعل هذا. اختر من الأسماء المعروضة.`],
+  [`Overdue SOP training in your team, ${T}`, (d) => `تدريب متأخر في فريقك، ${inside(d)}`],
+];
+const WITH = SENTENCES.map(([p, f]) => [new RegExp(`^${p}$`), f] as const);
+
+/** The Arabic of a sentence AEGIS writes, or null when it has none and is shown as it is. */
+export function arabicOf(en: string): string | null {
+  const said = en.trim();
+  if (Object.hasOwn(SAME, said)) return SAME[said];
+  for (const [p, f] of WITH) {
+    const m = p.exec(said);
+    if (m) return f(...m.slice(1));
+  }
+  return null;
+}
+
+/** Where an issue stands. */
+export const STATUS_AR: Record<string, string> = { effective: "سارية", approved: "معتمدة، ولم يبدأ العمل بها", in_review: "تحت المراجعة", draft: "مسودة", obsolete: "قديمة", cancelled: "ملغاة" };
+
+/** The words on the button of a piece of work. */
+export const VERBS_AR: Record<string, string> = {
+  Open: "فتح", Review: "مراجعة", Write: "كتابة", Send: "إرسال", Sign: "توقيع", "Sign for it": "توقيع الاستلام", "Read and sign": "قراءة وتوقيع", "Take the test": "بدء الاختبار",
+  "Go on with the test": "متابعة الاختبار", Assess: "تقييم", Confirm: "تأكيد", Answer: "رد", Done: "تم", Decide: "قرار", Collect: "استلام",
+};

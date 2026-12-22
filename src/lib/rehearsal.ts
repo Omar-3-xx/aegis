@@ -60,14 +60,17 @@ export function changesBetween(before: Snapshot, after: Snapshot): string[] {
   return problems;
 }
 
-/** Every active person's To Do: each piece of work and the day it is due. */
-export type Lists = Record<string, Record<string, string | null>>;
+/** Every active person's To Do: each piece of work, the day it is due, and whether it is theirs to do or with another (GEN-14). */
+export type Lists = Record<string, Record<string, { due: string | null; mine: boolean }>>;
 
 /** What a release found in the store it opened (scripts/open-with.ts). */
 export type Opened = { lists: Lists; chain: string | null };
 
-/** The lines that went, came or changed their due date, without naming anyone. */
+/** The lines that went, came, changed their due date or changed hands, without naming anyone; work nobody has any more comes first. */
 export function listsBetween(before: Lists, after: Lists): string[] {
+  const toDo = (lists: Lists) => new Set(Object.values(lists).flatMap((l) => Object.keys(l).filter((key) => l[key].mine)));
+  const still = toDo(after);
+  const lost = [...toDo(before)].filter((key) => !still.has(key)).map((key) => `${key} IS BEFORE NOBODY`);
   const out = new Map<string, number>();
   const say = (line: string) => out.set(line, (out.get(line) ?? 0) + 1);
   for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
@@ -76,8 +79,11 @@ export function listsBetween(before: Lists, after: Lists): string[] {
     for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
       if (!(key in now)) say(`${key} is no longer on a list`);
       else if (!(key in was)) say(`${key} is new on a list`);
-      else if (was[key] !== now[key]) say(`${key} was due ${was[key] ?? "never"} and is now due ${now[key] ?? "never"}`);
+      else {
+        if (was[key].due !== now[key].due) say(`${key} was due ${was[key].due ?? "never"} and is now due ${now[key].due ?? "never"}`);
+        if (was[key].mine !== now[key].mine) say(now[key].mine ? `${key} is now theirs to do` : `${key} is now with another person`);
+      }
     }
   }
-  return [...out].map(([line, n]) => (n === 1 ? line : `${line}, for ${n} people`));
+  return [...lost, ...[...out].map(([line, n]) => (n === 1 ? line : `${line}, for ${n} people`))];
 }

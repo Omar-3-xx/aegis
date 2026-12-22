@@ -555,17 +555,16 @@ describe("NV-01 an older store", () => {
 });
 
 describe("NV-01 its place in AEGIS", () => {
-  it("NV-01 adds one tab, for Document Control only, and every other tab keeps its name, its address and its order", async () => {
+  it("NV-01 AC-07 every other screen keeps its name, its address and its order, and each person has those of their role", async () => {
     const w = await makeWorld();
     const tabs = (u: World["rep"]) => screensFor(u).map((s) => `${s.label} ${s.href}`);
-    // The Navigator is Document Control's tool; for everyone else its parts are screens of AEGIS (19 December 2026).
-    expect(tabs(w.rep)).toEqual(["Home /", "Documents /documents", "Training /training", "Backup /backup"]);
-    expect(tabs(w.controller)).toContain("Navigator /navigator");
-    expect(tabs(w.approver)).not.toContain("Navigator /navigator");
-    // What Quality saw in release 1.5.5, with the one new tab taken out.
-    expect(tabs(w.approver).filter((t) => t !== "Navigator /navigator")).toEqual([
-      "Home /", "Documents /documents", "Training /training", "People /people", "Audit trail /audit", "Compliance /compliance", "System /system", "Backup /backup",
+    // The documents by department are a page of Documents, the same for everyone (GEN-16).
+    expect(tabs(w.rep)).toEqual(["Home /", "Documents /documents", "Training /training", "Records /quality", "Backup /backup"]);
+    // What Quality saw in release 1.5.5, with the page of the logs beside it.
+    expect(tabs(w.approver)).toEqual([
+      "Home /", "Documents /documents", "Training /training", "Records /quality", "People /people", "Audit trail /audit", "Compliance /compliance", "System /system", "Backup /backup",
     ]);
+    for (const u of [w.rep, w.approver, w.controller, w.admin, w.inspector]) expect(tabs(u).filter((t) => t.includes("/navigator")), u.name).toEqual([]);
   });
 });
 

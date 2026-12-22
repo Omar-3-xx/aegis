@@ -37,7 +37,7 @@ for (const user of listUsers(db) as { id: string; status: string }[]) {
   if (user.status !== "active") continue;
   // Notices are left out: they only tell, and each release writes its own.
   const work = (todoFor(db, user) as { key: string; group: string; due: string | null }[]).filter((t) => t.group !== "notifications");
-  lists[user.id] = Object.fromEntries(work.map((t) => [t.key, t.due]));
+  lists[user.id] = Object.fromEntries(work.map((t) => [t.key, { due: t.due, mine: t.group === "incoming" }]));
 }
 const chain = verifyChain(db) as { ok: boolean; problem?: string };
 const head = Number(seq) ? (db.prepare("SELECT hash FROM audit_events WHERE seq = ?").get(Number(seq)) as { hash: string } | undefined) : { hash };

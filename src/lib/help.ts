@@ -13,6 +13,16 @@ const controller = (u: User) => can(u, "manageDocuments");
 
 export const HELP: HelpPart[] = [
   {
+    id: "home", title: "Home and your list",
+    lines: [
+      { term: "The first thing", text: "Home shows one thing to do first: harm to a patient, then a recall, then what is late and what is soonest. The others follow, one line each, with one button that goes straight to the work." },
+      { term: "One person for each piece of work", text: "Work that several people may do is given to one of them. The others see it under «With others», with the name." },
+      { term: "Not yours", text: "Press «Not mine» under it, and say why. Where several people may do it, you may choose one of them. Its due day does not change, and AEGIS keeps who said it and why. Harm to a patient stays with you too, until one of you does it." },
+      { term: "What you reported", text: "Home shows who has it now, until a month after it is closed." },
+      { term: "The language", text: "An employee's own pages are in Arabic. Press English at the top to read them in English, and Arabic to go back. The records, and the pages of Quality, are in English." },
+    ],
+  },
+  {
     id: "documents", title: "Documents",
     lines: [
       { term: "The issue in use", text: "You are shown the Effective issue only. A draft is open to its author, its reviewers and Quality." },
@@ -73,7 +83,7 @@ export const HELP: HelpPart[] = [
   {
     id: "complaints", title: "Complaints",
     lines: [
-      { term: "New complaint", text: "Anybody who hears one writes it here the same day, in the words of the person who complains. It goes to Quality at once, and you follow it from there." },
+      { term: "New complaint", text: "Anybody who hears one writes it the same day, in the words of the person who complains: «Report it», then «Report a complaint». It goes to Quality at once, and Home shows you who has it, under «What you reported»." },
       { term: "Somebody was harmed, or it did not work", text: "Say so in the complaint, and tell Pharmacovigilance the same day too." },
       { term: "The sample", text: "Ask for the pack and what is left in it. Keep it sealed in a bag with the date and the name of the person who gave it. Nobody opens it, tests it or throws it away." },
       { term: "What to tell them", text: "That it is received, its number, and when to expect an answer. Never a cause, a fault or a result before the investigation." },
@@ -134,7 +144,7 @@ export const HELP: HelpPart[] = [
     id: "issue-manager", title: "The Issue Manager",
     lines: [
       { term: "What it is for", text: "A problem with no log of its own: a quality problem, or a problem with a supplier or a service. A complaint, a deviation, a non-conformance and the rest each have their own log." },
-      { term: "Report a problem", text: "On Home, press «Report a problem»: choose the kind, say what happened, and it goes to the person who handles it." },
+      { term: "Report a problem", text: "Press «Report it», then «Report a problem»: choose the kind, say what happened, and it goes to the person who handles it." },
       { term: "Issues", text: "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue." },
       { term: "Journal", text: "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted." },
       { term: "Workflow", text: "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date." },
@@ -151,11 +161,10 @@ export const HELP: HelpPart[] = [
     ],
   },
   {
-    id: "navigator", title: "The Document Navigator", for: controller,
+    id: "navigator", title: "Documents by department",
     lines: [
-      { term: "The sidebar", text: "The documents by department, then by kind. Press a folder to open it, and a document to open its page, where it is read. The button beside the module list hides or shows the sidebar." },
-      { term: "The small arrow", text: "Point at a folder or a document in the sidebar and press the arrow beside it for its menu. The right mouse button opens the same menu." },
-      { term: "The box at the top", text: "Finds a document from any screen of the Navigator, by its code or by words inside it." },
+      { term: "The list", text: "«Every document, by department» on Documents opens it: by department, then by kind. Press a folder to open it, and a document to open its page, where it is read. The folders you opened stay open." },
+      { term: "The small arrow", text: "Point at a folder or a document in the list and press the arrow beside it for its menu. The right mouse button opens the same menu." },
       { term: "Quick Links", text: "Folders you use often. Add one from the folder's menu." },
       { term: "Favourites", text: "Documents you use often. Press Add to Favourites on its page, or use its menu." },
       { term: "Recently Viewed", text: "The last 20 documents you opened. Emptying the list does not touch the audit trail." },
@@ -163,7 +172,7 @@ export const HELP: HelpPart[] = [
       { term: "Search", text: "By code, title and the words inside the documents. Every word you type must be found. Save a search to run it again." },
       { term: "Document Changes", text: "The documents that took effect, were reviewed or were withdrawn. It is not the audit trail, which has its own screen." },
       { term: "Reports", text: "Lists read from the records at that moment, to print or export." },
-      { term: "Tools", text: "Reminders, and Document Control's folders, batch upload and broadcasts. A backup is taken from Backup, under More." },
+      { term: "Tools", for: controller, text: "Reminders, and Document Control's folders, batch upload and broadcasts. A backup is taken from Backup, on Administration." },
     ],
   },
 ];
