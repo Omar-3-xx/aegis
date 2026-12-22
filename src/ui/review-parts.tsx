@@ -142,7 +142,8 @@ export function MyReview({ store, doc, issue, own, before, since }: { store: Db;
 export function StillToAnswer({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
   const round = latestRound(store, issue.id);
   const today = cairoDay();
-  const waiting = round.filter((r) => !r.responded_at);
+  // A reviewer answers above; the others who are still to answer are named here.
+  const waiting = round.filter((r) => !r.responded_at && r.reviewer_id !== user.id);
   const { able } = reviewersFor(store, issue.id);
   const others = able.filter((p) => !round.some((r) => r.reviewer_id === p.id));
   return waiting.map((r) => {

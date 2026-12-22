@@ -279,7 +279,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       return (
         <>
           <Do>
-            {before ? "Read what changed, then answer again" : "Read it, then give your answer"} by {showDate(own.due_on)}
+            {before ? `Read ${since.length ? "what changed" : "the reply to the comments"}, then answer again` : "Read it, then give your answer"} by {showDate(own.due_on)}
           </Do>
           <p className="acts">
             <Draft issue={issue} label={`Read ${doc.code}`} main />
