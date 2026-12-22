@@ -529,7 +529,7 @@ describe("what is not finished is said, with its place (DC-39)", () => {
     expect(say(doc)).toEqual(["01 Purpose: A picture did not come. Its place is marked in bold.", "05 Responsibilities: “Office manager” has nothing beside it."]);
     // These are only shown: the author may mean them.
     expect(say(doc, false)).toEqual(expect.arrayContaining([expect.stringContaining("QAS009-F07 is named, but there is no such form."), expect.stringContaining("Nothing is written under heading 7.2.")]));
-    const tall = readRich({ ...richOf(FULL), attrs: { ...richOf(FULL).attrs, tall: true } }, "SOP");
+    const tall = readRich({ ...richOf(FULL), attrs: { ...richOf(FULL).attrs, tall: 1 } }, "SOP");
     expect(say(tall)).toEqual(["The pages: One row or picture is taller than a page, so its end would be cut. Make it smaller, or split it."]);
   });
 

@@ -822,7 +822,7 @@ describe("comparing two issues on the screen", () => {
     expect(words(html)).toContain("Issue 01 is read from the text written in AEGIS, issue 02 from the text written in AEGIS.");
     expect(html).toContain("<del>morning.</del><ins>morning and evening.</ins>");
     // Only the change is listed, under the section it is in; the whole text lists the rest too.
-    expect(words(html)).toContain("Changed Reading the fridge Read the thermometer every");
+    expect(words(html)).toContain("Changed 7.1 Reading the fridge Read the thermometer every");
     expect(words(html)).not.toContain("To keep the sample fridge cold.");
     expect(words(await screen(w.db, w.controller, Compare, props({ all: "1" })))).toContain("To keep the sample fridge cold.");
 
