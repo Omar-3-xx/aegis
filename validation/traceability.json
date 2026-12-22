@@ -4,7 +4,7 @@
   "items": {
     "GEN-01": {
       "method": "inspection",
-      "meets": "Own folder, git history, database, file store and accounts; the only link to Phoenix is the one-way staff feed (src/lib/staff-link.ts).",
+      "meets": "Own folder, git history, database, file store and accounts. AEGIS reads the staff list from Phoenix (src/lib/staff-link.ts) and works without it; Phoenix reads the messages from AEGIS (MS-01), and signs who comes to choose a password (AC-17). With Phoenix stopped, everyone signs in and works as before, and a password is set with a code.",
       "evidence": "Hosting record (stage 3)"
     },
     "GEN-02": {
@@ -39,7 +39,7 @@
     },
     "AC-03": {
       "method": "test",
-      "meets": "Minimum 12 characters, scrypt salted hash, never shown; first password set with a one-time set-up code (Sign in)."
+      "meets": "Minimum 12 characters, scrypt salted hash, never shown; first password set with a one-time set-up code (Sign in), or from inside Phoenix (AC-17)."
     },
     "AC-04": {
       "method": "test",
@@ -288,7 +288,7 @@
     },
     "TR-04": {
       "method": "test",
-      "meets": "Mover: every document of the new title not yet confirmed at its current issue."
+      "meets": "onMover in src/lib/training.ts: the documents of the new title are assigned, and the open training only the old title needed is superseded, never deleted."
     },
     "TR-05": {
       "method": "test",
@@ -308,7 +308,7 @@
     },
     "TR-09": {
       "method": "test",
-      "meets": "Overdue list for Quality and each line manager; notices prepared in the outbox and never sent in release 1."
+      "meets": "Overdue list for Quality and each line manager; prepareOverdueNotices in src/lib/late-training.ts tells the manager once, and Quality once a week later. Notices are prepared in the outbox and never sent by e-mail in release 1."
     },
     "TR-10": {
       "method": "test",
@@ -370,6 +370,10 @@
       "method": "test",
       "meets": "A test checked against its text and its answers (checkTest, answerCounts, misleading and LEAST_ANSWERED in src/lib/test-draft.ts; checkTestAction; ClaudeCheck on the test page): only Quality who may read its answers, once it is sent for approval; a place the final text does not have named by AEGIS; a question misleads when, of at least five people, more chose one wrong answer than the right one; a point of Claude's kept only for the test's own questions; no one's name sent."
     },
+    "TR-25": {
+      "method": "test",
+      "meets": "onLeave in src/lib/late-training.ts; table training_leaves, refused any change by the database. \"Somebody is on leave\" on the Training screen; the first day on the training record."
+    },
     "SL-01": {
       "method": "test",
       "meets": "Read-only GET to the Phoenix route with its own token; AEGIS has no write call to Phoenix.",
@@ -394,6 +398,32 @@
     "SL-06": {
       "method": "test",
       "meets": "HR id is the permanent key; a change of name updates the name without breaking earlier records."
+    },
+    "SL-07": {
+      "method": "test",
+      "meets": "tellOfStaff in src/lib/staff-notices.ts, inside the transaction of the read (src/lib/staff-link.ts): one notice for each person told. headsOf reads who heads a department from the staff list."
+    },
+    "MS-01": {
+      "method": "test",
+      "meets": "src/lib/messages.ts (forPhoenix, openMessage, morningText); app/api/phoenix/messages with its own token (src/server/phoenix.ts); app/m/[id]. The table messages refuses any change but the moment Phoenix first took it and the moment it was first opened.",
+      "evidence": "The Phoenix half: its own pull request and tests"
+    },
+    "MS-02": {
+      "method": "test",
+      "meets": "prepareMorning and lookOnce in src/lib/messages.ts, asked every minute by src/server/message-clock.ts; the table message_steps holds what each person was already told of each piece of work, and reachedThem asks whether Phoenix took it."
+    },
+    "MS-03": {
+      "method": "test",
+      "meets": "tellNow in src/lib/messages.ts: the work marked harm or recall on the list of NV-05 (its first two places) but for the steps CAN_WAIT names in src/lib/todo.ts, and the steps TO_AUTHORITY names there, on their last day. tellUnopened tells the System Administrators of what nobody opened."
+    },
+    "MS-04": {
+      "method": "test",
+      "meets": "chooseWho, reaches and howTheyGo in src/lib/messages.ts; \"Messages in Phoenix\" on the Staff link screen."
+    },
+    "MS-05": {
+      "method": "test",
+      "meets": "tellQuiet and tellFailed in src/lib/messages.ts; lookedAt and the list admins that forPhoenix gives.",
+      "evidence": "The Phoenix half: its own pull request and tests"
     },
     "RT-01": {
       "method": "test",
@@ -952,6 +982,11 @@
     "AC-16": {
       "method": "test",
       "meets": "lockedToDo in src/lib/todo.ts: a line under Incoming, marked urgent, for each System Administrator but the person, leading to the page that unlocks; a notice for the line manager. It leaves both when the account is unlocked or disabled."
+    },
+    "AC-17": {
+      "method": "test",
+      "meets": "src/lib/phoenix-entry.ts: readTicket checks Phoenix's Ed25519 signature with the public key on the host; enterFromPhoenix spends the ticket once (table phoenix_entries, by fingerprint); setPasswordFromPhoenix reads the pass again inside the write. whyNotFromPhoenix (src/lib/messages.ts) refuses the privileged roles, a QA delegate, the Inspector, a locked account and whoever AEGIS is not open to; grantRole and every password that is set close the tickets still open (spendPasses in src/lib/users.ts). Pages app/set-up/phoenix and /password; the pass is a cookie no script reads, sent only to them.",
+      "evidence": "The Phoenix half: its own pull request and tests"
     },
     "AT-08": {
       "method": "test",

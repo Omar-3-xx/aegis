@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.70.0",
+    releasedOn: "2026-12-22",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "People are told in Phoenix what waits for them in AEGIS, and an employee chooses their AEGIS password from there. AEGIS prepares one message at most each working morning, only when something is new, near or late, and at once for harm to a patient, a recall and the last day at the Authority (MS-01 to MS-03); a message says how many and by when, never about whom or what, and AEGIS still writes nothing to Phoenix, which reads the messages with its own token. A System Administrator chooses whom AEGIS is open to there, team by team, on the Staff link screen, and nobody is chosen when this release is installed (MS-04); they are told when Phoenix stops reading, when somebody's list cannot be read, and when nobody opens an urgent message for two hours (MS-03, MS-05). An employee confirms who they are in Phoenix and chooses a password on a page of AEGIS, with no code sent or handed over; it is refused for Quality and the administrators, who keep the set-up code and the authenticator, and the person and their line manager are told at once (AC-17, AC-03). The first role that approves, controls documents or administers AEGIS now ends a password chosen without an authenticator (AC-04), and an account with no password yet is never locked by wrong sign-ins (AC-05). Human Resources, Pharmacovigilance and the line managers are told of every joiner, mover and leaver, and of a leaving day when it is written (SL-07). A person who moves is given the documents of the new job and loses the open training only the old job asked for (TR-04). A line manager is told once that a training is late, not every night, and Quality a week later (TR-09), and says when a person on leave is back, so that what was due meanwhile is due that day (TR-25). Notices to line managers are now read in Arabic. Schema 27 adds five tables; no record, text or signature is changed by the update.",
+  },
+  {
     version: "1.69.0",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

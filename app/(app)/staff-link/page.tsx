@@ -1,10 +1,14 @@
+import { EVERYONE, howTheyGo, QUALITY_TEAM, QUIET_MINUTES, reached, teams } from "@/lib/messages";
+import { phoenixKey } from "@/lib/phoenix-entry";
 import { num } from "@/lib/settings";
 import { feedSource, staffReads } from "@/lib/staff-link";
-import { showTime } from "@/lib/time";
+import { showDate, showTime } from "@/lib/time";
+import { countOf } from "@/lib/words";
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
-import { decideAction, syncAction } from "./actions";
+import { phoenixAddress } from "@/server/phoenix";
+import { decideAction, syncAction, whoAction } from "./actions";
 
 export const metadata = { title: "Staff link" };
 
@@ -16,11 +20,19 @@ export default async function StaffLink() {
   const source = feedSource();
   const reads = staffReads(store, 40);
   const held = reads.filter((r) => r.result === "held");
+  const go = howTheyGo(store);
+  const teamList = teams(store);
+  const quiet = !go.readAt || Date.now() - Date.parse(go.readAt) > QUIET_MINUTES * 60_000;
+  const missing = [
+    ...((process.env.AEGIS_MESSAGES_TOKEN?.trim().length ?? 0) >= 32 ? [] : ["the token Phoenix reads with"]),
+    ...(phoenixKey() ? [] : ["the key Phoenix signs with"]),
+    ...(phoenixAddress() ? [] : ["the address of AEGIS inside Phoenix"]),
+  ];
 
   return (
     <>
       <PageHead
-        eyebrow="Staff link · SL-01 to SL-06"
+        eyebrow="Staff link · SL-01 to SL-07"
         title={
           <>
             The staff list, <em>from Phoenix.</em>
@@ -64,6 +76,57 @@ export default async function StaffLink() {
           ))}
         </Section>
       ) : null}
+
+      <Section title="Messages in Phoenix">
+        <p className="small muted">
+          What waits for a person in AEGIS is told where they already are. Once each working morning at most, and at once for harm to a patient, a recall, and the last day at the Authority. These three go to whoever has the work, chosen here or not. One that nobody opens for two hours is told to you. The same people choose their password from Phoenix, with no code. AEGIS prepares the lines and Phoenix reads them: a line says how many and by when, never about whom or what.
+        </p>
+        <Facts
+          items={[
+            ["Goes to", go.to.length ? countOf(reached(store, go.to), "person", "people") : <span key="w" className="muted">Nobody yet</span>],
+            ["Last read by Phoenix", go.readAt ? <span key="r">{showTime(go.readAt)} {quiet && go.to.length ? <Tag kind="failed">Quiet for over an hour</Tag> : null}</span> : <span key="r" className="muted">Never</span>],
+            ...(missing.length ? [["Not set on the host", missing.join(", ")] as [string, string]] : []),
+          ]}
+        />
+        <details className="panel" open={!go.to.length}>
+          <summary>Choose who</summary>
+          <ActionForm action={whoAction}>
+            <fieldset className="plain">
+              {[
+                { key: QUALITY_TEAM, name: "Quality and the administrators", people: null as number | null },
+                ...teamList.map((t) => ({ key: t.key, name: `The team of ${t.name}`, people: t.people as number | null })),
+                { key: EVERYONE, name: "Everyone", people: null },
+              ].map((o) => (
+                <label key={o.key} className="check">
+                  <input type="checkbox" name="who" value={o.key} defaultChecked={go.to.includes(o.key)} />
+                  <span>
+                    {o.name} {o.people ? <small className="muted">{countOf(o.people, "person", "people")} and their manager</small> : null}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <button className="btn" type="submit">
+              Save
+            </button>
+          </ActionForm>
+        </details>
+        <Table
+          rows={go.days}
+          keyOf={(d) => d.day}
+          empty="Nothing was sent in the last seven days."
+          columns={[
+            { label: "Day", width: "12rem", cell: (d) => showDate(d.day) },
+            { label: "Messages", width: "8rem", cell: (d) => d.sent },
+            { label: "Taken by Phoenix", width: "9rem", cell: (d) => d.handed },
+            { label: "Opened", cell: (d) => d.opened },
+          ]}
+        />
+        {go.silent.length ? (
+          <p className="note">
+            <b>Told at least twice this week, and opened nothing:</b> {go.silent.map((s) => s.user.name).join(", ")}.
+          </p>
+        ) : null}
+      </Section>
 
       <Section title="Reads" count={reads.length}>
         <Table

@@ -17,7 +17,8 @@ import { paperOf } from "../paper/paper.ts";
 import { printPdf } from "../paper/print.ts";
 import { makeMissingCopies } from "./sop-text.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
-import { prepareOverdueNotices, runRefresher } from "./training.ts";
+import { prepareOverdueNotices } from "./late-training.ts";
+import { runRefresher } from "./training.ts";
 import { reportExpiredSetupCodes } from "./users.ts";
 import { countOf } from "./words.ts";
 

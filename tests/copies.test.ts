@@ -191,6 +191,7 @@ describe("PC-02 the stamped paper", () => {
     expect(printOpen(w.db, w.controller, c.id, minutes(10))).toBeNull();
     for (const u of [w.approver, w.rep, w.admin]) expect(printOpen(w.db, u, c.id, minutes(1)), u.name).toBeNull();
     grantRole(w.db, w.admin, w.reviewer.id, "document_controller", "A second controller.");
+    w.db.prepare("UPDATE users SET password_hash = 'set again with an authenticator' WHERE id = ?").run(w.reviewer.id);
     expect(printOpen(w.db, w.fresh(w.reviewer), c.id, minutes(1))).toBeNull();
     // A person who is no longer Document Control does not open the paper they printed a minute ago.
     const d = give(w, issue.id, "Office", w.rep);

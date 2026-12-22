@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -8,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
 import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/documents.ts";
+import { chooseWho, EVERYONE } from "../src/lib/messages.ts";
+import { enterFromPhoenix } from "../src/lib/phoenix-entry.ts";
 import { reportsFor } from "../src/lib/reports.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { getDb } from "../src/lib/store/db.ts";
@@ -22,11 +25,11 @@ import { wrongHands } from "./helpers.ts";
  * person away or say that there is nothing of that name for them; it may never break, and never shows a gap in a sentence.
  * A new screen is found by itself, and fails here until the test is told which records it opens.
  */
-const session = vi.hoisted(() => ({ token: "", setUp: "", lang: "" }));
+const session = vi.hoisted(() => ({ token: "", setUp: "", lang: "", pass: "" }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => {
-      const value = { aegis_session: session.token, aegis_setup: session.setUp, aegis_lang: session.lang }[name];
+      const value = { aegis_session: session.token, aegis_setup: session.setUp, aegis_lang: session.lang, aegis_from_phoenix: session.pass }[name];
       return value ? { value } : undefined;
     },
     set: () => undefined, delete: () => undefined,
@@ -202,8 +205,13 @@ describe("every screen, as every person", () => {
     const user = people[0];
     session.setUp = Buffer.from(JSON.stringify({ hrId: user.hr_id, code: issueSetupCode(getDb(), people.find((u) => u.roles.includes("system_admin"))!, user.id), secret: newSecret() })).toString("base64url");
     session.token = "";
+    // And the page of the password opens on a pass from Phoenix (AC-17).
+    chooseWho(getDb(), people.find((u) => u.roles.includes("system_admin"))!, [EVERYONE]);
+    const phoenix = generateKeyPairSync("ed25519"), iat = Math.floor(Date.now() / 1000);
+    const says = Buffer.from(JSON.stringify({ aud: "aegis", hr: people.find((u) => u.status === "active" && !u.locked && u.roles.every((r) => r === "employee"))!.hr_id, by: "password", iat, exp: iat + 60, jti: "a-ticket-of-this-test" })).toString("base64url");
+    session.pass = enterFromPhoenix(getDb(), `${says}.${sign(null, Buffer.from(`aegis-entry.v1.${says}`), phoenix.privateKey).toString("base64url")}`, phoenix.publicKey).pass;
     const { answered } = await openAll(PAGES.filter((p) => !p.startsWith("(app)")));
-    session.setUp = "";
+    session.setUp = session.pass = "";
     for (const [page, how] of answered) if (how.includes("shown")) shown.add(page);
     // These need a step this store has not taken; their own tests open them.
     const own = [...ids].filter(([, values]) => !values.length).map(([page]) => page);

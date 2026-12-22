@@ -42,7 +42,7 @@ export async function lineManagerAction(userId: number, _: ActState, form: FormD
 export async function grantAction(userId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(pages(userId), (store, user) => {
     grantRole(store, user, userId, text(form, "role") as Role, text(form, "reason"));
-    return "Role given.";
+    return getUser(store, userId)?.has_password ? "Role given." : "Role given. They have no password now: give them a set-up code in person.";
   });
 }
 

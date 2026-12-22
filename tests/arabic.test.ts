@@ -77,7 +77,7 @@ function said(html: string): string {
   return (stack.includes(true) ? out : out + html.slice(at)).replace(/\b[A-Z]{3}\d{3}[A-Z\d-]*/g, " ").replace(/\u2068[^\u2069]*\u2069/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
 }
 /** The English words left in what an Arabic page says: the names of AEGIS, of its kinds of paper and of codes are not words. */
-const english = (html: string) => [...new Set((said(html).match(/[A-Za-z][A-Za-z'-]*[A-Za-z]/g) ?? []).filter((x) => !/^(AEGIS|SOP|SOPs|CAPA|PDF|Word)$/.test(x)))];
+const english = (html: string) => [...new Set((said(html).match(/[A-Za-z][A-Za-z'-]*[A-Za-z]/g) ?? []).filter((x) => !/^(AEGIS|Phoenix|SOP|SOPs|CAPA|PDF|Word)$/.test(x)))];
 const ARABIC = /[\u0600-\u06ff]/;
 
 /** Work of every kind an employee has: a document to read, a draft to review, a copy to sign for, a record of their own, a reminder. */
@@ -120,6 +120,30 @@ describe("GEN-16 an employee's own pages are in Arabic", () => {
       expect(html, u.name).not.toMatch(/lang="ar"|dir="rtl"/);
       expect(ARABIC.test(said(html)), `${page}, ${u.name}: ${/[\u0600-\u06ff ]+/.exec(said(html))?.[0]}`).toBe(false);
     }
+  });
+
+  it("GEN-16 SL-07 AC-17 TR-09 what a line manager is told of the team is in Arabic, each name as it is written", async () => {
+    const w = await makeWorld();
+    const { applyFeed } = await import("../src/lib/staff-link.ts");
+    const { prepareOverdueNotices } = await import("../src/lib/late-training.ts");
+    const { notice } = await import("../src/lib/notices.ts");
+    const { listUsers } = await import("../src/lib/users.ts");
+    const feed = (over: Record<string, object> = {}, more: object[] = []) => ({ generatedAt: "2026-12-14T00:30:00.000Z", employees: [...listUsers(w.db).map((u) => ({ hrId: u.hr_id, fullName: u.name, workEmail: u.email, jobTitle: u.job_title, department: u.department, managerHrId: u.manager_hr_id, status: "active", joiningDate: u.joined_on ?? "2025-01-05", leavingDate: null, ...over[u.hr_id] })), ...more] }) as Parameters<typeof applyFeed>[1];
+    applyFeed(w.db, feed(), "Phoenix", TODAY);
+    const { document } = effectiveDocument(w);
+    addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Needed for the job.", TODAY);
+    applyFeed(w.db, feed({ "T-08": { jobTitle: "Senior Medical Representative", department: "Sales" }, "T-09": { leavingDate: "2026-12-31" } }, [{ hrId: "T-20", fullName: "Nour Hassan", workEmail: null, jobTitle: "Medical Representative", department: "Sales", managerHrId: "T-07", status: "active", joiningDate: TODAY, leavingDate: null }]), "Phoenix", TODAY);
+    prepareOverdueNotices(w.db, "2027-01-20");
+    notice(w.db, w.dm.id, "A password was set from Phoenix: Ahmed Samir", "Ahmed Samir chose their AEGIS password from Phoenix on 14 Dec 2026, 10:00. If that looks wrong to you, tell Quality at once.");
+    const read = async (page: string) => {
+      const html = await open(w, w.dm, page);
+      expect(english(html), page).toEqual([]);
+      return html.replace(/<[^>]+>|[\u2068\u2069]/g, "");
+    };
+    const plain = await read("To Do");
+    // What AEGIS calls its own news is in Arabic on Home too, never only its words.
+    for (const title of ["كلمة مرور جديدة من Phoenix: Ahmed Samir", "تدريب متأخر في فريقك", "تغييرات في فريقك"]) expect(await read("Home"), title).toContain(title);
+    for (const line of ["انضمام Nour Hassan إلى فريقك", "انتقال Ahmed Samir. الوظيفة: من Medical Representative إلى Senior Medical Representative.", "آخر يوم عمل: Rania Fathy، 31 Dec 2026.", "كلمة مرور جديدة من Phoenix: Ahmed Samir", "تدريب متأخر في فريقك", "تغييرات في فريقك"]) expect(plain).toContain(line);
   });
 
   it("GEN-16 what a person wrote and what a document is called are shown as they were written", async () => {
@@ -179,6 +203,9 @@ describe("GEN-16 the button that turns the language", () => {
     const { arabicOf } = await import("../src/lib/arabic.ts");
     expect(arabicOf("With Nadia Samir: log it, and name its owner")).toBe("عند \u2068Nadia Samir\u2069");
     expect(arabicOf("With Nadia Samir: tell Pharmacovigilance")).toBe("عند \u2068Nadia Samir\u2069: إبلاغ اليقظة الدوائية");
+    // What a line manager is told of a team that is late: one line for each person.
+    const late = "Salma Nabil: Induction, including pharmacovigilance awareness, due 2026-12-20\nTarek Zaki: QAS001 issue 01: Control of SOPs, due 2026-12-21";
+    expect(arabicOf(late)).toBe("\u2068Salma Nabil\u2069: التدريب التعريفي، ومعه التوعية باليقظة الدوائية، كان موعده 20 ديسمبر 2026\n\u2068Tarek Zaki\u2069: \u2068QAS001 issue 01: Control of SOPs\u2069، كان موعده 21 ديسمبر 2026");
     for (const u of [w.controller, w.approver, w.admin, w.inspector]) {
       expect(hasArabic(u), u.name).toBe(false);
       expect(await bar(u, "ar"), u.name).not.toMatch(/name="lang"|[\u0600-\u06ff]/);

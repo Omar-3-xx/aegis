@@ -2,7 +2,7 @@ import type { Say } from "@/lib/arabic";
 import type { TestStatus } from "@/lib/training-tests";
 import type { Marked } from "@/lib/training-attempts";
 import { ActionForm } from "@/ui/client";
-import { confirmReadAction } from "./actions";
+import { confirmReadAction, leaveAction } from "./actions";
 import { retrainingAction } from "./tests/actions";
 
 /** The parts shared by the training screens. */
@@ -41,6 +41,40 @@ export function SignForm({ trainingId, step, say = (en) => en }: { trainingId: n
         {say("Sign: read and understood", "توقيع: قرأت وفهمت")}
       </button>
     </ActionForm>
+  );
+}
+
+/** TR-25: one of the team is on leave, and what is due meanwhile waits for the day they are back. */
+export function LeaveForm({ people, from, until, say }: { people: { id: number; name: string }[]; from: string; until: string; say: Say }) {
+  return (
+    <details className="panel noprint">
+      <summary>{say("Somebody is on leave", "أحد أعضاء الفريق في إجازة")}</summary>
+      <ActionForm action={leaveAction}>
+        <div className="row">
+          <label className="fld">
+            <span>{say("Who", "الاسم")}</span>
+            <select name="person" required defaultValue="">
+              <option value="" disabled>
+                {say("Choose", "اختر")}
+              </option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fld">
+            <span>{say("Back at work on", "يوم العودة إلى العمل")}</span>
+            <input type="date" name="backOn" min={from} max={until} required />
+          </label>
+        </div>
+        <p className="small muted">{say("Training due before that day will be due on it. The first day stays in the record.", "التدريب الذي موعده قبل هذا اليوم يصبح موعده يوم العودة. والموعد الأول يبقى في السجل.")}</p>
+        <button className="btn" type="submit">
+          {say("Save", "حفظ")}
+        </button>
+      </ActionForm>
+    </details>
   );
 }
 
