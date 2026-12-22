@@ -158,7 +158,7 @@ describe("compliance matrix", () => {
   it("CM-01 the risk assessment's test depth is carried for every requirement", () => {
     const m = complianceMatrix(root);
     const count = (d: string) => m.rows.filter((r) => r.depth === d).length;
-    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([185, 55, 6]);
+    expect([count("Full"), count("Scripted"), count("Verified")]).toEqual([189, 51, 6]);
   });
 
   it("CM-03 the version shown is the released version, and each release is listed with its change control reference", async () => {
