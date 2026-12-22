@@ -6,6 +6,7 @@ import { confirmSignature, decideEffect, signatureToConfirm, unsigned } from "..
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
+import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
 import { CALENDAR } from "../src/lib/store/calendar-schema.ts";
@@ -26,9 +27,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 25: no working copy of a text and no pictures of its own (DC-36 to DC-39). */
+export function beforeSchema25(sql: string): string {
+  const out = sql.replace(WRITING, "");
+  if (out.includes("sop_drafts") || out.includes("sop_pictures")) throw new Error("beforeSchema25 left part of schema 25 behind.");
+  return out;
+}
+
 /** The schema as it was before 24: a document could change after its review and still be approved (DC-31 to DC-35). */
 export function beforeSchema24(sql: string): string {
-  const out = sql.replace(REVIEWED_IS_APPROVED, "");
+  const out = beforeSchema25(sql).replace(REVIEWED_IS_APPROVED, "");
   if (out.includes("read_sha256") || out.includes("review_ends") || out.includes("issue_decisions")) throw new Error("beforeSchema24 left part of schema 24 behind.");
   return out;
 }
