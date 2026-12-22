@@ -35,6 +35,18 @@ export const COLUMNS: Record<string, { heads: [string, string]; cols: [number, n
   responsibilities: { heads: ["Role", "Responsibilities"], cols: [27, 73] },
 };
 
+/** A text with nothing in it, as the parts every page of AEGIS reads. */
+export const EMPTY_SOP_TEXT: SopText = {
+  purpose: "",
+  scope: "",
+  definitions: [],
+  abbreviations: [],
+  responsibilities: [],
+  procedure: [],
+  references: [],
+  appendices: [],
+};
+
 /** The mark a picture leaves when it could not come with a paste. It blocks the review until the picture is put back. */
 export const LOST = "[A picture was here. Copy it on its own, paste it here, then remove this line.]";
 

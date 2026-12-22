@@ -242,7 +242,7 @@ export const marked = (s: EditorState, mark: (typeof M)[string]) => {
   const { from, to, empty, $from } = s.selection;
   return empty ? !!mark.isInSet(s.storedMarks ?? $from.marks()) : s.doc.rangeHasMark(from, to, mark);
 };
-export const bold = toggleMark(M.strong), italic = toggleMark(M.em), underline = toggleMark(M.underline);
+export const bold = toggleMark(M.strong), italic = toggleMark(M.em), underline = toggleMark(M.underline), sup = toggleMark(M.sup), sub = toggleMark(M.sub);
 
 // ── Moving a step, a line or a row (DC-37): every number follows it ──
 
@@ -358,6 +358,21 @@ export function nameStep(h: Hand, pos: number): string | void {
   const { tr } = h.state, to = pointAt(tr, pos);
   h.dispatch(tr.replaceSelectionWith(N.ref.create({ to })).scrollIntoView());
 }
+/** A step named by its number as words, found at `a`, becomes the step itself. Null when there is no such step, or it is the line's own number. */
+function pointing(s: EditorState, m: RegExpMatchArray, a: number): Transaction | null {
+  const said = m[2] ?? m[3], target = stepNamed(s.doc, numbersIn(s))(said), $a = s.doc.resolve(a);
+  if (target === undefined || target === $a.before() || ($a.depth > 1 && target === $a.before($a.depth - 1))) return null;
+  const { tr } = s, from = a + (m[1]?.length ?? 0), to = pointAt(tr, target);
+  return tr.replaceWith(from, from + said.length, N.ref.create({ to }, null, s.doc.resolve(from + 1).marks()));
+}
+const LINE_ENDS = new RegExp(`(?:${NAMES_A_STEP.source})$`, "iu");
+/** "see step 7.2.1" at the end of a line, when the line is closed. */
+export function linkLine(h: Hand): void {
+  const { $cursor } = h.state.selection as TextSelection;
+  if (!$cursor?.parent.inlineContent) return;
+  const m = LINE_ENDS.exec($cursor.parent.textBetween(0, $cursor.parentOffset, null, "\ufffc")), tr = m && pointing(h.state, m, $cursor.start() + m.index);
+  if (tr) h.dispatch(tr);
+}
 
 // ── What an author types by habit becomes the real thing ──
 
@@ -374,11 +389,8 @@ export const typed: InputRule[] = [
     return sectionAt($a)?.key === "procedure" && $a.depth === 2 && $a.parent.type === N.paragraph ? s.tr.delete(a, b).setBlockType(a, a, N.step) : null;
   }),
   new InputRule(new RegExp(`(?:${NAMES_A_STEP.source})([\\s,;:)])$`, "iu"), (s, m, a, b) => {
-    const target = stepNamed(s.doc, numbersIn(s))(m[2] ?? m[3]);
-    const $a = s.doc.resolve(a);
-    if (target === undefined || target === $a.before() || ($a.depth > 1 && target === $a.before($a.depth - 1))) return null;
-    const { tr } = s, marks = $a.marks(), from = a + (m[1]?.length ?? 0), to = pointAt(tr, target);
-    return tr.replaceWith(from, b, [N.ref.create({ to }, null, marks), richSchema.text(m[4], marks)]);
+    const tr = pointing(s, m, a);
+    return tr && tr.insert(tr.mapping.map(b), richSchema.text(m[4], s.doc.resolve(b).marks()));
   }),
 ];
 

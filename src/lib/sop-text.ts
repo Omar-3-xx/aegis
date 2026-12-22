@@ -5,7 +5,7 @@ import {
 } from "./documents.ts";
 import { filesDir, readFile, sha256, storeFile } from "./files.ts";
 import { changing, says } from "./review-round.ts";
-import { docOf, plainOf, picturesIn, readRich, RichError, toFinish, type Rich, type RichKind } from "./rich.ts";
+import { docOf, EMPTY_SOP_TEXT, plainOf, picturesIn, readRich, RichError, toFinish, type Rich, type RichKind } from "./rich.ts";
 import { departments } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
@@ -45,22 +45,11 @@ export type SopText = {
   rich?: Rich;
 };
 
-export const EMPTY_SOP_TEXT: SopText = {
-  purpose: "",
-  scope: "",
-  definitions: [],
-  abbreviations: [],
-  responsibilities: [],
-  procedure: [],
-  references: [],
-  appendices: [],
-};
-
 /**
  * The sections of the template, in the order the paper prints them (QAS001, Appendix II; Abbreviations before
  * Definitions, and the change history at the end, Quality, 19 December 2026). AEGIS fills in Forms and Change history.
  */
-export { SOP_SECTIONS } from "./rich.ts";
+export { EMPTY_SOP_TEXT, SOP_SECTIONS } from "./rich.ts";
 
 const MAX_FIELD = 20_000;
 const MAX_ROWS = 200;
