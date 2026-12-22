@@ -1,4 +1,5 @@
 import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
+import { isHistoryTransaction } from "prosemirror-history";
 import { InputRule, wrappingInputRule } from "prosemirror-inputrules";
 import type { Node, NodeType, ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
@@ -6,7 +7,7 @@ import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelectio
 import { addRowAfter, goToNextCell, isInTable, TableMap } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import {
-  COLUMNS, freshId, hasTail, idsIn, isEmpty, NAMES_A_STEP, needsTail, NOTHING, numbersOf, printed, richSchema, shapeOf, startTable, stepNamed, targetsOf, type Numbers, type PartOfPaper,
+  COLUMNS, freshId, hasTail, idsIn, isEmpty, needsTail, NOTHING, numbersOf, printed, richSchema, shapeOf, startTable, stepNamed, stepsNamed, targetsOf, type Numbers, type PartOfPaper,
 } from "@/lib/rich";
 
 /**
@@ -251,6 +252,7 @@ export const bold = toggleMark(M.strong), italic = toggleMark(M.em), underline =
  * with everything written under its heading.
  */
 export function moveBy(h: Hand, by: 1 | -1): string | void {
+  linkLine(h);
   const { state } = h, $f = state.selection.$from, away = state.selection.from;
   const swap = (from: number, mid: number, to: number) => {
     // The two pieces change places; the cursor goes with the one that moved.
@@ -358,21 +360,45 @@ export function nameStep(h: Hand, pos: number): string | void {
   const { tr } = h.state, to = pointAt(tr, pos);
   h.dispatch(tr.replaceSelectionWith(N.ref.create({ to })).scrollIntoView());
 }
-/** A step named by its number as words, found at `a`, becomes the step itself. Null when there is no such step, or it is the line's own number. */
-function pointing(s: EditorState, m: RegExpMatchArray, a: number): Transaction | null {
-  const said = m[2] ?? m[3], target = stepNamed(s.doc, numbersIn(s))(said), $a = s.doc.resolve(a);
-  if (target === undefined || target === $a.before() || ($a.depth > 1 && target === $a.before($a.depth - 1))) return null;
-  const { tr } = s, from = a + (m[1]?.length ?? 0), to = pointAt(tr, target);
-  return tr.replaceWith(from, from + said.length, N.ref.create({ to }, null, s.doc.resolve(from + 1).marks()));
+/** Each step that the line at `at` names by its number becomes the step itself. A number nothing has, or the line's own, stays as words. */
+function linkIn(s: EditorState, at: number): Transaction | null {
+  const $a = s.doc.resolve(at), line = $a.parent;
+  if (!line.inlineContent) return null;
+  const find = stepNamed(s.doc, numbersIn(s)), { tr } = s, own = [$a.before(), $a.depth > 1 ? $a.before($a.depth - 1) : -1];
+  for (const { from, to, said } of stepsNamed(line.textBetween(0, line.content.size, null, "\ufffc")).reverse()) {
+    const target = find(said), a = $a.start() + from;
+    if (target === undefined || own.includes(target)) continue;
+    const id = pointAt(tr, tr.mapping.map(target));
+    tr.replaceWith(a, a + to - from, N.ref.create({ to: id }, null, s.doc.resolve(a + 1).marks()));
+  }
+  return tr.docChanged ? tr : null;
 }
-const LINE_ENDS = new RegExp(`(?:${NAMES_A_STEP.source})$`, "iu");
-/** "see step 7.2.1" at the end of a line, when the line is closed. */
+/** The line somebody wrote in last, until they leave it. */
+const WRITTEN = new PluginKey<number | null>("written");
+/** A line is read for the steps it names when its author leaves it, so no number is taken half written. Undo takes it back for good. */
+export const linking = () => new Plugin<number | null>({
+  key: WRITTEN,
+  state: {
+    init: () => null,
+    apply(tr, was, _old, s) {
+      const { $head } = s.selection, here = $head.parent.inlineContent ? $head.start() : null;
+      return !isHistoryTransaction(tr) && (tr.docChanged || here === was) ? here : null;
+    },
+  },
+  appendTransaction(trs, old, s) {
+    let at = WRITTEN.getState(old) ?? null;
+    if (at === null || trs.some(isHistoryTransaction)) return null;
+    for (const tr of trs) at = tr.mapping.map(at, -1);
+    const { $head } = s.selection;
+    return $head.parent.inlineContent && $head.start() === at ? null : linkIn(s, at);
+  },
+});
+/** The same at once, before the numbers change under the line that is being written. */
 export function linkLine(h: Hand): void {
-  const { $cursor } = h.state.selection as TextSelection;
-  if (!$cursor?.parent.inlineContent) return;
-  const m = LINE_ENDS.exec($cursor.parent.textBetween(0, $cursor.parentOffset, null, "\ufffc")), tr = m && pointing(h.state, m, $cursor.start() + m.index);
+  const { $head } = h.state.selection, tr = $head.parent.inlineContent && linkIn(h.state, $head.start());
   if (tr) h.dispatch(tr);
 }
+export const linkedFirst = (cmd: Command): Command => (s, d, v) => (d && v ? (linkLine(v), cmd(v.state, d, v)) : cmd(s, d, v));
 
 // ── What an author types by habit becomes the real thing ──
 
@@ -380,17 +406,13 @@ const plain = (re: RegExp, type: NodeType) => {
   const rule = wrappingInputRule(re, type) as InputRule & { handler: (s: EditorState, m: RegExpMatchArray, a: number, b: number) => Transaction | null };
   return new InputRule(re, (s, m, a, b) => (listAt(s) || inNode(s, N.step) ? null : rule.handler(s, m, a, b)));
 };
-/** "1. " or "7.2.1 " a numbered line, "- " a bullet, "7.2 " a heading of the Procedure, "see step 7.2.1" the step itself. */
+/** "1. " or "7.2.1 " a numbered line, "- " a bullet, "7.2 " a heading of the Procedure. */
 export const typed: InputRule[] = [
   plain(/^\s?(?:1[.)]|\d+\.\d+(?:\.\d+)+\.?)\s$/, N.ordered_list),
   plain(/^\s*[-•*]\s$/, N.bullet_list),
   new InputRule(/^7\.\d+\.?\s$/, (s, _m, a, b) => {
     const $a = s.doc.resolve(a);
     return sectionAt($a)?.key === "procedure" && $a.depth === 2 && $a.parent.type === N.paragraph ? s.tr.delete(a, b).setBlockType(a, a, N.step) : null;
-  }),
-  new InputRule(new RegExp(`(?:${NAMES_A_STEP.source})([\\s,;:)])$`, "iu"), (s, m, a, b) => {
-    const tr = pointing(s, m, a);
-    return tr && tr.insert(tr.mapping.map(b), richSchema.text(m[4], s.doc.resolve(b).marks()));
   }),
 ];
 

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import { history, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
+import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { tableEditing } from "prosemirror-tables";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +12,7 @@ import { filesDir, readFile } from "../src/lib/files.ts";
 import { createWithForms, requestSigned, sendBack, sendPack, stageOf, stillToDo } from "../src/lib/pack.ts";
 import { papersToMake, whatIsReadTogether } from "../src/lib/review-round.ts";
 import {
-  docOf, emptyRich, linkSteps, LOST, numbersOf, picturesIn, plainOf, readRich, richFrom, richSchema, stepNamed, targetsOf, toFinish, type Rich,
+  docOf, emptyRich, linkSteps, LOST, numbersOf, picturesIn, plainOf, readRich, richFrom, richSchema, stepNamed, stepsNamed, targetsOf, toFinish, type Rich,
 } from "../src/lib/rich.ts";
 import { latestSopText, makeSopPdf, normaliseSopText, pictureReader, saveSopText, sopFacts, textVersions, type SopText } from "../src/lib/sop-text.ts";
 import {
@@ -20,7 +21,7 @@ import {
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { paperOf, sopPaperHtml } from "../src/paper/paper.ts";
-import { guard, insertTable, linkLine, moveBy, nameStep, numbering, startSection, stepsToName } from "../src/ui/writing/commands.ts";
+import { guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, startSection, stepsToName } from "../src/ui/writing/commands.ts";
 import { approve, auditActions, beforeSchema25, lastAudit, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
 
 /**
@@ -313,7 +314,7 @@ function handOn(doc: Node, mayWrite = true) {
   const said: string[] = [];
   const h = {
     said,
-    state: EditorState.create({ doc, plugins: [history(), tableEditing(), guard({ mayWrite: () => mayWrite, say: (t) => said.push(t) }), numbering(() => true)] }),
+    state: EditorState.create({ doc, plugins: [history(), tableEditing(), guard({ mayWrite: () => mayWrite, say: (t) => said.push(t) }), numbering(() => true), linking()] }),
     dispatch(tr: Transaction) { h.state = h.state.apply(tr); },
     /** Puts the cursor at these words, or right after them. */
     to(words: string, after = false) {
@@ -368,6 +369,41 @@ describe("AEGIS writes every number, and a line that names a step follows it (DC
     const other = handOn(richFrom(FULL, "SOP")).to("Clean the fridge.", true).type(" See step 7.9.9, or 5.5 mg, or step 7.3.1"), was = other.state.doc;
     linkLine(other);
     expect(other.state.doc.eq(was)).toBe(true);
+  });
+
+  it("DC-37 a number typed in a sentence becomes the step when its author leaves the line, and Undo leaves it as words", () => {
+    const refs = (h: ReturnType<typeof handOn>) => (JSON.stringify(h.state.doc.toJSON()).match(/"type":"ref"/g) ?? []).length;
+    const h = handOn(richFrom(FULL, "SOP")), before = refs(h);
+    // A full stop after the number, a second number after “and”, and a clause of another document, all in one line.
+    h.to("Close it.", true).type(" Go on as in step 7.2.1. Then steps 7.2.2 and 7.3.1, and clause 7.2 of ISO 9001.");
+    expect(refs(h)).toBe(before);
+    splitListItem(richSchema.nodes.list_item)(h.state, h.dispatch);
+    expect(refs(h)).toBe(before + 3);
+    moveBy(h.to("Telling Quality"), 1);
+    expect(h.steps()[0][1]).toContain("Go on as in step 7.3.1. Then steps 7.3.2 and 7.2.1, and clause 7.2 of ISO 9001.");
+
+    const back = handOn(richFrom(FULL, "SOP")).to("Clean the fridge.", true).type(" See step 7.2.1");
+    back.to("Close it.");
+    expect(refs(back)).toBe(before + 1);
+    undo(back.state, back.dispatch);
+    back.to("Clean the fridge.").to("Close it.");
+    expect(refs(back)).toBe(before);
+    // Its own line moves while it is being written: the number still means the step it meant.
+    const moving = handOn(richFrom(FULL, "SOP")).to("Tell QA, as", false).type("After step 7.2.2: ");
+    moveBy(moving, 1);
+    expect(moving.steps()[1][1]).toContain("7.2.2. After step 7.2.1: Tell QA");
+    const sinking = handOn(richFrom(FULL, "SOP")).to("Close it.", true).type(" As step 7.2.2.");
+    linkedFirst(indent)(sinking.state, sinking.dispatch, sinking as never);
+    expect(refs(sinking)).toBe(before + 1);
+  });
+
+  it("DC-37 a number that belongs to another document is never taken for a step of this one", () => {
+    const said = (line: string) => stepsNamed(line).map((n) => n.said);
+    for (const line of ["clause 7.5 of ISO 9001", "section 7.2 of the guideline", "QAS012, section 7.2", "ISO 13485:2016 (clause 7.5)", "Law 151 of 2020, section 7.2", "step 7.2.1 of QAS012", "steps 7.2.1 and 7.2.2 of QAS012", "Appendix II of QAS012", "at 7.2 °C"])
+      expect(said(line), line).toEqual([]);
+    expect(said("Fill in QAS001-F01, see step 7.2.1.")).toEqual(["7.2.1"]);
+    expect(said("section 7.2 of this SOP, or step 7.2.1 in the log")).toEqual(["7.2", "7.2.1"]);
+    expect(said("steps 7.2.1, 7.2.2 and 7.2.4, and point 7.3 and 7.2 °C")).toEqual(["7.2.1", "7.2.2", "7.2.4", "7.3"]);
   });
 
   it("DC-37 a copy of a step never takes its name, and a line whose step is gone is told, never pointed elsewhere", () => {

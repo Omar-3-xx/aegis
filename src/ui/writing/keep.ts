@@ -39,8 +39,8 @@ type Setup = {
 };
 export type Keeper = {
   touch: () => void;
-  /** Saves a version. It throws a sentence when it cannot. */
-  save: (source?: TextSource) => Promise<Saved>;
+  /** Saves a version. It throws a sentence when it cannot, and gives nothing when there is no connection, which it has said. */
+  save: (source?: TextSource) => Promise<Saved | null>;
   version: (no: number) => Promise<Rich>;
   sendPicture: (picture: Blob) => Promise<{ sha: string; width: number; height: number }>;
   /** Goes on writing here in place of another window, or of a person who stopped. */
@@ -272,7 +272,9 @@ export function openKeeper(s: Setup): Keeper {
       dirty = true;
       since ||= Date.now();
       quick ||= window.setTimeout(jot, NEAR);
-      if (where.words !== "typing" && where.words !== "offline") tell({ words: draft ? "typing" : "browser", ahead: true, note: "" });
+      // What keeps the words from AEGIS stays on the screen until it is over.
+      const cut = where.words === "offline" || where.words === "signedOut";
+      if (!where.ahead || (!cut && where.words !== "typing")) tell(cut ? { ahead: true } : { words: draft ? "typing" : "browser", ahead: true, note: "" });
       if (draft) {
         if (where.words !== "offline") later(Math.max(0, Math.min(QUIET, since + LATEST - Date.now())));
       } else if (Date.now() - asked > PING) void ask();
@@ -297,6 +299,11 @@ export function openKeeper(s: Setup): Keeper {
       } catch (error) {
         dirty = true;
         jot();
+        if (draft && !(error instanceof Refused)) {
+          wrong(error);
+          s.say("No version was saved: there is no connection. Press Save again when it is back.");
+          return null;
+        }
         if (error instanceof Refused && error.why !== "refused") wrong(error);
         else if (draft) later(QUIET);
         throw new Error(error instanceof Refused ? error.message : "This could not be saved just now: AEGIS did not answer. What you wrote is kept in this browser.");

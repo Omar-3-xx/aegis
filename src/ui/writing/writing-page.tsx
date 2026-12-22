@@ -100,6 +100,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
     }
     try {
       const r = await k.save(came.current?.on ? came.current.from : undefined);
+      if (!r) return false;
       came.current = null;
       setVersions(r.versions);
       setChecks([]);
@@ -187,6 +188,12 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
   async function putBack() {
     if (!offered) return;
     if (where.mode === "review" ? !(await changeText()) : where.mode !== "writing") return where.mode === "review" ? undefined : say("This text is open for reading here. Your words stay in this browser until you can write it.");
+    // The words come back as the whole text they were typed in, so what was written since then would leave the page.
+    if (left.words && !(await ask({
+      title: "Put these words back?",
+      text: `The page then reads as it did in this browser on ${showTime(new Date(offered.at).toISOString())}. What was written since then leaves it, and Undo brings that back while this page stays open.`,
+      no: "Leave the page as it is", yes: "Put them back",
+    }))) return;
     // The page has to be open for writing before a text goes into it.
     editor.current?.setWriting(true);
     try {
@@ -261,7 +268,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
           {check ? tab("check", "Check") : null}
           {tab("details", "Details")}
         </nav>
-        <button type="button" className="wp-act main" disabled={!writing || !where.ahead || where.saving} onClick={() => void save()} title={`Saves the text as version ${versions.length + 1} of the record (Ctrl+S)`}>
+        <button type="button" className="wp-act wp-go" disabled={!writing || !where.ahead || where.saving} onClick={() => void save()} title={`Saves the text as version ${versions.length + 1} of the record (Ctrl+S)`}>
           {where.saving ? "Saving…" : "Save"}
         </button>
       </header>
@@ -276,12 +283,12 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
       {offered ? (
         <div className="wp-told" role="status">
           <p>Words you typed here on {showTime(new Date(offered.at).toISOString())} were never saved in AEGIS. This browser still has them.</p>
-          <button type="button" className="wp-act main" onClick={() => void putBack()}>Put them back</button>
+          <button type="button" className="wp-act wp-go" onClick={() => void putBack()}>Put them back</button>
           <button type="button" className="wp-act" onClick={async () => (await ask({ title: "Leave these words out?", text: "They are taken out of this browser, and AEGIS never had them.", no: "Keep them", yes: "Leave them out" })) && keeper.current?.leaveOut()}>Leave them out</button>
         </div>
       ) : null}
 
-      <Bars seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} />
+      {writing || where.mode === "opening" ? <Bars seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} /> : null}
       <input
         ref={pictureFile} type="file" accept={PICTURES} multiple hidden aria-label="Choose a picture"
         onChange={(e) => {
@@ -401,23 +408,23 @@ function Told({ where, code, word, review, reviewedWith, keeper, change }: {
   if (words === "signedOut") {
     return line("Your session has ended. What you wrote is kept in this browser. Sign in again in another window, then come back here.", (
       <>
-        <a className="wp-act main" href="/sign-in" target="_blank" rel="noopener">Sign in</a>
+        <a className="wp-act wp-go" href="/sign-in" target="_blank" rel="noopener">Sign in</a>
         {again("I am signed in again")}
       </>
     ), true);
   }
-  if (mode === "closed") return line(`${note} ${words === "browser" ? "What you wrote last is kept in this browser." : ""}`, <button type="button" className="wp-act main" onClick={() => location.reload()}>Load the page again</button>, true);
+  if (mode === "closed") return line(`${note} ${words === "browser" ? "What you wrote last is kept in this browser." : ""}`, <button type="button" className="wp-act wp-go" onClick={() => location.reload()}>Load the page again</button>, true);
   if (mode === "reading" && by) {
-    if (by.mine) return line(`You are writing this ${word} in another window. Here you can read it.`, <button type="button" className="wp-act main" onClick={() => void keeper.current?.take()}>Write here instead</button>);
+    if (by.mine) return line(`You are writing this ${word} in another window. Here you can read it.`, <button type="button" className="wp-act wp-go" onClick={() => void keeper.current?.take()}>Write here instead</button>);
     return line(
       by.silent ? `${by.name} has this ${word} open, and has typed nothing since ${showTime(by.seen)}. You can go on writing it: AEGIS records that you did, and keeps every word.` : `${by.name} is writing this ${word} now. You can read it here, and write once ${by.name} closes it.`,
-      by.silent ? <button type="button" className="wp-act main" onClick={() => void keeper.current?.take()}>Go on writing it</button> : again("Is it free now?"),
+      by.silent ? <button type="button" className="wp-act wp-go" onClick={() => void keeper.current?.take()}>Go on writing it</button> : again("Is it free now?"),
     );
   }
   if (mode === "reading") return line("AEGIS did not answer, so the text is open for reading. Writing opens by itself when AEGIS answers.", again("Try now"), true);
   if (words === "offline") return line("There is no connection to AEGIS. Go on writing: your words are kept in this browser, and go to AEGIS when the connection is back.", again("Try now"), true);
   if (words === "refused") return line(note, undefined, true);
-  if (mode === "review") return line(`${code} is under review${reviewedWith ? ` with ${reviewedWith}` : ""}. You can read it here.`, <button type="button" className="wp-act main" onClick={change}>Change the text</button>);
+  if (mode === "review") return line(`${code} is under review${reviewedWith ? ` with ${reviewedWith}` : ""}. You can read it here.`, <button type="button" className="wp-act wp-go" onClick={change}>Change the text</button>);
   if (review && mode === "writing") return line("You are changing a text under review. When you save, AEGIS makes its paper again, and whoever had answered is asked again.");
   return null;
 }
@@ -504,7 +511,7 @@ function FromFile({ kind, word, off, importFile, checks, put }: {
           }}
         />
       </label>
-      <button type="button" className="wp-act main" disabled={off || busy || !file} aria-busy={busy} onClick={() => void read()}>{busy ? "Reading the file…" : "Read the file"}</button>
+      <button type="button" className="wp-act wp-go" disabled={off || busy || !file} aria-busy={busy} onClick={() => void read()}>{busy ? "Reading the file…" : "Read the file"}</button>
       {busy ? <p>A PDF or a picture takes a minute or two. You can go on reading here.</p> : null}
       {said ? <p className={said.ok ? "wp-said" : "wp-said bad"} role={said.ok ? "status" : "alert"}>{said.text}</p> : null}
       {checks.length ? (
@@ -602,8 +609,8 @@ function Ask({ q, close }: { q: Asked; close: () => void }) {
       {q.text ? <p>{q.text}</p> : null}
       {q.items?.length ? <ul>{q.items.map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
       <div className="wp-row">
-        {q.no ? <button type="button" className="wp-act main" autoFocus onClick={() => box.current?.close("")}>{q.no}</button> : null}
-        <button type="button" className={q.no ? "wp-act" : "wp-act main"} autoFocus={!q.no} onClick={() => box.current?.close("yes")}>{q.yes}</button>
+        {q.no ? <button type="button" className="wp-act wp-go" autoFocus onClick={() => box.current?.close("")}>{q.no}</button> : null}
+        <button type="button" className={q.no ? "wp-act" : "wp-act wp-go"} autoFocus={!q.no} onClick={() => box.current?.close("yes")}>{q.yes}</button>
       </div>
     </dialog>
   );

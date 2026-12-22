@@ -577,7 +577,22 @@ export function targetsOf(doc: Node, n = numbersOf(doc)): { pos: number; label: 
   return out;
 }
 /** The words an author writes before the number of a step, and an appendix by its name. */
-export const NAMES_A_STEP = /(?<![\p{L}\p{N}])((?:steps?|sections?|points?|lines?|items?|paragraphs?|clauses?|see)\s+(?:no\.?\s*)?)(\d{1,2}(?:\.\d{1,2}){1,4})(?![\d]|\.\d)|(?<![\p{L}\p{N}])(Appendix\s+(?:[IVX]{1,5}|\d{1,2}))(?![\p{L}\p{N}])/giu;
+const NAMES_A_STEP = /(?<![\p{L}\p{N}])((?:steps?|sections?|points?|lines?|items?|paragraphs?|clauses?|see)\s+(?:no\.?\s*)?)(\d{1,2}(?:\.\d{1,2}){1,4})(?![\d]|\.\d)|(?<![\p{L}\p{N}])(Appendix\s+(?:[IVX]{1,5}|\d{1,2}))(?![\p{L}\p{N}])/giu;
+/** Another document beside a number: "clause 7.5 of ISO 9001", "QAS012, section 7.2", "section 4.1 of the guideline". Its numbers are never ours. */
+const CODED = String.raw`[A-Z]{2,5}[\s-]?\d{2,}[\w:/.-]*`;
+const OF_ANOTHER = new RegExp(String.raw`^\s+(?:of|in|from)\s+(?:th(?:e|is|at)\s+)?(?:${CODED}|ISO|ICH|EMA|WHO|EDA|GDP|GMP|GVP|PIC/S|(?:[Ll]aw|[Dd]ecree|[Rr]egulation|[Gg]uideline|[Ss]tandard|[Mm]anual)s?)(?!\p{L})`, "u");
+const ANOTHERS = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${CODED}|(?:Law|Decree)\s+(?:[Nn]o\.?\s*)?\d+(?:\s+of\s+\d{4})?)[\s,(]*$`, "u");
+/** "steps 7.2.1, 7.2.2 and 7.2.4": the numbers after the first, which carry no unit. */
+const AND_MORE = /^(\s*(?:,\s*(?:and\s|or\s)?|(?:and|or|to)\s|[&–-])\s*)(\d{1,2}(?:\.\d{1,2}){1,4})(?!\d|\.\d|\s*[°%]|\s*(?:[mkµ]?[gl]|[mc]m|hours?|days?|minutes?)\b)/i;
+/** Every step of this document that a line names by its number, or an appendix, with its place in the line. */
+export const stepsNamed = (line: string): { from: number; to: number; said: string }[] => [...line.matchAll(NAMES_A_STEP)].flatMap((m) => {
+  const said = m[2] ?? m[3], from = m.index + (m[1]?.length ?? 0), out = [{ from, to: from + said.length, said }];
+  for (let more; m[2] && (more = AND_MORE.exec(line.slice(out.at(-1)!.to)));) {
+    const next = out.at(-1)!.to + more[1].length;
+    out.push({ from: next, to: next + more[2].length, said: more[2] });
+  }
+  return OF_ANOTHER.test(line.slice(out.at(-1)!.to)) || (!/^s(?:tep|ee)/i.test(m[0]) && ANOTHERS.test(line.slice(0, m.index))) ? [] : out;
+});
 
 /** An id nothing in the text has yet. */
 export function freshId(used: Set<string>): string {
@@ -611,9 +626,9 @@ export function linkSteps(doc: Node, typed?: Map<string, number>, whole = false)
   const byNumber = stepNamed(doc);
   const find = (s: string) => typed?.get(numberSaid(s)) ?? (whole && /^\d/.test(s) ? undefined : byNumber(s));
   type Hit = { from: number; to: number; target: number };
-  const hits = (text: string): Hit[] => [...text.matchAll(NAMES_A_STEP)].flatMap((m) => {
-    const said = m[2] ?? m[3], target = find(said), from = m.index + (m[1]?.length ?? 0);
-    return target === undefined ? [] : [{ from, to: from + said.length, target }];
+  const hits = (text: string): Hit[] => stepsNamed(text).flatMap(({ from, to, said }) => {
+    const target = find(said);
+    return target === undefined ? [] : [{ from, to, target }];
   });
   const named = new Map<number, string>(), used = idsIn(doc);
   doc.descendants((node, pos) => {

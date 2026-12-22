@@ -14,7 +14,7 @@ import { chrome, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "
 import type { PaperPieces } from "@/paper/paper";
 import { contentsHtml } from "@/paper/rich-paper";
 import {
-  align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkLine, listAt, M, marked, moveBy, N, nameStep,
+  align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, linkLine, listAt, M, marked, moveBy, N, nameStep,
   nextCell, numbering, numbersIn, NUMBERS, outdent, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underline,
 } from "./commands";
 import { el, hasWords } from "./dom";
@@ -117,7 +117,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       doc,
       plugins: [
         inputRules({ rules: typed }), keys, keymap(baseKeymap), columnDrag(), tableEditing(), history({ newGroupDelay: 600 }), dropCursor({ color: "#C23A1E", width: 2 }), gapCursor(),
-        guard({ mayWrite: () => writing, say: setup.say }), numbering(() => forms.length > 0), pagesPlugin(() => dirty(true)),
+        guard({ mayWrite: () => writing, say: setup.say }), numbering(() => forms.length > 0), linking(), pagesPlugin(() => dirty(true)),
       ],
     });
     // A table that came with a hole in it is made whole before anyone writes in it.
@@ -149,9 +149,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     }),
     "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo, "Mod-b": bold, "Mod-i": italic, "Mod-u": underline, "Mod-a": selectSection,
     "Mod-Alt-1": did(() => tools.step()), "Shift-Alt-ArrowUp": did(() => tools.up()), "Shift-Alt-ArrowDown": did(() => tools.down()), "Mod-Enter": did(() => tools.page()), "Mod-s": did(setup.save), "Shift-Enter": lineEnd,
-    Tab: tab(nextCell, indent), "Shift-Tab": tab(lastCell, outdent),
-    // "see step 7.2.1" at the end of a line is that step as well, when Enter closes the line.
-    Enter: (_s, _d, v) => (linkLine(v!), splitListItem(N.list_item)(v!.state, v!.dispatch, v)),
+    Tab: tab(nextCell, linkedFirst(indent)), "Shift-Tab": tab(lastCell, linkedFirst(outdent)), Enter: splitListItem(N.list_item),
     Backspace: chainCommands(undoInputRule, clearAcross, dropNumber), Delete: clearAcross,
   });
 
@@ -533,8 +531,8 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
   });
   const tools: Record<Act, () => void> = {
-    undo: command(undo), redo: command(redo), step: use(() => toggleStep(view)), bold: command(bold), italic: command(italic), underline: command(underline), sup: command(sup), sub: command(sub),
-    numbers: use(() => toggleList(view, N.ordered_list)), bullets: use(() => toggleList(view, N.bullet_list)), in: command(indent), out: command(outdent),
+    undo: command(undo), redo: command(redo), step: use(() => (linkLine(view), toggleStep(view))), bold: command(bold), italic: command(italic), underline: command(underline), sup: command(sup), sub: command(sub),
+    numbers: use(() => toggleList(view, N.ordered_list)), bullets: use(() => toggleList(view, N.bullet_list)), in: command(linkedFirst(indent)), out: command(linkedFirst(outdent)),
     left: use(() => align(view, null)), center: use(() => align(view, "center")), right: use(() => align(view, "right")), note: use(() => toggleNote(view)), page: use(() => insertBreak(view)),
     up: use(() => moveBy(view, -1)), down: use(() => moveBy(view, 1)),
     rowAbove: command(addRowBefore), rowBelow: command(addRowAfter), rowLess: command(rowLess), columnLeft: command(column("before")), columnRight: command(column("after")), columnLess: command(column("less")),
@@ -558,10 +556,10 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   watch.observe(desk);
   const fontsCame = () => dirty();
   document.fonts.addEventListener("loadingdone", fontsCame);
-  // It opens on the first section: the pages before it are AEGIS's own. It stays there while its faces arrive, until somebody moves it.
+  // It opens on the first section: the pages before it are AEGIS's own. It stays there while its faces arrive, until somebody does something.
   let opening = true;
-  const opened = () => (opening = false);
-  for (const act of ["wheel", "pointerdown", "keydown"]) desk.addEventListener(act, opened, { once: true, passive: true });
+  const opened = () => (opening = false), acts = ["wheel", "pointerdown", "click", "keydown"];
+  for (const act of acts) window.addEventListener(act, opened, true);
   size();
   layout();
   settleSoon();
@@ -621,6 +619,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       closed = true;
       watch.disconnect();
       document.fonts.removeEventListener("loadingdone", fontsCame);
+      for (const act of acts) window.removeEventListener(act, opened, true);
       clearTimeout(settle);
       view.destroy();
       root.innerHTML = "";

@@ -15,13 +15,15 @@ export { esc };
  * the spine and the title block. The pages are cut inside the page itself before it is printed (pages.mjs).
  *
  * Every value the author wrote is escaped here. The fonts are the open pair shipped with AEGIS (Source Serif 4 and
- * Barlow Semi Condensed, SIL OFL), embedded in the page, so the paper is the same on every server. The images are
+ * Barlow Semi Condensed, SIL OFL), embedded in the page, so the paper is the same on every server. Signs the pair does
+ * not have, such as ≥, ≤ and →, come from Noto Serif (SIL OFL): without it each computer draws them in a face of its own,
+ * of another width, and a line could end elsewhere on the printed page than on the writing page (DC-38). The images are
  * embedded too: the page needs nothing from outside.
  */
 const K = { ink: "#15181B", ink2: "#30353A", grey: "#61676D", hair: "#C3C8CD", sig: "#C23A1E" };
 const D = { ground: "#121518", line: "#2F353B", text: "#F2EFE9", soft: "#BCC1C6", muted: "#80878E", sig: "#E25A3C" };
-const SERIF = `"Source Serif 4", Georgia, serif`;
-const TECH = `"Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+const SERIF = `"Source Serif 4", "Noto Serif", Georgia, serif`;
+const TECH = `"Barlow Semi Condensed", "Noto Serif", "Arial Narrow", sans-serif`;
 
 type Assets = { fonts: string; pages: string; logo: string; logoReverse: string; arabicInk: string; arabicWhite: string; mark: string };
 const cache = new Map<string, Assets>();
@@ -31,8 +33,8 @@ function assets(root: string): Assets {
   if (hit) return hit;
   const data = (path: string, mime: string) => `data:${mime};base64,${readFileSync(path).toString("base64")}`;
   const paper = (f: string, mime: string) => data(join(root, "src", "paper", f), mime);
-  const face = (family: string, pkg: string, weight: number, style: "normal" | "italic") =>
-    `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:block;src:url(${data(join(root, "node_modules", "@fontsource", pkg, "files", `${pkg}-latin-${weight}-${style}.woff2`), "font/woff2")}) format("woff2");}`;
+  const face = (family: string, pkg: string, weight: number, style: "normal" | "italic", has = "latin") =>
+    `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:block;src:url(${data(join(root, "node_modules", "@fontsource", pkg, "files", `${pkg}-${has}-${weight}-${style}.woff2`), "font/woff2")}) format("woff2");}`;
   const fonts = [
     face("Source Serif 4", "source-serif-4", 400, "normal"),
     face("Source Serif 4", "source-serif-4", 400, "italic"),
@@ -40,6 +42,7 @@ function assets(root: string): Assets {
     face("Barlow Semi Condensed", "barlow-semi-condensed", 300, "normal"),
     face("Barlow Semi Condensed", "barlow-semi-condensed", 400, "normal"),
     face("Barlow Semi Condensed", "barlow-semi-condensed", 600, "normal"),
+    face("Noto Serif", "noto-serif", 400, "normal", "math"),
   ].join("\n");
   const made: Assets = {
     fonts,

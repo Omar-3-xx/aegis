@@ -113,12 +113,12 @@
   border-color: var(--ink);
   border-bottom: 3px solid var(--sig);
 }
-.wp .wp-act.main {
+.wp .wp-act.wp-go {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--white);
 }
-.wp .wp-act.main:hover:not(:disabled) {
+.wp .wp-act.wp-go:hover:not(:disabled) {
   background: var(--ink2);
 }
 .wp .wp-act:disabled {
@@ -141,7 +141,7 @@
   background: var(--told);
 }
 .wp-told p {
-  max-width: 100ch;
+  max-width: 130ch;
 }
 
 /* ── The tools ── */
@@ -587,7 +587,7 @@ span.wp-hint {
     display: none;
   }
 }
-@media (max-width: 1240px) {
+@media (max-width: 980px) {
   .wp-top {
     flex-wrap: wrap;
   }
