@@ -3,7 +3,9 @@ import { verifyChain } from "../src/lib/audit.ts";
 import { applyFeed, decideHeldRead, diff, fetchFeed, parseFeed, staffReads, type Feed, type FeedPerson } from "../src/lib/staff-link.ts";
 import { addToMatrix, trainingOf } from "../src/lib/training.ts";
 import { actorOf, createUser, getUser, grantRole, listUsers, userByHrId } from "../src/lib/users.ts";
-import { auditActions, effectiveDocument, makeWorld, TODAY, type World } from "./helpers.ts";
+import { issueCopy, recordCopyPrint } from "../src/lib/copy-work.ts";
+import { headsOf } from "../src/lib/staff-notices.ts";
+import { auditActions, effectiveDocument, lastAuditOf, makeWorld, TODAY, type World } from "./helpers.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -198,5 +200,84 @@ describe("staff link", () => {
     applyFeed(w.db, feedOf(w, (p) => p.map((x) => (x.hrId === "T-02" ? { ...x, status: "left" as const, leavingDate: TODAY } : x))), "Phoenix", TODAY);
     expect(getUser(w.db, w.admin2.id)).toMatchObject({ status: "disabled", roles: ["employee"] });
     expect(staffReads(w.db).filter((r) => r.result === "held")).toHaveLength(0);
+  });
+});
+
+/** The company with Human Resources and Pharmacovigilance in it, each with a head and one more person. */
+async function withOffices() {
+  const w = await makeWorld();
+  const place = (u: { id: number }, department: string, manager: string | null) => w.db.prepare("UPDATE users SET department = ?, manager_hr_id = ? WHERE id = ?").run(department, manager, u.id);
+  place(w.author, "Human Resources", null);
+  place(w.inspector, "Human Resources", "T-06");
+  place(w.reviewer, "QPPV", "T-04");
+  applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+  return w;
+}
+const letters = (w: World) => Object.fromEntries((w.db.prepare("SELECT u.name, o.subject, o.body FROM outbox o JOIN users u ON u.id = o.to_user_id ORDER BY o.id").all() as { name: string; subject: string; body: string }[]).map((o) => [o.name, `${o.subject}|${o.body}`]));
+const clear = (w: World) => w.db.exec("DROP TRIGGER IF EXISTS outbox_no_delete; DELETE FROM outbox;");
+const edit = (hrId: string, over: Partial<FeedPerson>) => (p: FeedPerson[]) => p.map((x) => (x.hrId === hrId ? { ...x, ...over } : x));
+
+describe("who is told of a joiner, a mover and a leaver (SL-07)", () => {
+  it("SL-07 the heads of Human Resources and Pharmacovigilance and the line manager are told of a joiner, in one notice each", async () => {
+    const w = await withOffices();
+    clear(w);
+    applyFeed(w.db, feedOf(w, (p) => [...p, joiner, { ...joiner, hrId: "T-21", fullName: "Omnia Said", workEmail: null }]), "Phoenix", TODAY);
+    const both = `Staff changes, ${TODAY}|Nour Hassan joined as Medical Representative. Training given: 1.\nOmnia Said joined as Medical Representative. Training given: 1.`;
+    expect(letters(w)).toEqual({ "Laila Mansour": both, "Dina Lotfy": both, "Salma Hegazy": both });
+    expect(lastAuditOf(w.db, "Staff changes told").summary).toBe("2 staff changes told to Laila Mansour, Dina Lotfy, Salma Hegazy.");
+    expect(headsOf(listUsers(w.db), "human resources").map((u) => u.name)).toEqual(["Dina Lotfy"]);
+    // The same list read again changes nothing, so nobody is told again.
+    clear(w);
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    expect(letters(w)).toEqual({});
+  });
+
+  it("SL-07 a mover is told to the old manager and the new one, and to the administrators when the person holds a role", async () => {
+    const w = await withOffices();
+    clear(w);
+    grantRole(w.db, w.admin, w.rep.id, "reviewer", "Reviews field SOPs.");
+    applyFeed(w.db, feedOf(w, edit("T-08", { jobTitle: "Regulatory Specialist", department: "Regulatory", managerHrId: "T-04" })), "Phoenix", TODAY);
+    const said = letters(w);
+    for (const name of ["Laila Mansour", "Youssef Kamal", "Dina Lotfy", "Salma Hegazy"]) expect(said[name], name).toContain("Ahmed Samir moved. Job: Medical Representative to Regulatory Specialist. Department: none to Regulatory. Line manager: Laila Mansour to Youssef Kamal.");
+    for (const name of ["Hana Mostafa", "Tarek Selim"]) expect(said[name], name).toContain("Ahmed Samir moved and keeps these roles in AEGIS: Reviewer. Check whether the new job still needs them.");
+    expect(said["Ahmed Samir"]).toBeUndefined();
+    // A name written better is no move.
+    clear(w);
+    applyFeed(w.db, feedOf(w, edit("T-09", { fullName: "Rania M. Fathy" })), "Phoenix", TODAY);
+    expect(letters(w)).toEqual({});
+  });
+
+  it("SL-07 a leaving day is told when it is written, with the printed copies the person still has, and again on the day", async () => {
+    const w = await withOffices();
+    const { issue } = effectiveDocument(w);
+    const copy = issueCopy(w.db, w.controller, issue.id, { department: "QA", place: "Van 4", holderId: w.rep2.id });
+    recordCopyPrint(w.db, w.controller, copy.id, "");
+    clear(w);
+    const leaving = (leavingDate: string | null) => feedOf(w, edit("T-09", { leavingDate }));
+    applyFeed(w.db, leaving("2026-12-31"), "Phoenix", TODAY);
+    expect(letters(w)["Laila Mansour"]).toMatch(/\|Rania Fathy leaves on 31 Dec 2026\. Printed copies to hand back: 1\.( Work still open in AEGIS: 1\.)?$/);
+    // The two offices are told that they leave, and not what is in their hands.
+    expect(letters(w)["Salma Hegazy"]).toBe(`Staff changes, ${TODAY}|Rania Fathy leaves on 31 Dec 2026.`);
+    expect(getUser(w.db, w.rep2.id)!.status).toBe("active");
+    clear(w);
+    applyFeed(w.db, leaving("2026-12-31"), "Phoenix", "2026-12-15");
+    expect(letters(w)).toEqual({});
+    applyFeed(w.db, leaving(null), "Phoenix", "2026-12-16");
+    expect(letters(w)["Laila Mansour"]).toContain("Rania Fathy is staying: the leaving day was taken back.");
+    applyFeed(w.db, leaving("2026-12-31"), "Phoenix", "2026-12-17");
+    clear(w);
+    applyFeed(w.db, leaving("2026-12-31"), "Phoenix", "2026-12-31");
+    expect(getUser(w.db, w.rep2.id)!.status).toBe("disabled");
+    expect(letters(w)["Laila Mansour"]).toMatch(/^Staff changes, 2026-12-31\|Rania Fathy has left, on 31 Dec 2026\. The account is closed\. Printed copies to hand back: 1\./);
+    expect(letters(w)["Dina Lotfy"]).toBe("Staff changes, 2026-12-31|Rania Fathy has left, on 31 Dec 2026. The account is closed.");
+  });
+
+  it("SL-07 when an office has nobody in AEGIS, the administrators are told that it was not told", async () => {
+    const w = await makeWorld();
+    applyFeed(w.db, feedOf(w), "Phoenix", TODAY);
+    clear(w);
+    applyFeed(w.db, feedOf(w, (p) => [...p, joiner]), "Phoenix", TODAY);
+    expect(letters(w)["Hana Mostafa"]).toContain("Nobody of Human Resources or Pharmacovigilance could be told: AEGIS has no active person in that department.");
+    expect(lastAuditOf(w.db, "Staff changes told").summary).toContain("Nobody of Human Resources or Pharmacovigilance could be told.");
   });
 });

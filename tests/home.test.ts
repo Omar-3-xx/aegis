@@ -220,7 +220,10 @@ describe("GEN-06 How to", () => {
     const ids = (u: World["rep"]) => howToFor(u).map((h) => h.id);
     expect(ids(w.rep)).toEqual(["read", "not-mine", "find", "my-copy", "problem", "complaint", "nonconformance", "deviation", "audit", "change"]);
     expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "my-copy", "problem", "complaint", "nonconformance", "deviation", "audit", "change"]);
-    expect(ids(w.controller)).toEqual(HOW_TO.map((h) => h.id));
+    expect(howToFor(w.controller, true, true).map((h) => h.id)).toEqual(HOW_TO.map((h) => h.id));
+    // Whoever has a team is shown what is only for a team (TR-25); nobody else is.
+    expect(howToFor(w.dm, true, true).filter((h) => h.team).map((h) => h.id)).toEqual(["leave"]);
+    expect(ids(w.dm)).not.toContain("leave");
     expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "not-mine", "find", "my-copy", "complaint", "nonconformance", "deviation", "audit", "change"]);
   });
 });

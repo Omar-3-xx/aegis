@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { runEffectiveSwitch } from "@/lib/effect-day";
+import { PASS_MINUTES } from "@/lib/phoenix-entry";
 import { prepareStore } from "@/lib/setup";
 import { getDb, type Db } from "@/lib/store/db";
 import { cairoDay } from "@/lib/time";
@@ -70,6 +71,19 @@ export async function readSetUp(): Promise<SetUpStarted | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * AC-17: the pass of a person who came from Phoenix to choose a password, for fifteen minutes. It is sent only to the page
+ * where the password is chosen, no script can read it, and it signs nobody in.
+ */
+export const PHOENIX_COOKIE = "aegis_from_phoenix";
+export const PHOENIX_PATH = "/set-up/phoenix";
+export async function writePass(pass: string) {
+  (await cookies()).set(PHOENIX_COOKIE, pass, { ...cookieBase(), path: PHOENIX_PATH, maxAge: PASS_MINUTES * 60 });
+}
+export async function readPass(): Promise<string | null> {
+  return (await cookies()).get(PHOENIX_COOKIE)?.value ?? null;
 }
 
 export async function requireUser(): Promise<User> {

@@ -218,35 +218,50 @@ export function supersedeOpenTraining(db: Db, issueId: number) {
   db.prepare("UPDATE training SET status = 'superseded' WHERE issue_id = ? AND status = 'open'").run(issueId);
 }
 
-/** TR-03: a joiner gets induction within the first month (P-05) and every document their job title needs. */
-export function onJoiner(db: Db, userId: number, today = cairoDay()) {
+/** TR-03: a joiner gets induction within the first month (P-05) and every document their job title needs. Returns how many. */
+export function onJoiner(db: Db, userId: number, today = cairoDay()): number {
   const user = getUser(db, userId)!;
   const joined = user.joined_on && isDay(user.joined_on) ? user.joined_on : today;
   const due = addDays(joined, num(db, "P-05"));
   const at = nowIso();
   const stillNew = due >= today;
-  tx(db, () => {
+  return tx(db, () => {
     if (stillNew) assign(db, user.id, "induction", "Induction, including pharmacovigilance awareness", due, null, null, at);
     const docs = effectiveDocsFor(db, user.job_title);
     const docDue = stillNew ? due : addDays(today, num(db, "P-05"));
     for (const d of docs) if (!hasOpenOrDone(db, user.id, d.issue_id)) assign(db, user.id, "joiner", docLabel(d.code, d.type, d.issue_no, d.title), docDue, d.document_id, d.issue_id, at);
     audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} joined: ${stillNew ? "induction and " : ""}${countOf(docs.length, "document")} assigned.` }, at);
+    return docs.length + Number(stillNew);
   });
 }
 
-/** TR-04: a mover gets every document the new title needs that they have not confirmed at its current issue. */
-export function onMover(db: Db, userId: number, today = cairoDay()) {
+/**
+ * TR-04: a mover gets every document the new title needs that they have not confirmed at its current issue. What was still
+ * open for the old title alone is superseded, so nobody reads for a job they left; what they signed stays as it is.
+ */
+export function onMover(db: Db, userId: number, today = cairoDay()): { given: number; dropped: number } {
   const user = getUser(db, userId)!;
   const due = addDays(today, num(db, "P-05"));
   const at = nowIso();
-  let count = 0;
-  tx(db, () => {
-    for (const d of effectiveDocsFor(db, user.job_title)) {
+  return tx(db, () => {
+    const needed = effectiveDocsFor(db, user.job_title);
+    const old = (db.prepare(
+      `SELECT t.id, t.title FROM training t WHERE t.user_id = ? AND t.status = 'open' AND t.kind IN ('issue', 'joiner', 'mover', 'refresher') AND t.document_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM matrix m WHERE m.document_id = t.document_id AND m.job_title = ?) ORDER BY t.id`,
+    ).all(user.id, user.job_title) as { id: number; title: string }[]);
+    for (const t of old) db.prepare("UPDATE training SET status = 'superseded' WHERE id = ? AND status = 'open'").run(t.id);
+    let count = 0;
+    for (const d of needed) {
       if (hasOpenOrDone(db, user.id, d.issue_id)) continue;
       assign(db, user.id, "mover", docLabel(d.code, d.type, d.issue_no, d.title), due, d.document_id, d.issue_id, at);
       count += 1;
     }
-    audit(db, SYSTEM, { action: "Training assigned", entity: "user", ref: user.name, summary: `${user.name} moved to ${user.job_title}: ${countOf(count, "document")} assigned.` }, at);
+    audit(db, SYSTEM, {
+      action: "Training assigned", entity: "user", ref: user.name,
+      summary: `${user.name} moved to ${user.job_title}: ${countOf(count, "document")} assigned${old.length ? `, and ${countOf(old.length, "open training item")} of the old job taken off` : ""}.`,
+      ...(old.length ? { before: { open: old.map((t) => t.title) } } : {}),
+    }, at);
+    return { given: count, dropped: old.length };
   });
 }
 
@@ -391,41 +406,16 @@ export function trainingOf(db: Db, userId: number): TrainingRow[] {
   return db.prepare("SELECT * FROM training WHERE user_id = ? ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, due_on, id").all(userId) as TrainingRow[];
 }
 
-export type OverdueRow = { id: number; title: string; due_on: string; name: string; hr_id: string; job_title: string; manager_hr_id: string | null; manager_name: string | null };
+export type OverdueRow = { id: number; user_id: number; title: string; due_on: string; name: string; hr_id: string; job_title: string; manager_hr_id: string | null; manager_name: string | null };
 
 /** TR-09: overdue training, for Quality and for each line manager. */
 export function overdue(db: Db, today = cairoDay(), managerHrId?: string): OverdueRow[] {
   return db.prepare(
-    `SELECT t.id, t.title, t.due_on, u.name, u.hr_id, u.job_title, u.manager_hr_id, m.name AS manager_name FROM training t
+    `SELECT t.id, t.user_id, t.title, t.due_on, u.name, u.hr_id, u.job_title, u.manager_hr_id, m.name AS manager_name FROM training t
      JOIN users u ON u.id = t.user_id LEFT JOIN users m ON m.hr_id = u.manager_hr_id
      WHERE t.status = 'open' AND t.due_on < ? AND u.status = 'active' ${managerHrId ? "AND u.manager_hr_id = ? COLLATE NOCASE" : ""}
      ORDER BY t.due_on, u.name`,
   ).all(...(managerHrId ? [today, managerHrId] : [today])) as OverdueRow[];
-}
-
-/**
- * TR-09: one notice per manager per day, prepared in the outbox. Nothing is sent: sending is switched on only by
- * Quality's decision.
- */
-export function prepareOverdueNotices(db: Db, today = cairoDay()): number {
-  const rows = overdue(db, today).filter((r) => r.manager_hr_id);
-  const byManager = new Map<string, OverdueRow[]>();
-  for (const r of rows) byManager.set(r.manager_hr_id!.toLowerCase(), [...(byManager.get(r.manager_hr_id!.toLowerCase()) ?? []), r]);
-  let made = 0;
-  const at = nowIso();
-  tx(db, () => {
-    for (const [hr, items] of byManager) {
-      const manager = db.prepare("SELECT id, name FROM users WHERE hr_id = ? COLLATE NOCASE AND status = 'active'").get(hr) as { id: number; name: string } | undefined;
-      if (!manager) continue;
-      const subject = `Overdue SOP training in your team, ${today}`;
-      if (db.prepare("SELECT 1 FROM outbox WHERE to_user_id = ? AND subject = ?").get(manager.id, subject)) continue;
-      const body = items.map((i) => `${i.name}: ${i.title}, due ${i.due_on}`).join("\n");
-      db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(manager.id, subject, body, at);
-      made += 1;
-    }
-    if (made) audit(db, SYSTEM, { action: "Overdue notices prepared", entity: "training", ref: today, summary: `${made} overdue notices prepared for line managers (not sent).` }, at);
-  });
-  return made;
 }
 
 export function outbox(db: Db) {

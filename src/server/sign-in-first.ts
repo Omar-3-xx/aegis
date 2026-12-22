@@ -16,6 +16,8 @@ const COMES_BACK = [
   /^\/word\/issue\/[1-9]\d{0,8}$/,
   new RegExp(String.raw`^/word/list/[a-z-]{1,40}${QUERY}$`),
   new RegExp(String.raw`^/audit-export${QUERY}$`),
+  // MS-01: a message read in Phoenix, which leads to the work it is about.
+  /^\/m\/[1-9]\d{0,8}$/,
 ];
 
 /** One of those links, or nothing: an address given from outside AEGIS is never followed. */

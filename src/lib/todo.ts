@@ -241,7 +241,7 @@ export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
     add({ key: `effective:${e.id}`, group: "notifications", module: "Documents", title: `${codeWithVersion(e, e.issue_no)} ${e.title}`, detail: e.issue_no === 1 ? "New document for your job, now Effective" : `Issue ${String(e.issue_no).padStart(2, "0")} is now Effective`, href: `/documents/${e.code}`, due: null, since: `${e.effective_date}T00:00:00.000Z`, clearable: true });
   }
   for (const n of db.prepare("SELECT id, subject, body, created_at FROM outbox WHERE to_user_id = ? ORDER BY id DESC LIMIT 100").all(user.id) as { id: number; subject: string; body: string; created_at: string }[]) {
-    add({ key: `notice:${n.id}`, group: "notifications", module: /staff/i.test(n.subject) ? "Staff link" : /train/i.test(n.subject) ? "Training" : "Documents", title: n.subject, detail: n.body, href: "/", due: null, since: n.created_at, clearable: true });
+    add({ key: `notice:${n.id}`, group: "notifications", module: noticeModule(n.subject), title: n.subject, detail: n.body, href: "/", due: null, since: n.created_at, clearable: true });
   }
 
   for (const r of db.prepare("SELECT id, title, note, due_on, created_at FROM reminders WHERE user_id = ? AND removed_at IS NULL ORDER BY due_on, id").all(user.id) as { id: number; title: string; note: string; due_on: string; created_at: string }[]) {
@@ -249,6 +249,10 @@ export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
   }
   return out;
 }
+
+/** Where a notice belongs, by how it begins. */
+const noticeModule = (subject: string): TodoItem["module"] =>
+  /password/i.test(subject) ? "Access" : /staff|phoenix/i.test(subject) ? "Staff link" : /train/i.test(subject) ? "Training" : "Documents";
 
 type Add = (item: Omit<TodoItem, "urgent" | "clearable" | "first"> & { urgent?: boolean; clearable?: boolean; first?: 0 | 1 | 2 }) => void;
 

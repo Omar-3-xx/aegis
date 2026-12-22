@@ -6,6 +6,7 @@ import { confirmSignature, decideEffect, signatureToConfirm, unsigned } from "..
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
+import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
@@ -29,9 +30,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 27: nothing was told inside Phoenix (MS-01 to MS-05), and nobody came from it (AC-17). */
+export function beforeSchema27(sql: string): string {
+  const out = sql.replace(MESSAGES, "");
+  if (out.includes("phoenix_link") || out.includes("message_steps") || out.includes("training_leaves")) throw new Error("beforeSchema27 left part of schema 27 behind.");
+  return out;
+}
+
 /** The schema as it was before 26: work passed to another person was not kept (GEN-14, GEN-15). */
 export function beforeSchema26(sql: string): string {
-  const out = sql.replace(PASSES, "");
+  const out = beforeSchema27(sql).replace(PASSES, "");
   if (out.includes("work_passes")) throw new Error("beforeSchema26 left part of schema 26 behind.");
   return out;
 }

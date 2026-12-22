@@ -69,6 +69,9 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 | `AEGIS_STAFF_FEED_URL` | The Phoenix staff feed: `https://phoenix-hr.satopharma.com/api/integrations/aegis/staff`. |
 | `AEGIS_STAFF_FEED_TOKEN` | The same token set on Phoenix as `AEGIS_STAFF_FEED_TOKEN`. Never committed. |
 | `AEGIS_STAFF_FEED_FILE` | Instead of the two above: a file of the same shape (demonstration and tests). |
+| `AEGIS_MESSAGES_TOKEN` | What Phoenix reads the messages with (**Phoenix** below): 32 characters or more, the same on both. Never committed. Unset, nobody reads them. |
+| `AEGIS_PHOENIX_KEY` | The public half of the key Phoenix signs tickets with: 43 characters. Unset, nobody comes in from Phoenix. |
+| `AEGIS_PHOENIX_URL` | The page of AEGIS inside Phoenix, an https address. Unset, the sign-in page speaks of the set-up code only. |
 | `AEGIS_BUILDER_HR_ID` | The builder's HR id: AEGIS refuses them any role but Inspector. **Unset since 14 December 2026, until the owner calls the freeze** (see below). |
 | `AEGIS_CHROME` | The browser AEGIS prints SOP papers with. The image sets `/usr/bin/chromium`; on Windows AEGIS finds Chrome or Edge itself. |
 | `ANTHROPIC_API_KEY` | Claude's key (see **Claude** below). Never committed. Without it every screen works by hand. |
@@ -152,7 +155,7 @@ the paper carries.
 
 ## Every night (after midnight, Cairo time)
 
-`node scripts/daily.ts`: the effective-date switch, the Effective copies still missing (below), the staff link, the 1 July refresher, overdue notices, set-up codes that
+`node scripts/daily.ts`: the effective-date switch, the Effective copies still missing (below), the staff link and who is told of its changes (below), the 1 July refresher, overdue notices (TR-09: once to the line manager, and once more to Quality a week later), set-up codes that
 expired unused (a notice to every System Administrator, once per code), the scans read for the search (NV-11, with
 Claude's key), the audit-chain check, the seals of locked
 records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
@@ -190,6 +193,31 @@ the System Administrators and the others still run. Each result is in the audit 
   Administrator is told, and the step fails, so the nightly run ends in failure, every night until there is room again
   (since release 1.23.0; before it the run still passed). The backup after it is still attempted. Make the volume larger
   on the hosting platform: when it is full AEGIS can save no record, no file and no backup.
+
+## Phoenix: messages, and the way to a password (MS-01 to MS-05, AC-17, SL-07, release 1.70.0)
+
+AEGIS never writes to Phoenix (SL-01). It keeps the lines it prepared, and Phoenix asks for them.
+
+- **What a person is told.** The server looks every minute (`src/server/message-clock.ts`). On the morning of a working
+  day, from 09:00 Cairo time, each person who has something new, something due in three days or less, or work of others
+  that is late and that they can give to someone else, has one message. Harm to a patient, a recall, and the last day of
+  something for the Authority never wait for the morning. A message says how many and by when; it names no patient,
+  product, document or person.
+- **Whom they go to** is chosen on the Staff link screen by a System Administrator: a team, Quality, or everyone. Nobody
+  is chosen when the release is installed. Start with one small team, look at "Opened" on that screen for a week, then add.
+- **How Phoenix reads them:** `GET /api/phoenix/messages` with `Authorization: Bearer <AEGIS_MESSAGES_TOKEN>`. An hour
+  without a read is told to the System Administrators with the next morning. When AEGIS does not answer, it is Phoenix that
+  tells them.
+- **A password from Phoenix** (AC-17): the person presses "Make your AEGIS password" in Phoenix and confirms who they are
+  there. Phoenix signs a ticket for that person, good for two minutes and one use, and AEGIS opens the page where they
+  choose a password. Quality and the administrators keep the set-up code and the authenticator (AC-04). To close this way
+  at once, take `AEGIS_PHOENIX_KEY` off the host: messages go on, and everyone sets a password with a code again.
+- **The key.** Made once: `node -e "const c=require('crypto'),k=c.generateKeyPairSync('ed25519');console.log(k.publicKey.export({format:'jwk'}).x);console.log(k.privateKey.export({format:'jwk'}).d)"`.
+  The first line is `AEGIS_PHOENIX_KEY` here; the second is the private half, and is set on Phoenix only. AEGIS cannot
+  make a ticket: it holds the public half. A new pair replaces both on the same day.
+- **Who is told of a joiner, a mover and a leaver** (SL-07): whoever heads Human Resources and Pharmacovigilance (the
+  department QPPV in Phoenix), and the line manager, the old and the new. The heads are read from the staff list: the
+  people of the department whose line manager is not in it. With nobody there, the administrators are told so.
 
 ## Official holidays (GEN-13, release 1.66.0)
 
@@ -276,7 +304,7 @@ The owner's laptop keeps the weekly copy away from Railway, every day:
 
 ## E-mail
 
-Release 1 sends no e-mail. Notices wait in the outbox and show on each person's home screen. Sending is switched on
+Release 1 sends no e-mail. Notices wait in the outbox and show on each person's home screen; Phoenix shows how many wait (see **Phoenix** above). Sending is switched on
 only by Quality's decision.
 
 ## Fonts (owner's choice, 14 December 2026)

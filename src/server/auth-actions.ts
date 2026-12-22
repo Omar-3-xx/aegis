@@ -2,13 +2,16 @@
 
 import { cookies } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { arabicOf } from "@/lib/arabic";
 import { AegisError } from "@/lib/audit";
 import { publicMessage } from "@/lib/errors";
-import { checkSetupCode, createSession, endSession, setPasswordWithCode, signIn, startEnrolment } from "@/lib/users";
+import { ENDED, enterFromPhoenix, holderOfPass, setPasswordFromPhoenix } from "@/lib/phoenix-entry";
+import { checkSetupCode, completeSignIn, createSession, endSession, setPasswordWithCode, signIn, startEnrolment } from "@/lib/users";
 import type { ActState } from "./act";
 import { text } from "./act";
 import { afterSignIn } from "./sign-in-first";
-import { cookieBase, db, readSetUp, SESSION_COOKIE, SETUP_COOKIE, SETUP_PATH, writeSetUp } from "./context";
+import { cookieBase, db, PHOENIX_COOKIE, PHOENIX_PATH, readPass, readSetUp, SESSION_COOKIE, SETUP_COOKIE, SETUP_PATH, writePass, writeSetUp } from "./context";
+import { langOf } from "./lang";
 
 function refusal(error: unknown): ActState {
   unstable_rethrow(error);
@@ -61,6 +64,39 @@ export async function setUpAction(_: ActState, form: FormData): Promise<ActState
     redirect("/sign-in?ready=1");
   } catch (error) {
     return refusal(error);
+  }
+}
+
+/** AC-17: the ticket Phoenix signed is spent, and the page of the password opens. Nobody is signed in by it. */
+export async function fromPhoenixAction(ticket: string): Promise<ActState> {
+  try {
+    const { pass } = enterFromPhoenix(db(), typeof ticket === "string" ? ticket : "");
+    await writePass(pass);
+    redirect(`${PHOENIX_PATH}/password`);
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
+/** AC-17: the password chosen from Phoenix. The person goes on to their Home with it, as they would by signing in. */
+export async function phoenixPasswordAction(_: ActState, form: FormData): Promise<ActState> {
+  const pass = await readPass();
+  const store = db();
+  const holder = pass ? holderOfPass(store, pass) : null;
+  const say = holder && (await langOf(holder.user)) === "ar" ? (said: string) => arabicOf(said) ?? said : (said: string) => said;
+  try {
+    if (!pass) throw new AegisError(ENDED);
+    const password = text(form, "password");
+    if (password !== text(form, "again")) throw new AegisError("The two passwords are not the same.");
+    const user = await setPasswordFromPhoenix(store, pass, password);
+    const jar = await cookies();
+    jar.delete({ name: PHOENIX_COOKIE, path: PHOENIX_PATH });
+    completeSignIn(store, user);
+    jar.set(SESSION_COOKIE, createSession(store, user.id, "full"), cookieBase());
+    redirect("/");
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, message: say(publicMessage(error)), at: Date.now() };
   }
 }
 

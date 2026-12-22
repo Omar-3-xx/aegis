@@ -1826,6 +1826,7 @@ details.fold[open] > summary::before {
 }
 .lines .t {
   display: block;
+  white-space: pre-line;
   border-top: 0;
   color: var(--grey);
   font-size: 13.5px;

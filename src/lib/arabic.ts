@@ -110,6 +110,16 @@ Object.assign(SAME, {
   "This issue is no longer current.": "هذا الإصدار لم يعد ساريًا.",
   "The two new passwords are not the same.": "كلمتا المرور الجديدتان غير متطابقتين.",
   "That password is too long.": "كلمة المرور طويلة جدًا.",
+  "Your AEGIS password was set": "تم إنشاء كلمة مرورك في AEGIS",
+  "Choose the day the person is back, after today.": "اختر يوم العودة، بعد اليوم.",
+  "Nothing of theirs is due before that day, so nothing was changed.": "لا يوجد تدريب موعده قبل هذا اليوم، فلم يتغير شيء.",
+  "Only the person's line manager, or Quality, says when they are back.": "المدير المباشر أو الجودة فقط يحدد يوم العودة.",
+  // AC-17: the way from Phoenix to a password
+  "This way in has ended. Open AEGIS again from Phoenix.": "انتهت صلاحية هذه الصفحة. افتح AEGIS مرة أخرى من Phoenix.",
+  "The two passwords are not the same.": "كلمتا المرور غير متطابقتين.",
+  "Your account is locked after wrong passwords. A System Administrator unlocks it first.": "حسابك مقفول بعد محاولات خاطئة. مسؤول النظام يفتحه أولًا.",
+  "AEGIS is not open to you from Phoenix yet.": "AEGIS لم يُفتح لك من Phoenix بعد.",
+  "Your role sets its password with a set-up code from a System Administrator and an authenticator, not from Phoenix.": "صلاحيتك تحتاج رمزًا من مسؤول النظام وتطبيق المصادقة، وليس من Phoenix.",
   "Your password was changed. Every other session of yours was ended; this one goes on.": "تم تغيير كلمة المرور. تم الخروج من كل جهاز آخر، وهذا الجهاز كما هو.",
   "This is no longer in your list, or nobody else can do it.": "هذا لم يعد في قائمتك، أو لا يستطيع غيرك أن يفعله.",
   "Choose another person of AEGIS.": "اختر شخصًا آخر له حساب في AEGIS.",
@@ -119,6 +129,17 @@ Object.assign(SAME, {
 });
 
 const T = "([\\s\\S]+?)";
+/** The name at the start of a sentence that stands on a line of its own: it never reaches into the next line. */
+const LINE = "(.+?)";
+const STILL = "(?: Printed copies to hand back: (\\d+)\\.)?(?: Work still open in AEGIS: (\\d+)\\.)?";
+const stillAr = (copies?: string, work?: string) => `${copies ? ` نسخ مطبوعة يجب إعادتها: ${copies}.` : ""}${work ? ` أعمال ما زالت مفتوحة في AEGIS: ${work}.` : ""}`;
+const MOVED_AR: Record<string, string> = { Job: "الوظيفة", Department: "القسم", "Line manager": "المدير المباشر", "Training given": "التدريبات المطلوبة", "Training of the old job taken off": "تدريبات الوظيفة السابقة التي أُلغيت" };
+/** "Job: A to B" and "Training given: 2", as a move is told. */
+function movedPart(part: string): string {
+  const [, what, said] = /^(.+?): (.+)$/.exec(part) ?? [, "", part];
+  const [was, now] = said!.split(" to ");
+  return `${MOVED_AR[what!] ?? inside(what!)}: ${now ? `من ${inside(was)} إلى ${inside(now)}` : was}.`;
+}
 /** Sentences with a name, a day or a number inside. The first that fits is taken. */
 const SENTENCES: [string, (...m: string[]) => string][] = [
   [`With ${T}, to write the test of this issue`, (a) => `الاختبار عند ${inside(a)} لكتابته`],
@@ -159,6 +180,21 @@ const SENTENCES: [string, (...m: string[]) => string][] = [
   [`A password needs at least (\\d+) characters\\.`, (n) => `كلمة المرور ${n} حرفًا على الأقل.`],
   [`${T} cannot do this work\\. Choose one of the names shown\\.`, (a) => `لا يستطيع ${inside(a)} أن يفعل هذا. اختر من الأسماء المعروضة.`],
   [`Overdue SOP training in your team, ${T}`, (d) => `تدريب متأخر في فريقك، ${inside(d)}`],
+  // What a line manager is told of their team, one line for each person (TR-09, SL-07). Each is read alone.
+  [`${LINE}: (.+), due (\\d{4}-\\d\\d-\\d\\d)`, (who, what, day) => `${inside(who)}: ${arabicOf(what) ?? inside(what)}، كان موعده ${dateIn("ar", day)}`],
+  [`Staff changes, ${T}`, (d) => `تغييرات في فريقك، ${inside(d)}`],
+  [`${LINE} joined as (.+)\\. Training given: (\\d+)\\.`, (who, job, n) => `انضمام ${inside(who)} إلى فريقك، الوظيفة: ${inside(job)}. التدريبات المطلوبة: ${n}.`],
+  [`${LINE} moved\\. (.+)\\.`, (who, what) => `انتقال ${inside(who)}. ${what.split(/\. (?=Job: |Department: |Line manager: |Training )/).map(movedPart).join(" ")}`],
+  [`${LINE} leaves on (\\d+ \\w+ \\d{4})\\.${STILL}`, (who, day, copies, work) => `آخر يوم عمل: ${inside(who)}، ${inside(day)}.${stillAr(copies, work)}`],
+  [`${LINE} is staying: the leaving day was taken back\\.`, (who) => `أُلغي ترك العمل: ${inside(who)} مستمر معكم.`],
+  [`${LINE} has left(?:, on (\\d+ \\w+ \\d{4}))?\\. The account is closed\\.${STILL}`, (who, day, copies, work) => `ترك العمل: ${inside(who)}${day ? `، ${inside(day)}` : ""}. أُغلق الحساب.${stillAr(copies, work)}`],
+  // AC-17: a password chosen from Phoenix
+  [`A password was set from Phoenix: ${T}`, (who) => `كلمة مرور جديدة من Phoenix: ${inside(who)}`],
+  [`${LINE} chose their AEGIS password from Phoenix on ${T}\\. If that looks wrong to you, tell Quality at once\\.`, (who, at) => `أُنشئت كلمة مرور AEGIS لحساب ${inside(who)} من Phoenix في ${inside(at)}. إن بدا لك ذلك غريبًا، فأبلغ الجودة فورًا.`],
+  [`Your AEGIS password was set on ${T} from Phoenix\\. Every other session of yours was ended\\. If you did not set it yourself, tell Quality at once\\.`, (at) => `أُنشئت كلمة مرور لحسابك من Phoenix في ${inside(at)}، وتم الخروج من كل جهاز آخر. إن لم تكن أنت من فعل ذلك، فأبلغ الجودة فورًا.`],
+  // TR-25
+  [`${LINE} is back on ${T}\\. Training moved to that day: (\\d+)\\.`, (who, day, n) => `عودة ${inside(who)}: ${inside(day)}. التدريبات التي انتقل موعدها إلى هذا اليوم: ${n}.`],
+  [`The day is at most (\\d+) days from today\\. For a longer leave, speak to Quality\\.`, (n) => `أقصى مدة ${n} يومًا من اليوم. للإجازة الأطول، تواصل مع الجودة.`],
 ];
 const WITH = SENTENCES.map(([p, f]) => [new RegExp(`^${p}$`), f] as const);
 
@@ -170,7 +206,11 @@ export function arabicOf(en: string): string | null {
     const m = p.exec(said);
     if (m) return f(...m.slice(1));
   }
-  return null;
+  // A notice of several lines, each a sentence of its own.
+  const lines = said.split("\n");
+  if (lines.length < 2) return null;
+  const each = lines.map(arabicOf);
+  return each.some(Boolean) ? each.map((ar, i) => ar ?? inside(lines[i])).join("\n") : null;
 }
 
 /** Where an issue stands. */
