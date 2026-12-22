@@ -3,22 +3,29 @@ import { checkSopAction } from "@/server/claude-advice";
 import { ClaudeCheck } from "./claude-advice";
 import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
-import { addFormAction, approvalAction, attachAction, attachFormsAction, returnAction, reviewAction, sendForReviewAction } from "../../app/(app)/documents/actions";
-import { codeWithVersion, effectiveIssue, formsOf, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
-import { draftSource, latestRound, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
+import { addFormAction, approvalAction, attachAction, attachFormsAction, sendForReviewAction } from "../../app/(app)/documents/actions";
+import type { Since } from "@/lib/compare";
+import { codeWithVersion, effectiveIssue, formsOf, jobTitlesOf, latestRound, needsJobTitles, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
+import { askedFor, draftSource, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
+import { answerBefore, answeredBefore } from "@/lib/review-round";
+import { whatHolds } from "@/lib/effect-day";
 import { num } from "@/lib/settings";
 import { canWriteSop, isWritten, latestSopText, typeWord } from "@/lib/sop-text";
 import type { Db } from "@/lib/store/db";
 import { addDays, cairoDay, showDate } from "@/lib/time";
+import { jobTitles } from "@/lib/training";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
+import { namesOf } from "@/lib/words";
 import { ActionForm } from "./client";
-import { Day } from "./quality-forms";
+import { AnswerComments, BeforeItsDay, Comments, MyReview, OpenAgain, PaperAgain, Reviewers, StillToAnswer } from "./review-parts";
 import { Section, Table, Tag } from "./ui";
 
 const STEPS = ["Write", "Review", "Sign", "Effective"];
+/** An approved document is proposed for use this many days after it is signed, so its people have time to read it. */
+const DAYS_TO_READ = 14;
 
 /** The four steps of every issue, and the one thing it is waiting for now. Everything else is under Details and history. */
-export function NextStep({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
+export function NextStep({ store, user, doc, issue, since = [] }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; since?: Since[] }) {
   const stage = stageOf(store, issue);
   const at = STAGE_NO[stage];
   return (
@@ -31,14 +38,14 @@ export function NextStep({ store, user, doc, issue }: { store: Db; user: User; d
           </li>
         ))}
       </ol>
-      <div className="next-body">{body(store, user, doc, issue, stage)}</div>
+      <div className="next-body">{body(store, user, doc, issue, stage, since)}</div>
     </section>
   );
 }
 
 const Do = ({ children }: { children: ReactNode }) => <h2 className="next-do">{children}</h2>;
 
-function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>): ReactNode {
+function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>, since: Since[]): ReactNode {
   const controller = can(user, "manageDocuments");
   const mine = issue.author_id === user.id;
   const people = listUsers(store).filter((p) => p.status === "active");
@@ -47,10 +54,29 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   const parent = travelsWith(store, doc);
 
   if (stage === "approved") {
+    const past = issue.effective_date! < cairoDay();
+    const holds = !!whatHolds(store, issue.id);
     return (
       <>
-        <Do>Nothing to do: it becomes Effective on {showDate(issue.effective_date)}</Do>
-        <p className="small muted">AEGIS makes the change by itself on that day.</p>
+        <Do>
+          {past ? "Its date was" : "It becomes Effective on"} {showDate(issue.effective_date)}
+          {past ? ", and it waits" : ""}
+        </Do>
+        {parent ? (
+          <p className="acts">
+            <Link className="btn" href={`/documents/${parent.code}`}>
+              Open {parent.code}, which it goes with
+            </Link>
+          </p>
+        ) : (
+          <>
+            <p className="small muted">
+              {past ? "It takes effect by itself as soon as nothing holds it." : holds ? "It takes effect by itself on that day if nothing holds it then." : "AEGIS makes the change by itself on that day."}
+              {effectiveIssue(store, doc.id) ? " The issue in use stays in use until then." : ""}
+            </p>
+            <BeforeItsDay store={store} user={user} doc={doc} issue={issue} />
+          </>
+        )}
       </>
     );
   }
@@ -89,10 +115,13 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     const writable = isWritten(doc.type) && canWriteSop(store, user, issue.id);
     const started = !!latestSopText(store, issue.id);
     const what = typeWord(doc.type);
+    // DC-33: comments that came back stay in front of whoever makes the changes, also while a part is still to write.
+    const said = askedFor(store, issue.id).filter((r) => r.outcome === "comments");
     if (!writable) {
       return (
         <>
           <Do>Attach the {kind} as a PDF</Do>
+          <Comments said={said} />
           <AttachPdf code={doc.code} issue={issue} />
         </>
       );
@@ -101,6 +130,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       return (
         <>
           <Do>{left.forms.length === 1 ? "Write its form" : "Write each form"}</Do>
+          <Comments said={said} />
           <p className="small muted">Write {left.forms.length === 1 ? "the form" : "each form"} in AEGIS, as you wrote the SOP. It then goes for review with the SOP.</p>
           <ul className="form-todo">
             {left.forms.map((f) => {
@@ -148,6 +178,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     return (
       <>
         <Do>{started ? `Finish writing the ${what}` : `Write the ${what}`}</Do>
+        <Comments said={said} />
         {started ? <p className="small muted">Still to write: {left.text.join("; ")}.</p> : null}
         <p className="acts">
           <Link className="btn" href={`/documents/${doc.code}/write`}>
@@ -169,58 +200,72 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   const withForms = pack.length ? `, with ${pack.map((p) => p.doc.code).join(", ")}` : "";
 
   if (stage === "send") {
-    if (!controller) return <Do>Written. Document Control sends it for review</Do>;
-    const authors = new Set([issue.author_id, ...pack.map((p) => p.issue.author_id)]);
     const fromText = draftSource(store, issue) === "text";
-    const asked = latestRound(store, issue.id).filter((r) => r.outcome === "comments");
+    // DC-33: comments came back. Its author answers them and sends it back; Document Control may, or may ask other reviewers.
+    const asked = askedFor(store, issue.id);
+    if (!controller && !asked.length) return <Do>Written. Document Control sends it for review</Do>;
+    const write = fromText ? (
+      <>
+        <Preview code={doc.code} />
+        {canWriteSop(store, user, issue.id) ? (
+          <Link className="btn ghost" href={`/documents/${doc.code}/write`}>
+            Change the text
+          </Link>
+        ) : null}
+      </>
+    ) : (
+      <Draft issue={issue} label="Read the draft" />
+    );
+    const send = (
+      <ActionForm action={sendForReviewAction.bind(null, doc.code, issue.id)}>
+        <Reviewers store={store} issueId={issue.id} />
+        <p className="small muted">
+          They have {num(store, "P-01")} working days to answer. AEGIS sends them {doc.code}
+          {withForms}.
+        </p>
+        <p className="acts">
+          <button className="btn" type="submit">
+            Send for review
+          </button>
+          {asked.length ? null : write}
+        </p>
+      </ActionForm>
+    );
+    const check = fromText && doc.type === "SOP" && (controller || mine) ? (
+      <ClaudeCheck
+        action={checkSopAction.bind(null, issue.id)}
+        label="Check the SOP before it goes"
+        intro="AEGIS checks its codes against the register and its abbreviations and definitions against the text; Claude reads for roles with no responsibilities, forms named by title, and job titles missing from the training matrix."
+        none="Nothing to point out in the saved text."
+      />
+    ) : null;
+    if (asked.length) {
+      const said = asked.filter((r) => r.outcome === "comments");
+      return (
+        <>
+          <Do>
+            {namesOf(said.map((r) => r.reviewer_name))} asked for changes{mine || controller ? "" : `. ${author} answers them`}
+          </Do>
+          <Comments said={said} />
+          <p className="acts">{write}</p>
+          {fromText || !(controller || mine) ? null : <ReplacePdf code={doc.code} issue={issue} open />}
+          {check}
+          <AnswerComments store={store} user={user} doc={doc} issue={issue} />
+          {controller ? (
+            <details className="panel">
+              <summary>Send it to other reviewers instead</summary>
+              {send}
+            </details>
+          ) : null}
+        </>
+      );
+    }
     return (
       <>
-        <Do>{asked.length ? "Make the changes, then choose who reviews it" : "Choose who reviews it"}</Do>
-        <Comments said={asked} />
-        {fromText ? null : <ReplacePdf code={doc.code} issue={issue} open={!!asked.length} />}
-        {fromText && doc.type === "SOP" ? (
-          <ClaudeCheck
-            action={checkSopAction.bind(null, issue.id)}
-            label="Check the SOP before it goes"
-            intro="AEGIS checks its codes against the register and its abbreviations and definitions against the text; Claude reads for roles with no responsibilities, forms named by title, and job titles missing from the training matrix."
-            none="Nothing to point out in the saved text."
-          />
-        ) : null}
-        <ActionForm action={sendForReviewAction.bind(null, doc.code, issue.id)}>
-          <div className="checks">
-            {people
-              .filter((p) => !authors.has(p.id) && has(p, "reviewer", "quality_approver", "document_controller"))
-              .map((p) => (
-                <label className="check" key={p.id}>
-                  <input type="checkbox" name="reviewer" value={p.id} />
-                  <span>
-                    {p.name}
-                    <br />
-                    <span className="small muted">{p.job_title}</span>
-                  </span>
-                </label>
-              ))}
-          </div>
-          <p className="small muted">
-            They have {num(store, "P-01")} working days. AEGIS sends {doc.code}
-            {withForms}.
-          </p>
-          <p className="acts">
-            <button className="btn" type="submit">
-              Send for review
-            </button>
-            {fromText ? (
-              <>
-                <Preview code={doc.code} />
-                <Link className="btn ghost" href={`/documents/${doc.code}/write`}>
-                  Change the text
-                </Link>
-              </>
-            ) : (
-              <Draft issue={issue} label="Read the draft" />
-            )}
-          </p>
-        </ActionForm>
+        <Do>Choose who reviews it</Do>
+        {fromText ? null : <ReplacePdf code={doc.code} issue={issue} />}
+        {check}
+        {send}
       </>
     );
   }
@@ -230,44 +275,29 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     const own = round.find((r) => r.reviewer_id === user.id && !r.responded_at);
     const waiting = round.filter((r) => !r.responded_at);
     if (own) {
+      const before = answerBefore(store, issue.id, user.id);
       return (
         <>
-          <Do>Read it, then give your answer by {showDate(own.due_on)}</Do>
+          <Do>
+            {before ? `Read ${since.length ? "what changed" : "the reply to the comments"}, then answer again` : "Read it, then give your answer"} by {showDate(own.due_on)}
+          </Do>
           <p className="acts">
             <Draft issue={issue} label={`Read ${doc.code}`} main />
             {pack.map((p) => (
               <Draft key={p.doc.id} issue={p.issue} label={p.doc.code} />
             ))}
           </p>
-          <ActionForm action={reviewAction.bind(null, doc.code, own.id)}>
-            <div className="checks">
-              <label className="check">
-                <input type="radio" name="outcome" value="no_comments" required />
-                <span>No comments</span>
-              </label>
-              <label className="check">
-                <input type="radio" name="outcome" value="comments" />
-                <span>I have comments</span>
-              </label>
-            </div>
-            <label className="fld">
-              <span>Comments, if you have any</span>
-              <textarea name="comments" />
-            </label>
-            <button className="btn" type="submit">
-              Record my review
-            </button>
-          </ActionForm>
+          <PaperAgain store={store} user={user} doc={doc} issue={issue} />
+          <MyReview store={store} doc={doc} issue={issue} own={own} before={before} since={since} />
+          {controller && waiting.length > 1 ? <StillToAnswer store={store} user={user} doc={doc} issue={issue} /> : null}
         </>
       );
     }
-    const due = waiting.map((r) => r.due_on).sort()[0];
     return (
       <>
-        <Do>Waiting for {waiting.map((r) => r.reviewer_name).join(", ")}</Do>
-        <p className="small muted">
-          Due <Day on={due} late={due < cairoDay()} />. The review is on their home screen.
-        </p>
+        <Do>Waiting for {namesOf(waiting.map((r) => r.reviewer_name))}</Do>
+        <PaperAgain store={store} user={user} doc={doc} issue={issue} />
+        <StillToAnswer store={store} user={user} doc={doc} issue={issue} />
         <p className="acts">
           <Draft issue={issue} label="Read the draft" />
         </p>
@@ -275,28 +305,26 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     );
   }
 
+  // Comments recorded before AEGIS moved a document back by itself (DC-33): Document Control opens it, and its author answers.
   if (stage === "comments") {
     const said = round.filter((r) => r.outcome === "comments");
     return (
       <>
-        <Do>{said.map((r) => r.reviewer_name).join(", ")} asked for changes</Do>
+        <Do>{namesOf(said.map((r) => r.reviewer_name))} asked for changes</Do>
         <Comments said={said} />
-        {controller ? (
-          <>
-            <ActionForm action={returnAction.bind(null, doc.code, issue.id)}>
-              <input type="hidden" name="reason" value="Changes asked for in the review." />
-              <button className="btn" type="submit">
-                Open it for changes
-              </button>
-            </ActionForm>
-            <details className="panel">
-              <summary>No change is needed: go on to the signature</summary>
-              <Sign store={store} doc={doc} issue={issue} people={people} pack={pack} />
-            </details>
-          </>
-        ) : (
-          <p className="small muted">Document Control opens it for changes.</p>
-        )}
+        {controller ? <OpenAgain doc={doc} issue={issue} reason="Changes asked for in the review." /> : <p className="small muted">Document Control opens it for changes.</p>}
+      </>
+    );
+  }
+
+  // DC-31: an answer given on what the document said before does not carry a signature.
+  const old = [...new Set(answeredBefore(store, issue.id).map((r) => r.reviewer_name))];
+  if (old.length) {
+    return (
+      <>
+        <Do>It changed after it was reviewed, so it is reviewed again</Do>
+        <p className="small muted">{old.join(", ")} answered on what it said before, or before AEGIS kept what each answer was given on.</p>
+        {controller ? <OpenAgain doc={doc} issue={issue} reason="Its review was not on what it says now." /> : <p className="small muted">Document Control opens it and sends it again.</p>}
       </>
     );
   }
@@ -314,6 +342,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   return (
     <>
       <Do>Print it, sign it by hand, attach the scan</Do>
+      <PaperAgain store={store} user={user} doc={doc} issue={issue} />
       <Sign store={store} doc={doc} issue={issue} people={people} pack={pack} />
     </>
   );
@@ -322,7 +351,9 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
 function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow; issue: IssueRow; people: User[]; pack: PackItem[] }) {
   const today = cairoDay();
   const authors = new Set([issue.author_id, ...pack.map((p) => p.issue.author_id)]);
-  const signers = people.filter((p) => has(p, "quality_approver") && !authors.has(p.id) && !p.roles.includes("system_admin"));
+  // DC-31: whoever reviewed it does not approve it.
+  const reviewed = new Set([issue, ...pack.map((p) => p.issue)].flatMap((i) => latestRound(store, i.id).map((r) => r.reviewer_id)));
+  const signers = people.filter((p) => has(p, "quality_approver") && !authors.has(p.id) && !reviewed.has(p.id) && !p.roles.includes("system_admin"));
   return (
     <>
       <p className="acts">
@@ -342,13 +373,14 @@ function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow
           <label className="fld">
             <span>Approved by</span>
             <select name="approver" required>
-              {signers.length === 1 ? null : <option value="">Choose</option>}
+              {signers.length === 1 ? null : <option value="">{signers.length ? "Choose" : "Nobody can sign it"}</option>}
               {signers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
             </select>
+            {signers.length ? null : <small>A Quality Approver who did not write or review it signs it.</small>}
           </label>
           <label className="fld">
             <span>Signed on</span>
@@ -356,15 +388,53 @@ function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow
           </label>
           <label className="fld">
             <span>In use from</span>
-            <input type="date" name="effective" defaultValue={addDays(today, 7)} required />
-            <small>Within {num(store, "P-02")} days of signing.</small>
+            <input type="date" name="effective" defaultValue={addDays(today, Math.min(DAYS_TO_READ, num(store, "P-02")))} required />
+            <small>Within {num(store, "P-02")} days of signing. Until then its people read it and sign.</small>
           </label>
         </div>
+        {needsJobTitles(doc.type) ? <WhoNeedsIt store={store} doc={doc} /> : null}
         <button className="btn" type="submit">
           Record the approval
         </button>
       </ActionForm>
     </>
+  );
+}
+
+/** DC-34: an approved document is for somebody. The job titles that need it go into the training matrix with the approval. */
+function WhoNeedsIt({ store, doc }: { store: Db; doc: DocumentRow }) {
+  const have = jobTitlesOf(store, doc.id);
+  const others = jobTitles(store).filter((t) => !have.some((h) => h.toLowerCase() === t.toLowerCase()));
+  const list = (
+    <div className="checks">
+      {others.map((t) => (
+        <label className="check" key={t}>
+          <input type="checkbox" name="jobTitle" value={t} />
+          <span>{t}</span>
+        </label>
+      ))}
+    </div>
+  );
+  // Never ticked from the scan: who is trained on it is decided here.
+  return have.length ? (
+    <div data-no-fill="">
+      <p className="small">
+        <b>Who needs it:</b> {have.join(", ")}.
+      </p>
+      {others.length ? (
+        <details className="panel">
+          <summary>Add a job title</summary>
+          {list}
+        </details>
+      ) : null}
+    </div>
+  ) : (
+    <div data-no-fill="">
+      <p className="small">
+        <b>Who needs it.</b> Tick each job title. Its people are asked to read it and sign before its date.
+      </p>
+      {list}
+    </div>
   );
 }
 
@@ -375,14 +445,6 @@ function Draft({ issue, label, main = false }: { issue: IssueRow; label: string;
       {label}
     </a>
   );
-}
-
-function Comments({ said }: { said: ReviewRow[] }) {
-  return said.map((r) => (
-    <p className="note" key={r.id} style={{ whiteSpace: "pre-line" }}>
-      <b>{r.reviewer_name}:</b> {r.comments}
-    </p>
-  ));
 }
 
 function ReplacePdf({ code, issue, open = false }: { code: string; issue: IssueRow; open?: boolean }) {

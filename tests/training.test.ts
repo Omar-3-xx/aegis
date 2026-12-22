@@ -1,6 +1,7 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
 import { ownCopy } from "../src/lib/backup-copy.ts";
-import { attachDraftFile, openRevision, sendForReview } from "../src/lib/documents.ts";
+import { attachDraftFile, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { listWordCopy } from "../src/lib/exports.ts";
 import { runReport } from "../src/lib/reports.ts";
 import { cairoDay } from "../src/lib/time.ts";
@@ -10,7 +11,7 @@ import {
 } from "../src/lib/training.ts";
 import { getUser } from "../src/lib/users.ts";
 import { unzip } from "../src/lib/zip.ts";
-import { approve, auditActions, documentInReview, docxPart, effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, documentInReview, docxPart, effectiveDocument, givePassword, makeWorld, NOBODYS_JOB, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
 
 function pvSop(w: World) {
   const doc = effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports", retention: "pv_document" });
@@ -22,6 +23,8 @@ describe("training", () => {
   it("TR-01 Quality keeps the matrix; every change has a reason and is recorded", async () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
+    removeFromMatrix(w.db, w.approver, NOBODYS_JOB, document.id, "The approval named it, and nobody holds it.");
+    const already = auditActions(w.db).filter((a) => a === "Training matrix changed").length;
     expect(() => addToMatrix(w.db, w.rep, "Medical Representative", document.id, "Trying.")).toThrow(/role does not allow/);
     expect(() => addToMatrix(w.db, w.approver, "Medical Representative", document.id, "")).toThrow(/reason/);
     addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Reps follow this SOP.");
@@ -29,12 +32,13 @@ describe("training", () => {
     expect(matrixGaps(w.db).titles).toContain("District Manager");
     removeFromMatrix(w.db, w.approver, "Medical Representative", document.id, "Moved to the managers' list.");
     expect(matrixGaps(w.db).documents.map((d) => d.code)).toEqual(["QAS001"]);
-    expect(auditActions(w.db).filter((a) => a === "Training matrix changed")).toHaveLength(2);
+    expect(auditActions(w.db).filter((a) => a === "Training matrix changed")).toHaveLength(already + 2);
   });
 
   it("TR-01 GEN-06 the matrix is saved as a grid: every changed box at once, with one reason, all or none", async () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
+    removeFromMatrix(w.db, w.approver, NOBODYS_JOB, document.id, "The approval named it, and nobody holds it.");
     addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers follow this SOP.");
     const shown = { titles: ["Medical Representative", "District Manager"], documents: matrixDocuments(w.db).map((d) => d.id) };
     expect(shown.documents).toEqual([document.id]);
@@ -69,7 +73,7 @@ describe("training", () => {
     const rev = openRevision(w.db, w.controller, document.code, w.author.id, "New reporting form.");
     attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "pv 2"));
     sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
-    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, rev.id));
     approve(w, rev.id, "2026-12-24", TODAY);
     const items = w.db.prepare("SELECT u.name, t.due_on, t.kind FROM training t JOIN users u ON u.id = t.user_id WHERE t.issue_id = ? ORDER BY u.name").all(rev.id);
     expect(items).toEqual([

@@ -1,6 +1,7 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
 import {
-  canDeleteDraft, createDocument, deleteDraft, getDocument, getIssue, issuesOf, openIssue, proposeCode, register, registerFor, wasDeleted,
+  canDeleteDraft, createDocument, deleteDraft, getDocument, getIssue, issuesOf, latestRound, openIssue, proposeCode, register, registerFor, wasDeleted,
 } from "../src/lib/documents.ts";
 import { sha256 } from "../src/lib/files.ts";
 import { journalOf } from "../src/lib/journal.ts";
@@ -12,7 +13,7 @@ import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText,
 import { typedDay, typedOf } from "../src/lib/time.ts";
 import { zipRead, zipWrite } from "../src/lib/word.ts";
 import { sopPaperHtml } from "../src/paper/paper.ts";
-import { auditActions, effectiveDocument, documentInReview, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World } from "./helpers.ts";
+import { auditActions, effectiveDocument, documentInReview, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World, NOBODYS_JOB } from "./helpers.ts";
 
 // ── A Word file built here, part by part, the way Word writes one ──
 
@@ -334,7 +335,7 @@ describe("a form written in AEGIS (DC-25)", () => {
     expect(papers[0]).toContain("Standard Operating Procedure");
   });
 
-  it("DC-25 DC-21 a form's text changed after its paper was made stops the approval, as for the SOP", async () => {
+  it("DC-25 DC-21 DC-31 a form's text changed after its paper was made stops the approval, as for the SOP", async () => {
     const w = await makeWorld();
     const { issue, forms } = sopWithForm(w);
     const formIssue = openIssue(w.db, forms[0].id)!;
@@ -344,12 +345,16 @@ describe("a form written in AEGIS (DC-25)", () => {
     await makeSopPdf(w.db, w.controller, formIssue.id, w.dataDir, paper, print, [w.reviewer.id]);
     sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
     const review = w.db.prepare("SELECT id FROM reviews WHERE issue_id = ?").get(issue.id) as { id: number };
-    recordPackReview(w.db, w.reviewer, review.id, "no_comments", "");
+    recordPackReview(w.db, w.reviewer, review.id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     // The form is corrected while under review, but its paper is not made again.
     saveSopText(w.db, w.author, formIssue.id, { ...FORM, purpose: "Fill in two forms for each change." });
-    const approval = { approverId: w.approver.id, approvedOn: TODAY, effectiveDate: TODAY, scanHash: storePdf(w, `signed ${Math.random()}`) };
-    expect(() => recordPackApproval(w.db, w.controller, issue.id, approval)).toThrow(new RegExp(`The text of ${forms[0].code} was changed after its paper was made`));
+    const approval = { approverId: w.approver.id, approvedOn: TODAY, effectiveDate: TODAY, scanHash: storePdf(w, `signed ${Math.random()}`), jobTitles: [NOBODYS_JOB] };
+    // One answer covers the pack, so a change in the form ends it on the SOP as well (DC-31).
+    expect(() => recordPackApproval(w.db, w.controller, issue.id, approval)).toThrow(/Every reviewer must record/);
+    const answerAgain = () => recordPackReview(w.db, w.reviewer, latestRound(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
+    expect(answerAgain).toThrow(new RegExp(`${forms[0].code} was changed after its paper was made`));
     await makeSopPdf(w.db, w.controller, formIssue.id, w.dataDir, paper, print);
+    answerAgain();
     expect(() => recordPackApproval(w.db, w.controller, issue.id, approval)).not.toThrow();
   });
 

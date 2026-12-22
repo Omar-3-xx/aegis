@@ -2,3 +2,8 @@
 export function countOf(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** "Laila Mansour", "Laila Mansour and Nadia Samir", "A, B and C": names as they are read in a sentence. */
+export function namesOf(names: readonly string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}

@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
 import { comparable, compareIssues, compareParas, diff, wordPieces, writtenParas } from "../src/lib/compare.ts";
 import { createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
@@ -29,7 +30,7 @@ async function twoIssues(w: World) {
   saveSopText(w.db, w.author, issue.id, FIRST);
   await makeSopPdf(w.db, w.controller, issue.id, w.dataDir, (f, t, at) => sopPaperHtml(f, t, at), print, [w.reviewer.id]);
   sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
-  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
   approve(w, issue.id);
   const second = openRevision(w.db, w.controller, document.code, w.author.id, "Evening reading added.");
   saveSopText(w.db, w.author, second.id, SECOND);

@@ -186,7 +186,8 @@ describe("the store at schema 18", () => {
     expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
     const db = openDb(path);
     expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: SCHEMA_VERSION });
-    expect(rows(db)).toEqual(was);
+    // Schema 24 gives an answer a place for what it was given on: empty for an answer already given (DC-31).
+    expect(rows(db)).toEqual([was[0], was[1], was[2].map((r) => ({ ...r, read_sha256: null }))]);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     expect(db.prepare("SELECT COUNT(*) AS n FROM record_seals").get()).toEqual({ n: 0 });
     expect(() => db.prepare("UPDATE reviews SET outcome = 'comments' WHERE id = 1").run()).toThrow(/never changed/);

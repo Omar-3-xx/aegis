@@ -50,7 +50,7 @@ export function visibleDocuments(db: Db, user: User): SeenDocument[] {
      WHERE d.cancelled = 0 AND i.status IN ('effective', 'draft', 'in_review', 'approved')
      ORDER BY d.code, CASE i.status WHEN 'effective' THEN 0 ELSE 1 END`,
   ).all() as Joined[];
-  const reviewing = new Set((db.prepare("SELECT issue_id FROM reviews WHERE reviewer_id = ?").all(user.id) as { issue_id: number }[]).map((r) => r.issue_id));
+  const reviewing = new Set((db.prepare("SELECT r.issue_id FROM reviews r WHERE r.reviewer_id = ? AND NOT EXISTS (SELECT 1 FROM review_ends e WHERE e.review_id = r.id AND e.kind = 'replaced')").all(user.id) as { issue_id: number }[]).map((r) => r.issue_id));
   const out: SeenDocument[] = [];
   const done = new Set<number>();
   for (const r of rows) {

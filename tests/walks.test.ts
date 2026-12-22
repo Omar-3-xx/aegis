@@ -1,3 +1,5 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
+import { runEffectiveSwitch } from "../src/lib/effect-day.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addAuditor, addProcesses, areas as auditAreas, auditors } from "../src/lib/audit-plan.ts";
 import { auditLine, findingName } from "../src/lib/audit-record.ts";
@@ -8,7 +10,7 @@ import { classify as classifyComplaint, closeComplaint, decideComplaint, finishR
 import { FINDING_KEYS } from "../src/lib/complaint.ts";
 import { dvLine } from "../src/lib/deviation.ts";
 import { classify as classifyDeviation, closeDeviation, decideBatch, finishInvestigation, holdBatch, openDeviation, recordStep as deviationStep, saveInvestigation } from "../src/lib/deviation-work.ts";
-import { attachDraftFile, createDocument, recordApproval, recordReview, reviewsOf, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
+import { attachDraftFile, createDocument, recordApproval, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { editIssue, getQualityIssue, valuesOf } from "../src/lib/issue-manager.ts";
 import { fieldsOf, issueTypes, loadStart } from "../src/lib/issue-setup.ts";
 import { actionsOf, clearIssue, completeAction, raiseIssue } from "../src/lib/issue-workflow.ts";
@@ -25,7 +27,7 @@ import { addMonths, cairoDay, cairoMinute } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
 import { listUsers, type User } from "../src/lib/users.ts";
-import { givePassword, makeWorld, PASSWORD, storePdf, type World } from "./helpers.ts";
+import { givePassword, makeWorld, PASSWORD, storePdf, type World, NOBODYS_JOB } from "./helpers.ts";
 
 /**
  * The nine roads of AEGIS, each walked from its first step to its last by the people whose steps they are. After every
@@ -90,10 +92,10 @@ describe("the nine roads, from the first step to the last", () => {
       }],
       [at(1), "its file is attached", () => attachDraftFile(w.db, w.controller, issue, storePdf(w, "the draft"))],
       [at(1, 1), "it is sent for review", () => sendForReview(w.db, w.controller, issue, [w.reviewer.id, w.author.id], on(1))],
-      [at(2), "the first reviewer answers", () => recordReview(w.db, w.reviewer, reviewsOf(w.db, issue).find((r) => r.reviewer_id === w.reviewer.id)!.id, "no_comments", "")],
-      [at(3), "the last reviewer answers", () => recordReview(w.db, w.author, reviewsOf(w.db, issue).find((r) => r.reviewer_id === w.author.id)!.id, "no_comments", "")],
+      [at(2), "the first reviewer answers", () => recordReview(w.db, w.reviewer, reviewsOf(w.db, issue).find((r) => r.reviewer_id === w.reviewer.id)!.id, "no_comments", "", whatIsReadTogether(w.db, issue))],
+      [at(3), "the last reviewer answers", () => recordReview(w.db, w.author, reviewsOf(w.db, issue).find((r) => r.reviewer_id === w.author.id)!.id, "no_comments", "", whatIsReadTogether(w.db, issue))],
       [at(3, 1), "its job is put in the training matrix", () => addToMatrix(w.db, w.approver, "Medical Representative", (w.db.prepare("SELECT document_id AS id FROM issues WHERE id = ?").get(issue) as { id: number }).id, "Their leave is asked for this way.", on(3))],
-      [at(4), "it is approved", () => recordApproval(w.db, w.controller, issue, { approverId: w.approver.id, approvedOn: on(4), scanHash: storePdf(w, "signed"), effectiveDate: on(10) }, on(4))],
+      [at(4), "it is approved", () => recordApproval(w.db, w.controller, issue, { approverId: w.approver.id, approvedOn: on(4), scanHash: storePdf(w, "signed"), effectiveDate: on(10), jobTitles: [NOBODYS_JOB] }, on(4))],
       [at(10), "it takes effect", () => runEffectiveSwitch(w.db, on(10))],
       [at(11), "everyone has read it", async () => {
         for (const u of [w.rep, w.rep2]) {

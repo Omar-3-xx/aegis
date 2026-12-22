@@ -1,8 +1,10 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createDocument, getIssue, recordApproval, recordReview, reviewsOf, sendForReview, attachDraftFile, type DocType, type Retention } from "../src/lib/documents.ts";
+import { createDocument, getIssue, jobTitlesOf, recordApproval, recordReview, reviewsOf, sendForReview, attachDraftFile, type DocType, type Retention } from "../src/lib/documents.ts";
+import { confirmSignature, decideEffect, signatureToConfirm, unsigned } from "../src/lib/effect-day.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
@@ -18,15 +20,22 @@ import { RELEASES } from "../src/lib/store/release-schema.ts";
 import { SEALS } from "../src/lib/store/seal-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
-import { NAVIGATOR, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
+import { NAVIGATOR, REVIEWED_IS_APPROVED, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
 import { addDays } from "../src/lib/time.ts";
 import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 24: a document could change after its review and still be approved (DC-31 to DC-35). */
+export function beforeSchema24(sql: string): string {
+  const out = sql.replace(REVIEWED_IS_APPROVED, "");
+  if (out.includes("read_sha256") || out.includes("review_ends") || out.includes("issue_decisions")) throw new Error("beforeSchema24 left part of schema 24 behind.");
+  return out;
+}
+
 /** The schema as it was before 23: no official holidays (GEN-13). */
 export function beforeSchema23(sql: string): string {
-  const out = sql.replace(CALENDAR, "");
+  const out = beforeSchema24(sql).replace(CALENDAR, "");
   if (out.includes("holidays")) throw new Error("beforeSchema23 left part of schema 23 behind.");
   return out;
 }
@@ -184,8 +193,10 @@ export async function makeWorld() {
   const rep = person("T-08", "Ahmed Samir", "Medical Representative", [], "T-07");
   const rep2 = person("T-09", "Rania Fathy", "Medical Representative", [], "T-07");
   const inspector = person("T-10", "Sherif Nabil", "Internal Auditor", ["inspector"]);
+  // DC-32: only someone who can sign in is asked to review. These have a password; a test that signs in sets its own.
+  for (const u of [controller, approver, reviewer, author]) db.prepare("UPDATE users SET password_hash = 'set before the test' WHERE id = ?").run(u.id);
   const fresh = (u: User) => getUser(db, u.id)!;
-  return { db, dataDir, admin: fresh(admin), admin2, controller, approver, reviewer, author, dm, rep, rep2, inspector, fresh };
+  return { db, dataDir, admin: fresh(admin), admin2, controller: fresh(controller), approver: fresh(approver), reviewer: fresh(reviewer), author: fresh(author), dm, rep, rep2, inspector, fresh };
 }
 
 /** Gives a password with a set-up code; a privileged role sets up an authenticator with it (AC-04), whose key is returned. */
@@ -217,14 +228,22 @@ export function documentInReview(w: World, opts: DocOptions = {}, today = TODAY)
   attachDraftFile(w.db, w.controller, issue.id, storePdf(w, `${document.code} draft ${issue.issue_no} ${Math.random()}`));
   sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], today);
   const review = reviewsOf(w.db, issue.id)[0];
-  recordReview(w.db, w.reviewer, review.id, "no_comments", "");
+  recordReview(w.db, w.reviewer, review.id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
   return { document, issue: getIssue(w.db, issue.id)! };
 }
 
-/** Records the wet-ink approval; with the default dates the issue becomes Effective on TODAY. */
+/** A job title nobody holds: a document is for somebody (DC-34), and a test about something else assigns nobody. */
+export const NOBODYS_JOB = "Archivist";
+
+/**
+ * Records the wet-ink approval; with the default dates the issue becomes Effective on TODAY. Whoever has not signed yet
+ * does not hold it: the Quality Approver lets it take effect (DC-35), and confirms a signature its author recorded (AC-08).
+ */
 export function approve(w: World, issueId: number, effectiveDate = TODAY, approvedOn = addDays(effectiveDate, -4), today = TODAY) {
   const scan = storePdf(w, `signed original ${issueId} ${Math.random()}`);
-  recordApproval(w.db, w.controller, issueId, { approverId: w.approver.id, approvedOn, scanHash: scan, effectiveDate }, today);
+  recordApproval(w.db, w.controller, issueId, { approverId: w.approver.id, approvedOn, scanHash: scan, effectiveDate, jobTitles: jobTitlesOf(w.db, getIssue(w.db, issueId)!.document_id).length ? [] : [NOBODYS_JOB] }, today);
+  if (signatureToConfirm(w.db, issueId)) confirmSignature(w.db, w.approver, issueId, today);
+  if (effectiveDate <= today && unsigned(w.db, issueId, today).length) decideEffect(w.db, w.approver, issueId, "go", "They are trained on the day itself.", today);
   return getIssue(w.db, issueId)!;
 }
 
@@ -239,6 +258,11 @@ export function auditActions(db: Db): string[] {
 
 export function lastAudit(db: Db) {
   return db.prepare("SELECT * FROM audit_events ORDER BY seq DESC LIMIT 1").get() as Record<string, unknown>;
+}
+
+/** The last record of one kind of action: a correction under review is followed by "Review asked again" (DC-31). */
+export function lastAuditOf(db: Db, action: string) {
+  return db.prepare("SELECT * FROM audit_events WHERE action = ? ORDER BY seq DESC LIMIT 1").get(action) as Record<string, unknown>;
 }
 
 /** One part of a Word file (word/document.xml, word/header1.xml ...) as text; "" when the file has no such part. */

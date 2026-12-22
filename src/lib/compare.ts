@@ -3,7 +3,9 @@ import { canSeeIssue, getDocument, isReviewerOf, issuesOf, pad, type DocumentRow
 import { readFile } from "./files.ts";
 import { wordAsText } from "./sop-import.ts";
 import { pdfWords } from "./sop-reader.ts";
-import { approvedPaperText, latestSopText, type SopText } from "./sop-text.ts";
+import { draftSource } from "./pack.ts";
+import { reviewedTogether, type Reviewed } from "./review-round.ts";
+import { approvedPaperText, latestSopText, normaliseSopText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
 import type { User } from "./users.ts";
 
@@ -201,4 +203,71 @@ export async function compareIssues(db: Db, dir: string, user: User, code: strin
     removed: rows.filter((r) => r.kind === "removed" && !r.para.heading).length,
   };
   return { doc, from, to, fromText, toText, rows, counts };
+}
+
+/** What changed in one document since a reviewer answered: its rows, what else changed in it, or why the words cannot be compared. */
+export type Since = { doc: DocumentRow; rows: Row[]; also: string[]; why: string | null };
+
+/**
+ * DC-31, DC-33: what changed in the documents reviewed together since this answer was given, for the reviewer who is asked
+ * again. The audit trail says what stood when the answer was recorded, so nothing is guessed from a clock. A document
+ * with no change is left out.
+ */
+export async function changedSince(db: Db, dir: string, issueId: number, answer: { reviewer_id: number; responded_at: string | null }): Promise<Since[]> {
+  const items = reviewedTogether(db, issueId);
+  const { seq } = (db.prepare("SELECT MAX(seq) AS seq FROM audit_events WHERE action = 'Review recorded' AND entity_ref = ? AND actor_id = ? AND at = ?").get(items[0].doc.code, answer.reviewer_id, answer.responded_at) ?? {}) as { seq: number | null };
+  if (!seq) return [];
+  const out: Since[] = [];
+  for (const p of items) {
+    const then = readThen(db, p, seq);
+    const now = draftSource(db, p.issue) === "text" ? { text: latestSopText(db, p.issue.id)!.sha256 } : { file: p.issue.file_sha256 };
+    const also = wordingSince(db, p, seq);
+    if (!then) {
+      out.push({ doc: p.doc, rows: [], also: ["It is new: it was not there when you answered."], why: null });
+      continue;
+    }
+    if (("text" in then && "text" in now && then.text === now.text) || ("file" in then && "file" in now && then.file === now.file)) {
+      if (also.length) out.push({ doc: p.doc, rows: [], also, why: null });
+      continue;
+    }
+    const [a, b] = [await parasOf(db, dir, p.issue, then), await parasOf(db, dir, p.issue, now)];
+    out.push({ doc: p.doc, rows: a && b ? compareParas(a, b).filter((r) => r.kind !== "same" || r.para.heading) : [], also, why: a && b ? null : "Its PDF was replaced, and a PDF with no words in it cannot be compared. Read it again." });
+  }
+  return out;
+}
+
+type Read = { text: string } | { file: string | null };
+
+/** What a document said at this point of the audit trail: the text it was printed from, or its uploaded PDF. */
+function readThen(db: Db, { doc, issue }: Reviewed, seq: number): Read | null {
+  const last = (action: string) => {
+    const row = db.prepare("SELECT seq, after_json FROM audit_events WHERE action = ? AND entity_ref = ? AND seq < ? ORDER BY seq DESC LIMIT 1").get(action, doc.code, seq) as { seq: number; after_json: string } | undefined;
+    return row ? { seq: row.seq, ...(JSON.parse(row.after_json) as { text?: string; file?: string }) } : null;
+  };
+  const file = last("Draft file attached");
+  if (!file) return null;
+  const made = last("SOP paper made");
+  return made?.file === file.file && made?.text && db.prepare("SELECT 1 FROM sop_texts WHERE issue_id = ? AND content_sha256 = ?").get(issue.id, made.text) ? { text: made.text } : { file: file.file ?? null };
+}
+
+function wordingSince(db: Db, { doc, issue }: Reviewed, seq: number): string[] {
+  const first = (action: string) => {
+    const row = db.prepare("SELECT before_json FROM audit_events WHERE action = ? AND entity_ref = ? AND seq > ? ORDER BY seq LIMIT 1").get(action, doc.code, seq) as { before_json: string } | undefined;
+    return row ? (JSON.parse(row.before_json) as { title?: string; changeSummary?: string }) : {};
+  };
+  const { title } = first("Title corrected"), { changeSummary } = first("Change summary corrected");
+  return [
+    ...(title && title !== doc.title ? [`Its title was \u201c${title}\u201d. It is \u201c${doc.title}\u201d now.`] : []),
+    ...(changeSummary && changeSummary !== issue.change_summary ? [`Its line in the change history was \u201c${changeSummary}\u201d. It is \u201c${issue.change_summary}\u201d now.`] : []),
+  ];
+}
+
+async function parasOf(db: Db, dir: string, issue: IssueRow, read: Read): Promise<Para[] | null> {
+  if ("text" in read) {
+    const row = db.prepare("SELECT content FROM sop_texts WHERE issue_id = ? AND content_sha256 = ? LIMIT 1").get(issue.id, read.text) as { content: string };
+    return writtenParas(normaliseSopText(JSON.parse(row.content)));
+  }
+  if (!read.file) return null;
+  const words = (await pdfWords(readFile(dir, read.file))).trim();
+  return (words.match(/[\p{L}\p{N}]/gu) ?? []).length >= 40 ? plainParas(words) : null;
 }

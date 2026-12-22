@@ -1,9 +1,11 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
+import { runEffectiveSwitch } from "../src/lib/effect-day.ts";
 import { randomBytes, scryptSync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { AegisError, SYSTEM } from "../src/lib/audit.ts";
 import { DUMMY_HASH, MAX_HASHES_AT_ONCE, needsRehash, peakHashes, verifyPassword } from "../src/lib/auth/password.ts";
 import { codeAt, matchStep } from "../src/lib/auth/totp.ts";
-import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, runEffectiveSwitch, sendForReview } from "../src/lib/documents.ts";
+import { attachDraftFile, canSeeIssue, createDocument, getIssue, openRevision, recordApproval, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { noticesFor } from "../src/lib/notices.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { nameDelegate } from "../src/lib/release-work.ts";
@@ -123,6 +125,7 @@ describe("accounts and access", () => {
   it("AC-04 privileged roles give an authenticator code when they set a new password, never at sign-in, and a code cannot be used twice", async () => {
     const w = await makeWorld();
     const t0 = Date.parse("2026-12-14T08:00:00Z");
+    w.db.prepare("UPDATE users SET password_hash = NULL WHERE id = ?").run(w.controller.id); // no password yet
     const hashOf = () => (w.db.prepare("SELECT password_hash FROM users WHERE id = ?").get(w.controller.id) as { password_hash: string | null }).password_hash;
 
     // A role without the second factor sets its password with the set-up code alone.
@@ -470,7 +473,7 @@ describe("accounts and access", () => {
     const rev = openRevision(w.db, w.controller, first.document.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "issue 2"));
     sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
-    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, rev.id));
     approve(w, rev.id, "2026-12-20", TODAY);
     expect([draft, inReview, rev].map((i) => getIssue(w.db, i.id)!.status)).toEqual(["draft", "in_review", "approved"]);
     for (const issue of [draft, inReview, rev]) {

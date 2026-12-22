@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -188,7 +189,7 @@ describe("TR-15 a test before the signature", () => {
     const rev = openRevision(w.db, w.controller, document.code, w.author.id, "New reporting form.");
     attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "pv 2"));
     sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, rev.id));
     const early = draft(w, rev.id);
     sendTest(w.db, w.controller, early, 5, "For issue 02.");
     await expect(approveTest(w.db, w.fresh(w.approver), early, PASSWORD)).rejects.toThrow(/issue is approved first/);

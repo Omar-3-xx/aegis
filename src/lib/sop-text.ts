@@ -1,9 +1,10 @@
-import { AegisError, audit } from "./audit.ts";
+import { AegisError, audit, SYSTEM, type Actor } from "./audit.ts";
 import {
-  attachDraftFile, codeWithVersion, formsOf, getDocumentById, getIssue, issuesOf, pad, reviewsOf, STATUS_LABELS,
+  attachDraftFile, codeWithVersion, formsOf, getDocumentById, getIssue, issuesOf, latestRound, pad, STATUS_LABELS,
   type DocumentRow, type IssueRow, type IssueStatus,
 } from "./documents.ts";
 import { filesDir, sha256, storeFile } from "./files.ts";
+import { changing, says } from "./review-round.ts";
 import { departments } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
@@ -212,7 +213,8 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
   if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
   const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256, ...(source.with === "Claude" ? { with: "Claude" as const } : {}) } : null;
   const at = nowIso();
-  tx(db, () => {
+  // DC-31: a text changed under review ends the answers given on the one before it.
+  changing(db, actorOf(user), issueId, "Its text was changed", () => {
     db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
@@ -255,6 +257,21 @@ export type SopFacts = {
 };
 
 /**
+ * The forms an SOP names on its paper, each by its code, version and title. The signature on the SOP covers them, so a form
+ * going with it is named in the version that goes with it, never in the one still in use (DC-21, DC-31).
+ */
+export function formsListed(db: Db, { doc, issue }: { doc: DocumentRow; issue: IssueRow }): { code: string; title: string }[] {
+  const onItsWay = (s: IssueStatus) => s === "draft" || s === "in_review" || s === "approved";
+  return formsOf(db, doc.id).filter((f) => !f.cancelled).map((f) => {
+    const issues = issuesOf(db, f.id);
+    const open = issues.find((i) => onItsWay(i.status));
+    const together = open && onItsWay(issue.status) && (open.status === "draft" || open.status === issue.status) ? open : null;
+    const named = together ?? issues.find((i) => i.status === "effective") ?? open;
+    return { code: named ? codeWithVersion(f, named.issue_no) : f.code, title: f.title };
+  });
+}
+
+/**
  * `forReviewBy` prints the paper as it stands once it is sent: in review, with the reviewers Document Control is
  * naming now, so the paper is made once, with their names already on it.
  */
@@ -265,10 +282,8 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewB
   const doc = getDocumentById(db, issue.document_id)!;
   const author = getUser(db, issue.author_id)!;
   const department = departments(db).find((d) => d.code === doc.department)?.name ?? doc.department;
-  const reviews = reviewsOf(db, issueId);
-  const round = reviews.length ? Math.max(...reviews.map((r) => r.round)) : 0;
   const people = listUsers(db);
-  const reviewerIds = forReviewBy ?? reviews.filter((r) => r.round === round).map((r) => r.reviewer_id);
+  const reviewerIds = forReviewBy ?? latestRound(db, issueId).map((r) => r.reviewer_id);
   const reviewers = reviewerIds.map((id) => people.find((p) => p.id === id)!).filter(Boolean);
   // The approver: the one who signed, once recorded; before that, the Quality Approver who can sign it, if there is
   // exactly one (never the author, never a System Administrator). With more than one, the line names the role.
@@ -282,10 +297,7 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewB
       : [{ step: "Reviewed by" as const, name: "", title: "Named by Document Control when sent for review" }]),
     approver ? { step: "Approved by", name: approver.name, title: approver.job_title || ROLE_LABELS.quality_approver } : { step: "Approved by", name: "", title: ROLE_LABELS.quality_approver },
   ];
-  const forms = formsOf(db, doc.id).filter((f) => !f.cancelled).map((f) => {
-    const working = issuesOf(db, f.id).find((i) => i.status === "effective") ?? issuesOf(db, f.id).find((i) => i.status !== "cancelled" && i.status !== "obsolete");
-    return { code: working ? codeWithVersion(f, working.issue_no) : f.code, title: f.title };
-  });
+  const forms = formsListed(db, { doc, issue });
   const history = issuesOf(db, doc.id)
     .filter((i) => i.status !== "cancelled" && i.issue_no <= issue.issue_no)
     .sort((a, b) => a.issue_no - b.issue_no)
@@ -334,15 +346,31 @@ export async function makeSopPdf(
   if (missing.length) throw new AegisError(`Before the paper of ${doc.code} is made, please write: ${missing.join("; ")}.`);
   const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
-  tx(db, () => {
-    attachDraftFile(db, user, issueId, hash);
-    audit(db, actorOf(user), {
-      action: "SOP paper made", entity: "document", ref: doc.code,
-      summary: `The paper of ${doc.code} issue ${pad(issue.issue_no, 2)} was made from its saved text and attached as the draft PDF.`,
-      after: { text: saved.sha256, file: hash },
-    });
-  });
+  // The words, the title and the line in the change history this paper prints: read now, before it is attached.
+  const printed = says(db, "text", saved.sha256, { doc, issue });
+  attachDraftFile(db, user, issueId, hash, () => audit(db, actorOf(user), {
+    action: "SOP paper made", entity: "document", ref: doc.code,
+    summary: `The paper of ${doc.code} issue ${pad(issue.issue_no, 2)} was made from its saved text and attached as the draft PDF.`,
+    after: { text: saved.sha256, file: hash, says: printed, reviewers: forReviewBy ?? latestRound(db, issueId).map((r) => r.reviewer_id) },
+  }));
   return { sha256: hash, text: saved.sha256 };
+}
+
+/**
+ * What AEGIS wrote down when it made this issue's file: the text it was made from and, since release 1.67.0, what the paper
+ * says as a whole (`says`, whatIsRead in review-round.ts) and the reviewers it names. None for an uploaded draft.
+ */
+export type PaperRecord = { text: string; says?: string; reviewers?: number[] };
+
+export function paperRecord(db: Db, issue: IssueRow): PaperRecord | null {
+  if (!issue.file_sha256) return null;
+  const doc = getDocumentById(db, issue.document_id);
+  if (!doc || !isWritten(doc.type)) return null;
+  const made = db.prepare(
+    "SELECT after_json FROM audit_events WHERE action = 'SOP paper made' AND entity_ref = ? AND after_json IS NOT NULL ORDER BY seq DESC",
+  ).all(doc.code) as { after_json: string }[];
+  const record = made.map((r) => JSON.parse(r.after_json) as Partial<PaperRecord> & { file?: string }).find((a) => a.file === issue.file_sha256);
+  return record?.text ? { text: record.text, says: record.says, reviewers: record.reviewers } : null;
 }
 
 /**
@@ -350,14 +378,8 @@ export async function makeSopPdf(
  * whose file is the issue's file). An uploaded draft has none: AEGIS cannot make a paper again from it.
  */
 export function approvedPaperText(db: Db, issue: IssueRow): SavedSopText | null {
-  if (!issue.file_sha256) return null;
-  const doc = getDocumentById(db, issue.document_id);
-  if (!doc || !isWritten(doc.type)) return null;
-  const made = db.prepare(
-    "SELECT after_json FROM audit_events WHERE action = 'SOP paper made' AND entity_ref = ? AND after_json IS NOT NULL ORDER BY seq DESC",
-  ).all(doc.code) as { after_json: string }[];
-  const record = made.map((r) => JSON.parse(r.after_json) as { text?: string; file?: string }).find((a) => a.file === issue.file_sha256);
-  if (!record?.text) return null;
+  const record = paperRecord(db, issue);
+  if (!record) return null;
   const row = db.prepare(
     `SELECT s.id, s.issue_id, s.content, s.content_sha256, s.saved_at, u.name AS saved_by FROM sop_texts s JOIN users u ON u.id = s.saved_by
      WHERE s.issue_id = ? AND s.content_sha256 = ? ORDER BY s.id DESC LIMIT 1`,
@@ -381,6 +403,34 @@ export async function makeEffectiveCopy(
   db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
 ): Promise<{ sha256: string }> {
   if (!can(user, "manageDocuments")) throw new AegisError("Only Document Control makes the Effective copy.");
+  return copyFrom(db, actorOf(user), issueId, dataDir, paper, print);
+}
+
+/**
+ * DC-19, DC-35: the Effective copies still to make, made by AEGIS in the night: of an issue that took effect after its
+ * planned day, whose copy said the old one, and of one whose copy could not be made when it was approved.
+ */
+export async function makeMissingCopies(
+  db: Db, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+): Promise<number> {
+  const rows = db.prepare("SELECT * FROM issues WHERE status = 'effective' AND effective_sha256 IS NULL ORDER BY id").all() as IssueRow[];
+  const due = rows.filter((i) => needsEffectiveCopy(db, i));
+  const failed: string[] = [];
+  for (const i of due) {
+    try {
+      await copyFrom(db, SYSTEM, i.id, dataDir, paper, print);
+    } catch (error) {
+      // One paper that does not print never keeps the others from being made.
+      failed.push(`${getDocumentById(db, i.document_id)!.code}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (failed.length) throw new Error(`${due.length - failed.length} made; not made: ${failed.join("; ")}`);
+  return due.length;
+}
+
+async function copyFrom(
+  db: Db, by: Actor, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+): Promise<{ sha256: string }> {
   const issue = getIssue(db, issueId);
   if (!issue) throw new AegisError("Unknown issue.");
   const doc = getDocumentById(db, issue.document_id)!;
@@ -394,7 +444,7 @@ export async function makeEffectiveCopy(
   tx(db, () => {
     if (getIssue(db, issueId)!.effective_sha256) throw new AegisError("This issue already has its Effective copy.");
     db.prepare("UPDATE issues SET effective_sha256 = ? WHERE id = ?").run(hash, issueId);
-    audit(db, actorOf(user), {
+    audit(db, by, {
       action: "Effective copy made", entity: "document", ref: doc.code,
       summary: `The Effective copy of ${doc.code} issue ${pad(issue.issue_no, 2)} was made from its approved text; it is the copy people open. The approved draft and the signed original are unchanged.`,
       after: { text: source.sha256, approvedFile: issue.file_sha256, file: hash },

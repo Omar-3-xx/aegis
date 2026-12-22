@@ -9,6 +9,7 @@ import { HANDS, HANDS_17, replaceTriggers } from "./hands-schema.ts";
 import { QUALITY_RECORDS, QUALITY_RECORDS_9, QUALITY_WITH_RECALLS, qualityWithAudits, qualityWithComplaints, qualityWithDeviations, qualityWithReleases } from "./quality-schema.ts";
 import { RECALL_RULES, RECALLS } from "./recall-schema.ts";
 import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
+import { HELD_THEN_EFFECTIVE, reviewedIsApproved } from "./review-schema.ts";
 import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 
@@ -17,7 +18,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 export const ROLES = [
   "system_admin",
@@ -32,23 +33,26 @@ const roleList = ROLES.map((r) => `'${r}'`).join(",");
 
 /**
  * DC-07, DC-18 and DC-19: the approval lock. `withEffectiveCopy` is the lock since schema 6; migration 2 keeps the
- * text it was written with, so an old store passes through every step exactly as it did.
+ * text it was written with, so an old store passes through every step exactly as it did. `whenHeld` is the lock since
+ * schema 24: the one case in which the effective date moves on (DC-35).
  */
-const lockedAfterApproval = (withEffectiveCopy: boolean) => `-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
+const lockedAfterApproval = (withEffectiveCopy: boolean, whenHeld = "") => `-- DC-07: once approved, the issue's file, its signed scan, approver and dates are fixed for ever.
 -- DC-18: its Word source may be added once after approval, but never replaced or removed.${withEffectiveCopy ? `
 -- DC-19: its Effective copy (the SOP paper made again from the approved text) may be added once, never replaced.` : ""}
 CREATE TRIGGER issues_locked_after_approval BEFORE UPDATE ON issues
 WHEN OLD.status IN ('approved', 'effective', 'obsolete', 'cancelled') AND (
   NEW.file_sha256 IS NOT OLD.file_sha256 OR NEW.scan_sha256 IS NOT OLD.scan_sha256
   OR NEW.approver_id IS NOT OLD.approver_id OR NEW.approved_on IS NOT OLD.approved_on
-  OR NEW.issue_date IS NOT OLD.issue_date OR NEW.effective_date IS NOT OLD.effective_date
+  OR NEW.issue_date IS NOT OLD.issue_date OR ${whenHeld ? `(NEW.effective_date IS NOT OLD.effective_date AND NOT ${whenHeld})` : "NEW.effective_date IS NOT OLD.effective_date"}
   OR NEW.author_id IS NOT OLD.author_id OR NEW.issue_no IS NOT OLD.issue_no OR NEW.document_id IS NOT OLD.document_id
   OR NEW.change_summary IS NOT OLD.change_summary
   OR (OLD.word_sha256 IS NOT NULL AND NEW.word_sha256 IS NOT OLD.word_sha256)${withEffectiveCopy ? `
-  OR (OLD.effective_sha256 IS NOT NULL AND NEW.effective_sha256 IS NOT OLD.effective_sha256)` : ""}
+  OR (OLD.effective_sha256 IS NOT NULL AND NEW.effective_sha256 IS NOT OLD.effective_sha256${whenHeld ? ` AND NOT (NEW.effective_sha256 IS NULL AND ${whenHeld})` : ""})` : ""}
 )
 BEGIN SELECT RAISE(ABORT, 'An approved issue is locked. Any correction needs a new issue.'); END;`;
 const LOCKED_AFTER_APPROVAL = lockedAfterApproval(true);
+/** Schema 24, DC-31 to DC-35: what was reviewed is what is approved. */
+export const REVIEWED_IS_APPROVED = reviewedIsApproved(lockedAfterApproval(true, HELD_THEN_EFFECTIVE));
 
 /** DC-19: an Effective copy exists only for an approved issue; a draft's paper is its draft file, nothing else. */
 const EFFECTIVE_COPY_AFTER_APPROVAL = `CREATE TRIGGER issues_effective_copy_after_approval BEFORE UPDATE OF effective_sha256 ON issues
@@ -622,6 +626,8 @@ ${SEALS}
 ${ACCESS_REVIEWS}
 
 ${CALENDAR}
+
+${REVIEWED_IS_APPROVED}
 `;
 
 /**
@@ -751,4 +757,8 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   22: ACCESS_REVIEWS,
   // 23: GEN-13, the official holidays of the working calendar. A new table only; no record and no date already given is touched.
   23: CALENDAR,
+  // 24: DC-31 to DC-35, what was reviewed is what is approved. An answer gains the fingerprint of what was read (empty for
+  // the answers already given); why a review ended and what is decided on the way to the effective date are new tables. The
+  // approval lock comes back with one case added: an issue AEGIS held takes effect on the day it does. No record is touched.
+  24: REVIEWED_IS_APPROVED,
 };

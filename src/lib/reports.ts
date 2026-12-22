@@ -1,6 +1,7 @@
 import { AegisError, audit, recordEvent, csvCell } from "./audit.ts";
 import { COPY_COLUMNS, copyRows, DESTROYED_COLUMNS, destroyedRows, seesCopies } from "./copies.ts";
-import { codeWithVersion, dueForReview, opensDocument, register, registerFor, STATUS_LABELS, type DocType } from "./documents.ts";
+import { codeWithVersion, dueForReview, getIssue, opensDocument, register, registerFor, STATUS_LABELS, type DocType } from "./documents.ts";
+import { whereItStands } from "./pack.ts";
 import { allFeedback } from "./feedback.ts";
 import { ACTION_COLUMNS, actionRows, ANALYSIS_COLUMNS, analysisRows, hasIssues, ISSUE_COLUMNS, issueRows, type Period } from "./issue-reports.ts";
 import { AUDIT_COLUMNS, auditFigures, auditRows, CAPA_ACTION_COLUMNS, CAPA_COLUMNS, capaActionRows, capaFigures, capaRows, CHANGE_COLUMNS, changeFigures, changeRows, COMPLAINT_COLUMNS, complaintFigures, complaintRows, DEVIATION_COLUMNS, deviationFigures, deviationRows, FIGURE_COLUMNS, FINDING_COLUMNS, findingRows, NC_STOCK_COLUMNS, nonconformingStockRows, RECALL_COLUMNS, recallFigures, recallRows, RELEASE_COLUMNS, releaseFigures, releaseRows } from "./quality-reports.ts";
@@ -50,20 +51,20 @@ const REPORTS: Definition[] = [
   },
   {
     id: "in-progress", title: "Issues in progress", about: "Every Draft, In Review and Approved issue, and how long it has been open.",
-    columns: ["Code", "Title", "Issue", "Status", "Author", "Waiting for", "Days open"], byDepartment: true,
+    columns: ["Code", "Title", "Issue", "Status", "Author", "Waiting for", "Waiting since", "Days open"], byDepartment: true,
     allowed: (_, u) => can(u, "readOpenIssues"), // AC-07, CM-02: never the Inspector
     rows: (db, _, dept, today) => (db.prepare(
-      `SELECT i.id, i.issue_no, i.status, i.created_at, i.effective_date, d.code, d.title, d.type, d.department, u.name AS author,
-         (SELECT GROUP_CONCAT(v.name, ', ') FROM reviews r JOIN users v ON v.id = r.reviewer_id WHERE r.issue_id = i.id AND r.responded_at IS NULL) AS waiting
+      `SELECT i.id, i.issue_no, i.status, i.created_at, d.code, d.title, d.type, d.department, u.name AS author
        FROM issues i JOIN documents d ON d.id = i.document_id JOIN users u ON u.id = i.author_id WHERE i.status IN ('draft', 'in_review', 'approved') ORDER BY i.created_at, i.id`,
-    ).all() as { issue_no: number; status: "draft" | "in_review" | "approved"; created_at: string; effective_date: string | null; code: string; title: string; type: DocType; department: string; author: string; waiting: string | null }[])
+    ).all() as { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; created_at: string; code: string; title: string; type: DocType; department: string; author: string }[])
       .filter((r) => !dept || r.department === dept)
-      .map((r) => ({
-        href: `/documents/${r.code}`,
-        cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), STATUS_LABELS[r.status], r.author,
-          r.status === "approved" ? `Its effective date, ${showDate(r.effective_date)}` : r.status === "in_review" ? (r.waiting ?? "Document Control, to record the approval") : "The draft, or Document Control to send it",
-          String(Math.max(0, daysBetween(cairoDay(r.created_at), today)))],
-      })),
+      .map((r) => {
+        const { who, since, late } = whereItStands(db, getIssue(db, r.id)!, today);
+        return {
+          href: `/documents/${r.code}`, late,
+          cells: [codeWithVersion(r, r.issue_no), r.title, two(r.issue_no), STATUS_LABELS[r.status], r.author, who, showDate(cairoDay(since)), String(Math.max(0, daysBetween(cairoDay(r.created_at), today)))],
+        };
+      }),
   },
   {
     id: "review-due", title: "Periodic review due", about: "Effective documents whose review date is past or comes within 90 days.",

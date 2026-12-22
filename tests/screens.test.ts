@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Db } from "../src/lib/store/db.ts";
@@ -273,7 +274,7 @@ describe("the screens", () => {
     const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${document.code} issue 02`));
     sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
     approve(w, next.id, TODAY, "2026-12-13", TODAY);
     issueCopy(w.db, w.controller, next.id, { department: "QA", place: "Stores", holderId: w.dm.id }, T0);
 
@@ -302,7 +303,7 @@ describe("the screens", () => {
     const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${document.code} issue 02`));
     sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
     approve(w, next.id, TODAY, "2026-12-13", TODAY);
 
     const { default: Scan } = await import("../app/(app)/documents/copies/scan/page.tsx");
@@ -705,6 +706,7 @@ describe("the screens", () => {
 
   it("AC-13 AC-14 AC-15 the access review: a line manager sees and confirms only their own staff, with their password; a System Administrator sees every account and starts the next", async () => {
     const w = await makeWorld();
+    w.db.exec("UPDATE users SET password_hash = NULL"); // as in a new company: nobody has set a password yet
     const { startAccessReview } = await import("../src/lib/access-review.ts");
     const { default: Reviews } = await import("../app/(app)/people/access-review/page.tsx");
     const { default: Review } = await import("../app/(app)/people/access-review/[id]/page.tsx");
@@ -807,7 +809,7 @@ describe("comparing two issues on the screen", () => {
     saveSopText(w.db, w.author, issue.id, text);
     await makeSopPdf(w.db, w.controller, issue.id, w.dataDir, (f, t, at) => sopPaperHtml(f, t, at), async (html) => pdfBytes(`paper ${html.length}`), [w.reviewer.id]);
     sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     approve(w, issue.id);
     const second = openRevision(w.db, w.controller, document.code, w.author.id, "Evening reading added.");
     saveSopText(w.db, w.author, second.id, { ...text, procedure: [{ heading: "Reading the fridge", text: "Read the thermometer every morning and evening." }] });

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.67.0",
+    releasedOn: "2026-12-22",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "What was reviewed is what is approved (step 2 of the approved design). Before, a document could be changed after its reviewers had answered and be approved on answers to a text nobody had read. Now each answer keeps the fingerprint of what the reviewer opened, and a change under review ends the answers given on it and asks the same reviewers again, shown what changed since they answered (DC-31); the database refuses an approval while a review stands unanswered, or by someone who reviewed it. Only a person who can answer is asked: AEGIS suggests who reviews it, says who cannot and why, and a reviewer who is late or cannot sign in is replaced without the document going back to Draft (DC-32). The last answer moves the document on by itself; comments are answered in writing by the author, and after two rounds of them a Quality Approver may settle it with a reason (DC-33). An SOP is approved only with the job titles that need it, and its people get it at once (DC-34). It does not take effect while people given it have not signed, unless a Quality Approver lets it with a reason; while it waits, the issue in use stays in use (DC-35). When the author records the scan of their own document, the person who signed confirms the signature (AC-08). The night makes any Effective copy that is missing (DC-19). Every answer, decision and reason of before is kept as it was.",
+  },
+  {
     version: "1.66.0",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

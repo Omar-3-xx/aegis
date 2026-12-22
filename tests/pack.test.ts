@@ -1,12 +1,13 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
-import { attachDraftFile, createDocument, getDocument, getIssue, myReviews, openIssue, reviewsOf, sendForReview, type Approval } from "../src/lib/documents.ts";
+import { attachDraftFile, createDocument, getDocument, getIssue, latestRound, myReviews, openIssue, reviewsOf, sendForReview, type Approval } from "../src/lib/documents.ts";
 import {
-  addForm, assertReady, createWithForms, draftSource, onTheirWay, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, stageOf, stillToDo, titlesOf, travelsWith, usualRetention,
+  addForm, assertReady, createWithForms, draftSource, onTheirWay, packOf, recordPackApproval, recordPackReview, requestSigned, sendPack, stageOf, stillToDo, titlesOf, travelsWith, usualRetention,
 } from "../src/lib/pack.ts";
 import { approvedPaperText, makeSopPdf, saveSopText, sopFacts, type SopText } from "../src/lib/sop-text.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { sopPaperHtml } from "../src/paper/paper.ts";
-import { auditActions, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World } from "./helpers.ts";
+import { auditActions, lastAudit, lastAuditOf, makeWorld, pdfBytes, storePdf, TODAY, type World, NOBODYS_JOB } from "./helpers.ts";
 
 const FULL: SopText = {
   purpose: "To assess every supplier before it is used.", scope: "Every supplier.", definitions: [], abbreviations: [],
@@ -25,7 +26,7 @@ function start(w: World, forms = ["Supplier Questionnaire", "Approved Supplier L
   }, forms);
 }
 const attachForms = (w: World, documentId: number) => packOf(w.db, documentId).forEach((p) => attachDraftFile(w.db, w.author, p.issue.id, storePdf(w, p.doc.code)));
-const approval = (w: World): Approval => ({ approverId: w.approver.id, approvedOn: TODAY, effectiveDate: TODAY, scanHash: storePdf(w, `signed ${Math.random()}`) });
+const approval = (w: World): Approval => ({ approverId: w.approver.id, approvedOn: TODAY, effectiveDate: TODAY, scanHash: storePdf(w, `signed ${Math.random()}`), jobTitles: [NOBODYS_JOB] });
 
 async function underReview(w: World) {
   const made = start(w);
@@ -111,21 +112,19 @@ describe("an SOP and its forms as one pack", () => {
     const way = (u: World["author"]) => onTheirWay(w.db, u).map((m) => [m.doc.code, m.stage]);
     expect([way(w.controller), way(w.author), way(w.rep)]).toEqual([[[document.code, "reviewing"]], [[document.code, "reviewing"]], []]);
     const review = reviewsOf(w.db, issue.id)[0];
-    recordPackReview(w.db, w.reviewer, review.id, "no_comments", "");
+    recordPackReview(w.db, w.reviewer, review.id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     expect(packOf(w.db, document.id).every((p) => reviewsOf(w.db, p.issue.id)[0].outcome === "no_comments")).toBe(true);
     expect(stageOf(w.db, getIssue(w.db, issue.id)!)).toBe("sign");
   });
 
-  it("DC-21 DC-06 comments bring the whole pack back to Draft, and it is sent again as a new round", async () => {
+  it("DC-21 DC-06 DC-33 comments bring the whole pack back to Draft by themselves, and it is sent again as a new round", async () => {
     const w = await makeWorld();
     const { document, issue } = await underReview(w);
-    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "comments", "Add the licence check.");
-    expect(stageOf(w.db, getIssue(w.db, issue.id)!)).toBe("comments");
-    returnPack(w.db, w.controller, issue.id, "Changes asked for in the review.");
+    expect(recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "comments", "Add the licence check.", whatIsReadTogether(w.db, issue.id)).status).toBe("draft");
     expect([getIssue(w.db, issue.id)!.status, ...packOf(w.db, document.id).map((p) => p.issue.status)]).toEqual(["draft", "draft", "draft"]);
     sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
     expect(reviewsOf(w.db, issue.id).map((r) => r.round)).toEqual([2, 1]);
-    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     recordPackApproval(w.db, w.controller, issue.id, { ...approval(w), effectiveDate: "2026-12-20" }, TODAY);
     expect(onTheirWay(w.db, w.controller).map((m) => [m.doc.code, m.stage])).toEqual([[document.code, "approved"]]); // one line, not three
   });
@@ -135,25 +134,29 @@ describe("an SOP and its forms as one pack", () => {
     const { document, issue, forms } = await underReview(w);
     expect(() => recordPackApproval(w.db, w.controller, issue.id, approval(w), TODAY)).toThrow(/Every reviewer/);
     expect(packOf(w.db, document.id).map((p) => p.issue.status)).toEqual(["in_review", "in_review"]);
-    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     expect(() => recordPackApproval(w.db, w.controller, issue.id, { ...approval(w), approverId: w.author.id }, TODAY)).toThrow(/Quality Approver/);
     const a = approval(w);
     recordPackApproval(w.db, w.controller, issue.id, a, TODAY);
     for (const id of [document.id, ...forms.map((f) => f.id)]) {
       expect(w.db.prepare("SELECT status, scan_sha256, approver_id, effective_date FROM issues WHERE document_id = ?").get(id)).toEqual({ status: "effective", scan_sha256: a.scanHash, approver_id: w.approver.id, effective_date: TODAY });
     }
-    expect(lastAudit(w.db)).toMatchObject({ action: "Approved as one pack", entity_ref: document.code });
+    expect(lastAuditOf(w.db, "Approved as one pack")).toMatchObject({ entity_ref: document.code });
     expect(auditActions(w.db).filter((x) => x === "Approval recorded")).toHaveLength(3); // each document keeps its own record
   });
 
-  it("DC-21 DC-07 a form added after the review began, or a text changed after its paper was made, stops the approval", async () => {
+  it("DC-21 DC-07 DC-31 a form added after the review began, or a text changed after its paper was made, stops the approval", async () => {
     const w = await makeWorld();
     const { document, issue } = await underReview(w);
-    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordPackReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     expect(() => addForm(w.db, w.controller, issue.id, "Late form")).toThrow(/Return it to Draft first/);
     saveSopText(w.db, w.author, issue.id, { ...FULL, scope: "Every supplier and every service." });
-    expect(() => recordPackApproval(w.db, w.controller, issue.id, approval(w), TODAY)).toThrow(/changed after its paper was made/);
+    // The answer was on the text before. It is asked for again, and nobody answers while the paper says the old text.
+    expect(() => recordPackApproval(w.db, w.controller, issue.id, approval(w), TODAY)).toThrow(/Every reviewer must record/);
+    const answerAgain = () => recordPackReview(w.db, w.reviewer, latestRound(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
+    expect(answerAgain).toThrow(/changed after its paper was made/);
     await make(w, issue.id);
+    answerAgain();
     const late = createDocument(w.db, w.controller, { type: "Form", department: "QA", parentCode: document.code, title: "Late form", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "R-2" });
     expect(() => recordPackApproval(w.db, w.controller, issue.id, approval(w), TODAY)).toThrow(/added after the review began/);
     expect(travelsWith(w.db, late.document)?.code).toBe(document.code);

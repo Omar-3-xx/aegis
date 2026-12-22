@@ -1,8 +1,10 @@
-import { AegisError, audit } from "./audit.ts";
+import { AegisError, audit, SYSTEM } from "./audit.ts";
 import {
-  appendicesOf, createDocument, formsOf, getDocumentById, getIssue, needsParent, openIssue, recordApproval, recordReview, returnToDraft, reviewsOf, sendForReview,
-  type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention, type ReviewRow,
+  answer, approveOne, assertCanApprove, backToDraft, createDocument, formsAndAppendicesOf, getDocumentById, getIssue, latestRound, needsParent, openIssue, recordReview, returnToDraft,
+  sendForReview, startReview, type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention,
 } from "./documents.ts";
+import { runEffectiveSwitch, waitsFor } from "./effect-day.ts";
+import { decisionsOf, isSettled, whyNotReviewer, writeDecision } from "./review-round.ts";
 import { approvedPaperText, latestSopText, missingParts, typeWord, writtenKind } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, showDate, typedDay } from "./time.ts";
@@ -18,8 +20,7 @@ export type PackItem = { doc: DocumentRow; issue: IssueRow };
 
 /** The open issues of a document's own forms and appendices. A form on its own has none. */
 export function packOf(db: Db, documentId: number): PackItem[] {
-  return [...formsOf(db, documentId), ...appendicesOf(db, documentId)]
-    .filter((doc) => !doc.cancelled)
+  return formsAndAppendicesOf(db, documentId)
     .map((doc) => ({ doc, issue: openIssue(db, doc.id) }))
     .filter((p): p is PackItem => !!p.issue);
 }
@@ -127,6 +128,10 @@ export function writtenForms(db: Db, issueId: number): PackItem[] {
 /** Refuses a pack that is not complete, before anything is printed or sent. */
 export function assertReady(db: Db, controller: User, issueId: number, reviewerIds: number[]) {
   assertCan(controller, "manageDocuments");
+  assertComplete(db, issueId, reviewerIds);
+}
+
+function assertComplete(db: Db, issueId: number, reviewerIds: number[]) {
   const { doc, issue } = need(db, issueId);
   if (issue.status !== "draft") throw new AegisError("Only a Draft can be sent for review.");
   const parent = travelsWith(db, doc);
@@ -135,8 +140,11 @@ export function assertReady(db: Db, controller: User, issueId: number, reviewerI
   if (left.text.length) throw new AegisError(`Still to write in ${doc.code}: ${left.text.join("; ")}.`);
   if (left.forms.length) throw new AegisError(`Write ${left.forms.map(nameOf).join(", ")} in AEGIS, or attach its PDF, first. A form goes for review with its SOP.`);
   if (!reviewerIds.length) throw new AegisError("Name at least one reviewer.");
-  for (const item of [{ doc, issue }, ...packOf(db, doc.id)]) {
-    if (reviewerIds.includes(item.issue.author_id)) throw new AegisError(`${getUser(db, item.issue.author_id)!.name} wrote ${item.doc.code} and cannot review it.`);
+  for (const id of reviewerIds) {
+    const person = getUser(db, id);
+    if (!person) throw new AegisError("Choose the reviewers from the list.");
+    const why = whyNotReviewer(db, issueId, person);
+    if (why) throw new AegisError(`${person.name} ${why}.`);
   }
 }
 
@@ -152,16 +160,63 @@ export function sendPack(db: Db, controller: User, issueId: number, reviewerIds:
   });
 }
 
-/** The reviewer answers once for the pack; the answer is recorded on each document they were asked to review. */
-export function recordPackReview(db: Db, reviewer: User, reviewId: number, outcome: "no_comments" | "comments", comments: string) {
-  tx(db, () => {
-    recordReview(db, reviewer, reviewId, outcome, comments);
+/** DC-33: the comments its last reviewers left on a Draft, and who they are. Empty when nobody asked for changes. */
+export function askedFor(db: Db, issueId: number) {
+  const rows = getIssue(db, issueId)?.status === "draft" ? latestRound(db, issueId) : [];
+  return rows.some((r) => r.outcome === "comments") ? rows : [];
+}
+
+/** DC-33: may this person send it back to its reviewers? The author of all of it, or Document Control, once changes were asked for. */
+export function canSendBack(db: Db, user: User, issueId: number): boolean {
+  if (!askedFor(db, issueId).length) return false;
+  const { doc, issue } = need(db, issueId);
+  return can(user, "manageDocuments") || [issue, ...packOf(db, doc.id).map((p) => p.issue)].every((i) => i.author_id === user.id);
+}
+
+/** What sending back asks for, before the paper is made. It returns the reviewers, who are those of the last round. */
+export function assertSendsBack(db: Db, user: User, issueId: number, reply: string): number[] {
+  if (!canSendBack(db, user, issueId)) throw new AegisError("Only its author or Document Control sends it back, once its reviewers asked for changes.");
+  if (reply.trim().length < 5) throw new AegisError("Write what you did about the comments, or why you did not.");
+  const ids = askedFor(db, issueId).map((r) => r.reviewer_id);
+  assertComplete(db, issueId, ids);
+  return ids;
+}
+
+/**
+ * DC-33: the author answers the comments in writing and sends the document back to the same reviewers, with no one's
+ * help. The reply is kept with the round it answers, and each reviewer reads it beside what changed since they answered.
+ */
+export function sendBack(db: Db, user: User, issueId: number, reply: string, today = cairoDay()): PackItem[] {
+  const ids = assertSendsBack(db, user, issueId, reply);
+  const { doc } = need(db, issueId);
+  const { round } = askedFor(db, issueId)[0];
+  return tx(db, () => {
+    writeDecision(db, issueId, "reply", actorOf(user), reply.trim(), {}, round);
+    audit(db, actorOf(user), { action: "Comments answered", entity: "document", ref: doc.code, summary: `${user.name} answered the comments of round ${round} on ${doc.code} and sent it back to its reviewers.`, after: { reply: reply.trim(), round } });
+    startReview(db, user, issueId, ids, today);
+    const sent = packOf(db, doc.id).filter((p) => p.issue.status === "draft");
+    for (const p of sent) startReview(db, user, p.issue.id, ids, today);
+    return sent;
+  });
+}
+
+/**
+ * The reviewer answers once for the pack; the answer is recorded on each document they were asked to review. DC-33: with
+ * the last answer AEGIS moves it on by itself. With no comments it waits for its signature; with comments it goes back
+ * to its author.
+ */
+export function recordPackReview(db: Db, reviewer: User, reviewId: number, outcome: "no_comments" | "comments", comments: string, read: string): IssueRow {
+  return tx(db, () => {
+    recordReview(db, reviewer, reviewId, outcome, comments, read);
     const { issue_id } = db.prepare("SELECT issue_id FROM reviews WHERE id = ?").get(reviewId) as { issue_id: number };
-    for (const p of packOf(db, need(db, issue_id).doc.id)) {
-      if (p.issue.status !== "in_review") continue;
+    const items = [need(db, issue_id), ...packOf(db, need(db, issue_id).doc.id).filter((p) => p.issue.status === "in_review")];
+    for (const p of items.slice(1)) {
       const own = latestRound(db, p.issue.id).find((r) => r.reviewer_id === reviewer.id && !r.responded_at);
-      if (own) recordReview(db, reviewer, own.id, outcome, comments);
+      if (own) answer(db, reviewer, own, outcome, comments.trim());
     }
+    const rows = latestRound(db, issue_id);
+    if (rows.every((r) => r.responded_at) && rows.some((r) => r.outcome === "comments")) for (const p of items) backToDraft(db, SYSTEM, p.issue.id, `Changes asked for by ${rows.filter((r) => r.outcome === "comments").map((r) => r.reviewer_name).join(", ")}.`);
+    return getIssue(db, issue_id)!;
   });
 }
 
@@ -182,16 +237,12 @@ export function recordPackApproval(db: Db, controller: User, issueId: number, ap
   const items = packOf(db, doc.id);
   const late = items.filter((p) => p.issue.status === "draft");
   if (late.length) throw new AegisError(`${late.map(nameOf).join(", ")} was added after the review began. Return ${doc.code} to Draft and send them together.`);
-  // What was signed is the paper. If the text was changed after the paper was made, they no longer say the same thing.
-  for (const p of [{ doc, issue: getIssue(db, issueId)! }, ...items]) {
-    const signed = approvedPaperText(db, p.issue);
-    if (signed && signed.sha256 !== latestSopText(db, p.issue.id)!.sha256) throw new AegisError(`The text of ${p.doc.code} was changed after its paper was made. Finish the text and save it, then print and sign the new paper.`);
-  }
-  return tx(db, () => {
-    const approved = items.filter((p) => p.issue.status === "in_review");
-    // The forms first: on the effective date the SOP never becomes Effective ahead of a form it names.
-    for (const p of approved) recordApproval(db, controller, p.issue.id, approval, today);
-    recordApproval(db, controller, issueId, approval, today);
+  const approved = items.filter((p) => p.issue.status === "in_review");
+  // Every document of the pack is asked everything first (DC-31): that each reviewer answered on it as it is, and its paper says it.
+  for (const id of [issueId, ...approved.map((p) => p.issue.id)]) assertCanApprove(db, controller, id, approval, today);
+  const done = tx(db, () => {
+    for (const p of approved) approveOne(db, controller, p.issue.id, approval, today);
+    approveOne(db, controller, issueId, approval, today);
     if (approved.length) {
       audit(db, actorOf(controller), {
         action: "Approved as one pack", entity: "document", ref: doc.code,
@@ -201,12 +252,8 @@ export function recordPackApproval(db: Db, controller: User, issueId: number, ap
     }
     return approved;
   });
-}
-
-export function latestRound(db: Db, issueId: number): ReviewRow[] {
-  const all = reviewsOf(db, issueId);
-  const round = Math.max(0, ...all.map((r) => r.round));
-  return all.filter((r) => r.round === round);
+  runEffectiveSwitch(db, today);
+  return done;
 }
 
 /** The one thing an issue is waiting for. The document page shows this and nothing else by default. */
@@ -218,7 +265,7 @@ export function stageOf(db: Db, issue: IssueRow): Stage {
   if (issue.status === "in_review") {
     const round = latestRound(db, issue.id);
     if (round.some((r) => !r.responded_at)) return "reviewing";
-    return round.some((r) => r.outcome === "comments") ? "comments" : "sign";
+    return round.some((r) => r.outcome === "comments") && !isSettled(db, issue.id) ? "comments" : "sign";
   }
   const left = stillToDo(db, issue.id);
   return left.text.length || left.forms.length ? "write" : "send";
@@ -227,6 +274,29 @@ export function stageOf(db: Db, issue: IssueRow): Stage {
 export const STAGE_LABELS: Record<Stage, string> = {
   write: "To finish writing", send: "To send for review", reviewing: "Being reviewed", comments: "Changes asked for", sign: "To print and sign", approved: "Approved, waiting for its date",
 };
+
+/**
+ * DC-32: where a document on its way stands: who it waits for, since when, and whether that is late. No SOP stops where
+ * nobody looks: the report "Issues in progress" is this, one line for each.
+ */
+export function whereItStands(db: Db, issue: IssueRow, today = cairoDay()): { who: string; since: string; late: boolean } {
+  const parent = travelsWith(db, need(db, issue.id).doc);
+  if (parent) return { ...whereItStands(db, openIssue(db, parent.id)!, today), who: `${parent.code}, which it goes with` };
+  const stage = stageOf(db, issue);
+  const rows = latestRound(db, issue.id);
+  const last = (list: (string | null | undefined)[], or: string) => list.filter((x): x is string => !!x).sort().at(-1) ?? or;
+  const author = getUser(db, issue.author_id)!.name;
+  if (stage === "approved") return { who: waitsFor(db, issue, today), since: last(decisionsOf(db, issue.id).map((d) => d.decided_at), `${issue.approved_on}T10:00:00.000Z`), late: issue.effective_date! < today };
+  if (stage === "reviewing") {
+    const waiting = rows.filter((r) => !r.responded_at);
+    return { who: waiting.map((r) => r.reviewer_name).join(", "), since: waiting.map((r) => r.assigned_at).sort()[0], late: waiting.some((r) => r.due_on < today) };
+  }
+  const answered = last(rows.map((r) => r.responded_at), issue.created_at);
+  if (stage === "sign") return { who: "Its signature: Document Control prints it and records the approval", since: last(decisionsOf(db, issue.id).filter((d) => d.kind === "settled").map((d) => d.decided_at), answered), late: false };
+  if (stage === "comments") return { who: "Document Control, to open it for changes", since: answered, late: false };
+  if (askedFor(db, issue.id).length) return { who: `${author}, to answer the comments`, since: answered, late: false };
+  return { who: stage === "write" ? author : "Document Control, to send it for review", since: last([latestSopText(db, issue.id)?.saved_at], issue.created_at), late: false };
+}
 
 /** Every document on its way that this person moves on, and what each one waits for. A form is counted with its SOP. */
 export function onTheirWay(db: Db, user: User): { doc: DocumentRow; issue: IssueRow; stage: Stage }[] {

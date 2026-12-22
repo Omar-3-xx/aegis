@@ -4,6 +4,8 @@
 // <data folder>/demo-accounts.txt (the data folder is never committed).
 //
 // Usage (PowerShell): $env:AEGIS_DATA_DIR = ".demo-data"; node scripts/seed-demo.ts
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
+import { confirmSignature, decideEffect, runEffectiveSwitch, signatureToConfirm, unsigned } from "../src/lib/effect-day.ts";
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -11,7 +13,7 @@ import pdfLib from "pdf-lib";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { signed } from "../src/lib/signature.ts";
 import {
-  attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, runEffectiveSwitch, sendForReview,
+  attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview,
   type DocType, type Retention,
 } from "../src/lib/documents.ts";
 import { setBroadcast } from "../src/lib/broadcasts.ts";
@@ -48,6 +50,7 @@ import {
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { checkReceipt, decideRelease, finishChecklist, intoStock, nameDelegate, openRelease, recordStep as releaseStep, saveChecklist, type ReleaseInput } from "../src/lib/release-work.ts";
 import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
+import { recordPackReview } from "../src/lib/pack.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, nowIso } from "../src/lib/time.ts";
@@ -170,34 +173,41 @@ const hossam = who("DEMO-004");
 const laila = who("DEMO-005");
 const youssef = who("DEMO-006");
 
-async function effective(spec: { type: DocType; dept: string; parent?: string; title: string; owner: string; retention: Retention; author: User; text: [string, string][] }, reviewers: User[], signedOn: string, effectiveOn: string) {
+/** What Hossam decides on the way to the date: the signature Nadia recorded on her own SOP is his, and it does not wait for those still to sign. */
+function onItsWay(issueId: number, day: string) {
+  if (signatureToConfirm(db, issueId)) confirmSignature(db, hossam, issueId, day);
+  if (unsigned(db, issueId, day).length) decideEffect(db, hossam, issueId, "go", "They were trained on it at the November meeting, and sign it in AEGIS this month.", day);
+}
+
+async function effective(spec: { type: DocType; dept: string; parent?: string; title: string; owner: string; retention: Retention; author: User; text: [string, string][] }, reviewers: User[], signedOn: string, effectiveOn: string, neededBy: string[]) {
   const { document, issue } = createDocument(db, nadia, {
     type: spec.type, department: spec.dept, parentCode: spec.parent, title: spec.title, processOwner: spec.owner, retention: spec.retention,
     authorId: spec.author.id, requestRef: `QAS001-F01 request ${randomBytes(2).toString("hex").toUpperCase()}`, changeSummary: "New document.",
   });
   attachDraftFile(db, nadia, issue.id, await pdf(document.code, "01", spec.title, spec.text));
   sendForReview(db, nadia, issue.id, reviewers.map((r) => r.id), addDays(signedOn, -10));
-  for (const r of reviewsOf(db, issue.id)) recordReview(db, who(SPECS.find((s) => people.get(s.hrId)!.id === r.reviewer_id)!.hrId), r.id, "no_comments", "");
-  recordApproval(db, nadia, issue.id, { approverId: hossam.id, approvedOn: signedOn, effectiveDate: effectiveOn, scanHash: await pdf(document.code, "01", spec.title, spec.text, hossam.name) }, signedOn);
+  for (const r of reviewsOf(db, issue.id)) recordReview(db, who(SPECS.find((s) => people.get(s.hrId)!.id === r.reviewer_id)!.hrId), r.id, "no_comments", "", whatIsReadTogether(db, issue.id));
+  recordApproval(db, nadia, issue.id, { approverId: hossam.id, approvedOn: signedOn, effectiveDate: effectiveOn, scanHash: await pdf(document.code, "01", spec.title, spec.text, hossam.name), jobTitles: neededBy }, signedOn);
+  onItsWay(issue.id, signedOn);
   return document.code;
 }
 
 const qas001 = await effective({
   type: "SOP", dept: "QA", title: "Preparation, Approval and Control of SOPs", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
   text: body("To set how SOPs and forms are written, reviewed, approved, issued, reviewed again and withdrawn.", "Every controlled document of Sato Pharma.", "Document Control gives the code, names the reviewers and records the approval. The effective date is set at approval, within 31 days of it. Each SOP is reviewed at least every three years."),
-}, [laila, youssef], "2026-11-12", "2026-11-19");
+}, [laila, youssef], "2026-11-12", "2026-11-19", ["Regulatory Affairs Specialist"]);
 const qas002 = await effective({
   type: "SOP", dept: "QA", title: "Training of Personnel", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
   text: body("To make sure every person is trained on the procedures their job needs, before they need them.", "All employees, from their first month.", "Quality keeps the training matrix by job title. A new issue is read and confirmed before its effective date. Every person repeats their matrix on 1 July each year."),
-}, [youssef], "2026-11-12", "2026-11-19");
+}, [youssef], "2026-11-12", "2026-11-19", ["HR Specialist"]);
 const form01 = await effective({
   type: "Form", dept: "QA", parent: qas001, title: "Document Change Request", owner: "Quality Assurance Manager", retention: "standard", author: nadia,
   text: body("The request that opens a new document, a revision or a cancellation.", "Every controlled document.", "The requester describes the change and its reason. Document Control registers the request and gives its reference."),
-}, [youssef], "2026-11-14", "2026-11-21");
+}, [youssef], "2026-11-14", "2026-11-21", []);
 const pvs001 = await effective({
   type: "SOP", dept: "PV", title: "Handling of Adverse Event Reports", owner: "Qualified Person for Pharmacovigilance", retention: "pv_document", author: laila,
   text: body("To make sure every adverse event reaching any employee is passed to Pharmacovigilance at once.", "Every employee, field force included.", "Any employee who hears of an adverse event reports it to Pharmacovigilance the same working day, with the four minimum criteria: a patient, a reporter, a product and an event."),
-}, [youssef, hossam], "2026-11-16", "2026-11-23");
+}, [youssef, nadia], "2026-11-16", "2026-11-23", ["Pharmacovigilance Officer"]);
 
 // The approved issues reach their effective dates.
 runEffectiveSwitch(db, today);
@@ -207,7 +217,7 @@ const issue2 = openRevision(db, nadia, qas001, nadia.id, "Adds the Warehouse, IT
 attachDraftFile(db, nadia, issue2.id, await pdf(qas001, "02", "Preparation, Approval and Control of SOPs", body("To set how SOPs and forms are written, reviewed, approved, issued, reviewed again and withdrawn.", "Every controlled document of Sato Pharma.", "Reviewers return their comments within five working days. The department list now includes Warehouse, IT and Medical.")));
 sendForReview(db, nadia, issue2.id, [laila.id, youssef.id], addDays(today, -3));
 const lailaReview = reviewsOf(db, issue2.id).find((r) => r.reviewer_id === laila.id)!;
-recordReview(db, laila, lailaReview.id, "comments", "Section 4: please say who keeps the request register when Document Control is on leave.");
+recordReview(db, laila, lailaReview.id, "comments", "Section 4: please say who keeps the request register when Document Control is on leave.", whatIsReadTogether(db, lailaReview.issue_id));
 
 // A new HR SOP, still a draft.
 const dina = who("DEMO-011");
@@ -217,9 +227,43 @@ const hr = createDocument(db, nadia, {
 });
 attachDraftFile(db, nadia, hr.issue.id, await pdf(hr.document.code, "01", "Joiners, Movers and Leavers", body("To make sure the QPPV and Quality know of every joiner, mover and leaver in time.", "All employees.", "HR tells the QPPV of a joiner before the first working day, and of a move or an exit on the day it is decided.")));
 
+// ── Three SOPs on their way, one at each place where one used to stop with nobody told (DC-32, DC-33, DC-35) ──
+async function sentForReview(spec: { dept: string; title: string; owner: string; author: User; text: [string, string][] }, reviewers: User[], sentOn: string) {
+  const { document, issue } = createDocument(db, nadia, {
+    type: "SOP", department: spec.dept, title: spec.title, processOwner: spec.owner, retention: "standard", authorId: spec.author.id, requestRef: `QAS001-F01 request ${randomBytes(2).toString("hex").toUpperCase()}`, changeSummary: "New document.",
+  });
+  const text = body(...(spec.text.map((t) => t[1]) as [string, string, string]));
+  attachDraftFile(db, nadia, issue.id, await pdf(document.code, "01", spec.title, text));
+  sendForReview(db, nadia, issue.id, reviewers.map((r) => r.id), sentOn);
+  return { code: document.code, issueId: issue.id, text };
+}
+const reviewed = (by: User, issueId: number, comments = "") =>
+  recordPackReview(db, by, reviewsOf(db, issueId).find((r) => r.reviewer_id === by.id)!.id, comments ? "comments" : "no_comments", comments, whatIsReadTogether(db, issueId));
+
+// Youssef has not answered in time, and Document Control names another reviewer in his place.
+await sentForReview({
+  dept: "PV", title: "Weekly Search of the Medical Literature", owner: "Qualified Person for Pharmacovigilance", author: laila,
+  text: [["", "To find reports of adverse events with Sato products in what is published."], ["", "The Safety desk."], ["", "Pharmacovigilance searches the agreed sources every week, writes the date, the words and the results, and enters every case found on the same working day."]],
+}, [youssef], addDays(today, -10));
+// Both answered and one asked for a change: it is back with Dina, who answers the comment and sends it on herself.
+const files1 = await sentForReview({
+  dept: "HR", title: "Personal Files of Employees", owner: "HR Manager", author: dina,
+  text: [["", "To say what is kept in the file of each employee, and who opens it."], ["", "All employees."], ["", "HR keeps one file for each person. A line manager sees the training and the job description only."]],
+}, [nadia, laila], addDays(today, -4));
+reviewed(nadia, files1.issueId, "Section 4: please say how long the file is kept after the person leaves.");
+reviewed(laila, files1.issueId);
+// Approved and close to its date, with the two representatives still to sign: Hossam lets it take effect, or it waits.
+const samples = await sentForReview({
+  dept: "MT", title: "Storage of Medical Samples in the Field", owner: "Marketing Manager", author: youssef,
+  text: [["", "To keep medical samples as their label says until they reach the physician."], ["", "Every medical representative."], ["", "Samples are kept below 25 degrees and away from the sun, are never left in a parked car, and their count is written every week."]],
+}, [nadia, laila], addDays(today, -12));
+reviewed(nadia, samples.issueId);
+reviewed(laila, samples.issueId);
+recordApproval(db, nadia, samples.issueId, { approverId: hossam.id, approvedOn: addDays(today, -6), effectiveDate: addDays(today, 1), scanHash: await pdf(samples.code, "01", "Storage of Medical Samples in the Field", samples.text, hossam.name), jobTitles: ["Medical Representative"] }, addDays(today, -6));
+
 // ── The training matrix. Rows added once an issue is Effective assign it at once; the dates make some items late ──
 runEffectiveSwitch(db, today);
-for (const [title, code] of [["Medical Representative", pvs001], ["Medical Representative", qas002], ["District Manager", pvs001], ["District Manager", qas002], ["QA Specialist", qas001], ["QA Specialist", qas002], ["QA Specialist", form01], ["Quality Assurance Manager", qas001], ["Quality Assurance Manager", qas002], ["Pharmacovigilance Officer", pvs001], ["Pharmacovigilance Officer", qas001], ["Regulatory Affairs Specialist", qas001], ["HR Specialist", qas002], ["HR Specialist", pvs001]] as const) {
+for (const [title, code] of [["Medical Representative", pvs001], ["Medical Representative", qas002], ["District Manager", pvs001], ["District Manager", qas002], ["QA Specialist", qas001], ["QA Specialist", qas002], ["QA Specialist", form01], ["Quality Assurance Manager", qas001], ["Quality Assurance Manager", qas002], ["Pharmacovigilance Officer", qas001], ["HR Specialist", pvs001]] as const) {
   addToMatrix(db, hossam, title, getDocument(db, code)!.id, "Demonstration matrix.", "2026-10-20");
 }
 
@@ -826,7 +870,7 @@ const keeping = ["Keeping of Samples by the Field Force", "To keep product sampl
 const sas001 = await effective({
   type: "SOP", dept: "SA", title: keeping[0], owner: "Sales Manager", retention: "standard", author: district,
   text: body(keeping[1], keeping[2], "Samples are kept in a closed bag, away from heat and sun. The representative counts them every week."),
-}, [youssef], "2026-11-17", "2026-11-24");
+}, [youssef], "2026-11-17", "2026-11-24", ["District Manager"]);
 runEffectiveSwitch(db, "2026-11-24");
 const issueInUse = (code: string) => (db.prepare("SELECT i.id FROM issues i JOIN documents d ON d.id = i.document_id WHERE d.code = ? AND i.status = 'effective'").get(code) as { id: number }).id;
 const salma = who("DEMO-007");
@@ -844,8 +888,9 @@ const sas2 = openRevision(db, nadia, sas001, district.id, "Samples that need the
 const cooled = body(keeping[1], keeping[2], "Samples are kept in a closed bag, away from heat and sun. Samples that need the cold chain are carried in a cooled bag with its thermometer. The representative counts them every week.");
 attachDraftFile(db, nadia, sas2.id, await pdf(sas001, "02", keeping[0], cooled));
 sendForReview(db, nadia, sas2.id, [youssef.id], addDays(newSigned, -10));
-recordReview(db, youssef, reviewsOf(db, sas2.id)[0].id, "no_comments", "");
+recordReview(db, youssef, reviewsOf(db, sas2.id)[0].id, "no_comments", "", whatIsReadTogether(db, sas2.id));
 recordApproval(db, nadia, sas2.id, { approverId: hossam.id, approvedOn: newSigned, effectiveDate: newFrom, scanHash: await pdf(sas001, "02", keeping[0], cooled, hossam.name) }, newSigned);
+onItsWay(sas2.id, newSigned);
 runEffectiveSwitch(db, newFrom);
 const changedAt = daysAgo(2);
 const newCopies = issueSamePlaces(db, nadia, issueInUse(sas001), changedAt).given.map((c) => c.id);
