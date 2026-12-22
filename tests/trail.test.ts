@@ -18,7 +18,9 @@ function failNextAudit(w: World) {
   w.db.exec("CREATE TEMP TRIGGER audit_fails BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'The disk is full.'); END;");
 }
 const auditCount = (w: World) => (w.db.prepare("SELECT COUNT(*) AS n FROM audit_events").get() as { n: number }).n;
-const notices = (w: World, subject: string) => (w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE subject = ?").get(subject) as { n: number }).n;
+/** Who was told, by account. AT-08: both System Administrators and the Quality Approver, who is not one. */
+const told = (w: World, subject: string) => (w.db.prepare("SELECT to_user_id AS id FROM outbox WHERE subject = ? ORDER BY to_user_id").all(subject) as { id: number }[]).map((r) => r.id);
+const adminsAndApprover = (w: World) => [w.admin.id, w.admin2.id, w.approver.id].sort((a, b) => a - b);
 
 /** Rewrites one audit record and recomputes every hash after it, as someone holding the database file could. */
 function rebuildChainFrom(w: World, seq: number, summary: string) {
@@ -75,7 +77,7 @@ describe("B2 B3 the chain is checked against heads kept elsewhere (AT-03)", () =
     expect(verifyChainAgainst(w.db, backupAnchors(w.dataDir))).toMatchObject({ ok: false, brokenAt: head, problem: expect.stringMatching(/missing, but backup .* holds them/) });
   });
 
-  it("B3 a chain rebuilt on the host no longer reaches the head of the copy away from the host, and the System Administrators are told", async () => {
+  it("B3 a chain rebuilt on the host no longer reaches the head of the copy away from the host, and the System Administrators and the Quality Approver are told", async () => {
     const w = await makeWorld();
     const head = verifyChain(w.db);
     if (!head.ok) throw new Error("chain");
@@ -88,7 +90,7 @@ describe("B2 B3 the chain is checked against heads kept elsewhere (AT-03)", () =
     const bad = checkOffHostAnchor(w.db, head.headSeq, head.head, "the laptop");
     expect(bad).toMatchObject({ ok: false, message: expect.stringMatching(/chain was rebuilt/) });
     expect(lastAudit(w.db)).toMatchObject({ action: "Audit chain differs from the copy away from the host" });
-    expect(notices(w, "The audit chain differs from the copy away from the host")).toBe(2);
+    expect(told(w, "The audit chain differs from the copy away from the host")).toEqual(adminsAndApprover(w));
     expect(() => checkOffHostAnchor(w.db, 0, "x", "the laptop")).toThrow(/record number and a SHA-256/);
   });
 });
@@ -110,7 +112,7 @@ describe("B4 the seals of locked records", () => {
     expect(checkSeals(w.db)).toMatchObject({ changed: [], missing: [], forged: [] });
   });
 
-  it("B4 an approved issue changed in the file behind AEGIS's back is found, recorded and told to the System Administrators", async () => {
+  it("B4 an approved issue changed in the file behind AEGIS's back is found, recorded and told to the System Administrators and the Quality Approver", async () => {
     const w = await makeWorld();
     const { issue } = documentInReview(w);
     approve(w, issue.id);
@@ -121,7 +123,7 @@ describe("B4 the seals of locked records", () => {
     expect(() => runSealCheck(w.db)).toThrow(/1 locked records no longer match their seals: issues \[\d+\] changed \(issues approved\)/);
     expect(auditCount(w)).toBe(before + 1);
     expect(lastAudit(w.db)).toMatchObject({ action: "Locked record changed outside AEGIS" });
-    expect(notices(w, "A locked record was changed outside AEGIS")).toBe(2);
+    expect(told(w, "A locked record was changed outside AEGIS")).toEqual(adminsAndApprover(w));
   });
 
   it("B4 a sealed record deleted, and a seal rewritten to match, are both found", async () => {
