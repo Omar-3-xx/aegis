@@ -138,6 +138,18 @@
       ]
     },
     {
+      "id": "GEN-13",
+      "group": "General and operating model",
+      "text": "A deadline counted in working days shall skip the official holidays of Egypt as well as Friday and Saturday. A System Administrator shall write the holidays of each year from the list the Cabinet announces, and shall take one off only before it comes and with a reason. A holiday written or taken off shall count only for the deadlines given after that day: a deadline already given shall never move. A deadline at the Authority shall never wait for a holiday. From 1 December AEGIS shall ask the System Administrators for the list of the next year until it is written.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); QAS001, 5 working days (P-01)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-21",
+        "R-43"
+      ]
+    },
+    {
       "id": "AC-01",
       "group": "Access control and segregation of duties",
       "text": "Each user shall have one personal account. Shared or generic accounts shall not be possible.",
@@ -309,6 +321,18 @@
       ]
     },
     {
+      "id": "AC-16",
+      "group": "Access control and segregation of duties",
+      "text": "An account locked after wrong passwords or codes shall be in the To Do of every System Administrator until it is unlocked, with the word to ask the person first whether it was them. The person's line manager shall be told that they cannot sign in, and why.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); AC-05",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-15",
+        "R-32"
+      ]
+    },
+    {
       "id": "AT-01",
       "group": "Audit trail",
       "text": "The system shall record automatically, without any user action, every creation, change, change of status, signature, print, export, sign-in, failed sign-in, role change and configuration change, with who, what, when, the old value, the new value and the reason.",
@@ -384,6 +408,19 @@
       "depth": "Full",
       "risks": [
         "R-02"
+      ]
+    },
+    {
+      "id": "AT-08",
+      "group": "Audit trail",
+      "text": "When a locked record, a stored file or the audit chain is found changed outside AEGIS, the System Administrators and the Quality Approvers shall be told at the same moment, and again every night until it is put right.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); QAS003; ALCOA+ (enduring, original)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-01",
+        "R-03",
+        "R-19"
       ]
     },
     {
@@ -2391,6 +2428,31 @@
       "depth": "Full",
       "risks": [
         "R-17"
+      ]
+    },
+    {
+      "id": "BR-07",
+      "group": "Backup and restore",
+      "text": "The nightly run shall record that it finished, and which of its steps failed. A run that stops before its end shall be started once more, from the beginning, before the working day, and running it twice shall do nothing twice. When the second one stops too, every System Administrator shall be told before the working day, with the step it stopped at. The System screen shall show how the last night ended.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); QAS003 backup and recovery",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-05",
+        "R-17",
+        "R-43"
+      ]
+    },
+    {
+      "id": "BR-08",
+      "group": "Backup and restore",
+      "text": "Before an update of AEGIS, or a return to an earlier release, is put on the host, AEGIS shall be backed up and the update shall be rehearsed on that backup, opened as the host would open it. No row that was there shall be changed or lost, the audit chain shall be intact, and each person's To Do shall hold the same work with the same due days, unless the update is meant to change it and says why. An update that fails its rehearsal shall not be put on the host.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 1); QAS003; Annex 11 cl. 10 (yardstick)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-19",
+        "R-22"
       ]
     },
     {

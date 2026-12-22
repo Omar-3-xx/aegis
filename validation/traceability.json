@@ -651,7 +651,7 @@
     },
     "CP-02": {
       "method": "test",
-      "meets": "Every limit is worked out from the time of receipt and the steps written so far (src/lib/complaint.ts). Friday and Saturday are not counted as working days; a public holiday is, so a limit is never later than it should be."
+      "meets": "Every limit is worked out from the time of receipt and the steps written so far (src/lib/complaint.ts). Friday, Saturday and the official holidays (GEN-13) are not counted as working days, except in the limit at the Authority, where a holiday counts."
     },
     "CP-03": {
       "method": "test",
@@ -896,6 +896,26 @@
     "GEN-12": {
       "method": "test",
       "meets": "What is this? on Home (whatIsThis in src/lib/what-is-this.ts; harmSaid and HARM_FIRST in src/lib/harm-words.ts; whatIsThisAction; WhatIsThis and CarryIn in src/ui/what-is-this.tsx on Home and the new deviation, complaint, non-conformance, change and issue forms; keepTitleSuggested in src/lib/quality-record.ts and titleBy in raiseIssue): harm to a patient said by AEGIS itself, in English and Arabic; only the logs the person may start offered, a pick of another dropped; nothing saved; a record opened with Claude's title says so in its journal, one typed by hand says nothing."
+    },
+    "GEN-13": {
+      "method": "test",
+      "meets": "The official holidays on the System screen (src/lib/holidays.ts; table holidays, src/lib/store/calendar-schema.ts), read by addWorkingDays, sameWorkingDay and workingDaysBefore in src/lib/time.ts: a holiday counts for a deadline only when it was on the list before the day the deadline is counted from, and stays counted for it after it is taken off. addAuthorityDays never counts one. The database refuses a holiday written on or after its day, changed or deleted. yearToWrite puts the list of the next year in the To Do of the System Administrators from 1 December."
+    },
+    "AC-16": {
+      "method": "test",
+      "meets": "lockedToDo in src/lib/todo.ts: a line under Incoming, marked urgent, for each System Administrator but the person, leading to the page that unlocks; a notice for the line manager. It leaves both when the account is unlocked or disabled."
+    },
+    "AT-08": {
+      "method": "test",
+      "meets": "alertTamper in src/lib/notices.ts, used by the nightly checks of the chain (checkChain in src/lib/night.ts), the locked records (runSealCheck in src/lib/seals.ts) and the stored files (checkFileStore in src/lib/store-health.ts), and by the check against the copy away from the host (checkOffHostAnchor in src/lib/backup-copy.ts)."
+    },
+    "BR-07": {
+      "method": "test",
+      "meets": "The night is written step by step in nightly.json beside the store (src/lib/night-state.ts), with its end as its last act (runNight in src/lib/night.ts). The clock in the server (src/server/night-clock.ts) starts a run that never finished once more from 05:00 Cairo time, stops one that hangs for three hours, and after two tells the System Administrators (src/lib/night-record.ts). The System screen shows the last night."
+    },
+    "BR-08": {
+      "method": "test",
+      "meets": "scripts/deploy.mjs takes a backup on the host, brings it here and rehearses the update on it (scripts/rehearse.ts; changesBetween and listsBetween in src/lib/rehearsal.ts) before anything is uploaded; --back <commit> goes back to an earlier release after the same rehearsal."
     }
   }
 }

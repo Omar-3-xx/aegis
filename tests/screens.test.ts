@@ -654,6 +654,26 @@ describe("the screens", () => {
     expect(words(await screen(w.db, w.rep, Backup))).not.toContain("Backups on the host");
   });
 
+  it("GEN-13 BR-07 System shows the official holidays, with who wrote each, and how the last night ended", async () => {
+    const w = await makeWorld();
+    const { default: System } = await import("../app/(app)/system/page.tsx");
+    const { addHoliday } = await import("../src/lib/holidays.ts");
+    const { runNight } = await import("../src/lib/night.ts");
+    const { addDays, cairoDay, showDate } = await import("../src/lib/time.ts");
+    expect(words(await screen(w.db, w.admin, System))).toContain("No official holiday is written yet, so a public holiday counts as a working day.");
+    const day = addDays(cairoDay(), 20);
+    addHoliday(w.db, w.admin, { from: day, to: "", name: "Coptic Christmas" });
+    const quiet = { log: () => undefined, error: () => undefined };
+    await runNight(w.db, w.dataDir, cairoDay(), [{ name: "Backup", work: () => { throw new Error("the disk is full"); } }], quiet);
+    const bad = await screen(w.db, w.admin, System);
+    expect(cell(bad, "Coptic Christmas", "Day")).toContain(showDate(day));
+    expect(words(bad)).toContain(w.admin.name);
+    expect(bad).toMatch(/<p class="bad">The nightly run of [^<]*1 step of 1 failed \(Backup\)/);
+    await runNight(w.db, w.dataDir, addDays(cairoDay(), 1), [{ name: "Backup", work: () => "done" }], quiet);
+    const good = await screen(w.db, w.admin, System);
+    expect(good).toMatch(/<p>The nightly run of [^<]*all 1 steps passed/);
+  });
+
   it("GEN-05 GEN-06 the last two of the ease-of-use audit: a Quality log opens under the AEGIS head with its menu in plain words, and on a phone the head of a screen is one short band", async () => {
     const w = await makeWorld();
     // Each log of Quality opens as every other screen of AEGIS does: what it is, then what to do on it.

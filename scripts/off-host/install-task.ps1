@@ -1,6 +1,6 @@
 # Installs the laptop copy away from the host (BR-01) as the Windows task "AEGIS Backup - Copy Away From Host".
 # It runs every two hours from 08:00 and at sign-in, catches up if the laptop was off, and never shows a window
-# (conhost --headless: a window that is closed kills the job). It fetches once a day and puts any missing copy on
+# (conhost --headless: a window that is closed kills the job). It keeps each day's backup and puts any missing copy on
 # Google Drive and on every plugged-in external disk that has an "AEGIS Backups" folder.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install-task.ps1 [-Script <path to copy-off-host.ps1>]
@@ -20,6 +20,6 @@ $every2h = New-ScheduledTaskTrigger -Once -At (Get-Date -Hour 8 -Minute 0 -Secon
 $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $name -Action $action -Trigger @($every2h, $logon) -Settings $settings `
-  -Description 'AEGIS BR-01: fetches the newest backup from live AEGIS once a day, checks it, keeps it in F:\AEGIS Backups, and copies it to Google Drive (My Drive\AEGIS Backups) and to any external disk with an AEGIS Backups folder. Log: F:\AEGIS Backups\copy-log.txt' `
+  -Description 'AEGIS BR-01: keeps the backup live AEGIS takes each night, checks it, keeps it in F:\AEGIS Backups, and copies it to Google Drive (My Drive\AEGIS Backups) and to any external disk with an AEGIS Backups folder. Log: F:\AEGIS Backups\copy-log.txt' `
   -Force | Out-Null
 "Installed: $name, running $installed"

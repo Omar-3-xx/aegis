@@ -8,13 +8,14 @@ import {
   closeComplaint, classify, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint, withdrawStops, type ClassifyInput, type ComplaintInput, type DecideInput, type StepInput,
 } from "../src/lib/complaint-work.ts";
 import { closeMissing, complaintLine, dutyWith, FINDING_KEYS, isMine, keptUntil, lastReview, listComplaints, productsKnown, reviewOf, stepOpen, STEPS, type ComplaintLine, type StepKind } from "../src/lib/complaint.ts";
+import { addHoliday } from "../src/lib/holidays.ts";
 import { changeOwner, evidenceOf, getRecord, journalOfRecord, listRecords, seenRecord, weightOf, writeNote } from "../src/lib/quality-record.ts";
 import { joinTeam, leaveTeam } from "../src/lib/quality-steps.ts";
 import { cancelRecall, openRecall } from "../src/lib/recall-work.ts";
 import { exportReport, runReport } from "../src/lib/reports.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { addDays, addHours, cairoDay, cairoMinute, endOfCairoDay } from "../src/lib/time.ts";
+import { addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, useHolidays } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { grantRole, type User } from "../src/lib/users.ts";
 import { beforeSchema12, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
@@ -213,6 +214,19 @@ describe("CP-02 CP-04 the clocks", () => {
     expect(keys(w, none)).not.toContain("authority_final");
     step(w, other, "authority_final", 49);
     expect(closeMissing(line(w, other))).not.toContain("Send the follow-up report to the Authority");
+  });
+
+  it("GEN-13 CP-04 an official holiday gives a complaint one more day, and never the two days of the Authority", async () => {
+    const w = await makeWorld();
+    try {
+      addHoliday(w.db, w.admin, { from: "2026-12-16", to: "", name: "A day the Cabinet gave" }, "2026-12-10");
+      const id = start(w);
+      sorted(w, id, CRITICAL);
+      expect(duty(w, id, "findings")).toMatchObject({ due: endOfCairoDay("2026-12-22") });
+      expect(duty(w, id, "authority")).toMatchObject({ due: endOfCairoDay("2026-12-16") });
+    } finally {
+      useHolidays([]); // the calendar is one for the whole process
+    }
   });
 
   it("CP-03 CP-04 one raised to critical later has its days from the day it was raised", async () => {

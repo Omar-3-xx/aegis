@@ -85,36 +85,54 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-/** Egypt's working week runs Sunday to Thursday: Friday and Saturday are not working days. */
-export function isWorkingDay(day: string): boolean {
+/**
+ * GEN-13: the official holidays, as the store holds them (src/lib/holidays.ts puts them here when the store is opened and
+ * each time the list changes). A holiday counts for a deadline only when it was on the list before the day the deadline
+ * is counted from, and stays counted for it after it is taken off. So writing or taking off a holiday never moves a
+ * deadline already given, whether the deadline is stored or worked out again each time a screen opens.
+ */
+export type Holiday = { day: string; added_on: string; removed_on: string | null };
+const calendar = globalThis as { __aegisHolidays?: readonly Holiday[] };
+export function useHolidays(list: readonly Holiday[]) {
+  calendar.__aegisHolidays = list;
+}
+const holidaysFrom = (start: string): Set<string> =>
+  new Set((calendar.__aegisHolidays ?? []).filter((h) => h.added_on < start && (h.removed_on === null || start <= h.removed_on)).map((h) => h.day));
+const NONE: ReadonlySet<string> = new Set();
+
+/** Egypt's working week runs Sunday to Thursday: Friday, Saturday and the official holidays given are not working days. */
+export function isWorkingDay(day: string, holidays: ReadonlySet<string> = holidaysFrom(day)): boolean {
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  return weekday !== 5 && weekday !== 6;
+  return weekday !== 5 && weekday !== 6 && !holidays.has(day);
 }
 
-/** The date a given number of working days after a day (DC-06, P-01). */
-export function addWorkingDays(day: string, count: number): string {
+function countDays(day: string, count: number, step: 1 | -1, holidays: ReadonlySet<string>): string {
   let current = day;
   let left = count;
   while (left > 0) {
-    current = addDays(current, 1);
-    if (isWorkingDay(current)) left -= 1;
+    current = addDays(current, step);
+    if (isWorkingDay(current, holidays)) left -= 1;
   }
   return current;
 }
+
+/** The date a given number of working days after a day (DC-06, P-01), over the official holidays known that day (GEN-13). */
+export const addWorkingDays = (day: string, count: number): string => countDays(day, count, 1, holidaysFrom(day));
+
+/**
+ * The same for a deadline at the Authority: the weekend only. AEGIS never gives itself more days for a holiday where the
+ * Authority may not (GEN-13).
+ */
+export const addAuthorityDays = (day: string, count: number): string => countDays(day, count, 1, NONE);
 
 /** The day itself when it is a working day, or else the next working day: "the same working day" of QAS006 (DV-01). */
 export const sameWorkingDay = (day: string): string => (isWorkingDay(day) ? day : addWorkingDays(day, 1));
 
-/** The last day that still leaves a given number of working days before another day, such as the notice of an audit (AU-05). */
-export function workingDaysBefore(day: string, count: number): string {
-  let current = day;
-  let left = count;
-  while (left > 0) {
-    current = addDays(current, -1);
-    if (isWorkingDay(current)) left -= 1;
-  }
-  return current;
-}
+/**
+ * The last day that still leaves a given number of working days before another day, such as the notice of an audit
+ * (AU-05), over the official holidays known on the day it was planned.
+ */
+export const workingDaysBefore = (day: string, count: number, plannedOn: string): string => countDays(day, count, -1, holidaysFrom(plannedOn));
 
 /** An instant as a form writes it, in Cairo time: 2026-12-14T04:57. */
 export function cairoMinute(iso: string): string {

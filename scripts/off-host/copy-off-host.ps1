@@ -1,6 +1,7 @@
 # BR-01: the copy away from the host, run by the laptop (docs/operations.md, "The copy away from the host").
 #
-# Once a day it first has AEGIS check that its audit chain still reaches the head of the newest copy kept here (B3: a
+# A run looks for the newest backup until it keeps the one taken today: the host takes it after midnight, so a run just
+# before it finds only yesterday's and the next run fetches the new one. Before a fetch it has AEGIS check that its audit chain still reaches the head of the newest copy kept here (B3: a
 # chain rebuilt on the host no longer does), and stops if it does not. Then it fetches the newest backup from live AEGIS over ssh (scripts/backup-out.ts, as one ZIP), checks the
 # database and every file against the manifest, keeps it in $Folder, and only then records in AEGIS that the backup
 # is kept away from the host. Every run it also puts any copy that is missing into:
@@ -96,6 +97,13 @@ function Get-ChainHead([string]$path) {
   } finally { $zip.Dispose() }
 }
 
+# The Cairo day a backup was taken, from its name: aegis-<date>-<time>, in UTC.
+function Get-TakenDay([string]$name) {
+  if ($name -notmatch 'aegis-(\d{8}-\d{6})') { return '' }
+  $utc = [DateTime]::ParseExact($Matches[1], 'yyyyMMdd-HHmmss', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal)
+  return [TimeZoneInfo]::ConvertTimeFromUtc($utc, $cairo).ToString('yyyy-MM-dd')
+}
+
 function Get-Destinations {
   if ($SpreadTo.Count) { return $SpreadTo | ForEach-Object { New-Item -ItemType Directory -Force -Path $_ | Out-Null; [pscustomobject]@{ Name = $_; Path = $_ } } }
   $out = @()
@@ -122,7 +130,13 @@ try {
   $fetched = $null
   $reachedNames = @()
   $todayCairo = (Now-Cairo).ToString('yyyy-MM-dd')
-  if (-not (Get-ChildItem -LiteralPath $Folder -Filter "AEGIS whole system $todayCairo *.zip" -ErrorAction SilentlyContinue)) {
+  # A copy is named after its backup and the Cairo day that backup was taken.
+  $kept = @(Get-ChildItem -LiteralPath $Folder -Filter 'AEGIS whole system *.zip' | ForEach-Object { if ($_.Name -match '\((.+)\)\.zip$') { $Matches[1] } })
+  $onHost = $null
+  if (-not ($kept | Where-Object { (Get-TakenDay $_) -eq $todayCairo })) {
+    $onHost = (Invoke-Host 'node scripts/backup-out.ts --newest').Trim()
+  }
+  if ($onHost -and $kept -notcontains $onHost) {
     # B3: nothing is fetched from a host whose chain no longer reaches the newest copy kept here (exit 1 stops the run).
     $newest = Get-ChildItem -LiteralPath $Folder -Filter 'AEGIS whole system *.zip' | Sort-Object Name -Descending | Select-Object -First 1
     $head = if ($newest) { Get-ChainHead $newest.FullName } else { $null }
@@ -136,7 +150,7 @@ try {
     [IO.File]::WriteAllBytes($incoming, $bytes)
     $manifest = Test-Archive $incoming
     $sha = Get-Sha256 $bytes
-    $name = "AEGIS whole system $todayCairo ($($manifest.name)).zip"
+    $name = "AEGIS whole system $(Get-TakenDay $manifest.name) ($($manifest.name)).zip"
     Move-Item -LiteralPath $incoming -Destination (Join-Path $Folder $name) -Force
     $fetched = [pscustomobject]@{ Backup = $manifest.name; Sha = $sha; Name = $name }
     $done += "fetched and checked $name ($([math]::Round($bytes.Length / 1MB, 1)) MB; $(@($manifest.files).Count) files)"

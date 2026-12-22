@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { restoreTests } from "@/lib/backup";
+import { holidaysOf } from "@/lib/holidays";
+import { lastNight } from "@/lib/night-record";
 import { getParam, PARAMETERS, departments, type ParamId } from "@/lib/settings";
-import { showDate, showTime } from "@/lib/time";
+import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { APP_VERSION, releases } from "@/lib/version";
 import { db, requireAny } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { PageHead, Section, Table, Tag } from "@/ui/ui";
-import { departmentAction, paramAction } from "./actions";
+import { departmentAction, holidayAction, paramAction, removeHolidayAction } from "./actions";
 
 export const metadata = { title: "System" };
 
@@ -17,6 +19,10 @@ export default async function System() {
   const ops = can(user, "runOperations");
   const quality = can(user, "manageSettings");
   const tests = restoreTests(store, 12);
+  const night = lastNight(store);
+  const today = cairoDay();
+  const year = Number(today.slice(0, 4));
+  const holidays = [year, year + 1].flatMap((y) => holidaysOf(store, y));
   const params = (Object.keys(PARAMETERS) as ParamId[]).map((id) => ({ id, ...PARAMETERS[id], current: getParam(store, id) }));
 
   return (
@@ -28,7 +34,7 @@ export default async function System() {
             The system, <em>on the record.</em>
           </>
         }
-        lead="Its version and releases, the parameters the SOPs set, the department codes, and the weekly restore tests of the backups."
+        lead="Its version and releases, the parameters the SOPs set, the official holidays, the department codes, the nightly run and the weekly restore tests of the backups."
       />
 
       <Section title="Releases">
@@ -76,6 +82,66 @@ export default async function System() {
         />
       </Section>
 
+      <Section title="Official holidays" id="holidays" count={holidays.filter((h) => !h.removed_on).length}>
+        <p className="small">
+          A deadline in working days skips the holidays on this list. A holiday counts for the deadlines given after the day it is written, so writing one or taking one off never moves a deadline already given. A deadline at the Authority never skips one.
+        </p>
+        <Table
+          rows={holidays}
+          keyOf={(h) => h.id}
+          empty="No official holiday is written yet, so a public holiday counts as a working day."
+          dim={(h) => !!h.removed_on || h.day < today}
+          columns={[
+            { label: "Day", width: "8rem", cell: (h) => <b>{showDate(h.day)}</b> },
+            { label: "Holiday", cell: (h) => (<>{h.name}{h.removed_on ? <div className="small muted">Taken off on {showDate(h.removed_on)} by {h.removed_by_name}: {h.reason}</div> : null}</>) },
+            { label: "Written", width: "14rem", cell: (h) => <span className="small">{showDate(h.added_on)}, {h.added_by_name}</span> },
+            ...(ops
+              ? [
+                  {
+                    label: "Change",
+                    width: "17rem",
+                    cell: (h: (typeof holidays)[number]) =>
+                      h.removed_on || h.day <= today ? null : (
+                        <details className="panel">
+                          <summary className="small">Take off</summary>
+                          <ActionForm action={removeHolidayAction.bind(null, h.id)} className="f">
+                            <input name="reason" placeholder="Reason, for example moved by the Cabinet" aria-label="Reason" required />
+                            <button className="btn small" type="submit">Take off</button>
+                          </ActionForm>
+                        </details>
+                      ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {ops ? (
+          <details className="panel" open={!holidays.some((h) => !h.removed_on && h.day > today)}>
+            <summary>Write a holiday</summary>
+            <ActionForm action={holidayAction}>
+              <div className="row">
+                <label className="fld">
+                  <span>First day</span>
+                  <input type="date" name="from" min={addDays(today, 1)} required />
+                </label>
+                <label className="fld">
+                  <span>Last day</span>
+                  <input type="date" name="to" min={addDays(today, 1)} />
+                  <small>Left empty, it is one day.</small>
+                </label>
+                <label className="fld">
+                  <span>Name</span>
+                  <input name="name" placeholder="For example Coptic Christmas" required />
+                </label>
+              </div>
+              <button className="btn" type="submit">
+                Write it
+              </button>
+            </ActionForm>
+          </details>
+        ) : null}
+      </Section>
+
       <Section title="Department codes · QAS001">
         <Table
           rows={departments(store)}
@@ -110,6 +176,10 @@ export default async function System() {
             </ActionForm>
           </details>
         ) : null}
+      </Section>
+
+      <Section title="The nightly run">
+        <p className={night && !night.ok ? "bad" : undefined}>{night ? night.summary : "No nightly run has finished on this release yet."}</p>
       </Section>
 
       <Section title="Restore tests" count={tests.length}>

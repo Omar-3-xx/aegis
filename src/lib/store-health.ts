@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { recordEvent, SYSTEM } from "./audit.ts";
 import { filesDir, sha256 } from "./files.ts";
-import { alertAdmins } from "./notices.ts";
+import { alertAdmins, alertTamper } from "./notices.ts";
 import type { Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
 import { countOf } from "./words.ts";
@@ -17,7 +17,7 @@ import { countOf } from "./words.ts";
  *   and the database, the files or the backups can no longer be written. A low disk fails the night (release 1.23.0):
  *   a warning alone left the nightly run reporting success while the disk filled.
  *
- * Each night's result is one audit record. A problem alerts every System Administrator, as the chain and the seals do.
+ * Each night's result is one audit record. A changed file alerts every System Administrator and Quality Approver, as the chain and the seals do (AT-08).
  */
 
 const SHOWN = 20;
@@ -53,7 +53,7 @@ export function checkFileStore(db: Db, dataDir: string, at = nowIso()): string {
       summary: `${countOf(problems.length, "stored file")} of ${rows.length} failed the nightly check: ${shown}.`,
       after: { checked: rows.length, changed: changed.length, missing: missing.length },
     }, at);
-    alertAdmins(db, "A stored file was changed or is missing", `${shown}. Tell Quality now: restore these files from the newest backup or the copy away from the host, and check who could reach the file store.`);
+    alertTamper(db, "A stored file was changed or is missing", `${shown}. Restore these files from the newest backup or the copy away from the host, and check who could reach the file store.`);
     throw new Error(`${problems.length} of ${rows.length} stored files failed the check: ${shown}`);
   }
   const summary = rows.length === 0 ? "There is no stored file yet."

@@ -1,0 +1,166 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { newSecret } from "../src/lib/auth/totp.ts";
+import { reportsFor } from "../src/lib/reports.ts";
+import { getDb } from "../src/lib/store/db.ts";
+import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/users.ts";
+
+/**
+ * Every screen of AEGIS, opened as every person of the demonstration company, on a store that holds a record at each of
+ * its stages (scripts/seed-demo.ts). The session is a real one, so the real role checks answer. A screen may send a
+ * person away or say that there is nothing of that name for them; it may never break, and never shows a gap in a sentence.
+ * A new screen is found by itself, and fails here until the test is told which records it opens.
+ */
+const session = vi.hoisted(() => ({ token: "", setUp: "" }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => ({ aegis_session: session.token, aegis_setup: session.setUp }[name] ? { value: { aegis_session: session.token, aegis_setup: session.setUp }[name] } : undefined), set: () => undefined, delete: () => undefined }),
+  headers: async () => new Headers(),
+}));
+// The router lives in the browser. Sending a person away, and "nothing of that name", stay the real ones.
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(),
+}));
+
+const ROOT = resolve(import.meta.dirname, "../app");
+const screens = (dir = ""): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? screens(dir ? `${dir}/${e.name}` : e.name) : e.name === "page.tsx" ? [dir] : []);
+const PAGES = screens().sort();
+
+/** The records each screen with a name in its address opens: every one the store holds. */
+const recordsOf = (kind: string) => `SELECT number AS v FROM qa_records WHERE kind = '${kind}'`;
+const RECORDS: Record<string, string> = {
+  "documents/copies/[id]": "SELECT id AS v FROM pc_copies",
+  "documents/[code]": "SELECT code AS v FROM documents",
+  "navigator/audits/[number]": recordsOf("audit"), "navigator/capa/[number]": recordsOf("capa"), "navigator/change-control/[number]": recordsOf("change"), "navigator/complaints/[number]": recordsOf("complaint"),
+  "navigator/deviations/[number]": recordsOf("deviation"), "navigator/nonconformance/[number]": recordsOf("nonconformance"), "navigator/recall/[number]": recordsOf("recall"), "navigator/release/[number]": recordsOf("release"),
+  "navigator/document/[code]": "SELECT code AS v FROM documents",
+  "navigator/issues/[id]": "SELECT id AS v FROM im_issues",
+  "people/access-review/[id]": "SELECT id AS v FROM ar_reviews",
+  "people/[id]": "SELECT id AS v FROM users",
+  "training/attempt/[id]": "SELECT id AS v FROM tt_attempts", "training/certificate/[number]": "SELECT number AS v FROM tt_certificates", "training/plan/[id]": "SELECT id AS v FROM training_plans",
+  "training/record/[hrId]": "SELECT hr_id AS v FROM users", "training/test/[trainingId]": "SELECT id AS v FROM training WHERE status = 'open'", "training/tests/[id]": "SELECT id AS v FROM tt_tests",
+};
+
+/** A screen that opens nothing by itself is opened with what its links write after the "?" too. */
+const ASKED: Record<string, string> = {
+  "navigator/feedback": "SELECT 'doc=' || code AS v FROM documents UNION ALL SELECT 'id=' || id FROM feedback",
+  "navigator/link": "SELECT 'folder=' || id AS v FROM nav_folders",
+  "opening": "SELECT 'link=/documents/' || code || '/paper' AS v FROM documents LIMIT 1",
+};
+/** Old addresses that only lead to the screen that took their place, so nobody is ever shown them. */
+const LEAD_ON = ["navigator/document/[code]", "navigator/help"];
+
+/** A report is not a record: the list is the one the Reports screen offers. */
+const REPORTS = ["navigator/issues/reports/[id]", "navigator/reports/[id]"];
+
+const place = (page: string) => page.replace(/^\(app\)\/?/, "");
+const nameIn = (page: string) => /\[(\w+)\]/.exec(page)?.[1];
+/** The part of an address up to and with the name in it. */
+const upTo = (page: string) => place(page).replace(/(\]).*$/, "$1");
+
+type Opened = "shown" | "sent away" | "nothing there";
+let ids: Map<string, string[]>;
+let asked: Map<string, string[]>;
+let people: User[];
+
+async function open(page: string, value: string | null, query = ""): Promise<Opened> {
+  const { default: Page } = (await import(pathToFileURL(join(ROOT, page, "page.tsx")).href)) as { default: (props: unknown) => Promise<ReactElement> };
+  try {
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve(value === null ? {} : { [nameIn(page)!]: value }), searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))) }));
+    const words = html.replace(/<(script|style|textarea)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+    const gap = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(words);
+    if (gap) throw new Error(`It shows "${words.slice(Math.max(0, gap.index - 60), gap.index + 40).replace(/\s+/g, " ")}".`);
+    return "shown";
+  } catch (error) {
+    const digest = String((error as { digest?: unknown }).digest ?? "");
+    if (digest.startsWith("NEXT_REDIRECT")) return "sent away";
+    if (digest.startsWith("NEXT_HTTP_ERROR_FALLBACK;404")) return "nothing there";
+    throw error;
+  }
+}
+
+/** Opens these screens, and every record behind them, as one person. Returns what each answered, and what broke. */
+async function openAll(pages: string[]) {
+  const answered = new Map<string, Opened[]>();
+  const broken: string[] = [];
+  for (const page of pages) {
+    const visits: [string | null, string][] = nameIn(page) ? ids.get(upTo(page))!.map((value) => [value, ""]) : ["", ...(asked.get(place(page)) ?? [])].map((query) => [null, query]);
+    for (const [value, query] of visits) {
+      try {
+        const how = await open(page, value, query);
+        answered.set(place(page), [...(answered.get(place(page)) ?? []), how]);
+      } catch (error) {
+        broken.push(`/${place(page)}${value || query ? ` (${value ?? query})` : ""}: ${(error as Error).message.slice(0, 300)}`);
+      }
+    }
+  }
+  return { answered, broken };
+}
+
+beforeAll(() => {
+  const dir = mkdtempSync(join(tmpdir(), "aegis-demo-"));
+  execFileSync(process.execPath, ["--no-warnings", "scripts/seed-demo.ts"], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, AEGIS_DATA_DIR: dir }, stdio: ["ignore", "ignore", "inherit"] });
+  vi.stubEnv("AEGIS_DATA_DIR", dir);
+  const db = getDb();
+  const read = (list: Record<string, string>) => new Map(Object.entries(list).map(([page, sql]) => [page, (db.prepare(sql).all() as { v: string | number }[]).map((r) => String(r.v))]));
+  [ids, asked] = [read(RECORDS), read(ASKED)];
+  people = listUsers(db).filter((u) => u.status === "active");
+  const reports = [...new Set(people.flatMap((u) => reportsFor(db, u).map((r) => r.id)))];
+  for (const page of REPORTS) ids.set(page, reports);
+}, 180_000);
+afterAll(() => vi.unstubAllEnvs());
+
+const who = (name: string) => {
+  const user = people.find((u) => u.name === name)!;
+  session.token = createSession(getDb(), user.id, "full");
+};
+
+describe("every screen, as every person", () => {
+  it("GEN-01 AC-07 the test knows which records a screen with a name in its address opens", () => {
+    expect(PAGES.length).toBeGreaterThanOrEqual(100);
+    expect(PAGES.filter((p) => nameIn(p) && !ids.has(upTo(p)))).toEqual([]);
+  });
+
+  // One of each role, and the two sides of a line: a representative and the district manager.
+  it.each(["Mariam Adel", "Nadia Samir", "Hossam Ibrahim", "Laila Mansour", "Youssef Hamdy", "Salma Nabil", "Rania Fouad", "Ahmed Lotfy", "Dina Hegazy"])("GEN-01 AC-07 no screen breaks for %s", async (name) => {
+    who(name);
+    const { answered, broken } = await openAll(PAGES);
+    expect(broken).toEqual([]);
+    // Signed in, everyone has Home, their training, their account and the help.
+    for (const page of ["", "training", "account", "navigator/to-do", "how-to"]) expect([page, answered.get(page)]).toEqual([page, ["shown"]]);
+  }, 180_000);
+
+  it("GEN-01 AC-07 somebody opens each screen, so none is dead", async () => {
+    const shown = new Set<string>();
+    for (const name of ["Hossam Ibrahim", "Nadia Samir", "Mariam Adel", "Salma Nabil", "Tarek Zaki", "Laila Mansour"]) {
+      who(name);
+      const { answered } = await openAll(PAGES.filter((p) => !shown.has(place(p))));
+      for (const [page, how] of answered) if (how.includes("shown")) shown.add(page);
+    }
+    // The second screen of setting a password opens on a code that was not used yet.
+    const user = people[0];
+    session.setUp = Buffer.from(JSON.stringify({ hrId: user.hr_id, code: issueSetupCode(getDb(), people.find((u) => u.roles.includes("system_admin"))!, user.id), secret: newSecret() })).toString("base64url");
+    session.token = "";
+    const { answered } = await openAll(PAGES.filter((p) => !p.startsWith("(app)")));
+    session.setUp = "";
+    for (const [page, how] of answered) if (how.includes("shown")) shown.add(page);
+    // These need a step this store has not taken; their own tests open them.
+    const own = [...ids].filter(([, values]) => !values.length).map(([page]) => page);
+    expect(PAGES.map(place).filter((p) => !shown.has(p) && !own.includes(upTo(p)) && !LEAD_ON.includes(p))).toEqual([]);
+  }, 180_000);
+
+  it("AC-01 not signed in, every screen of AEGIS sends the person to sign in", async () => {
+    session.token = "";
+    const inside = PAGES.filter((p) => p.startsWith("(app)") && !nameIn(p));
+    const { answered, broken } = await openAll(inside);
+    expect(broken).toEqual([]);
+    expect([...answered].filter(([, how]) => how[0] !== "sent away").map(([page]) => page)).toEqual([]);
+  }, 60_000);
+});
