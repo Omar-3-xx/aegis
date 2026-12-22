@@ -3,8 +3,9 @@ import {
   attachDraftFile, codeWithVersion, formsOf, getDocumentById, getIssue, issuesOf, latestRound, pad, STATUS_LABELS,
   type DocumentRow, type IssueRow, type IssueStatus,
 } from "./documents.ts";
-import { filesDir, sha256, storeFile } from "./files.ts";
+import { filesDir, readFile, sha256, storeFile } from "./files.ts";
 import { changing, says } from "./review-round.ts";
+import { docOf, EMPTY_SOP_TEXT, plainOf, picturesIn, readRich, RichError, toFinish, type Rich, type RichKind } from "./rich.ts";
 import { departments } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
@@ -37,26 +38,18 @@ export type SopText = {
   procedure: Step[];
   references: string[];
   appendices: Appendix[];
-};
-
-export const EMPTY_SOP_TEXT: SopText = {
-  purpose: "",
-  scope: "",
-  definitions: [],
-  abbreviations: [],
-  responsibilities: [],
-  procedure: [],
-  references: [],
-  appendices: [],
+  /**
+   * DC-36: the text as it is written on its pages, when it was. The eight parts above are then AEGIS's own reading of it,
+   * made with it and kept with it, so the search, the checks and the comparison read the same words as the paper.
+   */
+  rich?: Rich;
 };
 
 /**
  * The sections of the template, in the order the paper prints them (QAS001, Appendix II; Abbreviations before
  * Definitions, and the change history at the end, Quality, 19 December 2026). AEGIS fills in Forms and Change history.
  */
-export const SOP_SECTIONS = [
-  "Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities", "Forms", "Procedure", "References", "Appendices", "Change history",
-] as const;
+export { EMPTY_SOP_TEXT, SOP_SECTIONS } from "./rich.ts";
 
 const MAX_FIELD = 20_000;
 const MAX_ROWS = 200;
@@ -81,6 +74,7 @@ function rows<T>(value: unknown, field: string, map: (row: Record<string, unknow
 /** Checks and tidies what the screen sends. Empty rows are dropped; nothing else is changed. */
 export function normaliseSopText(input: unknown): SopText {
   const v = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  if (v.rich) return onPages(v.rich);
   const pair = (name: string) => (r: Record<string, unknown>, i: number): Pair => ({ term: clean(r.term, `${name}, row ${i + 1}`), meaning: clean(r.meaning, `${name}, row ${i + 1}`) });
   const text: SopText = {
     purpose: clean(v.purpose, "Purpose"),
@@ -104,6 +98,24 @@ export function normaliseSopText(input: unknown): SopText {
   return text;
 }
 
+/** DC-36: a text written on its pages, checked against the shape of its template; its plain parts are read from it here. */
+function onPages(rich: unknown): SopText {
+  const kind: RichKind = (rich as Rich).attrs?.kind === "Document" ? "Document" : "SOP";
+  try {
+    const doc = readRich(rich, kind);
+    return { ...plainOf(doc), rich: doc.toJSON() as Rich };
+  } catch (error) {
+    if (error instanceof RichError) throw new AegisError(error.message);
+    throw error;
+  }
+}
+
+/** A text as the store holds it. One written on its pages is given back exactly as it was kept, never read again. */
+export function storedText(content: string): SopText {
+  const v = JSON.parse(content) as SopText;
+  return v.rich ? v : normaliseSopText(v);
+}
+
 /**
  * What AEGIS writes: an SOP in Quality's template, a form of an SOP (DC-25), and since DC-27 any other document (a
  * policy, a manual, a report or an appendix) as its own sections, in its own words and order. Each may still be
@@ -118,6 +130,8 @@ export const typeWord = (type: string): string => (type === "SOP" ? "SOP" : type
 
 /** What still has to be written before the paper can be printed for review. */
 export function missingParts(text: SopText, kind: WrittenKind = "SOP"): string[] {
+  const doc = docOf(text);
+  if (doc) return [...new Set(toFinish(doc).filter((x) => x.blocks).map((x) => x.what))];
   if (kind === "Document") {
     if (!text.procedure.length) return ["its sections"];
     const missing = text.procedure.some((s) => !s.heading || !s.text) ? ["a section's heading or its text"] : [];
@@ -154,11 +168,24 @@ export function latestSopText(db: Db, issueId: number): SavedSopText | null {
      WHERE s.issue_id = ? ORDER BY s.id DESC LIMIT 1`,
   ).get(issueId) as { id: number; issue_id: number; content: string; content_sha256: string; saved_at: string; saved_by: string } | undefined;
   if (!row) return null;
-  return { id: row.id, issue_id: row.issue_id, text: normaliseSopText(JSON.parse(row.content)), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
+  return { id: row.id, issue_id: row.issue_id, text: storedText(row.content), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
 }
 
 export function sopTextVersions(db: Db, issueId: number): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM sop_texts WHERE issue_id = ?").get(issueId) as { n: number }).n;
+}
+
+export type TextVersion = { no: number; sha256: string; saved_by: string; saved_at: string };
+/** Every saved version of an issue's text, the first one first. */
+export function textVersions(db: Db, issueId: number): TextVersion[] {
+  const rows = db.prepare(
+    "SELECT s.content_sha256 AS sha256, s.saved_at, u.name AS saved_by FROM sop_texts s JOIN users u ON u.id = s.saved_by WHERE s.issue_id = ? ORDER BY s.id",
+  ).all(issueId) as Omit<TextVersion, "no">[];
+  return rows.map((r, i) => ({ no: i + 1, ...r }));
+}
+export function textVersion(db: Db, issueId: number, no: number): SopText | null {
+  const row = db.prepare("SELECT content FROM sop_texts WHERE issue_id = ? ORDER BY id LIMIT 1 OFFSET ?").get(issueId, Math.max(0, no - 1)) as { content: string } | undefined;
+  return row ? storedText(row.content) : null;
 }
 
 /**
@@ -176,7 +203,7 @@ export function startingText(db: Db, issue: IssueRow): { text: SopText; from: "s
   return { text: structuredClone(EMPTY_SOP_TEXT), from: "template" };
 }
 
-function needWritable(db: Db, user: User, issueId: number): { issue: IssueRow; doc: DocumentRow } {
+export function needWritable(db: Db, user: User, issueId: number): { issue: IssueRow; doc: DocumentRow } {
   const issue = getIssue(db, issueId);
   if (!issue) throw new AegisError("Unknown issue.");
   const doc = getDocumentById(db, issue.document_id)!;
@@ -196,9 +223,12 @@ export function canWriteSop(db: Db, user: User, issueId: number): boolean {
   }
 }
 
-/** The Word file a text was read from (DC-23), named in the record of the save that keeps it. */
-/** The file a text was read from; `with` says Claude placed it in the template (DC-26), else AEGIS read it itself. */
-export type TextSource = { file: string; sha256: string; with?: "Claude" };
+/**
+ * Where a text came from, named in the record of the save that keeps it: the file it was read from (`with` says Claude
+ * placed it in the template, DC-26, else AEGIS read it itself), or an earlier version brought back (DC-36).
+ */
+export type FileSource = { file: string; sha256: string; with?: "Claude" };
+export type TextSource = FileSource | { version: number };
 
 /**
  * Saves the SOP's (or the form's) text as a new version. Saving the same text again records nothing. A text read
@@ -207,23 +237,47 @@ export type TextSource = { file: string; sha256: string; with?: "Claude" };
 export function saveSopText(db: Db, user: User, issueId: number, input: unknown, source?: TextSource): { saved: boolean; sha256: string; missing: string[] } {
   const { issue, doc } = needWritable(db, user, issueId);
   const text = normaliseSopText(input);
+  const rich = docOf(text);
+  if (rich) {
+    if (rich.attrs.kind !== writtenKind(doc.type)) throw new AegisError(`This text is not a text of ${doc.code}. Load the page again.`);
+    const known = picturesOf(db, doc.id);
+    if (picturesIn(rich).some((sha) => !known.has(sha))) throw new AegisError("A picture in the text did not reach AEGIS. Take it out and put it in again.");
+  }
   const hash = sopTextHash(text);
   const latest = latestSopText(db, issueId);
   const missing = missingParts(text, writtenKind(doc.type));
   if (latest?.sha256 === hash) return { saved: false, sha256: hash, missing };
-  const from = source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256, ...(source.with === "Claude" ? { with: "Claude" as const } : {}) } : null;
+  const back = source && "version" in source ? textVersions(db, issueId).find((v) => v.no === source.version) : undefined;
+  const from = source && "file" in source && /^[0-9a-f]{64}$/.test(source.sha256) ? { file: String(source.file).slice(0, 200), sha256: source.sha256, ...(source.with === "Claude" ? { with: "Claude" as const } : {}) } : null;
   const at = nowIso();
   // DC-31: a text changed under review ends the answers given on the one before it.
   changing(db, actorOf(user), issueId, "Its text was changed", () => {
     db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
-      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : ""}.`,
+      summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : back ? `, brought back from version ${back.no}, saved ${showDate(cairoDay(back.saved_at))} by ${back.saved_by}` : ""}.`,
       before: latest ? { text: latest.sha256 } : null,
-      after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : writtenKind(doc.type) === "Document" ? { sections: text.procedure.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}) },
+      after: { text: hash, ...(doc.type === "Form" ? { formParts: text.appendices.length } : writtenKind(doc.type) === "Document" ? { sections: text.procedure.length } : { procedureSteps: text.procedure.length }), stillToWrite: missing, ...(from ? { readFromWord: from } : {}), ...(back ? { broughtBack: { version: back.no, text: back.sha256 } } : {}) },
     }, at);
   });
   return { saved: true, sha256: hash, missing };
+}
+
+/** Turns a text into its paper's HTML. `picture` gives the bytes of a picture of the text as a data address. */
+export type MakePaper = (facts: SopFacts, text: SopText, savedAt: string, picture: (sha: string) => string) => string;
+
+/** The pictures kept for one document, each by its fingerprint (DC-36). */
+export const picturesOf = (db: Db, documentId: number): Map<string, string> =>
+  new Map((db.prepare("SELECT sha256, mime FROM sop_pictures WHERE document_id = ?").all(documentId) as { sha256: string; mime: string }[]).map((p) => [p.sha256, p.mime]));
+
+/** A picture's bytes for the paper of its document, checked against its fingerprint. One that cannot be read stops the paper. */
+export function pictureReader(db: Db, documentId: number, dataDir: string): (sha: string) => string {
+  const known = picturesOf(db, documentId);
+  return (sha) => {
+    const mime = known.get(sha);
+    if (!mime) throw new AegisError("A picture of this text is not in AEGIS, so its paper cannot be made.");
+    return `data:${mime};base64,${Buffer.from(readFile(filesDir(dataDir), sha)).toString("base64")}`;
+  };
 }
 
 export type Signatory = { step: "Prepared by" | "Reviewed by" | "Approved by"; name: string; title: string };
@@ -336,7 +390,7 @@ export function sopFacts(db: Db, issueId: number, today = cairoDay(), forReviewB
  * reviewed, signed and read. `print` turns the paper's HTML into PDF bytes (Chrome on the server; a stand-in in tests).
  */
 export async function makeSopPdf(
-  db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+  db: Db, user: User, issueId: number, dataDir: string, paper: MakePaper, print: (html: string) => Promise<Uint8Array>,
   forReviewBy?: number[],
 ): Promise<{ sha256: string; text: string }> {
   const { issue, doc } = needWritable(db, user, issueId);
@@ -344,7 +398,7 @@ export async function makeSopPdf(
   if (!saved) throw new AegisError(`Save the text of ${doc.code} first.`);
   const missing = missingParts(saved.text, writtenKind(doc.type));
   if (missing.length) throw new AegisError(`Before the paper of ${doc.code} is made, please write: ${missing.join("; ")}.`);
-  const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at));
+  const bytes = await print(paper(sopFacts(db, issueId, cairoDay(), forReviewBy), saved.text, saved.saved_at, pictureReader(db, doc.id, dataDir)));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)}.pdf`, "application/pdf", bytes);
   // The words, the title and the line in the change history this paper prints: read now, before it is attached.
   const printed = says(db, "text", saved.sha256, { doc, issue });
@@ -385,7 +439,7 @@ export function approvedPaperText(db: Db, issue: IssueRow): SavedSopText | null 
      WHERE s.issue_id = ? AND s.content_sha256 = ? ORDER BY s.id DESC LIMIT 1`,
   ).get(issue.id, record.text) as { id: number; issue_id: number; content: string; content_sha256: string; saved_at: string; saved_by: string } | undefined;
   if (!row) return null;
-  return { id: row.id, issue_id: row.issue_id, text: normaliseSopText(JSON.parse(row.content)), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
+  return { id: row.id, issue_id: row.issue_id, text: storedText(row.content), sha256: row.content_sha256, saved_by: row.saved_by, saved_at: row.saved_at };
 }
 
 /** Can Document Control make this issue's Effective copy now? Approved or Effective, made in AEGIS, no copy yet. */
@@ -400,7 +454,7 @@ export function needsEffectiveCopy(db: Db, issue: IssueRow): boolean {
  * keeps it beside the draft as the copy people open. The draft, the signed scan and the text are never changed.
  */
 export async function makeEffectiveCopy(
-  db: Db, user: User, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+  db: Db, user: User, issueId: number, dataDir: string, paper: MakePaper, print: (html: string) => Promise<Uint8Array>,
 ): Promise<{ sha256: string }> {
   if (!can(user, "manageDocuments")) throw new AegisError("Only Document Control makes the Effective copy.");
   return copyFrom(db, actorOf(user), issueId, dataDir, paper, print);
@@ -411,7 +465,7 @@ export async function makeEffectiveCopy(
  * planned day, whose copy said the old one, and of one whose copy could not be made when it was approved.
  */
 export async function makeMissingCopies(
-  db: Db, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+  db: Db, dataDir: string, paper: MakePaper, print: (html: string) => Promise<Uint8Array>,
 ): Promise<number> {
   const rows = db.prepare("SELECT * FROM issues WHERE status = 'effective' AND effective_sha256 IS NULL ORDER BY id").all() as IssueRow[];
   const due = rows.filter((i) => needsEffectiveCopy(db, i));
@@ -429,7 +483,7 @@ export async function makeMissingCopies(
 }
 
 async function copyFrom(
-  db: Db, by: Actor, issueId: number, dataDir: string, paper: (facts: SopFacts, text: SopText, savedAt: string) => string, print: (html: string) => Promise<Uint8Array>,
+  db: Db, by: Actor, issueId: number, dataDir: string, paper: MakePaper, print: (html: string) => Promise<Uint8Array>,
 ): Promise<{ sha256: string }> {
   const issue = getIssue(db, issueId);
   if (!issue) throw new AegisError("Unknown issue.");
@@ -439,7 +493,7 @@ async function copyFrom(
   const source = approvedPaperText(db, issue);
   if (!source) throw new AegisError("This issue's approved file was not made in AEGIS from its text, so AEGIS cannot make it again. The approved file stays the copy people open.");
   const facts: SopFacts = { ...sopFacts(db, issueId), status: "effective", statusLabel: "Effective", copy: "effective" };
-  const bytes = await print(paper(facts, source.text, source.saved_at));
+  const bytes = await print(paper(facts, source.text, source.saved_at, pictureReader(db, doc.id, dataDir)));
   const hash = storeFile(db, filesDir(dataDir), `${doc.code} issue ${pad(issue.issue_no, 2)} Effective copy.pdf`, "application/pdf", bytes);
   tx(db, () => {
     if (getIssue(db, issueId)!.effective_sha256) throw new AegisError("This issue already has its Effective copy.");

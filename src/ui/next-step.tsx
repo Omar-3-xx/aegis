@@ -11,8 +11,9 @@ import { answerBefore, answeredBefore } from "@/lib/review-round";
 import { whatHolds } from "@/lib/effect-day";
 import { num } from "@/lib/settings";
 import { canWriteSop, isWritten, latestSopText, typeWord } from "@/lib/sop-text";
+import { isBegun, unsavedWords } from "@/lib/sop-writing";
 import type { Db } from "@/lib/store/db";
-import { addDays, cairoDay, showDate } from "@/lib/time";
+import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
 import { jobTitles } from "@/lib/training";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
 import { namesOf } from "@/lib/words";
@@ -113,7 +114,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     if (!controller && !mine) return <Do>{author} is writing it</Do>;
     const left = stillToDo(store, issue.id);
     const writable = isWritten(doc.type) && canWriteSop(store, user, issue.id);
-    const started = !!latestSopText(store, issue.id);
+    const saved = !!latestSopText(store, issue.id), started = isBegun(store, issue.id), unsaved = unsavedWords(store, issue.id);
     const what = typeWord(doc.type);
     // DC-33: comments that came back stay in front of whoever makes the changes, also while a part is still to write.
     const said = askedFor(store, issue.id).filter((r) => r.outcome === "comments");
@@ -131,10 +132,10 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
         <>
           <Do>{left.forms.length === 1 ? "Write its form" : "Write each form"}</Do>
           <Comments said={said} />
-          <p className="small muted">Write {left.forms.length === 1 ? "the form" : "each form"} in AEGIS, as you wrote the SOP. It then goes for review with the SOP.</p>
+          <p className="small muted">Write {left.forms.length === 1 ? "the form" : "each form"} in AEGIS. It then goes for review with the SOP.</p>
           <ul className="form-todo">
             {left.forms.map((f) => {
-              const begun = latestSopText(store, f.issue.id);
+              const begun = isBegun(store, f.issue.id);
               return (
                 <li key={f.doc.id}>
                   <span>
@@ -179,12 +180,18 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       <>
         <Do>{started ? `Finish writing the ${what}` : `Write the ${what}`}</Do>
         <Comments said={said} />
-        {started ? <p className="small muted">Still to write: {left.text.join("; ")}.</p> : null}
+        {unsaved ? (
+          <p className="small">
+            The last words {unsaved.by} wrote, {showTime(unsaved.at)}, are kept but not saved. Open the text and press Save.
+          </p>
+        ) : started ? (
+          <p className="small muted">Still to write: {left.text.join("; ")}.</p>
+        ) : null}
         <p className="acts">
           <Link className="btn" href={`/documents/${doc.code}/write`}>
             {started ? "Continue writing" : "Start writing"}
           </Link>
-          {started ? <Preview code={doc.code} /> : null}
+          {saved ? <Preview code={doc.code} /> : null}
         </p>
         {started ? null : (
           <details className="panel">

@@ -4,7 +4,18 @@ import type { Para, Row } from "@/lib/compare";
 const KIND_WORD = { changed: "Changed", added: "Put in", removed: "Taken out", same: "" } as const;
 
 function Text({ para, children }: { para: Para; children: ReactNode }) {
-  return para.heading ? <b className="h">{children}</b> : <span>{children}</span>;
+  const no = para.no ? <span className="n">{para.no} </span> : null;
+  return para.heading ? (
+    <b className="h">
+      {no}
+      {children}
+    </b>
+  ) : (
+    <span>
+      {no}
+      {children}
+    </span>
+  );
 }
 
 /** The rows; with only the changes, each change carries the section it is in. */
@@ -14,7 +25,7 @@ export function Changes({ rows, all }: { rows: Row[]; all: boolean }) {
   rows.forEach((r, n) => {
     const para = r.kind === "changed" ? r.to : r.para;
     const where = section;
-    if (para.heading && r.kind !== "removed") section = para.text;
+    if (para.heading && r.kind !== "removed") section = `${para.no ? `${para.no} ` : ""}${para.text}`;
     if (!all && r.kind === "same") return;
     items.push(
       <li key={n} className={r.kind}>

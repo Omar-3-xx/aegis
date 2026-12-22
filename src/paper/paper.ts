@@ -1,25 +1,31 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { docOf, numbersOf, SOP_SECTIONS } from "../lib/rich.ts";
 import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "../lib/sop-format.ts";
-import { SOP_SECTIONS, type SopFacts, type SopText } from "../lib/sop-text.ts";
+import type { MakePaper, SopFacts, SopText } from "../lib/sop-text.ts";
+import { showTime } from "../lib/time.ts";
+import type { Look } from "./pages.d.mts";
+import { autoHtml, cell, contentsHtml, esc, RICH_CSS, richHtml, sectionHead } from "./rich-paper.ts";
+
+export { esc };
 
 /**
  * DC-19: the SOP as a controlled paper, in the AEGIS identity ("the controlled record"): a dark cover, the control
  * and signatures page, then the sections of the SOP template flowing page to page under the AEGIS head, the scale,
- * the spine and the title block. Pagination runs inside the page before it is printed.
+ * the spine and the title block. The pages are cut inside the page itself before it is printed (pages.mjs).
  *
  * Every value the author wrote is escaped here. The fonts are the open pair shipped with AEGIS (Source Serif 4 and
- * Barlow Semi Condensed, SIL OFL), embedded in the page, so the paper is the same on every server. The images are
+ * Barlow Semi Condensed, SIL OFL), embedded in the page, so the paper is the same on every server. Signs the pair does
+ * not have, such as ≥, ≤ and →, come from Noto Serif (SIL OFL): without it each computer draws them in a face of its own,
+ * of another width, and a line could end elsewhere on the printed page than on the writing page (DC-38). The images are
  * embedded too: the page needs nothing from outside.
  */
 const K = { ink: "#15181B", ink2: "#30353A", grey: "#61676D", hair: "#C3C8CD", sig: "#C23A1E" };
 const D = { ground: "#121518", line: "#2F353B", text: "#F2EFE9", soft: "#BCC1C6", muted: "#80878E", sig: "#E25A3C" };
-const SERIF = `"Source Serif 4", Georgia, serif`;
-const TECH = `"Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+const SERIF = `"Source Serif 4", "Noto Serif", Georgia, serif`;
+const TECH = `"Barlow Semi Condensed", "Noto Serif", "Arial Narrow", sans-serif`;
 
-export const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-type Assets = { fonts: string; logo: string; logoReverse: string; arabicInk: string; arabicWhite: string; mark: string };
+type Assets = { fonts: string; pages: string; logo: string; logoReverse: string; arabicInk: string; arabicWhite: string; mark: string };
 const cache = new Map<string, Assets>();
 
 function assets(root: string): Assets {
@@ -27,8 +33,8 @@ function assets(root: string): Assets {
   if (hit) return hit;
   const data = (path: string, mime: string) => `data:${mime};base64,${readFileSync(path).toString("base64")}`;
   const paper = (f: string, mime: string) => data(join(root, "src", "paper", f), mime);
-  const face = (family: string, pkg: string, weight: number, style: "normal" | "italic") =>
-    `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:block;src:url(${data(join(root, "node_modules", "@fontsource", pkg, "files", `${pkg}-latin-${weight}-${style}.woff2`), "font/woff2")}) format("woff2");}`;
+  const face = (family: string, pkg: string, weight: number, style: "normal" | "italic", has = "latin") =>
+    `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:block;src:url(${data(join(root, "node_modules", "@fontsource", pkg, "files", `${pkg}-${has}-${weight}-${style}.woff2`), "font/woff2")}) format("woff2");}`;
   const fonts = [
     face("Source Serif 4", "source-serif-4", 400, "normal"),
     face("Source Serif 4", "source-serif-4", 400, "italic"),
@@ -36,9 +42,11 @@ function assets(root: string): Assets {
     face("Barlow Semi Condensed", "barlow-semi-condensed", 300, "normal"),
     face("Barlow Semi Condensed", "barlow-semi-condensed", 400, "normal"),
     face("Barlow Semi Condensed", "barlow-semi-condensed", 600, "normal"),
+    face("Noto Serif", "noto-serif", 400, "normal", "math"),
   ].join("\n");
   const made: Assets = {
     fonts,
+    pages: readFileSync(join(root, "src", "paper", "pages.mjs"), "utf8"),
     logo: paper("sato-logo-on-light.svg", "image/svg+xml"),
     logoReverse: paper("sato-logo-reverse.png", "image/png"),
     arabicInk: paper("sato-arabic-ink.png", "image/png"),
@@ -156,11 +164,6 @@ function choices(cells: string[]): string {
   return `<div class="fx">${marks.map((m) => `<span class="fc">${esc(m.label)}${m.box ? `<i class="bx"></i>` : ""}</span>`).join("")}</div>`;
 }
 
-/** Written text inside a table cell: lines kept, list lines marked. */
-function cell(text: string): string {
-  return text.split("\n").filter((l) => l.trim()).map((l) => (BULLET.test(l) ? `<span class="li">${esc(l.replace(BULLET, ""))}</span>` : `<span class="ln">${esc(l.trim())}</span>`)).join("");
-}
-
 /** A table the author wrote: its first row is the heading, every cell is escaped. The paginator splits it by rows. */
 function written(rows: string[][]): string {
   const [head, ...body] = rows;
@@ -175,10 +178,7 @@ function table(cols: [string, number?][], rows: string[][], cls = ""): string {
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"];
 
-function section(no: number, name: string): string {
-  const n = String(no).padStart(2, "0");
-  return `<h2 class="s" data-sec="${n}" data-name="${esc(name)}"><span class="no">${n}</span><span>${esc(name)}</span></h2>`;
-}
+const section = (no: number, name: string) => sectionHead(String(no).padStart(2, "0"), name);
 
 const none = (what: string) => `<p class="pp none">${esc(what)}</p>`;
 
@@ -242,7 +242,7 @@ function documentBlocks(f: SopFacts, t: SopText): string[] {
   return documentParts(f, t).flatMap((p, i) => [section(i + 1, p.name), ...p.blocks]);
 }
 
-function controlBlocks(f: SopFacts, savedOn: string, toc: string[] = [...SOP_SECTIONS]): string[] {
+function controlBlocks(f: SopFacts, savedOn: string, toc: readonly string[] = SOP_SECTIONS): string[] {
   const ctl = (items: [string, string, boolean?][]) =>
     `<div class="ctl">${items.map(([k, v, sm]) => `<div><span class="k tech">${esc(k)}</span><span class="v${sm ? " sm" : ""}">${esc(v)}</span></div>`).join("")}</div>`;
   const signRows = f.signatories.map((s) => [
@@ -263,12 +263,9 @@ function controlBlocks(f: SopFacts, savedOn: string, toc: string[] = [...SOP_SEC
     table([["Step", 26], ["Name and title", 62], ["Signature"], ["Date", 26]], signRows, "sig"),
     f.copy === "effective"
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
-      : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
+      : `<div class="note"><span class="k tech">Status of this copy</span><p>${savedOn ? `This paper was made in AEGIS from the text saved on ${esc(savedOn)}.` : "AEGIS makes this paper from the text once it is saved."} Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
-    `<nav class="toc">${toc.map((name, i) => {
-      const no = String(i + 1).padStart(2, "0");
-      return `<a><span class="tn">${no}</span><span>${esc(name)}</span><span class="tp" data-for="${no}"></span></a>`;
-    }).join("")}</nav>`,
+    contentsHtml(toc),
     `<div class="br"></div>`,
   ];
 }
@@ -296,12 +293,11 @@ function formBlocks(f: SopFacts, t: SopText, savedOn: string): string[] {
   return b;
 }
 
-function css(a: Assets): string {
-  return `${a.fonts}
+const CSS = `
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; border-radius: 0 !important; }
   :root, html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  html, body { margin: 0; padding: 0; background: #fff; color: ${K.ink}; font-family: ${SERIF}; font-kerning: normal; text-rendering: geometricPrecision; text-wrap: pretty; }
+  html, body, .room { margin: 0; padding: 0; background: #fff; color: ${K.ink}; font-family: ${SERIF}; font-kerning: normal; text-rendering: geometricPrecision; text-wrap: pretty; }
   .screen-note { display: none; }
   @media screen { html { background: #e9e7e2; } body { padding: 8mm 0; background: #e9e7e2; } .page { margin: 0 auto 8mm; background: #fff; }
     .cover { background: ${D.ground}; } .screen-note { display: block; width: 210mm; margin: 0 auto 6mm; font: 600 9pt ${TECH}; letter-spacing: 1.2pt; text-transform: uppercase; color: ${K.grey}; } }
@@ -412,7 +408,7 @@ function css(a: Assets): string {
   .cv-tb .k { display: block; font-size: 5.6pt; color: ${D.muted}; letter-spacing: 1.2pt; }
   .cv-tb .v { display: block; margin-top: 1mm; font-size: 9pt; color: ${D.text}; line-height: 1.3; overflow-wrap: anywhere; }
   .cv-tb .v small { display: block; font-size: 7.4pt; color: ${D.soft}; }
-  #flow { position: absolute; left: -9999mm; top: 0; width: 164mm; }
+  #flow, #rich { position: absolute; left: -9999mm; top: 0; width: 164mm; }
   .form-paper .t.wt td { height: 8.5mm; }
   .form-paper .s.fh { font-size: 19pt; }
   .form-paper .s.fh .no { font-size: 19pt; }
@@ -428,111 +424,14 @@ function css(a: Assets): string {
   .form-paper .fx .fc { display: inline-flex; align-items: center; gap: 2.4mm; }
   .form-paper .fx .bx { display: inline-block; width: 4.2mm; height: 4.2mm; border: .7pt solid ${K.ink}; }
 `;
-}
 
-/** The pagination and the page furniture, run in the page once its fonts are ready. */
-function script(micro: string, cover: boolean): string {
-  return `
-const COVER = ${cover ? "true" : "false"};
-const MICRO = ${JSON.stringify(micro).replace(/</g, "\\u003c")};
-const K = ${JSON.stringify(K)}, D = ${JSON.stringify(D)};
-const n = (v) => Number(v.toFixed(3));
-function chrome(frac, dark) {
-  const ink = dark ? D.muted : K.ink2, hair = dark ? D.line : K.hair, sig = dark ? D.sig : K.sig, micro = dark ? D.line : "#8F959B";
-  const W = 210, H = 297, x0 = 12, x1 = 198, ry = 27.6, spine = 28;
-  let ticks = "";
-  for (let mm = 0; mm <= 186; mm += 2) { const h = mm % 50 === 0 ? 2.3 : mm % 10 === 0 ? 1.5 : 0.75; ticks += "M" + n(x0 + mm) + " " + ry + "V" + n(ry - h); }
-  const prog = x0 + 186 * frac;
-  const corner = (x, y, dx, dy) => "M" + (x + 5 * dx) + " " + y + "H" + x + "V" + (y + 5 * dy);
-  const top = 29.5, bottom = dark ? 283 : 272, mLen = 140, mStart = bottom - 10;
-  const reps = Math.round(mLen / (MICRO.length * 0.6 * 1.05)) + 1;
-  return '<path d="' + corner(6, 6, 1, 1) + corner(W - 6, 6, -1, 1) + corner(6, H - 6, 1, -1) + corner(W - 6, H - 6, -1, -1) + '" fill="none" stroke="' + ink + '" stroke-width=".2"/>' +
-    '<path d="M' + x0 + ' ' + ry + 'H' + x1 + '" stroke="' + hair + '" stroke-width=".18"/>' +
-    '<path d="' + ticks + '" stroke="' + ink + '" stroke-width=".12"/>' +
-    '<path d="M' + x0 + ' ' + ry + 'H' + n(prog) + '" stroke="' + sig + '" stroke-width=".45"/>' +
-    '<rect x="' + n(prog - 0.8) + '" y="' + (ry - 0.8) + '" width="1.6" height="1.6" fill="' + sig + '"/>' +
-    '<path d="M' + spine + ' ' + top + 'V' + bottom + '" stroke="' + hair + '" stroke-width=".2"/>' +
-    '<text transform="translate(' + (spine - 1.15) + ' ' + mStart + ') rotate(-90)" fill="' + micro + '" font-size="1.05" textLength="' + mLen + '" lengthAdjust="spacing" style="font-family:\\'Barlow Semi Condensed\\';font-weight:600">' + MICRO.repeat(reps).slice(0, Math.round(mLen / (0.6 * 1.05))) + '</text>';
-}
-const tpl = document.getElementById("tpl").content;
-const root = document.getElementById("pages");
-const flow = document.getElementById("flow");
-let sec = { no: "00", name: "" };
-const heads = (el) => el && (el.classList.contains("sh") || el.classList.contains("s") || el.classList.contains("sh2"));
-function newPage() { const pg = tpl.firstElementChild.cloneNode(true); root.appendChild(pg); pg._sec = null; return pg; }
-const over = (pg) => { const b = pg.querySelector(".body"); return b.scrollHeight > b.clientHeight + 0.5; };
-let cur = newPage();
-const items = Array.from(flow.children);
-for (const el of items) {
-  // The break after the control page starts a new page only when the page is mostly used, so a control page
-  // that spilled never leaves the contents alone on a page of their own.
-  if (el.classList.contains("br")) { const b = cur.querySelector(".body"), last = b.lastElementChild; if (last && last.offsetTop + last.offsetHeight > b.clientHeight * 0.55) cur = newPage(); continue; }
-  if (el.dataset.sec) sec = { no: el.dataset.sec, name: el.dataset.name };
-  const body = cur.querySelector(".body");
-  if (!cur._sec) cur._sec = sec;
-  if (el.tagName === "TABLE") {
-    let t = el.cloneNode(false); t.appendChild(el.querySelector("colgroup").cloneNode(true)); t.appendChild(el.tHead.cloneNode(true));
-    let tb = document.createElement("tbody"); t.appendChild(tb); body.appendChild(t);
-    for (const r of Array.from(el.tBodies[0].rows)) {
-      tb.appendChild(r);
-      if (over(cur)) {
-        tb.removeChild(r);
-        if (!tb.rows.length) t.remove();
-        const carry = [];
-        let last = cur.querySelector(".body").lastElementChild;
-        while (!tb.rows.length && heads(last)) { carry.unshift(last); last.remove(); last = cur.querySelector(".body").lastElementChild; }
-        cur = newPage(); cur._sec = sec;
-        const b2 = cur.querySelector(".body");
-        carry.forEach((c) => b2.appendChild(c));
-        t = el.cloneNode(false); t.appendChild(el.querySelector("colgroup").cloneNode(true)); t.appendChild(el.tHead.cloneNode(true));
-        tb = document.createElement("tbody"); t.appendChild(tb); b2.appendChild(t); tb.appendChild(r);
-      }
-    }
-    continue;
-  }
-  body.appendChild(el);
-  if (over(cur)) {
-    body.removeChild(el);
-    const carry = [];
-    let last = body.lastElementChild;
-    while (heads(last)) { carry.unshift(last); last.remove(); last = body.lastElementChild; }
-    cur = newPage();
-    const first = carry.find((c) => c.dataset.sec);
-    cur._sec = first ? { no: first.dataset.sec, name: first.dataset.name } : sec;
-    const b2 = cur.querySelector(".body");
-    carry.forEach((c) => b2.appendChild(c)); b2.appendChild(el);
-  }
-}
-const pages = Array.from(root.children);
-const first = COVER ? 2 : 1;
-const total = pages.length + first - 1;
-pages.forEach((pg, i) => {
-  const s = pg._sec || sec;
-  pg.querySelector(".rail .cn").textContent = s.no;
-  pg.querySelector(".rail .ct").textContent = s.name;
-  pg.querySelector(".secname").textContent = s.name;
-  pg.querySelector(".pn").textContent = String(i + first).padStart(2, "0");
-  pg.querySelector(".pt").textContent = "/ " + total;
-  pg.querySelector(".chrome").innerHTML = chrome((i + 1) / pages.length, false);
+const lookOf = (f: SopFacts): Look => ({
+  K, D,
+  micro: `AEGIS · SATO QUALITY MANAGEMENT SYSTEM · ${f.code} · ISSUE ${f.issueNo} · CONTROLLED IN AEGIS · INDEPENDENT · TRACEABLE · SECURE · INSPECTION-READY · `,
 });
-pages.forEach((pg, i) => pg.querySelectorAll(".s[data-sec]").forEach((h) => { const t = document.querySelector('.tp[data-for="' + h.dataset.sec + '"]'); if (t && !t.textContent) t.textContent = String(i + first).padStart(2, "0"); }));
-const cv = document.querySelector(".cv-chrome");
-if (cv) cv.innerHTML = chrome(0, true);
-flow.remove();
-document.body.dataset.pages = String(total);
-`;
-}
 
-/** The whole paper as one HTML page, ready to show or to print. */
-export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = process.cwd(), screenNote?: string): string {
-  const a = assets(root);
-  const micro = `AEGIS · SATO QUALITY MANAGEMENT SYSTEM · ${f.code} · ISSUE ${f.issueNo} · CONTROLLED IN AEGIS · INDEPENDENT · TRACEABLE · SECURE · INSPECTION-READY · `;
-  const form = f.kind === "Form";
-  const flow = (
-    form ? formBlocks(f, t, savedOn)
-      : f.kind === "Document" ? [...controlBlocks(f, savedOn, documentParts(f, t).map((p) => p.name)), ...documentBlocks(f, t)]
-        : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]
-  ).join("\n");
+/** The dark cover, and the empty sheet each page of the text stands on: its head, its rail and its title block. */
+function sheets(f: SopFacts, a: Assets): { cover: string; sheet: string } {
   const docType = typeName(f);
   const reviewers = f.signatories.filter((s) => s.step === "Reviewed by");
   const approver = f.signatories.find((s) => s.step === "Approved by")!;
@@ -567,8 +466,44 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
   <div class="stamp-wrap">${stamp(D.sig)}</div>
   <div class="cv-tb">${coverCells.map(([k, v, s]) => `<div><span class="k tech">${esc(k)}</span><span class="v">${v}<small>${s}</small></span></div>`).join("")}</div>
 </section>`;
+  const sheet = `<section class="page">
+  <img class="wm" src="${a.arabicInk}" alt="">
+  <svg class="chrome" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg"></svg>
+  ${head}
+  <aside class="rail"><span class="cn"></span><i></i><span class="ct tech"></span></aside>
+  <main class="body"></main>
+  ${titleBlock}
+</section>`;
+  return { cover, sheet };
+}
+
+/** What the writing page needs of the paper: its rules, its cover, its control page and an empty sheet (DC-38). */
+export type PaperPieces = { css: string; cover: string; control: string; sheet: string; look: Look; auto: { forms: string; history: string } };
+export function paperPieces(f: SopFacts, names: string[], savedOn: string, root = process.cwd()): PaperPieces {
+  return { css: CSS + RICH_CSS, ...sheets(f, assets(root)), control: controlBlocks(f, savedOn, names).slice(0, -1).join("\n"), look: lookOf(f), auto: autoHtml(f) };
+}
+
+/** The paper as every place of AEGIS makes it: when it is sent for review, corrected, approved, or in the night. */
+export const paperOf: MakePaper = (facts, text, savedAt, picture) => sopPaperHtml(facts, text, showTime(savedAt), process.cwd(), undefined, picture);
+
+/**
+ * The whole paper as one HTML page, ready to show or to print. `picture` gives the bytes of a picture of the text, by its
+ * fingerprint, as a data address.
+ */
+export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = process.cwd(), screenNote?: string, picture: (sha: string) => string = () => ""): string {
+  const a = assets(root);
+  const form = f.kind === "Form", doc = docOf(t);
+  const n = doc && numbersOf(doc, !!f.forms.length), names = n && n.parts.map((p) => p.name);
+  const flow = (
+    form ? formBlocks(f, t, savedOn)
+      : names ? controlBlocks(f, savedOn, names).slice(0, -1) // the text begins on a page of its own
+        : f.kind === "Document" ? [...controlBlocks(f, savedOn, documentParts(f, t).map((p) => p.name)), ...documentBlocks(f, t)]
+          : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]
+  ).join("\n");
+  const { cover, sheet } = sheets(f, a);
+  const look = JSON.stringify(lookOf(f)).replace(/</g, "\\u003c");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(f.code)} ${esc(f.title)}</title><style>${css(a)}</style>${
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(f.code)} ${esc(f.title)}</title><style>${a.fonts}${CSS}${doc ? RICH_CSS : ""}</style>${
     // DC-11: a preview is never a printed copy. Only the PDF, stamped with the reader's name, is printed.
     screenNote ? `<style>@media print { body > * { display: none !important; } body::before { content: "This preview is not for printing. Open the PDF in AEGIS: it carries your name and the time."; font: 12pt ${TECH}; } }</style>` : ""
   }</head>
@@ -576,15 +511,10 @@ export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = pr
 ${screenNote ? `<p class="screen-note">${esc(screenNote)}</p>` : ""}
 ${form ? "" : cover}
 <div id="pages"></div>
-<template id="tpl"><section class="page">
-  <img class="wm" src="${a.arabicInk}" alt="">
-  <svg class="chrome" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg"></svg>
-  ${head}
-  <aside class="rail"><span class="cn"></span><i></i><span class="ct tech"></span></aside>
-  <main class="body"></main>
-  ${titleBlock}
-</section></template>
+<template id="tpl">${sheet}</template>
 <div id="flow">${flow}</div>
-<script>document.fonts.ready.then(() => {${script(micro, !form)}});</script>
+${doc && n ? richHtml(doc, f, picture, n) : ""}
+<script type="module">${a.pages}
+document.fonts.ready.then(() => layPaper(${look}, ${!form}));</script>
 </body></html>`;
 }

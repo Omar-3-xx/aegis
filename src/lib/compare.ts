@@ -1,11 +1,13 @@
 import { AegisError } from "./audit.ts";
 import { canSeeIssue, getDocument, isReviewerOf, issuesOf, pad, type DocumentRow, type IssueRow } from "./documents.ts";
-import { readFile } from "./files.ts";
+import { readFile, sha256 } from "./files.ts";
 import { wordAsText } from "./sop-import.ts";
 import { pdfWords } from "./sop-reader.ts";
 import { draftSource } from "./pack.ts";
 import { reviewedTogether, type Reviewed } from "./review-round.ts";
-import { approvedPaperText, latestSopText, normaliseSopText, type SopText } from "./sop-text.ts";
+import { headingNo } from "./rich.ts";
+import { NUMBERED } from "./sop-format.ts";
+import { approvedPaperText, latestSopText, storedText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
 import type { User } from "./users.ts";
 
@@ -23,16 +25,23 @@ export const FROM_LABEL: Record<TextFrom, string> = {
   pdf: "the words of its PDF",
 };
 
-/** One paragraph of an issue; a heading is a section's name. */
-export type Para = { text: string; heading: boolean };
-export type IssueText = { from: TextFrom; paras: Para[] } | { from: null; why: string };
+/**
+ * One paragraph of an issue; a heading is a section's name. `no` is the number of the line: it is shown, never compared,
+ * because a step put in moves the number of every step under it, and none of those lines changed (DC-37).
+ */
+export type Para = { text: string; heading: boolean; no?: string };
+/** `layout` is the fingerprint of how the text is laid out, for a text written on its pages. */
+export type IssueText = { from: TextFrom; paras: Para[]; layout?: string } | { from: null; why: string };
 
 /** The sections of a text written in AEGIS, in the order its paper prints them, as paragraphs. */
 export function writtenParas(t: SopText): Para[] {
   const out: Para[] = [];
   const head = (name: string) => out.push({ text: name, heading: true });
   const lines = (s: string) => {
-    for (const l of s.split("\n").map((x) => x.trim()).filter(Boolean)) out.push({ text: l, heading: false });
+    for (const l of s.split("\n").map((x) => x.trim()).filter(Boolean)) {
+      const no = NUMBERED.exec(l)?.[1], text = no ? l.replace(NUMBERED, "") : l;
+      out.push({ text: text || l, heading: false, ...(no && text ? { no } : {}) });
+    }
   };
   if (t.purpose) (head("Purpose"), lines(t.purpose));
   if (t.scope) (head("Scope"), lines(t.scope));
@@ -41,10 +50,10 @@ export function writtenParas(t: SopText): Para[] {
   if (t.responsibilities.length) (head("Responsibilities"), t.responsibilities.forEach((r) => lines(`${r.role}: ${r.duties}`)));
   if (t.procedure.length) {
     head("Procedure");
-    for (const s of t.procedure) {
-      if (s.heading) out.push({ text: s.heading, heading: true });
+    t.procedure.forEach((s, i) => {
+      if (s.heading) out.push({ text: s.heading, heading: true, no: headingNo(t, i) });
       lines(s.text);
-    }
+    });
   }
   if (t.references.length) (head("References"), t.references.forEach(lines));
   for (const a of t.appendices) {
@@ -59,7 +68,7 @@ const plainParas = (s: string): Para[] => s.replace(/\r\n?/g, "\n").split("\n").
 /** The words of one issue, from the best text it has. */
 export async function issueText(db: Db, dir: string, issue: IssueRow): Promise<IssueText> {
   const written = issue.status === "draft" || issue.status === "in_review" ? latestSopText(db, issue.id) : (approvedPaperText(db, issue) ?? latestSopText(db, issue.id));
-  if (written) return { from: "written", paras: writtenParas(written.text) };
+  if (written) return { from: "written", paras: writtenParas(written.text), ...(written.text.rich ? { layout: sha256(new TextEncoder().encode(JSON.stringify(written.text.rich))) } : {}) };
   if (issue.word_sha256) {
     try {
       return { from: "word", paras: plainParas(wordAsText(readFile(dir, issue.word_sha256))) };
@@ -180,6 +189,8 @@ export type Comparison = {
   toText: IssueText;
   rows: Row[];
   counts: { changed: number; added: number; removed: number };
+  /** Every word is the same, and only how it is laid out changed: a column, bold words, the size of a picture. */
+  laidOut: boolean;
 };
 
 /** The issues of a document this person may compare: those they may see, with a text or a file, newest first. */
@@ -202,7 +213,8 @@ export async function compareIssues(db: Db, dir: string, user: User, code: strin
     added: rows.filter((r) => r.kind === "added" && !r.para.heading).length,
     removed: rows.filter((r) => r.kind === "removed" && !r.para.heading).length,
   };
-  return { doc, from, to, fromText, toText, rows, counts };
+  const laidOut = !!fromText.from && !!toText.from && !!fromText.layout && !!toText.layout && fromText.layout !== toText.layout && rows.every((r) => r.kind === "same");
+  return { doc, from, to, fromText, toText, rows, counts, laidOut };
 }
 
 /** What changed in one document since a reviewer answered: its rows, what else changed in it, or why the words cannot be compared. */
@@ -231,7 +243,9 @@ export async function changedSince(db: Db, dir: string, issueId: number, answer:
       continue;
     }
     const [a, b] = [await parasOf(db, dir, p.issue, then), await parasOf(db, dir, p.issue, now)];
-    out.push({ doc: p.doc, rows: a && b ? compareParas(a, b).filter((r) => r.kind !== "same" || r.para.heading) : [], also, why: a && b ? null : "Its PDF was replaced, and a PDF with no words in it cannot be compared. Read it again." });
+    const all = a && b ? compareParas(a, b) : [];
+    if (all.length && "text" in then && "text" in now && all.every((r) => r.kind === "same")) also.push("Every word is the same. How it is laid out changed: a table, bold words or the size of a picture.");
+    out.push({ doc: p.doc, rows: all.filter((r) => r.kind !== "same" || r.para.heading), also, why: a && b ? null : "Its PDF was replaced, and a PDF with no words in it cannot be compared. Read it again." });
   }
   return out;
 }
@@ -265,7 +279,7 @@ function wordingSince(db: Db, { doc, issue }: Reviewed, seq: number): string[] {
 async function parasOf(db: Db, dir: string, issue: IssueRow, read: Read): Promise<Para[] | null> {
   if ("text" in read) {
     const row = db.prepare("SELECT content FROM sop_texts WHERE issue_id = ? AND content_sha256 = ? LIMIT 1").get(issue.id, read.text) as { content: string };
-    return writtenParas(normaliseSopText(JSON.parse(row.content)));
+    return writtenParas(storedText(row.content));
   }
   if (!read.file) return null;
   const words = (await pdfWords(readFile(dir, read.file))).trim();

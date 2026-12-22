@@ -1136,13 +1136,6 @@ ul.sq li::before {
 .sop-kept p {
   margin: 0;
 }
-.sop-forms {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
 .sop-import {
   max-width: 760px;
 }
@@ -2252,6 +2245,10 @@ form[data-filled="claude"] {
 }
 .cmp .h {
   color: var(--ink);
+}
+.cmp .n {
+  font-family: var(--tech);
+  color: var(--grey);
 }
 .cmp ins {
   background: none;

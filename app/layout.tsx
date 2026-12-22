@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import "@fontsource/source-serif-4/latin-400.css";
 import "@fontsource/source-serif-4/latin-400-italic.css";
 import "@fontsource/source-serif-4/latin-600.css";
+import "@fontsource/barlow-semi-condensed/latin-300.css";
 import "@fontsource/barlow-semi-condensed/latin-400.css";
 import "@fontsource/barlow-semi-condensed/latin-600.css";
+import "@fontsource/noto-serif/math-400.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

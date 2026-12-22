@@ -15,7 +15,7 @@ const B = [
   ["8 a lost copy comes back with no reason", CS, "ready: true, reason: true, says: \"It was reported lost.", "ready: true, reason: false, says: \"It was reported lost.", T, F],
   ["9 a copy that did not come back is destroyed", CS, "if (c.stand === \"returned\") return { copy: c, ready: true", "if (c.stand !== \"destroyed\") return { copy: c, ready: true", T, F],
   ["10 a copy never printed, or ended, is handed back", CS, "if (!OUT.includes(c.stand) && c.stand !== \"lost\") return no(", "if (false) return no(", T, F],
-  ["11 anyone may scan", CS, "export const scansCopies = (user: User): boolean => can(user, \"manageIssues\");", "export const scansCopies = (user: User): boolean => !!user;", T, F],
+  ["11 anyone may scan", CS, "export const scansCopies = (user: User): boolean => can(user, \"takeBackCopies\");", "export const scansCopies = (user: User): boolean => !!user;", T, F],
   ["12 the copies still out are not listed", CS, ".filter((c) => wanted.includes(c.stand) && !pile.includes(c.id));", ".filter(() => false);", T, F],
   ["13 a paper in the pile is listed as still out", CS, "wanted.includes(c.stand) && !pile.includes(c.id)", "wanted.includes(c.stand)", T, F],
   ["14 a good scan is not kept in the address", SP, "if (next) redirect(here(mode, next));", "if (false) redirect(here(mode, next));", S, F],

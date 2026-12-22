@@ -1,6 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
-import { EMPTY_SOP_TEXT, normaliseSopText, type Appendix, type Duty, type Pair, type SopText, type Step, type TextSource } from "./sop-text.ts";
+import { EMPTY_SOP_TEXT, normaliseSopText, type Appendix, type Duty, type Pair, type SopText, type FileSource, type Step } from "./sop-text.ts";
 import { zipRead } from "./word.ts";
 
 /**
@@ -29,7 +29,7 @@ export type Imported = {
   /** The forms the file lists: Document Control adds each one, so it gets its own code. */
   forms: { code: string; title: string }[];
   /** The file it was read from, kept with the save that follows (the same shape the save takes). */
-  file: TextSource;
+  file: FileSource;
   /** DC-26: what the author must check before saving, when Claude placed the text (src/lib/sop-reader.ts). */
   checks?: string[];
 };

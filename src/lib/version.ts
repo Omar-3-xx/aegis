@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.68.0",
+    releasedOn: "2026-12-22",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The writing page (step 3 of the approved design). An SOP, a policy, a manual, a report or an appendix is written on the pages that will be printed, instead of in boxes: the same sheet, faces, numbers and page ends as its paper, worked out by one piece of code for both (DC-38). No word is lost (DC-36): what is typed is kept in the browser within a second and in AEGIS within 15 seconds without pressing Save, and is there again after a lost connection, a sign-in that ran out, a closed page or a computer that stopped. One person writes at a time, in one window; whoever else may write it reads it with the writer's name, and may take it over after ten quiet minutes, which the audit trail records. Save stays the author's own act and makes a version; any version can be read and brought back as a new one. AEGIS writes every number (DC-37): adding, moving, copying or taking out a step moves the numbers after it and every line that names it. Word can be pasted with its headings, lists, tables and pictures; words struck by Track Changes are left out and listed. To finish lists what is not complete and where it is, and a document does not go for review while something that stops it stands, or while its last words are not saved; the database refuses that too (DC-39). The Read a file, Check the SOP, forms, title and delete tools of before are beside the text. A form is still written in its parts, on its own page. A text written before opens on the pages with every word it has, and what was saved stays as it was saved. Not in this release: comments on a line, and a sideways page.",
+  },
+  {
     version: "1.67.0",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

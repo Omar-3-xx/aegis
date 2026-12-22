@@ -12,13 +12,14 @@ import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
 import { HELD_THEN_EFFECTIVE, reviewedIsApproved } from "./review-schema.ts";
 import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
+import { WRITING } from "./writing-schema.ts";
 
 /**
  * The AEGIS schema. Times are ISO strings in UTC (GEN-03); calendar dates (effective, due, review) are
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 24;
+export const SCHEMA_VERSION = 25;
 
 export const ROLES = [
   "system_admin",
@@ -628,6 +629,8 @@ ${ACCESS_REVIEWS}
 ${CALENDAR}
 
 ${REVIEWED_IS_APPROVED}
+
+${WRITING}
 `;
 
 /**
@@ -761,4 +764,8 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   // the answers already given); why a review ended and what is decided on the way to the effective date are new tables. The
   // approval lock comes back with one case added: an issue AEGIS held takes effect on the day it does. No record is touched.
   24: REVIEWED_IS_APPROVED,
+  // 25: DC-36 to DC-39, the writing page. Two new tables: the working copy of a text while it is written, and the pictures of
+  // a document's texts; and one rule on sending for review. No record is touched: a text of before stays exactly as it was
+  // saved, and is brought onto the pages when it is next opened.
+  25: WRITING,
 };

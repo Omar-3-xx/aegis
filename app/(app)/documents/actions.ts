@@ -11,12 +11,11 @@ import {
   addForm, assertReady, assertSendsBack, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendBack, sendPack, stageOf, titlesOf, writtenForms,
 } from "@/lib/pack";
 import { papersToMake, replaceReviewer, reviewedTogether, settleComments } from "@/lib/review-round";
-import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeMissingCopies, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
+import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeMissingCopies, makeSopPdf } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
-import { showTime } from "@/lib/time";
 import { actorOf, type User } from "@/lib/users";
 import { countOf } from "@/lib/words";
-import { sopPaperHtml } from "@/paper/paper";
+import { paperOf } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
@@ -106,8 +105,8 @@ export async function sendForReviewAction(code: string, issueId: number, _: ActS
 
 /** The papers of what was written in AEGIS, made once as it is sent, with the reviewers' names already on them (DC-19, DC-25). */
 async function makePapers(store: Db, user: User, issueId: number, reviewers: number[]) {
-  if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf, reviewers);
-  for (const f of writtenForms(store, issueId)) await makeSopPdf(store, user, f.issue.id, dataDir(), paper, printPdf, reviewers);
+  if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paperOf, printPdf, reviewers);
+  for (const f of writtenForms(store, issueId)) await makeSopPdf(store, user, f.issue.id, dataDir(), paperOf, printPdf, reviewers);
 }
 
 /**
@@ -115,7 +114,7 @@ async function makePapers(store: Db, user: User, issueId: number, reviewers: num
  * every document reviewed with it that names it.
  */
 async function refreshPaper(store: Db, user: User, issueId: number) {
-  for (const p of papersToMake(store, issueId)) await makeSopPdf(store, user, p.issue.id, dataDir(), paper, printPdf);
+  for (const p of papersToMake(store, issueId)) await makeSopPdf(store, user, p.issue.id, dataDir(), paperOf, printPdf);
 }
 
 /** DC-31: makes again the papers that no longer say what their documents say. */
@@ -183,7 +182,7 @@ export async function signatureAction(code: string, issueId: number, _: ActState
 /** The Effective copy of what has just taken effect. If it cannot be printed now, the night makes it. */
 async function copiesNow(store: Db) {
   try {
-    await makeMissingCopies(store, dataDir(), paper, printPdf);
+    await makeMissingCopies(store, dataDir(), paperOf, printPdf);
   } catch (e) {
     console.error("An Effective copy could not be made now; the night makes it:", e);
   }
@@ -191,7 +190,7 @@ async function copiesNow(store: Db) {
 
 /** DC-21: a form of a Draft, from its title alone. */
 export async function addFormAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(page(code), (store, user) => {
+  return act([...page(code), `/documents/${code}/write`], (store, user) => {
     const made = addForm(store, user, issueId, text(form, "formTitle"));
     return `${made.code} ${made.title} is added.`;
   });
@@ -236,8 +235,7 @@ export async function approvalAction(code: string, issueId: number, _: ActState,
   });
 }
 
-const paper = (facts: SopFacts, t: SopText, savedAt: string) => sopPaperHtml(facts, t, showTime(savedAt));
-const effectiveCopy = (store: Db, user: User, issueId: number) => makeEffectiveCopy(store, user, issueId, dataDir(), paper, printPdf);
+const effectiveCopy = (store: Db, user: User, issueId: number) => makeEffectiveCopy(store, user, issueId, dataDir(), paperOf, printPdf);
 
 /** DC-19: adds the Effective copy of an approved paper that was uploaded, not written in AEGIS. */
 export async function attachEffectiveAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
