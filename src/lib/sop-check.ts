@@ -1,6 +1,7 @@
 import { AegisError } from "./audit.ts";
 import { aegis, askJson, clip, fromClaude, noteAsked, withClaude, type Advice, type Point } from "./claude-advice.ts";
 import { effectiveIssue, formsOf, getDocument, getDocumentById, getIssue, pad, wasDeleted } from "./documents.ts";
+import { headingNo } from "./rich.ts";
 import type { Ask } from "./sop-reader.ts";
 import { canWriteSop, latestSopText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
@@ -34,7 +35,7 @@ export function partsOf(t: SopText): Part[] {
     { where: "Abbreviations", text: t.abbreviations.map((p) => `${p.term}: ${p.meaning}`).join("\n"), kind: "abbreviations" },
     { where: "Definitions", text: t.definitions.map((p) => `${p.term}: ${p.meaning}`).join("\n"), kind: "definitions" },
     { where: "Responsibilities", text: t.responsibilities.map((d) => `${d.role}: ${d.duties}`).join("\n"), kind: "responsibilities" },
-    ...t.procedure.map((s, i): Part => ({ where: clip(`7.${i + 1} ${s.heading}`, 120), text: `${s.heading}\n${s.text}`, kind: "procedure" })),
+    ...t.procedure.map((s, i): Part => ({ where: clip(s.heading ? `${headingNo(t, i)} ${s.heading}` : t.rich ? "Procedure" : `7.${i + 1} `, 120), text: `${s.heading}\n${s.text}`, kind: "procedure" })),
     { where: "References", text: t.references.join("\n"), kind: "references" },
     ...t.appendices.map((a, i): Part => ({ where: clip(`Appendix ${ROMAN[i] ?? i + 1}${a.title ? `: ${a.title}` : ""}`, 120), text: `${a.title}\n${a.text}`, kind: "appendix" })),
   ];

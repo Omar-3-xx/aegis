@@ -6,6 +6,7 @@ import {
 import { runEffectiveSwitch, waitsFor } from "./effect-day.ts";
 import { decisionsOf, isSettled, whyNotReviewer, writeDecision } from "./review-round.ts";
 import { approvedPaperText, latestSopText, missingParts, typeWord, writtenKind } from "./sop-text.ts";
+import { unsavedWords } from "./sop-writing.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, showDate, typedDay } from "./time.ts";
 import { actorOf, assertCan, can, getUser, type User } from "./users.ts";
@@ -104,6 +105,9 @@ export function draftSource(db: Db, issue: IssueRow): "text" | "file" | null {
 
 /** What is still to write in one document: nothing once its PDF is attached or its text is complete. */
 function leftIn(db: Db, doc: DocumentRow, issue: IssueRow): string[] {
+  // DC-39: words nobody saved yet are on no paper, so they are saved (or left out) before it goes.
+  const unsaved = unsavedWords(db, issue.id);
+  if (unsaved) return [`what ${unsaved.by} wrote last, which is not saved yet (open it and press Save)`];
   const source = draftSource(db, issue);
   if (source === "file") return [];
   if (source === "text") return missingParts(latestSopText(db, issue.id)!.text, writtenKind(doc.type));

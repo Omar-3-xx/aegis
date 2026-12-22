@@ -6,11 +6,10 @@ import { publicMessage } from "@/lib/errors";
 import { addForm, draftSource } from "@/lib/pack";
 import { formFromWord, sopInTemplate, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
 import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
-import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type TextSource } from "@/lib/sop-text";
+import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type FileSource } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
-import { showTime } from "@/lib/time";
 import type { User } from "@/lib/users";
-import { sopPaperHtml } from "@/paper/paper";
+import { paperOf } from "@/paper/paper";
 import { printPdf } from "@/paper/print";
 import { act, text, type ActState } from "@/server/act";
 import { currentUser, db } from "@/server/context";
@@ -27,16 +26,16 @@ function content(form: FormData): unknown {
 }
 
 /** The Word file the text on the page was read from, until it is saved (DC-23). */
-function source(form: FormData): TextSource | undefined {
+function source(form: FormData): FileSource | undefined {
   try {
-    const v = JSON.parse(text(form, "importedFrom") || "null") as TextSource | null;
+    const v = JSON.parse(text(form, "importedFrom") || "null") as FileSource | null;
     return v && typeof v.file === "string" && typeof v.sha256 === "string" ? { file: v.file, sha256: v.sha256, ...(v.with === "Claude" ? { with: "Claude" as const } : {}) } : undefined;
   } catch {
     return undefined;
   }
 }
 
-const remake = (store: Db, user: User, issueId: number) => makeSopPdf(store, user, issueId, dataDir(), (facts, t, savedAt) => sopPaperHtml(facts, t, showTime(savedAt)), printPdf);
+const remake = (store: Db, user: User, issueId: number) => makeSopPdf(store, user, issueId, dataDir(), paperOf, printPdf);
 
 /** Saves the text as a new version. Once the issue is in review its paper is made again with it, so the two never differ. */
 async function keep(store: Db, user: User, issueId: number, form: FormData): Promise<{ saved: boolean; missing: string[] }> {

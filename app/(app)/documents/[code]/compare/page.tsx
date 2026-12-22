@@ -96,12 +96,13 @@ export default async function CompareIssues({ params, searchParams }: { params: 
         </p>
       ) : (
         <Section
-          title={nothing ? "No change in the words" : "What changed"}
+          title={c.laidOut ? "Only how it is laid out changed" : nothing ? "No change in the words" : "What changed"}
           count={nothing ? undefined : [c.counts.changed && countOf(c.counts.changed, "paragraph changed", "paragraphs changed"), c.counts.added && `${c.counts.added} put in`, c.counts.removed && `${c.counts.removed} taken out`].filter(Boolean).join(" · ")}
         >
           <p className="small muted">
             {label(c.from.issue_no)} is read from {fromWords(c.fromText)}, {label(c.to.issue_no).toLowerCase()} from {fromWords(c.toText)}. Words taken out are struck through; words put in are
             underlined in red.{pdf ? " Read from a PDF, a page head, a footer or a page number may show as a change." : ""}
+            {c.laidOut ? " Every word is the same: a table, bold words or the size of a picture changed." : ""}
           </p>
           {nothing ? null : (
             <>

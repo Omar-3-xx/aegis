@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { canSeeIssue, getDocument, isReviewerOf, openIssue } from "@/lib/documents";
-import { isWritten, latestSopText, sopFacts, typeWord } from "@/lib/sop-text";
+import { isWritten, latestSopText, pictureReader, sopFacts, typeWord } from "@/lib/sop-text";
+import { dataDir } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import { sessionUser } from "@/lib/users";
 import { sopPaperHtml } from "@/paper/paper";
@@ -23,6 +24,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   if (!canSeeIssue(user, issue, isReviewerOf(store, user.id, issue.id))) return notFound();
   const saved = latestSopText(store, issue.id);
   if (!saved) return new Response(`Nothing is saved yet. Save the ${typeWord(doc.type)}'s text first.`, { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  const html = sopPaperHtml(sopFacts(store, issue.id), saved.text, showTime(saved.saved_at), process.cwd(), `Preview · not for use · text saved ${showTime(saved.saved_at)} · the PDF is the copy that is printed`);
+  const html = sopPaperHtml(sopFacts(store, issue.id), saved.text, showTime(saved.saved_at), process.cwd(), `Preview · not for use · text saved ${showTime(saved.saved_at)} · the PDF is the copy that is printed`, pictureReader(store, doc.id, dataDir()));
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

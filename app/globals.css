@@ -2253,6 +2253,10 @@ form[data-filled="claude"] {
 .cmp .h {
   color: var(--ink);
 }
+.cmp .n {
+  font-family: var(--tech);
+  color: var(--grey);
+}
 .cmp ins {
   background: none;
   color: var(--ink);

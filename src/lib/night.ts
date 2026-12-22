@@ -13,10 +13,10 @@ import { askClaude, hasClaude } from "./sop-reader.ts";
 import { syncNow } from "./staff-link.ts";
 import { checkDiskSpace, checkFileStore } from "./store-health.ts";
 import type { Db } from "./store/db.ts";
-import { sopPaperHtml } from "../paper/paper.ts";
+import { paperOf } from "../paper/paper.ts";
 import { printPdf } from "../paper/print.ts";
 import { makeMissingCopies } from "./sop-text.ts";
-import { cairoDay, nowIso, showDate, showTime } from "./time.ts";
+import { cairoDay, nowIso, showDate } from "./time.ts";
 import { prepareOverdueNotices, runRefresher } from "./training.ts";
 import { reportExpiredSetupCodes } from "./users.ts";
 import { countOf } from "./words.ts";
@@ -50,7 +50,7 @@ export function checkChain(db: Db, dataDir: string): string {
 export function nightSteps(db: Db, dataDir: string, today: string, now = Date.now()): NightStep[] {
   const steps: NightStep[] = [
     { name: "Effective-date switch", work: () => `${runEffectiveSwitch(db, today)} issues became Effective` },
-    { name: "Effective copies", work: async () => `${await makeMissingCopies(db, dataDir, (f, t, savedAt) => sopPaperHtml(f, t, showTime(savedAt)), printPdf)} made` },
+    { name: "Effective copies", work: async () => `${await makeMissingCopies(db, dataDir, paperOf, printPdf)} made` },
     { name: "Staff link", work: async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail },
     { name: "Annual refresher", work: () => `${runRefresher(db, today)} items assigned` },
     { name: "Overdue notices", work: () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)` },

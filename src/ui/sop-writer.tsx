@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { BLANK_LINE, continueList, EMPTY_TABLE, markLines, nextNumber, tableFromPaste } from "@/lib/sop-format";
 import type { ImportState } from "@/lib/sop-import";
-import type { SopText, TextSource } from "@/lib/sop-text";
+import type { FileSource, SopText } from "@/lib/sop-text";
 import type { ActState } from "@/server/act";
 import type { DraftState } from "@/server/claude-draft";
 import { ClaudeDraft } from "./claude-draft";
@@ -191,7 +191,7 @@ export function SopWriter({ kind, typeWord = kind === "SOP" ? "SOP" : "form", co
   const [lineState, runLine, correcting] = useActionState(correctLine ?? noForm, null);
   const [readState, runRead, reading] = useActionState(importWord, null);
   const [formTitle, setFormTitle] = useState("");
-  const [source, setSource] = useState<TextSource | null>(null);
+  const [source, setSource] = useState<FileSource | null>(null);
   const [listed, setListed] = useState<{ code: string; title: string }[]>([]);
   const [checks, setChecks] = useState<string[]>([]);
   const [picked, setPicked] = useState("");
