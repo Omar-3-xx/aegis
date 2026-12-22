@@ -583,17 +583,21 @@ export const idsIn = (doc: Node) => {
   return used;
 };
 
+/** Where the step stands that a number in a sentence names: "7.2.1", "Appendix II", "appendix 2". */
+export function stepNamed(doc: Node, n = numbersOf(doc)): (said: string) => number | undefined {
+  const byNumber = new Map(targetsOf(doc, n).map((t) => [t.label.toLowerCase(), t.pos]));
+  return (said) => byNumber.get(numberSaid(said));
+}
+const numberSaid = (s: string) => s.toLowerCase().replace(/\s+/g, " ").replace(/^appendix (\d+)$/, (_, d: string) => `appendix ${roman(Number(d)).toLowerCase()}`);
+
 /**
  * DC-37: "see step 7.2.1" typed as words becomes a reference to that step, when there is one. `typed` gives the number a
- * line wore where it came from, so a text whose numbers move as it comes in still points at the right line.
+ * line wore where it came from, so a text whose numbers move as it comes in still points at the right line. With `whole`
+ * every line came with its number, so a number none of them wore names a step of another text and stays as it was written.
  */
-export function linkSteps(doc: Node, typed?: Map<string, number>): Node {
-  const byNumber = new Map<string, number>();
-  for (const t of targetsOf(doc)) byNumber.set(t.label.toLowerCase(), t.pos);
-  const find = (s: string) => {
-    const k = s.toLowerCase().replace(/\s+/g, " ").replace(/^appendix (\d+)$/, (_, d: string) => `appendix ${roman(Number(d)).toLowerCase()}`);
-    return typed?.get(k) ?? byNumber.get(k);
-  };
+export function linkSteps(doc: Node, typed?: Map<string, number>, whole = false): Node {
+  const byNumber = stepNamed(doc);
+  const find = (s: string) => typed?.get(numberSaid(s)) ?? (whole && /^\d/.test(s) ? undefined : byNumber(s));
   type Hit = { from: number; to: number; target: number };
   const hits = (text: string): Hit[] => [...text.matchAll(NAMES_A_STEP)].flatMap((m) => {
     const said = m[2] ?? m[3], target = find(said), from = m.index + (m[1]?.length ?? 0);

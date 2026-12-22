@@ -5,7 +5,7 @@ import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "../lib/sop-format.ts";
 import type { MakePaper, SopFacts, SopText } from "../lib/sop-text.ts";
 import { showTime } from "../lib/time.ts";
 import type { Look } from "./pages.d.mts";
-import { autoHtml, cell, esc, RICH_CSS, richHtml, sectionHead } from "./rich-paper.ts";
+import { autoHtml, cell, contentsHtml, esc, RICH_CSS, richHtml, sectionHead } from "./rich-paper.ts";
 
 export { esc };
 
@@ -239,7 +239,7 @@ function documentBlocks(f: SopFacts, t: SopText): string[] {
   return documentParts(f, t).flatMap((p, i) => [section(i + 1, p.name), ...p.blocks]);
 }
 
-function controlBlocks(f: SopFacts, savedOn: string, toc: string[] = [...SOP_SECTIONS], half = 5): string[] {
+function controlBlocks(f: SopFacts, savedOn: string, toc: readonly string[] = SOP_SECTIONS): string[] {
   const ctl = (items: [string, string, boolean?][]) =>
     `<div class="ctl">${items.map(([k, v, sm]) => `<div><span class="k tech">${esc(k)}</span><span class="v${sm ? " sm" : ""}">${esc(v)}</span></div>`).join("")}</div>`;
   const signRows = f.signatories.map((s) => [
@@ -262,10 +262,7 @@ function controlBlocks(f: SopFacts, savedOn: string, toc: string[] = [...SOP_SEC
       ? `<div class="note"><span class="k tech">Status of this copy</span><p>This is the <b>Effective copy</b> of issue ${esc(f.issueNo)}, made in AEGIS on ${esc(f.printedOn)} from the same text that was approved (saved on ${esc(savedOn)}). The approved draft and the scan of the signed original are kept in AEGIS; the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`
       : `<div class="note"><span class="k tech">Status of this copy</span><p>This paper was made in AEGIS from the text saved on ${esc(savedOn)}. Until it is approved it is a <b>draft, not for use</b>. Once signed, the wet-ink original is the official record. A printed copy is controlled only when it carries the controlled-copy stamp with the name of the department that received it.</p></div>`,
     `<div class="sh tech"><i class="tie"></i>Contents</div>`,
-    `<nav class="toc"${half > 5 ? ` style="grid-template-rows:repeat(${half},auto)"` : ""}>${toc.map((name, i) => {
-      const no = String(i + 1).padStart(2, "0");
-      return `<a><span class="tn">${no}</span><span>${esc(name)}</span><span class="tp" data-for="${no}"></span></a>`;
-    }).join("")}</nav>`,
+    contentsHtml(toc),
     `<div class="br"></div>`,
   ];
 }
@@ -297,7 +294,7 @@ const CSS = `
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; border-radius: 0 !important; }
   :root, html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  html, body { margin: 0; padding: 0; background: #fff; color: ${K.ink}; font-family: ${SERIF}; font-kerning: normal; text-rendering: geometricPrecision; text-wrap: pretty; }
+  html, body, .room { margin: 0; padding: 0; background: #fff; color: ${K.ink}; font-family: ${SERIF}; font-kerning: normal; text-rendering: geometricPrecision; text-wrap: pretty; }
   .screen-note { display: none; }
   @media screen { html { background: #e9e7e2; } body { padding: 8mm 0; background: #e9e7e2; } .page { margin: 0 auto 8mm; background: #fff; }
     .cover { background: ${D.ground}; } .screen-note { display: block; width: 210mm; margin: 0 auto 6mm; font: 600 9pt ${TECH}; letter-spacing: 1.2pt; text-transform: uppercase; color: ${K.grey}; } }
@@ -477,14 +474,10 @@ function sheets(f: SopFacts, a: Assets): { cover: string; sheet: string } {
   return { cover, sheet };
 }
 
-/** The sections of a text written on its pages, for its contents: their names, and how many rows stand beside each other. */
-const contentsOf = (names: string[]) => ({ names, half: Math.max(5, Math.ceil(names.length / 2)) });
-
 /** What the writing page needs of the paper: its rules, its cover, its control page and an empty sheet (DC-38). */
 export type PaperPieces = { css: string; cover: string; control: string; sheet: string; look: Look; auto: { forms: string; history: string } };
 export function paperPieces(f: SopFacts, names: string[], savedOn: string, root = process.cwd()): PaperPieces {
-  const toc = contentsOf(names);
-  return { css: CSS + RICH_CSS, ...sheets(f, assets(root)), control: controlBlocks(f, savedOn, toc.names, toc.half).join("\n"), look: lookOf(f), auto: autoHtml(f) };
+  return { css: CSS + RICH_CSS, ...sheets(f, assets(root)), control: controlBlocks(f, savedOn, names).slice(0, -1).join("\n"), look: lookOf(f), auto: autoHtml(f) };
 }
 
 /** The paper as every place of AEGIS makes it: when it is sent for review, corrected, approved, or in the night. */
@@ -497,10 +490,10 @@ export const paperOf: MakePaper = (facts, text, savedAt, picture) => sopPaperHtm
 export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = process.cwd(), screenNote?: string, picture: (sha: string) => string = () => ""): string {
   const a = assets(root);
   const form = f.kind === "Form", doc = docOf(t);
-  const n = doc && numbersOf(doc, !!f.forms.length), toc = n && contentsOf(n.parts.map((p) => p.name));
+  const n = doc && numbersOf(doc, !!f.forms.length), names = n && n.parts.map((p) => p.name);
   const flow = (
     form ? formBlocks(f, t, savedOn)
-      : toc ? controlBlocks(f, savedOn, toc.names, toc.half).slice(0, -1) // the text begins on a page of its own
+      : names ? controlBlocks(f, savedOn, names).slice(0, -1) // the text begins on a page of its own
         : f.kind === "Document" ? [...controlBlocks(f, savedOn, documentParts(f, t).map((p) => p.name)), ...documentBlocks(f, t)]
           : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]
   ).join("\n");

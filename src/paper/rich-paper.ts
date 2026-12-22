@@ -114,8 +114,14 @@ function firstColumn(table: Node): Set<Node> {
   return out;
 }
 
-/** The words of a heading as the contents page says them. */
-export const partName = (doc: Node, n: Numbers, pos: number) => textOf(doc.nodeAt(pos)!, n).trim();
+/** The contents of the control page: each section with its number, and an empty place for the page it begins on. */
+export function contentsHtml(names: readonly string[]): string {
+  const half = Math.max(5, Math.ceil(names.length / 2));
+  return `<nav class="toc"${half > 5 ? ` style="grid-template-rows:repeat(${half},auto)"` : ""}>${names.map((name, i) => {
+    const no = String(i + 1).padStart(2, "0");
+    return `<a><span class="tn">${no}</span><span>${esc(name)}</span><span class="tp" data-for="${no}"></span></a>`;
+  }).join("")}</nav>`;
+}
 
 /** The rules every written page wears, on the paper and on the writing page. Measures are the paper's own. */
 export const RICH_CSS = `
