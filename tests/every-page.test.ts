@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ReactElement } from "react";
+import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
+import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/documents.ts";
 import { reportsFor } from "../src/lib/reports.ts";
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { getDb } from "../src/lib/store/db.ts";
 import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/users.ts";
 
@@ -22,6 +24,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => ({ aegis_session: session.token, aegis_setup: session.setUp }[name] ? { value: { aegis_session: session.token, aegis_setup: session.setUp }[name] } : undefined), set: () => undefined, delete: () => undefined }),
   headers: async () => new Headers(),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 // The router lives in the browser. Sending a person away, and "nothing of that name", stay the real ones.
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
@@ -60,6 +63,31 @@ const LEAD_ON = ["navigator/document/[code]", "navigator/help"];
 /** A report is not a record: the list is the one the Reports screen offers. */
 const REPORTS = ["navigator/issues/reports/[id]", "navigator/reports/[id]"];
 
+/**
+ * What a screen hands to the parts that run in the browser travels there as plain data, and React refuses anything else:
+ * the person sees an error instead of the screen. The pages above are drawn here without that journey, so it is checked
+ * by itself: the same rule, on every value handed over (react-server-dom, renderModelDestructive).
+ */
+const UI = resolve(import.meta.dirname, "../src/ui");
+const inBrowser = new Set<unknown>();
+const BUILT_IN = [Date, Map, Set, Promise, Error, FormData];
+function refused(value: unknown, at: string): string[] {
+  if (typeof value !== "object" || value === null || isValidElement(value) || BUILT_IN.some((kind) => value instanceof kind)) return [];
+  if (Array.isArray(value)) return value.flatMap((v, i) => refused(v, `${at}[${i}]`));
+  const proto = Object.getPrototypeOf(value) as object | null;
+  if (proto === null || (proto !== Object.prototype && Object.getPrototypeOf(proto) !== null)) return [at];
+  return Object.entries(value).flatMap(([key, v]) => refused(v, `${at}.${key}`));
+}
+/** Follows a screen the way the server does, down to each part that runs in the browser. */
+function handedOver(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(handedOver);
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  const { type, props } = node;
+  if (typeof type === "function" && !inBrowser.has(type)) return handedOver((type as (p: unknown) => unknown)(props));
+  const wrong = inBrowser.has(type) ? Object.entries(props).flatMap(([key, v]) => refused(v, `${(type as { name: string }).name} ${key}`)) : [];
+  return [...wrong, ...Object.values(props).flatMap(handedOver)];
+}
+
 const place = (page: string) => page.replace(/^\(app\)\/?/, "");
 const nameIn = (page: string) => /\[(\w+)\]/.exec(page)?.[1];
 /** The part of an address up to and with the name in it. */
@@ -73,7 +101,10 @@ let people: User[];
 async function open(page: string, value: string | null, query = ""): Promise<Opened> {
   const { default: Page } = (await import(pathToFileURL(join(ROOT, page, "page.tsx")).href)) as { default: (props: unknown) => Promise<ReactElement> };
   try {
-    const html = renderToStaticMarkup(await Page({ params: Promise.resolve(value === null ? {} : { [nameIn(page)!]: value }), searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))) }));
+    const screen = await Page({ params: Promise.resolve(value === null ? {} : { [nameIn(page)!]: value }), searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))) });
+    const [wrong] = handedOver(screen);
+    if (wrong) throw new Error(`It hands the browser something that is not plain data: ${wrong}.`);
+    const html = renderToStaticMarkup(screen);
     const words = html.replace(/<(script|style|textarea)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
     const gap = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(words);
     if (gap) throw new Error(`It shows "${words.slice(Math.max(0, gap.index - 60), gap.index + 40).replace(/\s+/g, " ")}".`);
@@ -104,7 +135,10 @@ async function openAll(pages: string[]) {
   return { answered, broken };
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  for (const file of readdirSync(UI, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx") && readFileSync(join(UI, f), "utf8").startsWith('"use client"'))) {
+    for (const part of Object.values((await import(pathToFileURL(join(UI, file)).href)) as object)) inBrowser.add(part);
+  }
   const dir = mkdtempSync(join(tmpdir(), "aegis-demo-"));
   execFileSync(process.execPath, ["--no-warnings", "scripts/seed-demo.ts"], { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, AEGIS_DATA_DIR: dir }, stdio: ["ignore", "ignore", "inherit"] });
   vi.stubEnv("AEGIS_DATA_DIR", dir);
@@ -125,6 +159,7 @@ const who = (name: string) => {
 describe("every screen, as every person", () => {
   it("GEN-01 AC-07 the test knows which records a screen with a name in its address opens", () => {
     expect(PAGES.length).toBeGreaterThanOrEqual(100);
+    expect(inBrowser.size).toBeGreaterThanOrEqual(16);
     expect(PAGES.filter((p) => nameIn(p) && !ids.has(upTo(p)))).toEqual([]);
   });
 
@@ -162,5 +197,24 @@ describe("every screen, as every person", () => {
     const { answered, broken } = await openAll(inside);
     expect(broken).toEqual([]);
     expect([...answered].filter(([, how]) => how[0] !== "sent away").map(([page]) => page)).toEqual([]);
+  }, 60_000);
+
+  // Last, because it changes the store the screens above were opened on.
+  it("DC-09 DC-33 a reviewer whose comments send a first issue back is told so on Home, never that the document is not theirs", async () => {
+    const db = getDb(), document = getDocument(db, "PVS002")!, issue = openIssue(db, document.id)!;
+    const [own, ...others] = latestRound(db, issue.id).filter((r) => !r.responded_at);
+    expect([effectiveIssue(db, document.id), issue.status, others]).toEqual([null, "in_review", []]);
+    who(people.find((u) => u.id === own.reviewer_id)!.name);
+    const form = new FormData();
+    for (const [name, value] of [["outcome", "comments"], ["comments", "Say how many days the search covers."], ["read", whatIsReadTogether(db, issue.id)]]) form.set(name, value);
+    const { reviewAction } = await import("../app/(app)/documents/actions.ts");
+    await expect(reviewAction("PVS002", own.id, null, form)).rejects.toMatchObject({ digest: expect.stringContaining("/?reviewed=PVS002") });
+    expect(openIssue(db, document.id)!.status).toBe("draft");
+    expect(await open("(app)/documents/[code]", "PVS002")).toBe("nothing there");
+    const { default: Home } = (await import("../app/(app)/page.tsx")) as { default: (props: unknown) => Promise<ReactElement> };
+    const home = async () => renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ reviewed: "PVS002" }) }));
+    expect(await home()).toContain("Your review of PVS002 Weekly Search of the Medical Literature is recorded.");
+    who("Salma Nabil"); // she never reviewed it, so its name is not hers to read
+    expect(await home()).not.toContain("PVS002");
   }, 60_000);
 });

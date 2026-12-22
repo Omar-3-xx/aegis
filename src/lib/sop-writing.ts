@@ -2,7 +2,7 @@ import { AegisError, audit } from "./audit.ts";
 import { getIssue, issueLabel, latestRound, type DocumentRow, type IssueRow } from "./documents.ts";
 import { filesDir, storeFile } from "./files.ts";
 import { reviewedTogether } from "./review-round.ts";
-import { picturesIn, readRich, RichError, richFrom, type Rich, type RichKind } from "./rich.ts";
+import { asRich, picturesIn, readRich, RichError, richFrom, type Rich, type RichKind } from "./rich.ts";
 import { latestSopText, needWritable, picturesOf, saveSopText, startingText, textVersions, writtenKind, type SopText, type TextSource, type TextVersion } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
@@ -70,7 +70,7 @@ export function openText(db: Db, user: User, issueId: number): Opened {
   return { revision: row?.revision ?? 0, text: onItsPages(start.text, kind), from: start.from, base, unsaved: null };
 }
 /** A text on its pages: as it was written there, or brought onto them from the boxes of before with every word it has. */
-export const onItsPages = (text: SopText, kind: RichKind): Rich => text.rich ?? (richFrom(text, kind).toJSON() as Rich);
+export const onItsPages = (text: SopText, kind: RichKind): Rich => text.rich ?? asRich(richFrom(text, kind));
 
 /** What a window has on its page: the text as it was kept at `revision`, on the saved version `base`. */
 export type Seen = { revision?: unknown; base?: unknown };
@@ -119,7 +119,7 @@ function readWords(db: Db, doc: DocumentRow, rich: unknown): Rich {
     const tree = readRich(rich, writtenKind(doc.type) as RichKind);
     const known = picturesOf(db, doc.id);
     if (picturesIn(tree).some((sha) => !known.has(sha))) throw new AegisError("A picture in the text did not reach AEGIS. Take it out and put it in again.");
-    return tree.toJSON() as Rich;
+    return asRich(tree);
   } catch (error) {
     if (error instanceof RichError) throw new AegisError(error.message);
     throw error;
