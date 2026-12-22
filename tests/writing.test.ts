@@ -21,7 +21,8 @@ import {
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { paperOf, sopPaperHtml } from "../src/paper/paper.ts";
-import { guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, startSection, stepsToName, underHeading } from "../src/ui/writing/commands.ts";
+import {
+  followWords, guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, putAt, startSection, type Place, stepsToName, underHeading } from "../src/ui/writing/commands.ts";
 import { column, fitWidths, widthsOf } from "../src/ui/writing/tables.ts";
 import { approve, auditActions, beforeSchema25, lastAudit, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
 
@@ -443,6 +444,41 @@ describe("AEGIS writes every number, and a line that names a step follows it (DC
     let key = "";
     empty.state.doc.forEach((s) => { if (s.attrs.key === "definitions") key = s.lastChild!.type.name; });
     expect(key).toBe("paragraph");
+  });
+
+  it("DC-37 what is pasted late goes where it was asked for, takes away no word typed since, and leaves the author where they are", () => {
+    const places = new Set<Place>();
+    const late = (words: string, meanwhile: (h: ReturnType<typeof handOn>) => void, start: (h: ReturnType<typeof handOn>) => void) => {
+      const h = handOn(richFrom(FULL, "SOP"));
+      h.dispatch = (tr) => {
+        const made = h.state.applyTransaction(tr);
+        followWords(places, made.transactions);
+        h.state = made.state;
+      };
+      start(h);
+      const at = { from: h.state.selection.from, to: h.state.selection.to };
+      places.add(at);
+      meanwhile(h);
+      putAt(h, at, places, () => void h.type(words));
+      places.clear();
+      h.type(" Here.");
+      const { purpose, scope } = plainOf(h.state.doc);
+      return [purpose.split("\n")[0], scope];
+    };
+    const end = (h: ReturnType<typeof handOn>) => void h.to("Every sample fridge.", true);
+    expect(late(" Two of them.", () => undefined, end)).toEqual(["To keep the samples cold.", "Every sample fridge. Two of them. Here."]);
+    // The author went on in another section, before it and so in front of its place.
+    expect(late(" Two of them.", (h) => void h.to("samples cold.", true).type(" Always."), end)).toEqual(["To keep the samples cold. Always. Here.", "Every sample fridge. Two of them."]);
+    // The author went on right there: the paste was asked for first, so it comes first.
+    expect(late(" Two of them.", (h) => void h.type(" And more."), end)).toEqual(["To keep the samples cold.", "Every sample fridge. Two of them. And more. Here."]);
+    // It was asked for over a word, and the author wrote over that word meanwhile.
+    const over = (h: ReturnType<typeof handOn>) => {
+      const from = h.to("sample fridge").state.selection.from;
+      h.dispatch(h.state.tr.setSelection(TextSelection.create(h.state.doc, from, from + "sample".length)));
+    };
+    expect(late("cold ", (h) => void h.type("vaccine"), over)).toEqual(["To keep the samples cold.", "Every cold vaccine Here. fridge."]);
+    // Nobody touched the word: it is replaced, wherever its author is by now.
+    expect(late("vaccine", (h) => void h.to("samples cold.", true), over)).toEqual(["To keep the samples cold. Here.", "Every vaccine fridge."]);
   });
 
   it("DC-37 Enter after a heading goes to the empty line that waits under it, and leaves no empty line behind", () => {

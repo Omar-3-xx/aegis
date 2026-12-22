@@ -180,6 +180,40 @@ export const selectSection: Command = (state, dispatch) => {
   return true;
 };
 
+// ── What comes late: a paste is read, and a picture kept, while its author may go on writing ──
+
+/** A place in the text that something is on its way to. */
+export type Place = { from: number; to: number };
+const between = (state: EditorState, p: Place) => state.tr.setSelection(TextSelection.between(state.doc.resolve(p.from), state.doc.resolve(p.to)));
+/**
+ * The places move with the words around them. Words typed since never become part of a place, so nothing that comes late
+ * takes them away: what was selected and then written over is a place no wider than its beginning.
+ */
+export function followWords(places: Iterable<Place>, transactions: readonly Transaction[]): void {
+  for (const t of transactions) for (const map of t.mapping.maps) for (const p of places) {
+    let touched = p.from === p.to;
+    map.forEach((from, to) => { touched ||= from < p.to && to > p.from; });
+    if (touched) p.from = p.to = map.map(p.from, -1);
+    else {
+      p.from = map.map(p.from, 1);
+      p.to = map.map(p.to, -1);
+    }
+  }
+}
+/** Puts it at the place it was meant for. Whoever has gone on writing somewhere else is left there, on their own line. */
+export function putAt(h: Hand, at: Place, places: Set<Place>, put: () => void): void {
+  const { from, to } = h.state.selection, here = { from, to };
+  if (from === at.from && to === at.to) return put();
+  h.dispatch(between(h.state, at));
+  places.add(here);
+  try {
+    put();
+  } finally {
+    places.delete(here);
+    h.dispatch(between(h.state, here).scrollIntoView());
+  }
+}
+
 // ── Headings, lists and notes. A tool that cannot be used here says why. ──
 
 export const run = (h: Hand, cmd: Command) => cmd(h.state, (tr) => h.dispatch(tr));

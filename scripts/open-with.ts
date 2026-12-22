@@ -4,6 +4,7 @@
 //
 // Run:  node scripts/open-with.ts <folder> <store> <JSON to write> <chain head record> <chain head hash>
 import { existsSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Lists, Opened } from "../src/lib/rehearsal.ts";
@@ -11,6 +12,17 @@ import type { Lists, Opened } from "../src/lib/rehearsal.ts";
 const [folder, store, out, seq, hash] = process.argv.slice(2);
 const has = (file: string) => existsSync(join(folder, "src", "lib", file));
 const from = (file: string) => import(pathToFileURL(join(folder, "src", "lib", file)).href);
+// A release taken out of git has no packages beside it: those are found in the folder this script stands in.
+registerHooks({
+  resolve(name, context, next) {
+    try {
+      return next(name, context);
+    } catch (error) {
+      if (/^(\.|\/|node:|file:)/.test(name)) throw error;
+      return next(name, { ...context, parentURL: import.meta.url });
+    }
+  },
+});
 const { openDb } = await from("store/db.ts");
 const { prepareStore } = await from("setup.ts");
 const { verifyChain } = await from("audit.ts");

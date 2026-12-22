@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -220,7 +220,10 @@ describe("an update is rehearsed on a copy first (BR-08)", () => {
 
   it("BR-08 the code of an update opens a copy: every row is compared, the chain is read, and nobody's To Do moves", async () => {
     const { zip } = await copy();
-    const r = rehearse([zip, "--today-code", root]);
+    // The release that runs today is taken out of git into a folder of its own, with no packages beside it.
+    const today = folder();
+    for (const part of ["src", "package.json"]) cpSync(join(root, part), join(today, part), { recursive: true });
+    const r = rehearse([zip, "--today-code", today]);
     expect(r.said).toMatch(/none changed and none gone; the audit chain is intact; the To Do of 10 people is the same/);
     expect(r.ok).toBe(true);
   }, 60_000);

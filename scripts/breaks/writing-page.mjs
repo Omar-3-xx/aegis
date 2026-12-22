@@ -51,6 +51,10 @@ const B = [
   ["43 a row taller than a page goes for review", RI, "  if (doc.attrs.tall) out.push(", "  if (false) out.push(", T, "DC-39 an empty section"],
   ["44 words nobody saved go for review", PK, "  if (unsaved) return [", "  if (false) return [", T, "DC-39 words nobody saved"],
   ["45 the database sends words nobody saved for review", WS, "WHEN OLD.status = 'draft' AND NEW.status = 'in_review' AND EXISTS (", "WHEN 0 AND OLD.status = 'draft' AND NEW.status = 'in_review' AND EXISTS (", T, "DC-39 words nobody saved"],
+  ["46 what is pasted late takes away the words typed since", CM, "if (touched) p.from = p.to = map.map(p.from, -1);", "if (touched) { p.from = map.map(p.from, -1); p.to = map.map(p.to, 1); }", T, "DC-37 what is pasted late"],
+  ["47 what is pasted late goes where the author is by now", CM, "  h.dispatch(between(h.state, at));\n  places.add(here);\n", "  places.add(here);\n", T, "DC-37 what is pasted late"],
+  ["48 the author is taken away from their line by a late paste", CM, "    h.dispatch(between(h.state, here).scrollIntoView());\n", "", T, "DC-37 what is pasted late"],
+  ["49 a release without its packages beside it stops the update, and the way back", "scripts/open-with.ts", "      return next(name, { ...context, parentURL: import.meta.url });", "      throw error;", "tests/night.test.ts", "BR-08 the code of an update"],
 ];
 // node scripts/breaks/writing-page.mjs 7,38,39 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

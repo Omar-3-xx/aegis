@@ -72,7 +72,9 @@ export class AutoView implements NodeView {
   private key: "forms" | "history";
   private no = "";
   private shown = "";
-  constructor(node: Node, decorations: readonly Decoration[], private fills: Fills) {
+  private fills: Fills;
+  constructor(node: Node, decorations: readonly Decoration[], fills: Fills) {
+    this.fills = fills;
     this.key = node.type === N.forms ? "forms" : "history";
     this.dom.dataset.key = this.key;
     this.dom.contentEditable = "false";
@@ -107,7 +109,9 @@ export class AutoView implements NodeView {
 /** The number of another step: written by AEGIS, from the step itself (DC-37). */
 export class RefView implements NodeView {
   dom = el("span", "ref");
-  constructor(private node: Node, decorations: readonly Decoration[]) {
+  private node: Node;
+  constructor(node: Node, decorations: readonly Decoration[]) {
+    this.node = node;
     this.update(node, decorations);
   }
   update(node: Node, decorations: readonly Decoration[]): boolean {
@@ -130,7 +134,11 @@ export class PictureView implements NodeView {
   private img = el("img");
   private box = el("span", "imb");
   private handle = el("i", "imh noprint");
-  constructor(private node: Node, view: EditorView, getPos: () => number | undefined, private fills: Fills) {
+  private node: Node;
+  private fills: Fills;
+  constructor(node: Node, view: EditorView, getPos: () => number | undefined, fills: Fills) {
+    this.node = node;
+    this.fills = fills;
     this.img.alt = "";
     this.img.draggable = false;
     this.img.addEventListener("load", fills.moved);

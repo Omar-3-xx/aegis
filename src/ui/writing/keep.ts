@@ -65,8 +65,12 @@ const AWAY = 20_000;
 const LAST_WORDS = 60_000;
 
 class Refused extends Error {
-  constructor(readonly why: string, message: string, readonly by: Held | null) {
+  readonly why: string;
+  readonly by: Held | null;
+  constructor(why: string, message: string, by: Held | null) {
     super(message);
+    this.why = why;
+    this.by = by;
   }
 }
 

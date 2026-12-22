@@ -6,7 +6,7 @@ import { inputRules, undoInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
 import { DOMParser as Reader, DOMSerializer, type Node } from "prosemirror-model";
 import { splitListItem } from "prosemirror-schema-list";
-import { EditorState, NodeSelection, Selection, type Command, type SelectionBookmark } from "prosemirror-state";
+import { EditorState, NodeSelection, Selection, type Command } from "prosemirror-state";
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
 import { idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
@@ -14,8 +14,8 @@ import { chrome, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "
 import type { PaperPieces } from "@/paper/paper";
 import { contentsHtml } from "@/paper/rich-paper";
 import {
-  align, alignedTo, bold, clearAcross, dropNumber, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, linkLine, listAt, M, marked, moveBy, N, nameStep,
-  nextCell, numbering, numbersIn, NUMBERS, outdent, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underHeading, underline,
+  align, alignedTo, bold, clearAcross, dropNumber, followWords, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, linkLine, listAt, M, marked, moveBy, N, nameStep,
+  nextCell, numbering, numbersIn, NUMBERS, outdent, putAt, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underHeading, underline, type Place,
 } from "./commands";
 import { el, hasWords } from "./dom";
 import { look } from "./look";
@@ -153,8 +153,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     Backspace: chainCommands(undoInputRule, clearAcross, dropNumber), Delete: clearAcross,
   });
 
-  /** Places in the text that something is on its way to: they move with the words around them. */
-  const waiting = new Set<{ from: number; to: number }>();
+  const waiting = new Set<Place>();
   let follow = false, queued = 0, settle = 0, said = "";
 
   const view: EditorView = new EditorView(place, {
@@ -172,10 +171,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     editable: () => writing,
     dispatchTransaction(tr) {
       const { state, transactions } = view.state.applyTransaction(tr);
-      for (const t of transactions) for (const w of waiting) {
-        w.from = t.mapping.map(w.from, -1);
-        w.to = t.mapping.map(w.to, 1);
-      }
+      followWords(waiting, transactions);
       const other = state.doc !== view.state.doc;
       view.updateState(state);
       if (other) {
@@ -457,23 +453,11 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     }
   }
   /** Pastes at the place the words were meant for, even when the author has gone on writing somewhere else meanwhile. */
-  function pasteAt(at: { from: number; to: number }, html: string) {
-    const { selection, doc } = view.state, away = selection.from !== at.from || selection.to !== at.to;
-    let back: SelectionBookmark | null = null;
-    if (away) {
-      back = selection.getBookmark();
-      view.dispatch(view.state.tr.setSelection(Selection.between(doc.resolve(at.from), doc.resolve(at.to))));
-    }
-    const moved = { from: selection.from, to: selection.to };
-    if (back) waiting.add(moved);
+  const pasteAt = (at: Place, html: string) => putAt(view, at, waiting, () => {
     const old = tablesIn(view.state.doc);
     view.pasteHTML(html);
     roomForWords(view, old);
-    if (back) {
-      waiting.delete(moved);
-      view.dispatch(view.state.tr.setSelection(Selection.between(view.state.doc.resolve(moved.from), view.state.doc.resolve(moved.to))));
-    }
-  }
+  });
   /** A whole SOP: each part goes to its own section, and what the template writes by itself stays with AEGIS. */
   async function bringWhole(parts: Record<string, HTMLElement>, wore: Map<string, string>, titles: string[], tracked: Struck, lost: number) {
     const n = words();

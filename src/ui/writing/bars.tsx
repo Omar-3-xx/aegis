@@ -61,7 +61,7 @@ function Bar({ label, children, off, className = "" }: { label: string; children
     open[(to + open.length) % open.length].focus();
   };
   return (
-    <div ref={box} className={`wp-bar ${className}`} role="toolbar" aria-label={label} inert={off} onKeyDown={keys} onFocus={(e) => (e.target as HTMLElement).classList.contains("wp-b") && one(e.target as HTMLButtonElement)}>
+    <div ref={box} className={`wp-bar ${className}`} role="toolbar" aria-label={label} inert={off} onKeyDown={keys} onFocus={(e) => (e.target as HTMLElement).classList.contains("wp-b") && one(e.target as HTMLElement as HTMLButtonElement)}>
       {children}
     </div>
   );
