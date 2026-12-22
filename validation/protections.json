@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.69.0",
-  "commit": "56b278de815eb970e0504d32ecdd47724fd8b9f0",
-  "ranAt": "2026-12-22T18:42:58.862Z",
-  "total": 703,
-  "proven": 703,
+  "release": "1.70.0",
+  "commit": "8033ed244649bd07f36754ecb10af3f0a8da8dfe",
+  "ranAt": "2026-12-22T21:36:41.817Z",
+  "total": 795,
+  "proven": 795,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -162,132 +162,132 @@
         {
           "protection": "1 locked admin not counted",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "2 disabled named only to the right password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "2 locked named only to the right password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "2 wrong password on a disabled account recorded",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "3 wrong set-up codes counted and lock",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "3 a locked account takes no set-up code",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "R1 no one decides the hold on their own account",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "R1 the held leaver is not alerted",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "R2 sign-in survives a hash that cannot be made again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "R2 at most two hashes at once",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "3 a new code starts the count again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "4 longest session 12 hours",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "5 roles removed with the account",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "6 present password checked",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "6 other sessions ended",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "6 this session kept",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "6 recorded",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "7 admin leaver held",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "7 told once while waiting",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "7 release keeps the two-administrator check",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "7 administrators alerted",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 12 skipped (13)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "8 today's cost",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "8 maxmem high enough",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "8 older hash made again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "8 dummy hash at today's cost",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "9 Inspector never reads open issues",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "9 Navigator of the Inspector",
@@ -297,7 +297,7 @@
         {
           "protection": "9 Inspector reads Obsolete",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 27 skipped (28)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "9 master list",
@@ -1357,6 +1357,471 @@
       ]
     },
     {
+      "script": "scripts/breaks/in-phoenix.mjs",
+      "breaks": [
+        {
+          "protection": "1 a ticket nobody signed is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "2 a ticket signed for something else is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "3 a ticket for another system is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "4 an old ticket is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "5 a ticket good for an hour is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "6 a ticket opens the way twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "7 a pass that was used still opens the page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "8 a pass has no end",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "9 whoever approves comes in with no authenticator",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "10 whoever AEGIS was closed to after the ticket still comes in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "11 a locked account is opened from Phoenix",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "12 someone AEGIS is not open to comes in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "13 whoever left comes in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "14 an older session goes on after a new password",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "15 a code still waiting is a second way in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "16 the line manager is not told of a password",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "17 with no line manager nobody is told",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "18 the same refusal fills the audit trail",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "19 the ticket itself is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "20 the pass can be read by a script",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "21 the page of the password opens with no pass",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "22 sign-in sends people to an address that is not safe",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "23 whoever asks reads the messages",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "24 a short token is enough",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "25 the same thing is told every morning",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "26 what is due in three days is not told again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "27 a message comes at night",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "28 a message comes on a holiday",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "29 late work of another is told to nobody who can give it away",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "30 old news is told as new",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "31 harm to a patient waits for the morning",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "32 harm is told again every day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "33 the morning says again what was told at once",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "34 a recall waits for the morning",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "35 the last day at the Authority passes in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "36 people are told before anybody chose them",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "37 anyone chooses whom the messages go to",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "38 the choice leaves no trace",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "39 whoever left is still told",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "40 nobody hears that Phoenix stopped reading",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 passed | 18 skipped (25)"
+        },
+        {
+          "protection": "41 a message opens for someone else",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "42 what was told can be changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "43 a message may lead outside AEGIS",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "44 a person signed in is asked to sign in again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "45 one look that fails stops the clock",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "46 Pharmacovigilance is not told of a joiner",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "47 anyone of Human Resources is told as its head",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "48 the old line manager is not told of a move",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "49 a role kept after a move is told to nobody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "50 a leaving day is told only once it has come",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "51 the copies a leaver holds are not named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "52 an office with nobody in it is passed over in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "53 the manager is told of the same late training every night",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "54 Quality is never told of training a week late",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "55 a person moves their own training",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "56 anyone says that a person is on leave",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "57 a leave has no longest day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "58 the first day a training was due is lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "59 open training of the old job stays after a move",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 16 skipped (18)"
+        },
+        {
+          "protection": "60 a line manager reads their team's news in English",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "61 AEGIS names its news in English to whoever reads Arabic",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "62 a passkey is taken for the password of Phoenix",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "63 what Phoenix never took counts as told",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "64 the message of an older morning is given with the new one",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "65 what is due inside a long holiday is told after it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "66 a day that moved is not told again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "67 a step that protects nobody rings at night",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "68 the statement of the day rings at midnight",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "69 the statement is told on its first day only",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "70 a last day that passed is told to nobody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "71 nobody hears of an urgent message that was not opened",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "72 somebody is called for work that is done",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "73 the administrators are called at night",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "74 work done while Phoenix was down is told when it is back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "75 what was urgent while Phoenix was down is lost after two days",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "76 one list that cannot be read stops everyone's",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "77 nobody hears whose list could not be read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "78 AEGIS does not say when it last looked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "79 a morning that runs again says twice that Phoenix is silent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "80 news of a silence of a week is lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "81 whoever took the password hides the news of it by opening it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "82 the Inspector and the QA delegate come in from Phoenix",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "83 an older way in stays open after a password",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "84 a new approver keeps the password chosen with no authenticator",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "85 anybody locks out a person who has no password yet",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "86 a delegate whose role was taken away still decides batches",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 25 skipped (26)"
+        },
+        {
+          "protection": "87 whoever was signed in on that browser stays signed in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "88 a head who left makes heads of their team",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "89 with two heads one is guessed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "90 the last day at the Authority rings before nine",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        },
+        {
+          "protection": "92 Quality is told in Arabic to go back to Phoenix",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 skipped (13)"
+        },
+        {
+          "protection": "91 what is late is called the nearest day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 skipped (25)"
+        }
+      ]
+    },
+    {
       "script": "scripts/breaks/issues.mjs",
       "breaks": [
         {
@@ -1542,22 +2007,22 @@
         {
           "protection": "The grid touches only the job titles it showed",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "Nothing changed asks for no reason",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "A cleared box removes the job title",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "A job title must be chosen or written",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         }
       ]
     },
@@ -1792,17 +2257,17 @@
         {
           "protection": "24 Quality reads its records in Arabic",
           "result": "its test failed, as it must",
-          "tests": "12 failed | 17 passed (29)"
+          "tests": "12 failed | 18 passed (30)"
         },
         {
           "protection": "25 the choice of English is not kept to",
           "result": "its test failed, as it must",
-          "tests": "12 failed | 17 passed (29)"
+          "tests": "12 failed | 18 passed (30)"
         },
         {
           "protection": "26 any word is kept as a language",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 skipped (29)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "27 an employee may not ask where to report",
@@ -1867,17 +2332,17 @@
         {
           "protection": "39 a line is half in Arabic and half in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 passed (29)"
+          "tests": "1 failed | 29 passed (30)"
         },
         {
           "protection": "40 a note stands on the wrong side of its line in Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 skipped (29)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "41 who has the work and its day are one run of words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 28 skipped (29)"
+          "tests": "1 failed | 29 skipped (30)"
         },
         {
           "protection": "42 a reason written in Arabic is mixed with the English around it",
@@ -2832,17 +3297,17 @@
         {
           "protection": "1 a day held is stored as midnight UTC again",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 completeByQuality stores midnight UTC",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 attachExternal stores midnight UTC",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 recordHeld stores midnight UTC",
@@ -2852,37 +3317,37 @@
         {
           "protection": "1 every completion shown as a moment",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 a day read from the UTC text, not the Cairo day",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 Word copy shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 report shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "1 own copy shows the time",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "2 completeByQuality of one's own training",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "2 attachExternal to one's own record",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "2 recordHeld of a session one attended",
@@ -3357,12 +3822,12 @@
         {
           "protection": "Own assessment refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "Own correction refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 17 skipped (18)"
         },
         {
           "protection": "Inspector's Word master list filtered",
