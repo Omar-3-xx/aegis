@@ -195,17 +195,20 @@ export function matrixGaps(db: Db) {
 
 // ── Assignments ──
 
-/** TR-02: when an issue is approved, everyone whose job title needs it is assigned it, due before it takes effect. */
+/**
+ * TR-02: when an issue is approved, everyone whose job title needs it is assigned it, due before it takes effect. Asked
+ * again on the day it takes effect (DC-34), it adds only those who took such a job in between.
+ */
 export function assignForIssue(db: Db, issueId: number, due: string) {
   const row = db.prepare(
     `SELECT d.id AS document_id, d.code, d.type, d.title, i.issue_no FROM issues i JOIN documents d ON d.id = i.document_id WHERE i.id = ?`,
   ).get(issueId) as { document_id: number; code: string; type: string; title: string; issue_no: number };
-  const people = db.prepare(
+  const people = (db.prepare(
     `SELECT DISTINCT u.id FROM users u JOIN matrix m ON m.job_title = u.job_title WHERE u.status = 'active' AND m.document_id = ?`,
-  ).all(row.document_id) as { id: number }[];
+  ).all(row.document_id) as { id: number }[]).filter((p) => !hasOpenOrDone(db, p.id, issueId));
   const at = nowIso();
   tx(db, () => {
-    for (const p of people) if (!hasOpenOrDone(db, p.id, issueId)) assign(db, p.id, "issue", docLabel(row.code, row.type, row.issue_no, row.title), due, row.document_id, issueId, at);
+    for (const p of people) assign(db, p.id, "issue", docLabel(row.code, row.type, row.issue_no, row.title), due, row.document_id, issueId, at);
     if (people.length) audit(db, SYSTEM, { action: "Training assigned", entity: "document", ref: row.code, summary: `${docLabel(row.code, row.type, row.issue_no, row.title)} assigned to ${countOf(people.length, "person", "people")}, due ${due}.` }, at);
   });
 }

@@ -1,17 +1,19 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
+import { runEffectiveSwitch } from "../src/lib/effect-day.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   appendicesOf, attachDraftFile, cancelDocument, canSeeIssue, codeWithVersion, correctChangeSummary, correctTitle, createDocument, distribution, dueForReview, getDocument, getIssue,
-  formsOf, issuesOf, myDocuments, openRevision, overdueReviews, plainTitle, printStamp, proposeCode, recordApproval, recordPeriodicReview, register,
-  reviewsOf, runEffectiveSwitch, searchEffective, sendForReview,
+  formsOf, issuesOf, myDocuments, openRevision, overdueReviews, plainTitle, printStamp, proposeCode, recordApproval, recordPeriodicReview, recordReview, register,
+  reviewsOf, searchEffective, sendForReview,
 } from "../src/lib/documents.ts";
 import { addDepartment } from "../src/lib/settings.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { approve, auditActions, beforeSchema5, documentInReview, effectiveDocument, lastAudit, makeWorld, storePdf, TODAY } from "./helpers.ts";
+import { approve, auditActions, beforeSchema5, documentInReview, effectiveDocument, lastAudit, lastAuditOf, makeWorld, storePdf, TODAY } from "./helpers.ts";
 
 describe("document control", () => {
   it("DC-01 DC-12 the register and master list carry every field", async () => {
@@ -130,13 +132,13 @@ describe("document control", () => {
     const w = await makeWorld();
     const { issue } = createDocument(w.db, w.controller, { type: "SOP", department: "QA", title: "Draft SOP", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "r" });
     attachDraftFile(w.db, w.author, issue.id, storePdf(w, "draft"));
-    expect(() => sendForReview(w.db, w.controller, issue.id, [w.author.id], TODAY)).toThrow(/author/);
+    expect(() => sendForReview(w.db, w.controller, issue.id, [w.author.id], TODAY)).toThrow(/wrote QAS001 and cannot review it/);
     expect(() => sendForReview(w.db, w.controller, issue.id, [w.rep.id], TODAY)).toThrow(/Reviewer role/);
-    sendForReview(w.db, w.controller, issue.id, [w.reviewer.id, w.approver.id], TODAY);
+    sendForReview(w.db, w.controller, issue.id, [w.reviewer.id, w.controller.id], TODAY);
     const reviews = reviewsOf(w.db, issue.id);
     expect(reviews.map((r) => r.due_on)).toEqual(["2026-12-21", "2026-12-21"]);
     expect(overdueReviews(w.db, "2026-12-21")).toHaveLength(0);
-    expect(overdueReviews(w.db, "2026-12-22").map((r) => r.reviewer_name).sort()).toEqual(["Salma Hegazy", "Youssef Kamal"]);
+    expect(overdueReviews(w.db, "2026-12-22").map((r) => r.reviewer_name).sort()).toEqual([w.controller.name, w.reviewer.name].sort());
   });
 
   it("DC-07 GEN-02 approval records the signed original, and the files are locked for ever", async () => {
@@ -162,7 +164,7 @@ describe("document control", () => {
     const rev = openRevision(w.db, w.controller, first.document.code, w.author.id, "Adds the review step.");
     attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "issue 2"));
     sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
-    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, rev.id));
     approve(w, rev.id, "2026-12-20", TODAY);
     expect(getIssue(w.db, rev.id)!.status).toBe("approved");
     expect(runEffectiveSwitch(w.db, "2026-12-19")).toBe(0);
@@ -268,7 +270,7 @@ describe("Change summary", () => {
 
     correctChangeSummary(w.db, w.author, issue.id, "  First   issue ", "Matches Quality's original");
     expect(getIssue(w.db, issue.id)!.change_summary).toBe("First issue");
-    const row = lastAudit(w.db);
+    const row = lastAuditOf(w.db, "Change summary corrected");
     expect(row).toMatchObject({ action: "Change summary corrected", entity_ref: document.code, actor_name: w.author.name, reason: "Matches Quality's original" });
     expect(JSON.parse(row.before_json as string)).toEqual({ changeSummary: old });
     expect(JSON.parse(row.after_json as string)).toEqual({ changeSummary: "First issue" });
@@ -299,7 +301,7 @@ describe("Title", () => {
 
     correctTitle(w.db, w.author, issue.id, "  Management   of SOPs ", "Spelling of the first word");
     expect(getDocument(w.db, document.code)!.title).toBe("Management of SOPs");
-    const row = lastAudit(w.db);
+    const row = lastAuditOf(w.db, "Title corrected");
     expect(row).toMatchObject({ action: "Title corrected", entity_ref: document.code, actor_name: w.author.name, reason: "Spelling of the first word" });
     expect(JSON.parse(row.before_json as string)).toEqual({ title: "Managment of SOPs" });
     expect(JSON.parse(row.after_json as string)).toEqual({ title: "Management of SOPs" });
@@ -334,7 +336,7 @@ describe("Title", () => {
     w.db.prepare("UPDATE documents SET title = ? WHERE id = ?").run("•\tRisk Study Register", document.id);
     correctTitle(w.db, w.author, issue.id, "Risk Study Register", "The bullet came from Word");
     expect(getDocument(w.db, document.code)!.title).toBe("Risk Study Register");
-    expect(JSON.parse(lastAudit(w.db).before_json as string)).toEqual({ title: "•\tRisk Study Register" });
+    expect(JSON.parse(lastAuditOf(w.db, "Title corrected").before_json as string)).toEqual({ title: "•\tRisk Study Register" });
     expect(() => correctTitle(w.db, w.author, issue.id, "•\tRisk Study Register", "Again")).toThrow(/already says that/);
   });
 

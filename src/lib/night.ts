@@ -3,7 +3,7 @@ import { recordEvent, SYSTEM, verifyChainAgainst } from "./audit.ts";
 import { backup, backupAnchors, restoreTest } from "./backup.ts";
 import { checkOffHostCopy } from "./backup-copy.ts";
 import { readFileTexts } from "./doc-search.ts";
-import { runEffectiveSwitch } from "./documents.ts";
+import { runEffectiveSwitch } from "./effect-day.ts";
 import { filesDir } from "./files.ts";
 import { readNight, writeNight, type NightState } from "./night-state.ts";
 import { alertAdmins, alertTamper } from "./notices.ts";
@@ -13,13 +13,17 @@ import { askClaude, hasClaude } from "./sop-reader.ts";
 import { syncNow } from "./staff-link.ts";
 import { checkDiskSpace, checkFileStore } from "./store-health.ts";
 import type { Db } from "./store/db.ts";
-import { cairoDay, nowIso, showDate } from "./time.ts";
+import { sopPaperHtml } from "../paper/paper.ts";
+import { printPdf } from "../paper/print.ts";
+import { makeMissingCopies } from "./sop-text.ts";
+import { cairoDay, nowIso, showDate, showTime } from "./time.ts";
 import { prepareOverdueNotices, runRefresher } from "./training.ts";
 import { reportExpiredSetupCodes } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
- * The nightly run (once a day, after midnight Cairo time): the effective-date switch (DC-08), the staff link (SL-03), the
+ * The nightly run (once a day, after midnight Cairo time): the effective-date switch (DC-08), the Effective copy of what it
+ * put in use (DC-19), the staff link (SL-03), the
  * annual refresher (TR-05), overdue notices (TR-09), set-up codes that expired unused (AC-03), the words of new files for
  * the search (NV-06), the words of up to twenty scans read by Claude for the search (NV-11), the backup (BR-01) and the
  * audit chain check (AT-03, run before the backup and reaching the head of every backup kept, B2), the seals of locked
@@ -46,6 +50,7 @@ export function checkChain(db: Db, dataDir: string): string {
 export function nightSteps(db: Db, dataDir: string, today: string, now = Date.now()): NightStep[] {
   const steps: NightStep[] = [
     { name: "Effective-date switch", work: () => `${runEffectiveSwitch(db, today)} issues became Effective` },
+    { name: "Effective copies", work: async () => `${await makeMissingCopies(db, dataDir, (f, t, savedAt) => sopPaperHtml(f, t, showTime(savedAt)), printPdf)} made` },
     { name: "Staff link", work: async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail },
     { name: "Annual refresher", work: () => `${runRefresher(db, today)} items assigned` },
     { name: "Overdue notices", work: () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)` },

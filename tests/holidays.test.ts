@@ -113,7 +113,7 @@ describe("the official holidays (GEN-13)", () => {
     const sqlite = process.getBuiltinModule("node:sqlite");
     const old = new sqlite.DatabaseSync(":memory:");
     old.exec(beforeSchema23(SCHEMA));
-    old.exec(MIGRATIONS[23]);
+    for (let v = 23; v <= SCHEMA_VERSION; v += 1) old.exec(MIGRATIONS[v]);
     expect(Object.keys(MIGRATIONS).map(Number).at(-1)).toBe(SCHEMA_VERSION);
     expect(shapeOf(old)).toEqual(shapeOf(openDb(":memory:")));
     expect(old.prepare("SELECT COUNT(*) AS n FROM holidays").get()).toEqual({ n: 0 });

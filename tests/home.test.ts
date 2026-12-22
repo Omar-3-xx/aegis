@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { attachDraftFile, createDocument, reviewsOf, recordReview, sendForReview } from "../src/lib/documents.ts";
@@ -21,7 +22,7 @@ describe("GEN-06 Home", () => {
     expect([now(w, w.author), now(w, w.controller)]).toEqual([[], [["send", "Send"]]]);
     sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
     expect([now(w, w.reviewer), now(w, w.controller)]).toEqual([[["review", "Review"]], []]);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     expect([now(w, w.reviewer), now(w, w.controller)]).toEqual([[], [["approve", "Sign and scan"]]]);
   });
 

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
-import { comparable, compareIssues, FROM_LABEL, type IssueText, type Para, type Row } from "@/lib/compare";
+import { comparable, compareIssues, FROM_LABEL, type IssueText } from "@/lib/compare";
 import { codeWithVersion, getDocument, opensDocument, pad, STATUS_LABELS } from "@/lib/documents";
 import { filesDir } from "@/lib/files";
 import { dataDir } from "@/lib/store/db";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
+import { Changes } from "@/ui/changes";
 import { PageHead, Section } from "@/ui/ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
@@ -123,46 +123,4 @@ export default async function CompareIssues({ params, searchParams }: { params: 
       )}
     </>
   );
-}
-
-const KIND_WORD = { changed: "Changed", added: "Put in", removed: "Taken out", same: "" } as const;
-
-function Text({ para, children }: { para: Para; children: ReactNode }) {
-  return para.heading ? <b className="h">{children}</b> : <span>{children}</span>;
-}
-
-/** The rows; with only the changes, each change carries the section it is in. */
-function Changes({ rows, all }: { rows: Row[]; all: boolean }) {
-  let section = "";
-  const items: ReactNode[] = [];
-  rows.forEach((r, n) => {
-    const para = r.kind === "changed" ? r.to : r.para;
-    const where = section;
-    if (para.heading && r.kind !== "removed") section = para.text;
-    if (!all && r.kind === "same") return;
-    items.push(
-      <li key={n} className={r.kind}>
-        <span className="k">{KIND_WORD[r.kind]}</span>
-        <div>
-          {!all && where && !para.heading ? <span className="where">{where}</span> : null}
-          {r.kind === "changed" ? (
-            <Text para={r.to}>
-              {r.pieces.map((p, i) => (p.kind === "same" ? <span key={i}>{p.text}</span> : p.kind === "del" ? <del key={i}>{p.text}</del> : <ins key={i}>{p.text}</ins>))}
-            </Text>
-          ) : r.kind === "added" ? (
-            <Text para={r.para}>
-              <ins>{r.para.text}</ins>
-            </Text>
-          ) : r.kind === "removed" ? (
-            <Text para={r.para}>
-              <del>{r.para.text}</del>
-            </Text>
-          ) : (
-            <Text para={r.para}>{r.para.text}</Text>
-          )}
-        </div>
-      </li>,
-    );
-  });
-  return <ol className="cmp">{items}</ol>;
 }

@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -61,12 +62,10 @@ describe("SOP writing", () => {
 
   it("DC-19 a saved text is never changed or deleted, and nothing is saved once the issue is approved", async () => {
     const w = await makeWorld();
-    const { document, issue } = documentInReview(w, { title: "Handling of change control" });
-    saveSopText(w.db, w.author, issue.id, FULL);
+    const { document, issue } = await approvedSopWrittenInAegis(w);
     expect(() => w.db.prepare("UPDATE sop_texts SET content = '{}'").run()).toThrow(/never changed/);
     expect(() => w.db.prepare("DELETE FROM sop_texts").run()).toThrow(/never deleted/);
-    approve(w, issue.id);
-    expect(getIssue(w.db, issue.id)!.status).toBe("effective");
+    expect(issue.status).toBe("effective");
     expect(() => saveSopText(w.db, w.author, issue.id, { ...FULL, purpose: "Changed after approval." })).toThrow(/approved issue is locked/);
     // The schema refuses it too, for someone writing to the file directly.
     expect(() => w.db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, '{}', 'x', ?, 'x')").run(issue.id, w.author.id)).toThrow(/approved issue is locked/);
@@ -216,7 +215,7 @@ describe("SOP writing", () => {
     expect(readFile(filesDir(w.dataDir), made.sha256).subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(auditActions(w.db).slice(-2)).toEqual(["Draft file attached", "SOP paper made"]);
     expect(lastAudit(w.db)).toMatchObject({ entity_ref: document.code, actor_name: w.author.name });
-    expect(JSON.parse(lastAudit(w.db).after_json as string)).toEqual({ text, file: made.sha256 });
+    expect(JSON.parse(lastAudit(w.db).after_json as string)).toEqual({ text, file: made.sha256, says: expect.stringMatching(/^[0-9a-f]{64}$/), reviewers: [] });
   });
 
   it.runIf(!!findChrome())("DC-19 the server prints the paper to a real PDF with the template's pages", async () => {
@@ -241,9 +240,9 @@ describe("SOP writing", () => {
 async function approvedSopWrittenInAegis(w: World) {
   const { document, issue } = draftSop(w);
   const { sha256: text } = saveSopText(w.db, w.author, issue.id, FULL);
-  const { sha256: draft } = await makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint);
+  const { sha256: draft } = await makeSopPdf(w.db, w.author, issue.id, w.dataDir, paperOf, fakePrint, [w.reviewer.id]);
   sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
-  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
   return { document, issue: approve(w, issue.id), text, draft };
 }
 

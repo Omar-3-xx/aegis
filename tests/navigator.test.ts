@@ -1,4 +1,5 @@
 import pdfLib from "pdf-lib";
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addReminder, clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { approve, auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World, NOBODYS_JOB } from "./helpers.ts";
 
 const EVERYONE = { roles: [], jobTitles: [] };
 const WHY = "Asked for by Quality.";
@@ -47,8 +48,8 @@ async function effectiveWithText(w: World, title: string, lines: string[], depar
   const { document, issue } = createDocument(w.db, w.controller, { type: "SOP", department, title, processOwner: "Quality Assurance", retention: "standard", authorId: w.author.id, requestRef: "R-1" });
   attachDraftFile(w.db, w.controller, issue.id, await realPdf(w, lines));
   sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
-  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
-  recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, `signed ${document.code}`), effectiveDate: TODAY }, TODAY);
+  recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
+  recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: "2026-12-10", scanHash: storePdf(w, `signed ${document.code}`), effectiveDate: TODAY, jobTitles: [NOBODYS_JOB] }, TODAY);
   return document;
 }
 
@@ -94,7 +95,7 @@ describe("NV-01 the folder tree", () => {
     const rev = openRevision(w.db, w.controller, first.document.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, rev.id, storePdf(w, "issue 2"));
     sendForReview(w.db, w.controller, rev.id, [w.reviewer.id], TODAY);
-    w.db.prepare("UPDATE reviews SET responded_at = 'x', outcome = 'no_comments' WHERE issue_id = ?").run(rev.id);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, rev.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, rev.id));
     approve(w, rev.id, "2026-12-20", TODAY); // Approved, Effective from 20 December
     const draft = createDocument(w.db, w.controller, { type: "SOP", department: "QA", title: "A draft SOP", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "R-1" }).document;
     const list = (u: typeof w.inspector) => registerFor(w.db, u).map((r) => `${r.code} ${r.status ?? "none"} ${r.open_status ?? "-"}`);
@@ -247,9 +248,9 @@ describe("NV-03 the document a person opens", () => {
     const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, next.id, storePdf(w, "issue two"));
     sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
     expect(visibleDocuments(w.db, w.rep)[0].issueId).toBe(issue.id);
-    recordApproval(w.db, w.controller, next.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed two"), effectiveDate: TODAY }, TODAY);
+    recordApproval(w.db, w.controller, next.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed two"), effectiveDate: TODAY, jobTitles: [NOBODYS_JOB] }, TODAY);
     expect(getIssue(w.db, issue.id)!.status).toBe("obsolete");
     for (const u of [w.rep, w.controller]) expect(visibleDocuments(w.db, u)).toMatchObject([{ issueId: next.id, issueNo: 2 }]);
   });
@@ -323,7 +324,7 @@ describe("NV-05 To Do", () => {
     expect([keys(w, w.reviewer, "incoming"), keys(w, w.author, "outgoing"), keys(w, w.controller, "outgoing")]).toEqual([["review"], ["await-review"], ["await-review"]]);
     expect(todoFor(w.db, w.reviewer, TODAY)[0]).toMatchObject({ due: "2026-12-21", urgent: false });
     expect(todoFor(w.db, w.reviewer, "2026-12-22")[0].urgent).toBe(true);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "");
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     expect([keys(w, w.reviewer, "incoming"), keys(w, w.controller, "incoming"), keys(w, w.approver, "incoming"), keys(w, w.author, "outgoing")]).toEqual([[], ["approve"], ["sign"], ["await-approval"]]);
   });
 
@@ -393,8 +394,8 @@ describe("NV-06 the search", () => {
     const next = openRevision(w.db, w.controller, doc.code, w.author.id, "Adds a step.");
     attachDraftFile(w.db, w.controller, next.id, await realPdf(w, ["Newword applies."]));
     sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
-    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
-    recordApproval(w.db, w.controller, next.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed two"), effectiveDate: TODAY }, TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
+    recordApproval(w.db, w.controller, next.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed two"), effectiveDate: TODAY, jobTitles: [NOBODYS_JOB] }, TODAY);
     await readFileTexts(w.db, filesDir(w.dataDir));
     for (const u of [w.rep, w.controller]) expect([total(u, "oldword"), total(u, "newword")]).toEqual([0, 1]);
   });
@@ -457,7 +458,7 @@ describe("NV-07 what changed", () => {
     recordPeriodicReview(w.db, w.approver, first.issue.id, "no_change", "Still correct.", TODAY);
     cancelDocument(w.db, w.approver, second.document.code, "R-9", "No longer needed.", TODAY);
     const { issue } = documentInReview(w, { title: "Procedure three" });
-    recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed three"), effectiveDate: "2026-12-30" }, TODAY);
+    recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed three"), effectiveDate: "2026-12-30", jobTitles: [NOBODYS_JOB] }, TODAY);
     const seen = (u: World["rep"]) => recentChanges(w.db, u, 30, TODAY).map((c) => `${c.kind} ${c.code} ${c.opens}`).sort();
     expect(seen(w.rep)).toEqual(["new_document QAS001 true", "reviewed QAS001 true", "withdrawn QAS002 false"]);
     expect(seen(w.controller)).toEqual(["coming QAS003 true", "new_document QAS001 true", "reviewed QAS001 true", "withdrawn QAS002 true"]);

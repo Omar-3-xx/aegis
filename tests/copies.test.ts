@@ -1,3 +1,4 @@
+import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +46,7 @@ function newIssue(w: World, code: string, on = TODAY) {
   const next = openRevision(w.db, w.controller, code, w.author.id, "Adds a step.");
   attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${code} next ${Math.random()}`));
   sendForReview(w.db, w.controller, next.id, [w.reviewer.id], on);
-  recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "");
+  recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
   return approve(w, next.id, on, addDays(on, -1), on);
 }
 const tasks = (w: World, u: User, today = TODAY) => copyTasks(w.db, w.fresh(u), today).map((t) => `${t.key.split(":")[0]} ${t.detail}`);

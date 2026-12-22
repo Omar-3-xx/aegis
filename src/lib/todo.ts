@@ -1,8 +1,10 @@
 import { AegisError } from "./audit.ts";
 import { changesToMake, linesOf, nextReviewDue, openAccessReview, startDetail, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
-import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, type DocType } from "./documents.ts";
+import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, waits, type DocType } from "./documents.ts";
 import { copyTasks } from "./copies.ts";
-import { stageOf, travelsWith } from "./pack.ts";
+import { beforeTheDay, decidesEffect } from "./effect-day.ts";
+import { askedFor, stageOf, travelsWith } from "./pack.ts";
+import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
@@ -58,6 +60,9 @@ const MOCK_DAYS = 30;
 /** The work on a planned audit comes into the list this many days before its notice is due, so a plan of a year does not fill a list in January. */
 const AUDIT_DAYS = 30;
 
+/** DC-32: a review this many days past its due day is shown to the Quality Approvers as well. */
+const DAYS_BEFORE_QUALITY_SEES = 7;
+
 type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; created_at: string; code: string; title: string; type: DocType };
 
 export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
@@ -84,8 +89,10 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   }
 
   for (const r of myReviews(db, user.id)) {
-    const assigned = db.prepare("SELECT assigned_at FROM reviews WHERE id = ?").get(r.id) as { assigned_at: string };
-    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at });
+    const assigned = db.prepare(
+      "SELECT r.assigned_at, EXISTS (SELECT 1 FROM reviews b WHERE b.issue_id = r.issue_id AND b.reviewer_id = r.reviewer_id AND b.responded_at IS NOT NULL) AS again FROM reviews r WHERE r.id = ?",
+    ).get(r.id) as { assigned_at: string; again: number };
+    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: assigned.again ? "Changed since you answered. Read what changed and answer again" : "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at });
   }
 
   const controller = can(user, "manageDocuments");
@@ -100,6 +107,16 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     const mine = i.author_id === user.id;
     if (i.status === "draft") {
       const ready = stageOf(db, getIssue(db, i.id)!) === "send";
+      // DC-33: comments came back. They are its author's to answer, and the author sends it back.
+      const asked = askedFor(db, i.id);
+      if (asked.length) {
+        const who = asked.filter((r) => r.outcome === "comments").map((r) => r.reviewer_name).join(", ");
+        const since = asked.map((r) => r.responded_at ?? "").sort().at(-1)!;
+        if (canSettle(db, user, i.id)) add({ ...base, since, key: `settle:${i.id}`, group: "incoming", detail: "Two rounds of comments. Decide, or leave it with its author", due: null });
+        if (mine) add({ ...base, since, key: `comments:${i.id}`, group: "incoming", detail: `${who} asked for changes. Make them or answer, then send it back`, due: null });
+        else if (controller) add({ ...base, since, key: `await-reply:${i.id}`, group: "outgoing", detail: `With ${i.author}, to answer the comments of ${who}`, due: null });
+        continue;
+      }
       if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to finish", due: null });
       else if (controller && ready) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null });
       else if (controller) add({ ...base, key: `await-draft:${i.id}`, group: "outgoing", detail: `Draft being written by ${i.author}`, due: null });
@@ -108,13 +125,36 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     }
     const waiting = db.prepare(
       `SELECT u.name, r.due_on FROM reviews r JOIN users u ON u.id = r.reviewer_id
-       WHERE r.issue_id = ? AND r.responded_at IS NULL AND r.round = (SELECT MAX(round) FROM reviews WHERE issue_id = ?) ORDER BY u.name`,
+       WHERE r.issue_id = ? AND ${waits("r")} AND r.round = (SELECT MAX(round) FROM reviews WHERE issue_id = ?) ORDER BY u.name`,
     ).all(i.id, i.id) as { name: string; due_on: string }[];
+    // DC-31: nobody can answer or sign while a paper says what its document said before.
+    const papers = papersToMake(db, i.id).map((p) => p.doc.code).join(", ");
+    if (papers && (controller || mine)) add({ ...base, key: `paper:${i.id}`, group: "incoming", detail: `The paper of ${papers} is to be made again, then its reviewers can answer`, due: null });
     if (waiting.length) {
       if (controller || mine) add({ ...base, key: `await-review:${i.id}`, group: "outgoing", detail: `In review with ${waiting.map((w) => w.name).join(", ")}`, due: waiting.map((w) => w.due_on).sort()[0] });
+    } else if (answeredBefore(db, i.id).length) {
+      if (controller) add({ ...base, key: `review-again:${i.id}`, group: "incoming", detail: "It changed after its review. Open it and send it again", due: null });
+      else if (mine) add({ ...base, key: `await-again:${i.id}`, group: "outgoing", detail: "It changed after its review. With Document Control, to send it again", due: null });
     } else if (controller) add({ ...base, key: `approve:${i.id}`, group: "incoming", detail: "Reviewed. Record the signed approval or return it", due: null });
     else if (approver && !mine) add({ ...base, key: `sign:${i.id}`, group: "incoming", detail: "Reviewed. The paper original is ready for your signature", due: null });
     else if (mine) add({ ...base, key: `await-approval:${i.id}`, group: "outgoing", detail: "Reviewed, waiting for approval", due: null });
+  }
+
+  // DC-32: a reviewer who has not answered in time, or cannot sign in. Document Control names another; a week on, Quality sees it too.
+  if (controller || approver) {
+    for (const r of silentReviews(db, today)) {
+      const base = { module: "Documents" as const, title: `${r.code} ${r.title}`, href: `/documents/${r.code}`, due: r.due_on, since: r.assigned_at, urgent: true };
+      if (controller) add({ ...base, key: `replace:${r.id}`, group: "incoming", detail: `${r.why} Name another reviewer` });
+      else if (addDays(r.due_on, DAYS_BEFORE_QUALITY_SEES) < today) add({ ...base, key: `silent:${r.id}`, group: "outgoing", detail: `${r.why} With Document Control, to name another reviewer` });
+    }
+  }
+  // DC-35: approved, its day is close, and people have not signed yet.
+  for (const w of controller || approver ? beforeTheDay(db, today) : []) {
+    const base = { module: "Documents" as const, title: `${codeWithVersion(w.doc, w.issue.issue_no)} ${w.doc.title}`, href: `/documents/${w.doc.code}`, due: w.issue.effective_date, since: `${w.issue.approved_on}T10:00:00.000Z` };
+    const waitsForThem = `${countOf(w.people.length, "person has", "people have")} not signed that they read it`;
+    if (w.signature && user.id === w.issue.approver_id) add({ ...base, key: `signature:${w.issue.id}`, group: "incoming", detail: "Its author recorded your signed original. Confirm that the signature is yours" });
+    else if (w.people.length && decidesEffect(db, user, w.issue.id) && !w.decided) add({ ...base, key: `effect:${w.issue.id}`, group: "incoming", detail: `${waitsForThem}. Let it take effect, or wait for them` });
+    else if (w.people.length || w.signature) add({ ...base, key: `await-effect:${w.issue.id}`, group: "outgoing", detail: w.people.length ? `${waitsForThem}. It waits for them${w.decided ? "" : ", or for the Quality Approver's word"}` : "With the person who signed it, to confirm the signature" });
   }
 
   if (approver) {

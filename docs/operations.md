@@ -151,7 +151,7 @@ the paper carries.
 
 ## Every night (after midnight, Cairo time)
 
-`node scripts/daily.ts`: the effective-date switch, the staff link, the 1 July refresher, overdue notices, set-up codes that
+`node scripts/daily.ts`: the effective-date switch, the Effective copies still missing (below), the staff link, the 1 July refresher, overdue notices, set-up codes that
 expired unused (a notice to every System Administrator, once per code), the scans read for the search (NV-11, with
 Claude's key), the audit-chain check, the seals of locked
 records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
@@ -162,6 +162,13 @@ the System Administrators and the others still run. Each result is in the audit 
   05:00 Cairo time ("Nightly run started again"). If that one stops too, every System Administrator is told ("Nightly run
   did not finish"), with the step it stopped at: read the server log, then run `node scripts/daily.ts` by hand. Doing
   the night twice does nothing twice. The System screen shows how the last night ended.
+
+- **The effective-date switch and the Effective copies** (DC-08, DC-19, DC-35, release 1.67.0): an approved issue takes
+  effect on its date only when everyone given it has signed, or a Quality Approver let it with a reason. One that waits is
+  recorded once ("Waits past its effective date") and the issue in use stays in use; it takes effect by itself with the last
+  signature, and that day is its effective date. The next step makes every Effective copy still missing: the one of an issue
+  that waited, printed again with its real date, and any the approval could not make because the printing program did not
+  start. A failed copy names its document in the server log; the document itself is in use and is opened as the signed original.
 
 - **The audit chain** runs before the backup, and the live chain must still reach the last record of every backup kept on
   the host. On its own the chain cannot see records cut off its end; the backups still hold them.

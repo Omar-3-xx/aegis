@@ -6,8 +6,12 @@ import {
   attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
-import { addForm, assertReady, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendPack, titlesOf, writtenForms } from "@/lib/pack";
-import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
+import { confirmSignature, decideEffect } from "@/lib/effect-day";
+import {
+  addForm, assertReady, assertSendsBack, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendBack, sendPack, stageOf, titlesOf, writtenForms,
+} from "@/lib/pack";
+import { papersToMake, replaceReviewer, reviewedTogether, settleComments } from "@/lib/review-round";
+import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeMissingCopies, makeSopPdf, type SopFacts, type SopText } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import { actorOf, type User } from "@/lib/users";
@@ -94,18 +98,95 @@ export async function sendForReviewAction(code: string, issueId: number, _: ActS
   return act(page(code), async (store, user) => {
     const reviewers = [...new Set(form.getAll("reviewer").map(Number))];
     assertReady(store, user, issueId, reviewers);
-    if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf, reviewers);
-    // DC-25: a form written in AEGIS gets its paper here too, with the same reviewers on it.
-    for (const f of writtenForms(store, issueId)) await makeSopPdf(store, user, f.issue.id, dataDir(), paper, printPdf, reviewers);
+    await makePapers(store, user, issueId, reviewers);
     const forms = sendPack(store, user, issueId, reviewers);
     return `Sent for review${forms.length ? `, with ${countOf(forms.length, "form or appendix", "forms and appendices")}` : ""}. Each reviewer sees it on their home screen.`;
   });
 }
 
-/** Once an issue is in review its paper is what gets signed, so any correction makes the paper again at once. */
+/** The papers of what was written in AEGIS, made once as it is sent, with the reviewers' names already on them (DC-19, DC-25). */
+async function makePapers(store: Db, user: User, issueId: number, reviewers: number[]) {
+  if (draftSource(store, getIssue(store, issueId)!) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf, reviewers);
+  for (const f of writtenForms(store, issueId)) await makeSopPdf(store, user, f.issue.id, dataDir(), paper, printPdf, reviewers);
+}
+
+/**
+ * Once an issue is in review its paper is what gets signed, so any correction makes the paper again at once, and that of
+ * every document reviewed with it that names it.
+ */
 async function refreshPaper(store: Db, user: User, issueId: number) {
-  const issue = getIssue(store, issueId)!;
-  if (issue.status === "in_review" && draftSource(store, issue) === "text") await makeSopPdf(store, user, issueId, dataDir(), paper, printPdf);
+  for (const p of papersToMake(store, issueId)) await makeSopPdf(store, user, p.issue.id, dataDir(), paper, printPdf);
+}
+
+/** DC-31: makes again the papers that no longer say what their documents say. */
+export async function papersAgainAction(code: string, issueId: number, _: ActState, _form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const due = papersToMake(store, issueId).map((p) => p.doc.code);
+    if (!due.length) throw new AegisError("The paper already says what the document says.");
+    await refreshPaper(store, user, issueId);
+    return `The paper of ${due.join(", ")} is made again.`;
+  });
+}
+
+/** DC-33: the author answers the comments and sends it back to the same reviewers. */
+export async function sendBackAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const reply = text(form, "reply");
+    await makePapers(store, user, issueId, assertSendsBack(store, user, issueId, reply));
+    sendBack(store, user, issueId, reply);
+    return "Sent back to the same reviewers, with your answer. They see what changed since they read it.";
+  });
+}
+
+/** DC-33: two rounds of comments. The Quality Approver decides, with a reason. */
+export async function settleAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), (store, user) => {
+    settleComments(store, user, issueId, text(form, "reason"));
+    return "Decided. It goes to its signature as it is, and your reason stays with the comments.";
+  });
+}
+
+/** DC-32: another reviewer in place of one who has not answered. The paper is made again with the new name on it. */
+export async function replaceReviewerAction(code: string, issueId: number, reviewId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const person = replaceReviewer(store, user, reviewId, id(form, "reviewer"));
+    const uploaded = reviewedTogether(store, issueId).filter((p) => draftSource(store, p.issue) === "file").map((p) => p.doc.code);
+    const done = `${person.name} is asked to review it instead. It stays in review.${uploaded.length ? ` The PDF of ${uploaded.join(", ")} was uploaded, so the names printed on it did not change.` : ""}`;
+    try {
+      await refreshPaper(store, user, issueId);
+      return done;
+    } catch (e) {
+      return `${done} The paper with the new name could not be made yet (${e instanceof Error ? e.message : "the printer did not answer"}): make it from this page.`;
+    }
+  });
+}
+
+/** DC-35: people have not signed yet. The Quality Approver lets it take effect with a reason, or waits for them. */
+export async function effectAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    const go = text(form, "choice") === "go";
+    decideEffect(store, user, issueId, go ? "go" : "wait", text(form, "reason"));
+    await copiesNow(store);
+    return go ? "Recorded, with your reason and the names of those still to sign." : "Recorded. It waits until everyone has signed. You can still let it take effect from here.";
+  });
+}
+
+/** AC-08: the author recorded the scan, so the person who signed says the signature is theirs. */
+export async function signatureAction(code: string, issueId: number, _: ActState, _form: FormData): Promise<ActState> {
+  return act(page(code), async (store, user) => {
+    confirmSignature(store, user, issueId);
+    await copiesNow(store);
+    return "Recorded: the signature is yours.";
+  });
+}
+
+/** The Effective copy of what has just taken effect. If it cannot be printed now, the night makes it. */
+async function copiesNow(store: Db) {
+  try {
+    await makeMissingCopies(store, dataDir(), paper, printPdf);
+  } catch (e) {
+    console.error("An Effective copy could not be made now; the night makes it:", e);
+  }
 }
 
 /** DC-21: a form of a Draft, from its title alone. */
@@ -119,8 +200,9 @@ export async function addFormAction(code: string, issueId: number, _: ActState, 
 export async function reviewAction(code: string, reviewId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), (store, user) => {
     const outcome = text(form, "outcome") === "comments" ? "comments" : "no_comments";
-    recordPackReview(store, user, reviewId, outcome, text(form, "comments"));
-    return "Your review is recorded.";
+    const issue = recordPackReview(store, user, reviewId, outcome, text(form, "comments"), text(form, "read"));
+    const now = issue.status === "draft" ? "back" : stageOf(store, issue);
+    return `Your review is recorded.${now === "back" ? " Everyone has answered, and it went back to its author with the comments." : now === "sign" ? " Everyone has answered, and it goes to its signature." : ""}`;
   });
 }
 
@@ -134,8 +216,11 @@ export async function returnAction(code: string, issueId: number, _: ActState, f
 export async function approvalAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), async (store, user) => {
     const scanHash = await keepUpload(store, upload(form, "scan"), "pdf-or-image");
-    const pack = recordPackApproval(store, user, issueId, { approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash });
-    const done = "Approval recorded. Training is assigned and the issue becomes Effective on its effective date.";
+    const pack = recordPackApproval(store, user, issueId, {
+      approverId: id(form, "approver"), approvedOn: text(form, "approvedOn"), effectiveDate: text(form, "effective"), scanHash, jobTitles: form.getAll("jobTitle").filter((t): t is string => typeof t === "string"),
+    });
+    const own = getIssue(store, issueId)!;
+    const done = `Approval recorded. Training is assigned${own.approval_recorded_by === own.author_id ? ", and the person who signed is asked to confirm the signature, because you wrote the document" : ""}. ${own.status === "effective" ? "It is Effective now." : "It becomes Effective on its date, once everyone given it has signed."}`;
     // DC-19, DC-25: what was written in AEGIS (the SOP, its forms) is made again from the approved text and says Effective.
     const made = [{ id: issueId }, ...pack.map((p) => ({ id: p.issue.id }))].filter((p) => {
       const issue = getIssue(store, p.id);

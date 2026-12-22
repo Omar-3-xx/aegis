@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { runEffectiveSwitch } from "@/lib/documents";
+import { runEffectiveSwitch } from "@/lib/effect-day";
 import { prepareStore } from "@/lib/setup";
 import { getDb, type Db } from "@/lib/store/db";
 import { cairoDay } from "@/lib/time";

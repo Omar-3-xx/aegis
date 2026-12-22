@@ -195,6 +195,7 @@ describe("the access review", () => {
   });
   it("AC-13 before a review starts, AEGIS shows who would confirm whom, and who cannot sign yet because they have no password", async () => {
     const w = await makeWorld();
+    w.db.exec("UPDATE users SET password_hash = NULL"); // as in a new company: nobody has set a password yet
     expect(confirmersNow(w.db)).toEqual([
       { name: "Laila Mansour", staff: 2, canSign: false },
       { name: "Quality", staff: 8, canSign: false },

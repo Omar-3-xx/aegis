@@ -59,7 +59,7 @@
     },
     "AC-08": {
       "method": "test",
-      "meets": "Author never reviews or approves; administrator never approver; builder holds only Inspector. Enforced in code and database triggers."
+      "meets": "Author never reviews or approves; whoever reviewed it as it is never approves it; administrator never approver; builder holds only Inspector. A scan recorded by the issue's own author holds the issue until the signer confirms the signature (signatureToConfirm and confirmSignature in src/lib/effect-day.ts). Enforced in code and database triggers."
     },
     "AC-09": {
       "method": "test",
@@ -148,7 +148,7 @@
     },
     "DC-08": {
       "method": "test",
-      "meets": "Effective date within P-02; the daily switch makes the new issue Effective and the old one Obsolete together."
+      "meets": "Effective date within P-02; the switch (runEffectiveSwitch in src/lib/effect-day.ts) makes the new issue Effective and the old one Obsolete together, and leaves both as they are while the issue waits (DC-35)."
     },
     "DC-09": {
       "method": "test",
@@ -200,7 +200,7 @@
     },
     "DC-21": {
       "method": "test",
-      "meets": "Documents, New document and the document page: src/lib/pack.ts runs each step of src/lib/documents.ts on the document and on its open forms and appendices in one transaction (createWithForms, sendPack, recordPackReview, returnPack, recordPackApproval). Sending is refused while a form has no PDF or the text is unfinished; approval is refused when a form was added after the review began or the text was changed after its paper was made. Each document keeps its own audit records, and the approval of the pack is recorded with the documents it covered."
+      "meets": "Documents, New document and the document page: src/lib/pack.ts runs each step of src/lib/documents.ts on the document and on its open forms and appendices in one transaction (createWithForms, sendPack, recordPackReview, returnPack, recordPackApproval). Sending is refused while a form has no PDF or the text is unfinished; approval is refused when a form was added after the review began, and every check of the approval is asked of every document before one of them is approved (assertCanApprove). Each document keeps its own audit records, and the approval of the pack is recorded with the documents it covered."
     },
     "DC-22": {
       "method": "test",
@@ -237,6 +237,26 @@
     "DC-30": {
       "method": "test",
       "meets": "The change summary drafted from the differences (changesBetween and draftSummary in src/lib/summary-draft.ts; issueWords in src/lib/issue-words.ts; draftSummaryAction; correctChangeSummary in src/lib/documents.ts with the model drafted): each part added, taken out or changed listed by AEGIS, a renamed or moved part counted once; only the author or Document Control; a PDF's words compared by Claude itself, and the screen says so; the line saved says Claude drafted it."
+    },
+    "DC-31": {
+      "method": "test",
+      "meets": "whatIsRead and whatIsReadTogether in src/lib/review-round.ts: one fingerprint of everything read together, carried by the reviewer's form and kept with the answer (reviews.read_sha256, schema 24). Every change to a document under review runs through changing(): a different fingerprint ends the answers (table review_ends) and opens a new round for the same people. The page shows what changed since they answered (changedSince in src/lib/compare.ts). assertReviewed refuses an approval on an older answer or by a reviewer, assertPapersSayIt an answer on a paper that is behind; the trigger issues_approved_as_reviewed refuses it in the database."
+    },
+    "DC-32": {
+      "method": "test",
+      "meets": "whyNotReviewer, reviewersFor and suggestedReviewers in src/lib/review-round.ts (the names offered, those not offered with the reason, the names ticked); silentReviews and replaceReviewer (the document stays in review, the other answers stand, the paper is made again with the new name); To Do of Document Control at once and of the Quality Approvers a week after the due day (src/lib/todo.ts); whereItStands in src/lib/pack.ts on the report Issues in progress."
+    },
+    "DC-33": {
+      "method": "test",
+      "meets": "recordPackReview in src/lib/pack.ts moves the pack on with the last answer; sendBack keeps the author's reply with its round and asks the same reviewers again; canSettle and settleComments in src/lib/review-round.ts after two rounds, by a Quality Approver who wrote none of it, with a reason; the decisions in the table issue_decisions, never changed or deleted."
+    },
+    "DC-34": {
+      "method": "test",
+      "meets": "assertCanApprove and approveOne in src/lib/documents.ts: an SOP, a policy or a manual with no job title is refused; the titles named on the approval form go into the training matrix, and assignForIssue gives it to their people at once and, on the effective date, to whoever took the job since."
+    },
+    "DC-35": {
+      "method": "test",
+      "meets": "src/lib/effect-day.ts: unsigned and beforeTheDay (who has not signed, asked from two working days before), decideEffect (let it take effect with a reason, or wait), runEffectiveSwitch (waits by itself and writes a held record once the date is past; one signed original together), takeEffect (the day it did is its effective date, and its Effective copy is made again by the night: makeMissingCopies in src/lib/sop-text.ts). The database lets the date move only on a held issue, forward, as it takes effect."
     },
     "TR-01": {
       "method": "test",

@@ -231,8 +231,8 @@
     {
       "id": "AC-08",
       "group": "Access control and segregation of duties",
-      "text": "Segregation of duties shall be enforced by the system: (a) the author of a document issue shall not review or approve the same issue; (b) a System Administrator shall not hold the Quality Approver role; (c) the builder of AEGIS shall hold no role in the production system other than Inspector, and only where Quality allows it; while this rule is on, any other role the builder holds shall have no effect.",
-      "source": "QAS001 (independent review); GAMP 5",
+      "text": "Segregation of duties shall be enforced by the system: (a) the author of a document issue shall not review or approve the same issue, and whoever reviewed it as it is now shall not approve it; (b) a System Administrator shall not hold the Quality Approver role; (c) the builder of AEGIS shall hold no role in the production system other than Inspector, and only where Quality allows it; while this rule is on, any other role the builder holds shall have no effect; (d) when the author of an issue records the scan of its signed original, the person who signed shall confirm in AEGIS, before the issue takes effect, that the signature is theirs.",
+      "source": "QAS001 (independent review); GAMP 5; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -503,8 +503,8 @@
     {
       "id": "DC-08",
       "group": "Document control",
-      "text": "The effective date shall be set at approval, within the window set by the SOP of SOPs (P-02). On that date the system shall make the new issue Effective and the previous issue Obsolete at the same moment, without manual action.",
-      "source": "QAS001 effective date",
+      "text": "The effective date shall be set at approval, within the window set by the SOP of SOPs (P-02). On that date the system shall make the new issue Effective and the previous issue Obsolete at the same moment, without manual action. An issue that waits for its people or for a signature (DC-35) shall not take effect, and the issue in use shall stay in use.",
+      "source": "QAS001 effective date; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -751,6 +751,65 @@
       "depth": "Full",
       "risks": [
         "R-04"
+      ]
+    },
+    {
+      "id": "DC-31",
+      "group": "Document control",
+      "text": "What was reviewed shall be what is approved. AEGIS shall keep with each reviewer's answer the fingerprint of what the reviewer opened: the text or the PDF of the document and of every form and appendix that goes with it, their titles, their lines in the change history and the forms they name. When any of these changes under review, every answer given on it shall stop counting and stay on record with the reason, and the same reviewers shall be asked again with the full time and shown what changed since they answered; the same text printed again is no change. An answer shall be refused when the document changed after the reviewer opened it, and nobody shall answer or sign while the paper does not say what the document says. An approval shall be refused, by the database as well, unless every reviewer of the last round answered on the document as it is and the approver is not one of them.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2); QAS001 (independent review)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-03",
+        "R-04",
+        "R-06"
+      ]
+    },
+    {
+      "id": "DC-32",
+      "group": "Document control",
+      "text": "Only a person who can answer shall be asked to review: an active account, the Reviewer role and a password of their own, never the author of any document of the pack and never the only person who can approve it. AEGIS shall suggest who reviews it and shall name those who cannot, each with the reason. A reviewer who has not answered by the due day, or who can no longer sign in, shall be in Document Control's To Do and shall be replaced by another without the document going back to Draft; the answers of the others shall stand. A week after the due day the Quality Approvers shall see it too. The report Issues in progress shall say who each document waits for and since when.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2); QAS001, 5 working days (P-01)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43"
+      ]
+    },
+    {
+      "id": "DC-33",
+      "group": "Document control",
+      "text": "With the last reviewer's answer AEGIS shall move the document on by itself: to its signature when nobody has comments, back to its author when anybody has. Its author or Document Control shall answer the comments in writing and send it back to the same reviewers, who shall read the answer beside what changed. After two rounds of comments, while nothing has changed since the last, a Quality Approver who did not write it may send it to its signature as it is with a written reason. The comments, the answers and the reason shall be kept and shall never be changed.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-34",
+      "group": "Document control",
+      "text": "The approval of an SOP, a policy or a manual shall be refused until at least one job title that needs it is named; the titles shall go into the training matrix with the approval, and their people shall be given it at once (TR-02). Whoever takes such a job between the approval and the effective date shall be given it on that date.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2); TR-01, TR-02",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-13"
+      ]
+    },
+    {
+      "id": "DC-35",
+      "group": "Document control",
+      "text": "Nobody shall come to work by an issue they were not trained on without a decision. From two working days before the effective date, the people given an approved issue who have not confirmed that they read it shall be named to the Quality Approvers, one of whom, never its author, shall let it take effect on its date with a written reason or let it wait. With no decision it shall wait: the issue in use shall stay in use, AEGIS shall record that the date passed and who had not signed, and the issue shall take effect by itself once they have. The day it does so shall be its effective date on the record and on its Effective copy. The documents of one signed original shall take effect together. A person still within the induction period (P-05) shall not hold it.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 2); QAS001 effective date; EU GMP Chapter 2 (training before the work)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-05",
+        "R-13"
       ]
     },
     {
