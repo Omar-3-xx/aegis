@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { addDays, cairoDay, showDate } from "@/lib/time";
+import { dateIn } from "@/lib/arabic";
+import { addDays, cairoDay } from "@/lib/time";
 import { isManagerOfAnyone } from "@/lib/training";
 import { CERT_WARN_DAYS, CERTIFICATE_STATE, certificateState, listCertificates } from "@/lib/training-attempts";
 import { subjectName } from "@/lib/training-tests";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
-import { PageHead, Section, Table, Tag } from "@/ui/ui";
-import { CERTIFICATE_TAG } from "../parts";
+import { speakTo } from "@/server/lang";
+import { InLang, PageHead, Section, Table, Tag } from "@/ui/ui";
+import { CERTIFICATE_AR, CERTIFICATE_TAG } from "../parts";
 
 export const metadata = { title: "Training certificates" };
 
@@ -16,54 +18,58 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
   const q = (await searchParams).q ?? "";
   const rows = listCertificates(store, user, q);
   const soon = addDays(cairoDay(), CERT_WARN_DAYS);
+  const { lang, say } = await speakTo(user);
   const everyone = can(user, "seeOverdue");
   const team = !everyone && isManagerOfAnyone(store, user);
 
   return (
-    <>
+    <InLang lang={lang}>
       <PageHead
-        eyebrow="Training · QAS002"
+        eyebrow={say("Training · QAS002", "التدريب")}
         title={
           <>
-            Training <em>certificates</em>
+            {say("Training", "شهادات")} <em>{say("certificates", "التدريب")}</em>
           </>
         }
-        lead={`${everyone ? "Every certificate AEGIS has issued." : team ? "Your certificates and your team's." : "Your certificates."} One is made when a person passes a document's test and signs that they read it. It names the issue, so a new issue needs a new one.`}
+        lead={say(
+          `${everyone ? "Every certificate AEGIS has issued." : team ? "Your certificates and your team's." : "Your certificates."} One is made when a person passes a document's test and signs that they read it. It names the issue, so a new issue needs a new one.`,
+          `${team ? "شهاداتك وشهادات فريقك." : "شهاداتك."} تصدر الشهادة بعد اجتياز اختبار الوثيقة والتوقيع على قراءتها. وهي لإصدار محدد، فكل إصدار جديد له شهادة جديدة.`,
+        )}
       >
         <p className="acts" style={{ marginTop: 14 }}>
           <Link className="btn ghost" href="/training">
-            Back to training
+            {say("Back to training", "رجوع إلى التدريب")}
           </Link>
         </p>
       </PageHead>
       {everyone || team || rows.length > 8 || q ? (
         <form className="f" role="search">
           <div className="acts">
-            <input type="search" name="q" defaultValue={q} aria-label="Find a certificate" placeholder="Name, document or number" style={{ flex: "1 1 14rem", width: "auto" }} />
+            <input type="search" name="q" defaultValue={q} aria-label={say("Find a certificate", "بحث عن شهادة")} placeholder={say("Name, document or number", "اسم أو وثيقة أو رقم")} style={{ flex: "1 1 14rem", width: "auto" }} />
             <button className="btn ghost" type="submit">
-              Find
+              {say("Find", "بحث")}
             </button>
           </div>
         </form>
       ) : null}
-      <Section title="Certificates" count={rows.length}>
+      <Section title={say("Certificates", "الشهادات")} count={rows.length}>
         <Table
           rows={rows}
           keyOf={(c) => c.id}
-          empty={q ? "Nothing matches." : "No certificate yet."}
+          empty={q ? say("Nothing matches.", "لا توجد نتائج.") : say("No certificate yet.", "لا توجد شهادات بعد.")}
           dim={(c) => certificateState(c) !== "valid"}
           columns={[
-            { label: "Number", width: "8.5rem", cell: (c) => <Link className="id" href={`/training/certificate/${c.number}`}>{c.number}</Link> },
-            ...(everyone || team ? [{ label: "Person", width: "22%", cell: (c: (typeof rows)[number]) => c.name }] : []),
-            { label: "Training", cell: (c) => (<>{c.code ? `${subjectName({ code: c.code, type: c.type, issue_no: c.issue_no })}: ` : ""}{c.title}</>) },
-            { label: "Completed", width: "8rem", cell: (c) => showDate(c.completed_on) },
-            { label: "Valid until", width: "8rem", cell: (c) => (c.valid_until ? showDate(c.valid_until) : "No end") },
-            { label: "Score", width: "5rem", cell: (c) => `${c.score}%` },
+            { label: say("Number", "الرقم"), width: "8.5rem", cell: (c) => <Link className="id" href={`/training/certificate/${c.number}`}>{c.number}</Link> },
+            ...(everyone || team ? [{ label: say("Person", "الاسم"), width: "22%", cell: (c: (typeof rows)[number]) => c.name }] : []),
+            { label: say("Training", "التدريب"), cell: (c) => (<bdi>{c.code ? `${subjectName({ code: c.code, type: c.type, issue_no: c.issue_no })}: ` : ""}{c.title}</bdi>) },
+            { label: say("Completed", "تاريخها"), width: "8rem", cell: (c) => dateIn(lang, c.completed_on) },
+            { label: say("Valid until", "صالحة حتى"), width: "8rem", cell: (c) => (c.valid_until ? dateIn(lang, c.valid_until) : say("No end", "بلا نهاية")) },
+            { label: say("Score", "الدرجة"), width: "5rem", cell: (c) => `${c.score}%` },
             // TR-22: a valid certificate within the days Home warns of says so here too.
-            { label: "Status", width: "9.5rem", cell: (c) => (certificateState(c) === "valid" && c.code && c.valid_until && c.valid_until <= soon ? <Tag kind="open">Expires soon</Tag> : <Tag kind={CERTIFICATE_TAG[certificateState(c)]}>{CERTIFICATE_STATE[certificateState(c)]}</Tag>) },
+            { label: say("Status", "الحالة"), width: "9.5rem", cell: (c) => (certificateState(c) === "valid" && c.code && c.valid_until && c.valid_until <= soon ? <Tag kind="open">{say("Expires soon", "تنتهي قريبًا")}</Tag> : <Tag kind={CERTIFICATE_TAG[certificateState(c)]}>{say(CERTIFICATE_STATE[certificateState(c)], CERTIFICATE_AR[certificateState(c)])}</Tag>) },
           ]}
         />
       </Section>
-    </>
+    </InLang>
   );
 }

@@ -1,6 +1,7 @@
 import {
   effectAction, papersAgainAction, replaceReviewerAction, returnAction, reviewAction, sendBackAction, settleAction, signatureAction,
 } from "../../app/(app)/documents/actions";
+import { sayIn, type Lang } from "@/lib/arabic";
 import type { Since } from "@/lib/compare";
 import { latestRound, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
 import { approvedTogether, decidesEffect, effectDecision, nearItsDay, signatureToConfirm, unsigned } from "@/lib/effect-day";
@@ -79,37 +80,42 @@ export function PaperAgain({ store, user, doc, issue }: { store: Db; user: User;
 }
 
 /** What changed in the documents since the reviewer answered (DC-31). */
-export function WhatChanged({ since }: { since: Since[] }) {
+export function WhatChanged({ since, lang = "en" }: { since: Since[]; lang?: Lang }) {
   return since.map(({ doc, rows, also, why }) => (
-    <section key={doc.id} aria-label={`What changed in ${doc.code}`}>
-      <h3 className="sub">What changed in {doc.code} since you answered</h3>
+    <section key={doc.id} aria-label={sayIn(lang)(`What changed in ${doc.code}`, `ما تغيّر في ${doc.code}`)}>
+      <h3 className="sub">{sayIn(lang)(`What changed in ${doc.code} since you answered`, `ما تغيّر في ${doc.code} بعد ردك`)}</h3>
       {also.map((line) => (
         <p className="small" key={line}>
           {line}
         </p>
       ))}
       {why ? <p className="note">{why}</p> : null}
-      {rows.length ? <Changes rows={rows} all={false} /> : null}
+      {rows.length ? (
+        <div lang="en" dir="ltr">
+          <Changes rows={rows} all={false} />
+        </div>
+      ) : null}
     </section>
   ));
 }
 
 /** The reviewer's own answer. The form carries the fingerprint of what is on the page, so an answer is on what was read. */
-export function MyReview({ store, doc, issue, own, before, since }: { store: Db; doc: DocumentRow; issue: IssueRow; own: ReviewRow; before: ReviewRow | null; since: Since[] }) {
+export function MyReview({ store, doc, issue, own, before, since, lang = "en" }: { store: Db; doc: DocumentRow; issue: IssueRow; own: ReviewRow; before: ReviewRow | null; since: Since[]; lang?: Lang }) {
+  const say = sayIn(lang);
   const reply = replyBefore(store, issue.id, own.round);
   return (
     <>
       {before ? (
         <>
           <p className="note" style={{ whiteSpace: "pre-line" }}>
-            <b>Your answer before:</b> {before.outcome === "comments" ? before.comments : "No comments."}
+            <b>{say("Your answer before:", "ردك السابق:")}</b> <bdi>{before.outcome === "comments" ? before.comments : say("No comments.", "لا توجد ملاحظات.")}</bdi>
           </p>
           {reply ? (
             <p className="note" style={{ whiteSpace: "pre-line" }}>
-              <b>{reply.decider}:</b> {reply.reason}
+              <b>{reply.decider}:</b> <bdi>{reply.reason}</bdi>
             </p>
           ) : null}
-          {since.length ? <WhatChanged since={since} /> : <p className="small muted">Nothing in it changed since you answered.</p>}
+          {since.length ? <WhatChanged since={since} lang={lang} /> : <p className="small muted">{say("Nothing in it changed since you answered.", "لم يتغير فيها شيء بعد ردك.")}</p>}
         </>
       ) : null}
       {papersToMake(store, issue.id).length ? null : (
@@ -118,19 +124,19 @@ export function MyReview({ store, doc, issue, own, before, since }: { store: Db;
           <div className="checks">
             <label className="check">
               <input type="radio" name="outcome" value="no_comments" required />
-              <span>No comments</span>
+              <span>{say("No comments", "لا توجد ملاحظات")}</span>
             </label>
             <label className="check">
               <input type="radio" name="outcome" value="comments" />
-              <span>I have comments</span>
+              <span>{say("I have comments", "عندي ملاحظات")}</span>
             </label>
           </div>
           <label className="fld">
-            <span>Comments, if you have any</span>
-            <textarea name="comments" />
+            <span>{say("Comments, if you have any", "الملاحظات، إن وُجدت")}</span>
+            <textarea name="comments" dir="auto" />
           </label>
           <button className="btn" type="submit">
-            Record my review
+            {say("Record my review", "تسجيل ردي")}
           </button>
         </ActionForm>
       )}

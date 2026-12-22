@@ -140,6 +140,9 @@ export const CAN = {
   exportCopies: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
 };
 
+/** GEN-16: who may read AEGIS in Arabic: everyone but Quality, the administrators and the Inspector. */
+export const hasArabic = (user: Pick<User, "roles" | "status">): boolean => !has(user, "system_admin", "document_controller", "quality_approver", "inspector");
+
 export function can(user: User | null, what: keyof typeof CAN): boolean {
   return has(user, ...CAN[what]);
 }

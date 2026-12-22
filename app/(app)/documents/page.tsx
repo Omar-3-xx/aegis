@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { dateIn, sayIn, STATUS_AR } from "@/lib/arabic";
 import { copiesHeldBy, seesCopies } from "@/lib/copies";
 import { parseQuery, searchDocuments } from "@/lib/doc-search";
 import { codeWithVersion, getDocument, myDocuments, registerFor, STATUS_LABELS, wasDeleted } from "@/lib/documents";
-import { onTheirWay, STAGE_LABELS } from "@/lib/pack";
+import { onTheirWay, STAGE_LABELS, type Stage } from "@/lib/pack";
 import { departments } from "@/lib/settings";
 import { canWriteSop, isWritten } from "@/lib/sop-text";
 import { isBegun } from "@/lib/sop-writing";
@@ -10,15 +11,21 @@ import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
+import { langOf } from "@/server/lang";
 import { PrintButton } from "@/ui/client";
-import { PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
+import { InLang, PageHead, PrintHead, Section, Table, Tag } from "@/ui/ui";
 import { recordListPrint } from "./actions";
+
+/** Where a document stands on its way, in Arabic (GEN-16). */
+const STAGE_AR: Record<Stage, string> = { write: "تُكتب", send: "جاهزة للمراجعة", reviewing: "تحت المراجعة", comments: "ملاحظات للرد عليها", sign: "تنتظر التوقيع", approved: "معتمدة، تنتظر موعدها" };
 
 export const metadata = { title: "Documents" };
 
 export default async function Documents({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; dept?: string; deleted?: string }> }) {
   const user = await requireUser();
   const store = db();
+  const lang = await langOf(user);
+  const say = sayIn(lang);
   const { q = "", status = "", dept = "", deleted = "" } = await searchParams;
   const mine = myDocuments(store, user);
   const moving = onTheirWay(store, user);
@@ -35,13 +42,14 @@ export default async function Documents({ searchParams }: { searchParams: Promis
   const gone = goneDoc && wasDeleted(store, goneDoc) ? goneDoc : null;
 
   return (
-    <>
+    <InLang lang={lang}>
       <PrintHead title="Master list of controlled documents" by={user.name} />
       <PageHead
-        eyebrow="Document control"
+        eyebrow={say("Documents", "الوثائق")}
         title={
           <>
-            Controlled <em>documents</em>
+            {say("Controlled ", "وثائق ")}
+            <em>{say("documents", "العمل")}</em>
           </>
         }
       >
@@ -62,14 +70,14 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           </p>
         ) : null}
         <form className="find" role="search" method="get" style={{ marginTop: 0 }}>
-          <input type="search" name="q" defaultValue={q} maxLength={200} placeholder="Its code, its title or words inside it" aria-label="Find a document" />
+          <input type="search" name="q" defaultValue={q} maxLength={200} placeholder={say("Its code, its title or words inside it", "الكود، أو العنوان، أو كلمات من داخلها")} aria-label={say("Find a document", "البحث عن وثيقة")} dir="auto" />
           <button className="btn" type="submit">
-            Find
+            {say("Find", "بحث")}
           </button>
         </form>
 
         {found ? (
-          <Section title="Found" count={found.total}>
+          <Section title={say("Found", "نتيجة البحث")} count={found.total}>
             {found.hits.length ? (
               <ul className="tasks">
                 {found.hits.map((h) => (
@@ -77,54 +85,56 @@ export default async function Documents({ searchParams }: { searchParams: Promis
                     <div>
                       <Link href={`/documents/${h.code}`}>
                         <b>
-                          {h.shownCode} {h.title}
+                          <bdi>
+                            {h.shownCode} {h.title}
+                          </bdi>
                         </b>
                       </Link>
                       {h.snippet ? (
-                        <span>
+                        <span dir="ltr">
                           {h.snippet.before}
                           <mark>{h.snippet.match}</mark>
                           {h.snippet.after}
                         </span>
                       ) : null}
                     </div>
-                    {h.status === "effective" ? <span /> : <Tag kind={h.status}>{h.statusLabel}</Tag>}
-                    <Link className="btn ghost" href={`/documents/${h.code}`} aria-label={`Open ${h.shownCode}`}>
-                      Open
+                    {h.status === "effective" ? <span /> : <Tag kind={h.status}>{say(h.statusLabel, STATUS_AR[h.status])}</Tag>}
+                    <Link className="btn ghost" href={`/documents/${h.code}`} aria-label={say(`Open ${h.shownCode}`, `فتح ${h.shownCode}`)}>
+                      {say("Open", "فتح")}
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="empty">Nothing found. Try fewer words.</p>
+              <p className="empty">{say("Nothing found. Try fewer words.", "لا توجد نتيجة. جرّب كلمات أقل.")}</p>
             )}
             {found.total > found.hits.length || found.unread + found.noText ? (
               <p className="small muted">
-                {found.total > found.hits.length ? `The best ${found.hits.length} are shown. ` : ""}
-                {found.unread + found.noText ? `${countOf(found.unread + found.noText, "document")} can be found by code and title only. ` : ""}
-                <Link href={`/navigator/search?q=${encodeURIComponent(q)}`}>Search in detail</Link>
+                {found.total > found.hits.length ? say(`The best ${found.hits.length} are shown. `, `المعروض أقرب ${found.hits.length} نتيجة. `) : ""}
+                {found.unread + found.noText ? say(`${countOf(found.unread + found.noText, "document")} can be found by code and title only. `, `بعض الوثائق (${found.unread + found.noText}) تُبحث بالكود والعنوان فقط. `) : ""}
+                <Link href={`/navigator/search?q=${encodeURIComponent(q)}`}>{say("Search in detail", "بحث مفصّل")}</Link>
               </p>
             ) : null}
           </Section>
         ) : null}
 
         {moving.length ? (
-          <Section title="On their way" count={moving.length}>
+          <Section title={say("On their way", "قيد الإعداد")} count={moving.length}>
             <Table
               rows={moving}
               keyOf={(m) => m.issue.id}
               empty=""
               columns={[
-                { label: "Code", width: "11rem", cell: (m) => <Link className="id" href={`/documents/${m.doc.code}`}>{codeWithVersion(m.doc, m.issue.issue_no)}</Link> },
-                { label: "Title", cell: (m) => m.doc.title },
+                { label: say("Code", "الكود"), width: "11rem", cell: (m) => <Link className="id" href={`/documents/${m.doc.code}`}>{codeWithVersion(m.doc, m.issue.issue_no)}</Link> },
+                { label: say("Title", "العنوان"), cell: (m) => <bdi>{m.doc.title}</bdi> },
                 {
-                  label: "Next",
+                  label: say("Next", "الخطوة التالية"),
                   width: "16rem",
                   cell: (m) =>
                     m.stage === "write" && isWritten(m.doc.type) && canWriteSop(store, user, m.issue.id) ? (
-                      <Link href={`/documents/${m.doc.code}/write`}>{isBegun(store, m.issue.id) ? "Continue writing" : "Start writing"}</Link>
+                      <Link href={`/documents/${m.doc.code}/write`}>{isBegun(store, m.issue.id) ? say("Continue writing", "متابعة الكتابة") : say("Start writing", "بدء الكتابة")}</Link>
                     ) : (
-                      STAGE_LABELS[m.stage]
+                      say(STAGE_LABELS[m.stage], STAGE_AR[m.stage])
                     ),
                 },
               ]}
@@ -132,25 +142,27 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           </Section>
         ) : null}
 
-        <Section title="For your job" count={mine.length}>
+        <Section title={say("For your job", "المطلوبة لوظيفتك")} count={mine.length}>
           <Table
             rows={mine}
             keyOf={(d) => d.code}
-            empty={`No document is set for the job title ${user.job_title} yet. Quality keeps the training matrix.`}
+            empty={say(`No document is set for the job title ${user.job_title} yet. Quality keeps the training matrix.`, `لم تُحدَّد وثائق لوظيفة \u2068${user.job_title}\u2069 بعد. الجودة هي من يحددها.`)}
             columns={[
-              { label: "Code", width: "11rem", cell: (d) => <Link className="id" href={`/documents/${d.code}`}>{codeWithVersion(d, d.issue_no)}</Link> },
-              { label: "Title", cell: (d) => <Link className="plain" href={`/documents/${d.code}`}>{d.title}</Link> },
-              { label: "In use since", width: "9rem", cell: (d) => showDate(d.effective_date) },
+              { label: say("Code", "الكود"), width: "11rem", cell: (d) => <Link className="id" href={`/documents/${d.code}`}>{codeWithVersion(d, d.issue_no)}</Link> },
+              { label: say("Title", "العنوان"), cell: (d) => <Link className="plain" href={`/documents/${d.code}`}><bdi>{d.title}</bdi></Link> },
+              { label: say("In use since", "يُعمل بها من"), width: "9rem", cell: (d) => (d.effective_date ? dateIn(lang, d.effective_date) : "") },
             ]}
           />
         </Section>
 
         <p className="acts">
-          {can(user, "manageDocuments") ? <Link href="/navigator">Browse every document by department</Link> : <Link href="/navigator/search">Find a document by department or by the words in it</Link>}
+          <Link href="/navigator">{say("Every document, by department", "كل الوثائق، حسب الإدارة")}</Link>
+          <span className="muted">·</span>
+          <Link href="/navigator/changes">{say("What changed lately", "ما تغيّر حديثًا")}</Link>
           {seesCopies(user) || copiesHeldBy(store, user.id).length ? (
             <>
               <span className="muted">·</span>
-              <Link href="/documents/copies">{seesCopies(user) ? "Numbered printed copies" : "The printed copies you keep"}</Link>
+              <Link href="/documents/copies">{seesCopies(user) ? "Numbered printed copies" : say("The printed copies you keep", "النسخ المطبوعة التي تحتفظ بها")}</Link>
             </>
           ) : null}
         </p>
@@ -243,6 +255,6 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           />
         </details>
       ) : null}
-    </>
+    </InLang>
   );
 }

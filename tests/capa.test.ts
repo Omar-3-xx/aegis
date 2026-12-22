@@ -18,7 +18,7 @@ import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, addMonths } from "../src/lib/time.ts";
-import { todoFor } from "../src/lib/todo.ts";
+import { allWorkOf, todoFor } from "../src/lib/todo.ts";
 import { actorOf, disableUser, grantRole, type User } from "../src/lib/users.ts";
 import { beforeSchema9, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -601,7 +601,8 @@ describe("CA-08 the CAPA Log", () => {
 
   it("CA-08 each step waits in the To Do list of the person it waits for, and leaves it when it is done", async () => {
     const w = await makeWorld();
-    const mine = (u: User, today = TODAY) => todoFor(w.db, w.fresh(u), today).filter((t) => t.module === "CAPA" && t.group === "incoming").map((t) => [t.title, t.detail, t.due]);
+    // Everyone who may take the step; that it stands before one of them alone is GEN-14.
+    const mine = (u: User, today = TODAY) => allWorkOf(w.db, w.fresh(u), today).filter((t) => t.module === "CAPA" && t.group === "incoming").map((t) => [t.title, t.detail, t.due]);
     const id = capa(w);
     const title = "CAPA-2026-001 Cold samples stored above 8 degrees";
     expect(mine(w.dm)).toEqual([[title, "Find the root cause and write the plan", addDays(TODAY, 30)]]);

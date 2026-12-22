@@ -26,6 +26,7 @@ import { approve, auditActions, beforeSchema10, effectiveDocument, givePassword,
 const signedIn = vi.hoisted(() => ({ store: null as unknown as Db, user: null as unknown as User }));
 vi.mock("../src/server/context.ts", async (original) => ({ ...(await original<typeof import("../src/server/context.ts")>()), db: () => signedIn.store, requireUser: async () => signedIn.user }));
 // Home's "What is this?" (GEN-12) asks the browser's router, which a page rendered here has not got.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "aegis_lang" ? { value: "en" } : undefined) }), headers: async () => new Headers() }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }) }));
 
 const question = (n: number, patch: Partial<QuestionInput> = {}): QuestionInput => ({

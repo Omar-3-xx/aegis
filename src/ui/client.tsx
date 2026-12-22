@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, type ReactNode } from "react";
 import type { ActState } from "@/server/act";
 
@@ -55,58 +54,6 @@ export function PrintButton({ record, label = "Print" }: { record: () => Promise
     >
       {label}
     </button>
-  );
-}
-
-type NavLink = { href: string; label: string; owns?: string[] };
-
-/** GEN-06: the four everyday screens, and every other one under More. */
-export function NavLinks({ main, more }: { main: NavLink[]; more: NavLink[] }) {
-  const path = usePathname();
-  const fold = useRef<HTMLDetailsElement>(null);
-  const under = (href: string) => path === href || path.startsWith(`${href}/`);
-  const here = (l: NavLink) => (l.href === "/" ? path === "/" : under(l.href) || !!l.owns?.some(under));
-  const inMain = main.some(here);
-  const open = inMain ? undefined : more.find(here);
-  // The list closes when a screen is chosen, when anything outside it is pressed, and with Escape.
-  useEffect(() => {
-    const close = () => {
-      if (fold.current) fold.current.open = false;
-    };
-    close();
-    const press = (e: PointerEvent) => {
-      if (!fold.current?.contains(e.target as Node)) close();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    document.addEventListener("pointerdown", press);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", press);
-      document.removeEventListener("keydown", key);
-    };
-  }, [path]);
-  return (
-    <>
-      {main.map((l) => (
-        <Link key={l.href} href={l.href} aria-current={here(l) ? "page" : undefined}>
-          {l.label}
-        </Link>
-      ))}
-      <details className="nav-more" ref={fold}>
-        <summary className={open ? "here" : undefined}>More</summary>
-        <ul>
-          {more.map((l) => (
-            <li key={l.href}>
-              <Link href={l.href} aria-current={open === l ? "page" : undefined}>
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </>
   );
 }
 

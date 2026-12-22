@@ -2,8 +2,9 @@ import { canRaise } from "./issue-workflow.ts";
 import { can, has, type User } from "./users.ts";
 
 /**
- * GEN-06: the everyday tasks, step by step, in English and in Arabic. The words in «» are the words on the screen, so
- * they stay in English in both. A step that changes on a screen is changed here in the same release.
+ * GEN-06: the everyday tasks, step by step, in English and in Arabic. The words in «» are the words on the screen. On the
+ * pages that are Arabic for an employee (GEN-16) a button has two names, «Read and sign|قراءة وتوقيع»: the reader is shown
+ * the one that is on their own screen. A step that changes on a screen is changed here in the same release.
  */
 export type HowTo = {
   id: string; href: string; en: string; ar: string; steps: { en: string; ar: string }[]; for?: (user: User) => boolean;
@@ -19,7 +20,7 @@ export const HOW_TO: HowTo[] = [
   {
     id: "new-sop", href: "/documents/new", en: "Write a new SOP with its forms", ar: "إنشاء تعليمة جديدة مع نماذجها", for: controller,
     steps: [
-      { en: "On Home, press «Write a new SOP».", ar: "من الصفحة الرئيسية اضغط «Write a new SOP»." },
+      { en: "On «Documents», press «Write a new SOP».", ar: "من «Documents» اضغط «Write a new SOP»." },
       { en: "Choose the department and write the title. Write the title of each form on its own line.", ar: "اختر الإدارة واكتب عنوان التعليمة، ثم اكتب عنوان كل نموذج في سطر وحده." },
       { en: "Give the date the request (QAS001-F01) was signed and press «Start writing». AEGIS gives every code and links the forms to the SOP.", ar: "أدخل تاريخ توقيع الطلب (QAS001-F01) واضغط «Start writing». يعطي النظام الأكواد كلها ويربط النماذج بالتعليمة." },
       { en: "Is the SOP already in a file (Word, PDF, a scan or a photo, Excel, PowerPoint)? Press «Read a file», choose it and press «Read the file». Compare the list under it with the file, then press «Save».", ar: "لو التعليمة موجودة في ملف (Word أو PDF أو صورة أو سكان أو Excel أو PowerPoint)، اضغط «Read a file» واختر الملف واضغط «Read the file». راجع القائمة اللي تحته مع الملف، وبعدها اضغط «Save»." },
@@ -41,7 +42,7 @@ export const HOW_TO: HowTo[] = [
   {
     id: "new-form", href: "/documents/new?type=Form", en: "Add a form to an SOP already in use", ar: "إضافة نموذج إلى تعليمة سارية", for: controller,
     steps: [
-      { en: "On Home, press «Write a new SOP» and change «What is it?» to Form.", ar: "من الصفحة الرئيسية اضغط «Write a new SOP» وغيّر «What is it?» إلى Form." },
+      { en: "On «Documents», press «Write a new SOP» and change «What is it?» to Form.", ar: "من «Documents» اضغط «Write a new SOP» وغيّر «What is it?» إلى Form." },
       { en: "Choose the SOP it belongs to, write its title and press the button.", ar: "اختر التعليمة التي يتبعها، واكتب عنوانه، ثم اضغط الزر." },
       { en: "Attach its PDF and send it for review.", ar: "أرفق ملف PDF الخاص به وأرسله للمراجعة." },
     ],
@@ -76,30 +77,38 @@ export const HOW_TO: HowTo[] = [
   {
     id: "review", href: "/", waiting: "review", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
     steps: [
-      { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review»." },
+      { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review|مراجعة»." },
       { en: "Read the SOP and its forms.", ar: "اقرأ التعليمة ونماذجها." },
-      { en: "Choose «No comments», or «I have comments» and write them. Press «Record my review».", ar: "اختر «No comments»، أو «I have comments» واكتب ملاحظاتك، ثم اضغط «Record my review»." },
+      { en: "Choose «No comments», or «I have comments» and write them. Press «Record my review».", ar: "اختر «No comments|لا توجد ملاحظات»، أو «I have comments|عندي ملاحظات» واكتب ملاحظاتك، ثم اضغط «Record my review|تسجيل ردي»." },
     ],
   },
   {
     id: "read", href: "/training", en: "Read and sign an SOP", ar: "قراءة تعليمة والتوقيع عليها",
     steps: [
-      { en: "It is on your Home. Press «Read and sign».", ar: "تجدها في صفحتك الرئيسية. اضغط «Read and sign»." },
+      { en: "It is on your Home. Press «Read and sign».", ar: "تجدها في صفحتك الرئيسية. اضغط «Read and sign|قراءة وتوقيع»." },
       { en: "Open the document and read it. Take its test if it has one.", ar: "افتح المستند واقرأه، وأجب عن اختباره إن وُجد." },
       { en: "Confirm with your own password. It is your signature: never sign for anybody else.", ar: "أكّد بكلمة المرور الخاصة بك. هذا توقيعك، فلا توقّع عن أحد غيرك." },
     ],
   },
   {
+    id: "not-mine", href: "/", en: "Say that something is not yours", ar: "شيء في قائمتك ليس من عملك", for: staff,
+    steps: [
+      { en: "Under it on Home, press «Not mine».", ar: "تحته في صفحتك الرئيسية اضغط «Not mine|ليس من عملي»." },
+      { en: "Say in a few words why it is not yours, and whose it is if you know. Where several people may do it, choose one of them.", ar: "اكتب في كلمات قليلة لماذا ليس من عملك، ولمن هو إن كنت تعرف. وإن كان يستطيعه أكثر من شخص، فاختر أحدهم." },
+      { en: "It leaves your list and goes to that person, or to the one who gives it to the right person. Until somebody takes it, it is still open and its due day stands. Whose signature is on your paper only you can say, so that has no such button.", ar: "يخرج من قائمتك ويذهب إلى من اخترته، أو إلى من يعطيه لصاحبه. ويبقى مفتوحًا وموعده كما هو إلى أن يأخذه أحد. أما لمن التوقيع الذي على ورقتك فلا يجيب عنه غيرك، ولذلك ليس تحته هذا الزر." },
+    ],
+  },
+  {
     id: "find", href: "/documents", en: "Find an SOP or a form", ar: "البحث عن تعليمة أو نموذج",
     steps: [
-      { en: "On Home, type its code, its title or words inside it, and press «Find».", ar: "في الصفحة الرئيسية اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find»." },
-      { en: "Press its code, then «Open the document».", ar: "اضغط على الكود، ثم «Open the document»." },
+      { en: "On «Documents», type its code, its title or words inside it, and press «Find».", ar: "في «Documents|الوثائق» اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find|بحث»." },
+      { en: "Press its code. The page of the document opens, and it is read there.", ar: "اضغط على الكود. تفتح صفحة المستند، وتقرأه فيها." },
     ],
   },
   {
     id: "my-copy", href: "/documents/copies", en: "Sign for a printed copy you keep", ar: "استلام نسخة مطبوعة تحتفظ بها", for: staff,
     steps: [
-      { en: "When the paper is in your hands, press «Sign for it» on your Home and enter your own password.", ar: "عندما يصبح الورق في يدك اضغط «Sign for it» في صفحتك الرئيسية وأدخل كلمة المرور الخاصة بك." },
+      { en: "When the paper is in your hands, press «Sign for it» on your Home and enter your own password.", ar: "عندما يصبح الورق في يدك اضغط «Sign for it|توقيع الاستلام» في صفحتك الرئيسية وأدخل كلمة المرور الخاصة بك." },
       { en: "Before you work from any printed copy, scan its code with your phone. Green means it is the issue in use.", ar: "قبل العمل بأي نسخة مطبوعة امسح الكود بهاتفك. الأخضر يعني أنها الإصدار الساري." },
       { en: "When a new issue starts, hand the old copy back to Document Control. Never photocopy it.", ar: "عند بدء إصدار جديد سلّم النسخة القديمة إلى ضبط الوثائق. لا تصوّرها أبدًا." },
     ],
@@ -107,7 +116,7 @@ export const HOW_TO: HowTo[] = [
   {
     id: "problem", href: "/navigator/issues/new", en: "Report a problem", ar: "الإبلاغ عن مشكلة", for: canRaise,
     steps: [
-      { en: "On Home, press «Report a problem» and choose the kind.", ar: "من الصفحة الرئيسية اضغط «Report a problem» واختر النوع." },
+      { en: "Press «Report it», then «Report a problem», and choose the kind.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a problem|مشكلة في العمل»، واختر النوع." },
       { en: "Say what happened, where and when. Facts only, and never a patient's name.", ar: "اكتب ما حدث وأين ومتى. وقائع فقط، ولا تكتب اسم أي مريض." },
       { en: "Press «Raise the issue». It goes to the person who handles it.", ar: "اضغط «Raise the issue». تصل المشكلة إلى المسؤول عنها." },
       { en: "An adverse event is not reported here: tell Pharmacovigilance the same working day.", ar: "الأعراض الجانبية لا يُبلَّغ عنها هنا: أبلغ إدارة اليقظة الدوائية في نفس يوم العمل." },
@@ -116,17 +125,17 @@ export const HOW_TO: HowTo[] = [
   {
     id: "complaint", href: "/navigator/complaints/new", en: "Report a complaint", ar: "الإبلاغ عن شكوى", for: canRaise,
     steps: [
-      { en: "On Home, press «Report a complaint».", ar: "من الصفحة الرئيسية اضغط «Report a complaint»." },
+      { en: "Press «Report it», then «Report a complaint».", ar: "اضغط «Report it|إبلاغ»، ثم «Report a complaint|شكوى»." },
       { en: "Give the product, the batch number if you know it, and the problem in their words.", ar: "اكتب اسم المنتج ورقم التشغيلة إن عرفته، والمشكلة كما قالوها." },
       { en: "Say whether anybody was harmed. If so, tell Pharmacovigilance today as well.", ar: "حدّد هل تضرر أحد. إن حدث ضرر فأبلغ إدارة اليقظة الدوائية اليوم أيضًا." },
-      { en: "Press «Pass it to Quality». You can follow it under «Quality».", ar: "اضغط «Pass it to Quality». يمكنك متابعتها من «Quality»." },
+      { en: "Press «Pass it to Quality». Home shows you who has it now, under «What you reported».", ar: "اضغط «Pass it to Quality». صفحتك الرئيسية تبيّن عند من هي الآن، تحت «What you reported|ما أبلغت عنه»." },
     ],
   },
   {
     id: "nonconformance", href: "/navigator/nonconformance/new", en: "Report a damaged or wrong product", ar: "الإبلاغ عن منتج تالف أو غير مطابق", for: canRaise,
     steps: [
       { en: "Set it apart first: label it Not for sale and move it to its area.", ar: "اعزل المنتج أولًا: ضع عليه ملصق 'غير صالح للبيع' وانقله إلى منطقته." },
-      { en: "On Home, press «Report a non-conformance». Say what failed, and give the batch with its quantity; «Add another batch» adds the next one.", ar: "من الصفحة الرئيسية اضغط «Report a non-conformance». اكتب ما الذي لم يطابق، وسجّل التشغيلة وكميتها؛ وزر «Add another batch» يضيف التشغيلة التالية." },
+      { en: "Press «Report it», then «Report a non-conformance». Say what failed, and give the batch with its quantity; «Add another batch» adds the next one.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a non-conformance|منتج أو شحنة غير مطابقة». اكتب ما الذي لم يطابق، وسجّل التشغيلة وكميتها؛ وزر «Add another batch» يضيف التشغيلة التالية." },
       { en: "Press «Report it», the same working day. Quality decides what happens to the stock.", ar: "اضغط «Report it» في يوم العمل نفسه. تقرر الجودة مصير المخزون." },
     ],
   },
@@ -134,7 +143,7 @@ export const HOW_TO: HowTo[] = [
     id: "deviation", href: "/navigator/deviations/new", en: "Report a deviation", ar: "الإبلاغ عن انحراف", for: canRaise,
     steps: [
       { en: "First do what keeps it safe: stop the work, and hold and label any batch it touches.", ar: "أولًا افعل ما يحمي المنتج: أوقف العمل، واحجز أي تشغيلة متأثرة وضع عليها ملصقًا." },
-      { en: "On Home, press «Report a deviation». Say what happened, what it departs from, and what you did at once.", ar: "من الصفحة الرئيسية اضغط «Report a deviation». اكتب ما حدث، وعن أي إجراء انحرف، وما فعلته فورًا." },
+      { en: "Press «Report it», then «Report a deviation». Say what happened, what it departs from, and what you did at once.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a deviation|انحراف عن الإجراء». اكتب ما حدث، وعن أي إجراء انحرف، وما فعلته فورًا." },
       { en: "Press «Report it» the same working day. Quality classifies it within one working day.", ar: "اضغط «Report it» في يوم العمل نفسه. تصنّفه الجودة خلال يوم عمل واحد." },
       { en: "A change you plan on purpose is asked for first, with «Ask for a planned deviation», and done only once it is approved.", ar: "أي انحراف مخطط له يُطلب أولًا من «Ask for a planned deviation»، ولا يُنفَّذ إلا بعد الموافقة عليه." },
     ],
@@ -150,7 +159,7 @@ export const HOW_TO: HowTo[] = [
   {
     id: "change", href: "/navigator/change-control/new", en: "Propose a change", ar: "اقتراح تغيير", for: canRaise,
     steps: [
-      { en: "On Home, press «Propose a change».", ar: "من الصفحة الرئيسية اضغط «Propose a change»." },
+      { en: "Press «Report it», then «Propose a change».", ar: "اضغط «Report it|إبلاغ»، ثم «Propose a change|اقتراح تغيير»." },
       { en: "Say what is done today, what you propose and why.", ar: "اكتب ما يُعمل به اليوم، وما تقترحه، ولماذا." },
       { en: "Wait for the approval. Nothing is changed before it.", ar: "انتظر الموافقة. لا يتغير شيء قبلها." },
     ],

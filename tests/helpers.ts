@@ -6,6 +6,7 @@ import { confirmSignature, decideEffect, signatureToConfirm, unsigned } from "..
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
+import { PASSES } from "../src/lib/store/pass-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
@@ -22,14 +23,22 @@ import { SEALS } from "../src/lib/store/seal-schema.ts";
 import { TRAINING_TESTS } from "../src/lib/store/test-schema.ts";
 import { openDb, type Db } from "../src/lib/store/db.ts";
 import { NAVIGATOR, REVIEWED_IS_APPROVED, TRAINING_PLAN_RULES, TRAINING_PLANS } from "../src/lib/store/schema.ts";
-import { addDays } from "../src/lib/time.ts";
+import { addDays, cairoDay } from "../src/lib/time.ts";
+import { allWorkOf, todoFor } from "../src/lib/todo.ts";
 import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
-import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
+import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
+
+/** The schema as it was before 26: work passed to another person was not kept (GEN-14, GEN-15). */
+export function beforeSchema26(sql: string): string {
+  const out = sql.replace(PASSES, "");
+  if (out.includes("work_passes")) throw new Error("beforeSchema26 left part of schema 26 behind.");
+  return out;
+}
 
 /** The schema as it was before 25: no working copy of a text and no pictures of its own (DC-36 to DC-39). */
 export function beforeSchema25(sql: string): string {
-  const out = sql.replace(WRITING, "");
+  const out = beforeSchema26(sql).replace(WRITING, "");
   if (out.includes("sop_drafts") || out.includes("sop_pictures")) throw new Error("beforeSchema25 left part of schema 25 behind.");
   return out;
 }
@@ -282,4 +291,33 @@ export function docxPart(docx: Buffer, name: string): string {
 export function stripProtection(db: Db) {
   const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all() as { name: string }[];
   for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`);
+}
+
+/**
+ * GEN-14: what is wrong with the lists of everyone, read together. Everything a person may do is still somewhere on their
+ * list; what several may do is one person's to do, and never nobody's; and whoever a line names has that work.
+ */
+export function wrongHands(db: Db, today = cairoDay()): string[] {
+  const everyone = listUsers(db).filter((u) => u.status === "active").map((u) => ({ u, may: allWorkOf(db, u, today), list: todoFor(db, u, today) }));
+  const wrong: string[] = [];
+  const has = (id: number, key: string) => everyone.find((p) => p.u.id === id)?.list.some((i) => i.group === "incoming" && i.key === key) ?? false;
+  const shared = new Map<string, string[]>();
+  for (const { u, may, list } of everyone) {
+    for (const i of may) {
+      const now = list.filter((x) => x.key === i.key);
+      if (now.length !== 1) wrong.push(`${u.name} has "${i.detail}" (${i.key}) ${now.length} times`);
+      else if (now[0].group !== i.group && !(i.group === "incoming" && now[0].group === "outgoing" && now[0].with)) wrong.push(`${u.name}: ${i.key} moved from ${i.group} to ${now[0].group} and names nobody`);
+      if (i.group === "incoming" && i.hands) shared.set(i.key, [...(shared.get(i.key) ?? []), ...(now[0]?.group === "incoming" ? [u.name] : [])]);
+    }
+    for (const i of list.filter((x) => x.with)) {
+      const key = i.asks?.key ?? i.key;
+      const theirs = i.hands ? has(i.with!.id, key) : everyone.find((p) => p.u.id === i.with!.id)?.list.some((x) => x.key.startsWith("back:") && x.title.startsWith(`${u.name}: `));
+      if (!theirs) wrong.push(`${u.name} reads that ${i.with!.name} has "${i.title}" (${key}), who does not`);
+    }
+  }
+  for (const [key, who] of shared) {
+    const harm = everyone.flatMap((p) => p.may).find((i) => i.key === key)!.first === 0;
+    if (!who.length || (who.length > 1 && !harm)) wrong.push(`${key} is with ${who.length ? who.join(" and ") : "nobody"}`);
+  }
+  return wrong;
 }

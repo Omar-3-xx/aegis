@@ -627,7 +627,7 @@ describe("IM-09 issues in To Do", () => {
     expect(mine(w, w.controller)).toEqual(["incoming: Its actions are done. Still to answer: Root cause, Is a product affected?"]);
     expect(mine(w, w.approver)).toEqual([]);
     answered(w, id);
-    expect(mine(w, w.controller)).toEqual(["outgoing: With Quality, to be cleared"]);
+    expect(mine(w, w.controller)).toEqual(["outgoing: With Youssef Kamal, to be cleared"]);
     expect(mine(w, w.approver)).toEqual(["incoming: Its actions are done. Read it and clear it"]);
     clearIssue(w.db, w.approver, id, "The seal was replaced.");
     expect(mine(w, w.approver)).toEqual([]);

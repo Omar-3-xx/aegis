@@ -4,6 +4,7 @@ import { ClaudeCheck } from "./claude-advice";
 import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, sendForReviewAction } from "../../app/(app)/documents/actions";
+import { dateIn, sayIn, type Lang } from "@/lib/arabic";
 import type { Since } from "@/lib/compare";
 import { codeWithVersion, effectiveIssue, formsOf, jobTitlesOf, latestRound, needsJobTitles, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
 import { askedFor, draftSource, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
@@ -19,34 +20,37 @@ import { can, getUser, has, listUsers, type User } from "@/lib/users";
 import { namesOf } from "@/lib/words";
 import { ActionForm } from "./client";
 import { AnswerComments, BeforeItsDay, Comments, MyReview, OpenAgain, PaperAgain, Reviewers, StillToAnswer } from "./review-parts";
-import { Section, Table, Tag } from "./ui";
+import { InLang, Section, Table, Tag } from "./ui";
 
 const STEPS = ["Write", "Review", "Sign", "Effective"];
 /** An approved document is proposed for use this many days after it is signed, so its people have time to read it. */
 const DAYS_TO_READ = 14;
 
+const STEPS_AR = ["كتابة", "مراجعة", "توقيع", "سارية"];
+
 /** The four steps of every issue, and the one thing it is waiting for now. Everything else is under Details and history. */
-export function NextStep({ store, user, doc, issue, since = [] }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; since?: Since[] }) {
+export function NextStep({ store, user, doc, issue, since = [], lang = "en" }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; since?: Since[]; lang?: Lang }) {
   const stage = stageOf(store, issue);
   const at = STAGE_NO[stage];
   return (
-    <section className="next" aria-label="The next step">
+    <section className="next" aria-label={sayIn(lang)("The next step", "الخطوة التالية")}>
       <ol className="steps">
         {STEPS.map((s, i) => (
           <li key={s} className={i + 1 < at ? "done" : i + 1 === at ? "now" : undefined} aria-current={i + 1 === at ? "step" : undefined}>
             <span className="no">{i + 1}</span>
-            {s}
+            {sayIn(lang)(s, STEPS_AR[i])}
           </li>
         ))}
       </ol>
-      <div className="next-body">{body(store, user, doc, issue, stage, since)}</div>
+      {/* Writing and moving an SOP is in English, as its text is; only the answer of its reviewer is in both (GEN-16). */}
+      <div className="next-body" lang="en" dir="ltr">{body(store, user, doc, issue, stage, since, lang)}</div>
     </section>
   );
 }
 
 const Do = ({ children }: { children: ReactNode }) => <h2 className="next-do">{children}</h2>;
 
-function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>, since: Since[]): ReactNode {
+function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>, since: Since[], lang: Lang): ReactNode {
   const controller = can(user, "manageDocuments");
   const mine = issue.author_id === user.id;
   const people = listUsers(store).filter((p) => p.status === "active");
@@ -283,21 +287,25 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     const waiting = round.filter((r) => !r.responded_at);
     if (own) {
       const before = answerBefore(store, issue.id, user.id);
+      const say = sayIn(lang);
       return (
-        <>
+        <InLang lang={lang}>
           <Do>
-            {before ? `Read ${since.length ? "what changed" : "the reply to the comments"}, then answer again` : "Read it, then give your answer"} by {showDate(own.due_on)}
+            {before
+              ? say(`Read ${since.length ? "what changed" : "the reply to the comments"}, then answer again`, since.length ? "اقرأ ما تغيّر، ثم أجب من جديد" : "اقرأ الرد على الملاحظات، ثم أجب من جديد")
+              : say("Read it, then give your answer", "اقرأها، ثم اكتب ردك")}{" "}
+            {say("by", "قبل")} {dateIn(lang, own.due_on)}
           </Do>
           <p className="acts">
-            <Draft issue={issue} label={`Read ${doc.code}`} main />
+            <Draft issue={issue} label={say(`Read ${doc.code}`, `قراءة ${doc.code}`)} main />
             {pack.map((p) => (
               <Draft key={p.doc.id} issue={p.issue} label={p.doc.code} />
             ))}
           </p>
           <PaperAgain store={store} user={user} doc={doc} issue={issue} />
-          <MyReview store={store} doc={doc} issue={issue} own={own} before={before} since={since} />
+          <MyReview store={store} doc={doc} issue={issue} own={own} before={before} since={since} lang={lang} />
           {controller && waiting.length > 1 ? <StillToAnswer store={store} user={user} doc={doc} issue={issue} /> : null}
-        </>
+        </InLang>
       );
     }
     return (
@@ -486,13 +494,14 @@ function AttachPdf({ code, issue }: { code: string; issue: IssueRow }) {
 }
 
 /** The forms of a document: where each one stands, and one line to add another while the document is a Draft. */
-export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc: DocumentRow; open: IssueRow | null }) {
+export function FormsOf({ store, user, doc, open, lang = "en" }: { store: Db; user: User; doc: DocumentRow; open: IssueRow | null; lang?: Lang }) {
+  const say = sayIn(lang);
   // DC-09: a form still in preparation is listed only to those who may open it.
   const forms = formsOf(store, doc.id).filter((f) => opensDocument(store, user, f.id));
   const canAdd = !!open && open.status === "draft" && can(user, "manageDocuments") && (doc.type === "SOP" || doc.type === "Policy" || doc.type === "Manual");
   if (!forms.length && !canAdd) return null;
   return (
-    <Section title={`Forms of this ${doc.type === "SOP" ? "SOP" : doc.type.toLowerCase()}`} count={forms.length || undefined}>
+    <Section title={say(`Forms of this ${doc.type === "SOP" ? "SOP" : doc.type.toLowerCase()}`, "نماذجها")} count={forms.length || undefined}>
       {forms.length ? (
         <Table
           rows={forms}
@@ -501,7 +510,7 @@ export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc
           dim={(f) => !!f.cancelled}
           columns={[
             {
-              label: "Code",
+              label: say("Code", "الكود"),
               width: "12rem",
               cell: (f) => {
                 const shown = effectiveIssue(store, f.id) ?? openIssue(store, f.id);
@@ -512,9 +521,9 @@ export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc
                 );
               },
             },
-            { label: "Title", cell: (f) => f.title },
+            { label: say("Title", "العنوان"), cell: (f) => <bdi>{f.title}</bdi> },
             {
-              label: "Status",
+              label: say("Status", "الحالة"),
               width: "13rem",
               cell: (f) => {
                 const now = openIssue(store, f.id);
@@ -525,7 +534,7 @@ export function FormsOf({ store, user, doc, open }: { store: Db; user: User; doc
                   return stillToDo(store, now.id).text.length ? <Tag kind="open">Being written</Tag> : <Tag kind="draft">Written</Tag>;
                 }
                 const status = effectiveIssue(store, f.id) ? "effective" : (now?.status ?? "draft");
-                return <Tag kind={status}>{STATUS_LABELS[status]}</Tag>;
+                return <Tag kind={status}>{status === "effective" ? say(STATUS_LABELS[status], "ساري") : STATUS_LABELS[status]}</Tag>;
               },
             },
           ]}

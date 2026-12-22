@@ -1,3 +1,4 @@
+import type { Say } from "@/lib/arabic";
 import type { TestStatus } from "@/lib/training-tests";
 import type { Marked } from "@/lib/training-attempts";
 import { ActionForm } from "@/ui/client";
@@ -7,23 +8,37 @@ import { retrainingAction } from "./tests/actions";
 /** The parts shared by the training screens. */
 export const TEST_TAG: Record<TestStatus, string> = { draft: "draft", ready: "open", approved: "effective", retired: "obsolete" };
 export const CERTIFICATE_TAG = { valid: "passed", earlier: "superseded", expired: "overdue", withdrawn: "failed" } as const;
+export const CERTIFICATE_AR = { valid: "سارية", earlier: "لإصدار سابق", expired: "منتهية", withdrawn: "مسحوبة" } as const;
 
-/** The last step of reading a document: the person signs with their own password (TR-06). */
-export function SignForm({ trainingId, step }: { trainingId: number; step: number }) {
+/**
+ * The last step of reading a document: the person signs with their own password (TR-06). What is recorded is the one English
+ * sentence of the training record, so an Arabic page shows it too (GEN-16).
+ */
+export function SignForm({ trainingId, step, say = (en) => en }: { trainingId: number; step: number; say?: Say }) {
   return (
     <ActionForm action={confirmReadAction.bind(null, trainingId)} className="f">
       <label className="check">
         <input type="checkbox" required />
-        <span>{step} · I have read and understood this document.</span>
+        <span>
+          {step} · {say("I have read and understood this document.", "قرأت هذه الوثيقة وفهمتها.")}
+          {say("", "ar") ? (
+            <small className="muted">
+              {" "}
+              تُسجَّل بالإنجليزية: <bdi lang="en">I have read and understood this document.</bdi>
+            </small>
+          ) : null}
+        </span>
       </label>
       <div className="row">
         <label className="fld">
-          <span>{step + 1} · Your password, to sign</span>
+          <span>
+            {step + 1} · {say("Your password, to sign", "كلمة المرور الخاصة بك، وهي توقيعك")}
+          </span>
           <input type="password" name="password" autoComplete="current-password" required />
         </label>
       </div>
       <button className="btn" type="submit">
-        Sign: read and understood
+        {say("Sign: read and understood", "توقيع: قرأت وفهمت")}
       </button>
     </ActionForm>
   );
@@ -65,26 +80,26 @@ export function RetrainingForm({ attemptId, second, from, today }: { attemptId: 
 }
 
 /** A marked paper: each question with what was answered, and the right answer where the reader may see it. */
-export function MarkedPaper({ rows, showRight }: { rows: Marked[]; showRight: boolean }) {
+export function MarkedPaper({ rows, showRight, say = (en) => en }: { rows: Marked[]; showRight: boolean; say?: Say }) {
   return (
     <ol className="paper">
       {rows.map((m, i) => (
         <li key={m.id} className="q">
           <p className="q-text">
             <span className="num">{i + 1}</span>
-            <span>{m.text}</span>
+            <span dir="auto">{m.text}</span>
           </p>
           <div className="q-body">
-            <p className={m.right ? "q-mark" : "q-mark wrong"}>{m.right ? "Right" : "Wrong"}</p>
+            <p className={m.right ? "q-mark" : "q-mark wrong"}>{m.right ? say("Right", "صحيحة") : say("Wrong", "خطأ")}</p>
             <p>
-              <span className="muted">Answered:</span> {m.chosen.join("; ")}
+              <span className="muted">{say("Answered:", "إجابتك:")}</span> <bdi>{m.chosen.join("; ")}</bdi>
             </p>
             {showRight && !m.right ? (
               <p>
-                <span className="muted">Right answer:</span> {m.correct.join("; ")}
+                <span className="muted">{say("Right answer:", "الإجابة الصحيحة:")}</span> <bdi>{m.correct.join("; ")}</bdi>
               </p>
             ) : null}
-            {m.right ? null : <p className="small muted">Read again: {m.place}</p>}
+            {m.right ? null : <p className="small muted">{say("Read again:", "اقرأ مرة أخرى:")} <bdi>{m.place}</bdi></p>}
           </div>
         </li>
       ))}

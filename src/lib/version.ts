@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.69.0",
+    releasedOn: "2026-12-22",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "A new Home, and one person for each piece of work. Home is one page (GEN-06): the first thing to do alone at the top with one button, the others one line each, harm to a patient first, then a recall, then the late and the soonest; then what a person waits for and who has it, and what became of what they reported. It shows no figures. Whatever a person may report is behind one button, Report it. Work that several people may do now stands before one of them, and the others read who has it (GEN-14); it goes to the next person when its owner leaves, has no password or is locked out, and nobody lost a right by it. Not mine passes work on, or gives it back to whoever gave it, with why; its due day stands, harm to a patient stays with everyone who passed it on, nobody who cannot sign in is given work while another can, and each passing on is in the audit trail and is never changed or deleted (GEN-15). The bar shows each person only the places they use: Home, Documents, and for Quality Records, Training and Administration (GEN-16). The pages every employee works on are in Arabic, with a button for English; the texts of documents, the statement a person signs and the names of records stay as they were approved, and Quality, the administrators and the Inspector read English. The documents by department are now one page for everyone (NV-01). Every screen keeps its address. Schema 26 adds one table, for work passed on; no record, text or signature is changed by the update.",
+  },
+  {
     version: "1.68.1",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

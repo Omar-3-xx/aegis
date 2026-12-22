@@ -58,8 +58,8 @@
     {
       "id": "GEN-06",
       "group": "General and operating model",
-      "text": "Home shall show each person one list of what waits for them, the late and the soonest first, each with the step it needs and one button that opens it, and shall start the work their role does most. The main menu shall show four everyday screens, with every other screen the person may open in one list beside them. Short steps for the everyday tasks of the person's role shall be shown in English and in Arabic.",
-      "source": "User need; Human Resources request, 17/12/2026",
+      "text": "Home shall be one page that shows each person everything that waits for them: the first thing to do alone at the top, with one button named for its step, then the others one line each, harm to a patient first, then a recall, then the late and the soonest. It shall show what the person waits for from others and who has it, what AEGIS tells them, and what became of what they reported, with who has it now. It shall show no figure about the company. Whatever a person may report shall be behind one button, \"Report it\". Short steps for the everyday tasks of the person's role shall be shown in English and in Arabic.",
+      "source": "User need; Human Resources request, 17/12/2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4)",
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": [
@@ -128,7 +128,7 @@
     {
       "id": "GEN-12",
       "group": "General and operating model",
-      "text": "Home shall let a person say in their own words what happened and ask which log it belongs in. AEGIS itself shall say first, whether or not Claude is there, when the words, in English or Arabic, tell of a side effect or of harm to a patient: that goes to Pharmacovigilance at once. Claude (Anthropic) shall name the log, why, and a short title, among the logs this person may start, a pick of another being dropped; the person chooses, and that log's own form opens with their words unchanged as its details and Claude's title marked until they change it. Nothing shall be saved or reported until they send that form, and a record opened with Claude's title shall say so in its journal, with the model. Without Claude's key the person chooses the log themselves, as before.",
+      "text": "\"Report it\" shall let a person say in their own words what happened and ask which log it belongs in. AEGIS itself shall say first, whether or not Claude is there, when the words, in English or Arabic, tell of a side effect or of harm to a patient: that goes to Pharmacovigilance at once. Claude (Anthropic) shall name the log, why, and a short title, among the logs this person may start, a pick of another being dropped; the person chooses, and that log's own form opens with their words unchanged as its details and Claude's title marked until they change it. Nothing shall be saved or reported until they send that form, and a record opened with Claude's title shall say so in its journal, with the model. Without Claude's key the person chooses the log themselves, as before.",
       "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
       "criticality": "Medium",
       "depth": "Full",
@@ -147,6 +147,44 @@
       "risks": [
         "R-21",
         "R-43"
+      ]
+    },
+    {
+      "id": "GEN-14",
+      "group": "General and operating model",
+      "text": "Every piece of work shall stand before one person at a time. Where several people may take a step, AEGIS shall give it to one of them, the same one each time the list is read: never to someone who cannot sign in while another can, then to whoever is named for the step, then to whoever worked on the record last. The others shall read who has it, and shall keep their right to take the step from the record itself. When the one who has it leaves, is locked out or loses the right, the next shall have it at once. Nothing shall stand before nobody while someone may do it.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-32",
+        "R-37",
+        "R-43"
+      ]
+    },
+    {
+      "id": "GEN-15",
+      "group": "General and operating model",
+      "text": "A person shall be able to say that work in their list is not theirs, with why or, where several people may do it, with the name of one of them. Work that several people may do shall go to another who may do it. It shall never go to someone who cannot sign in while another can, and nobody shall be shown who else works in the company in order to say so. Work that is one person's own shall wait with whoever gave it to them, who gives it to the right person on the record or sends it back. Its due day shall stand, the record itself shall not change, and the work shall never leave every list. Harm to a patient shall stay before everyone who passed it on as well until it is taken. Each passing on, with who, to whom, why and when, shall be in the audit trail and shall never be changed or deleted. A signature of one's own, a decision on the day an issue takes effect and a person's own reminder shall not be passed on.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-32",
+        "R-37",
+        "R-43"
+      ]
+    },
+    {
+      "id": "GEN-16",
+      "group": "General and operating model",
+      "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person could open before shall still be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, the System Administrators and the Inspector shall read English.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); Owner's decision on the language, 22/12/2026",
+      "criticality": "Low",
+      "depth": "Scripted",
+      "risks": [
+        "R-26",
+        "R-30"
       ]
     },
     {
@@ -975,7 +1013,7 @@
     {
       "id": "NV-01",
       "group": "Document Navigator",
-      "text": "The system shall show every document a person may open in one tree: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The other screens of AEGIS shall keep their names and addresses.",
+      "text": "The system shall show every document a person may open in one tree, on one Documents page for everyone: by department, then by kind, then each document with its forms and appendices. A person shall see only what their role allows, and each document once as its own. The address of every other screen of AEGIS shall keep working.",
       "source": "Human Resources request, 15/12/2026; QAS001 (use of current version)",
       "criticality": "High",
       "depth": "Full",
@@ -1019,7 +1057,7 @@
     {
       "id": "NV-05",
       "group": "Document Navigator",
-      "text": "The system shall show each person one To Do list: what waits for them, what they wait for from others, notices and their own reminders, with the due date and what is late. Work shall leave the list only when it is done.",
+      "text": "The system shall show each person one To Do list: what waits for them, what waits for others and who has it, notices and their own reminders, with the due date and what is late. Work shall leave the list only when it is done, or when it is passed to another person under GEN-15.",
       "source": "QAS001 (review within the set days); QAS002 (training by its due date)",
       "criticality": "Medium",
       "depth": "Scripted",

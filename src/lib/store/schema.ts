@@ -12,6 +12,7 @@ import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
 import { HELD_THEN_EFFECTIVE, reviewedIsApproved } from "./review-schema.ts";
 import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
+import { PASSES } from "./pass-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
 /**
@@ -19,7 +20,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 export const ROLES = [
   "system_admin",
@@ -631,6 +632,8 @@ ${CALENDAR}
 ${REVIEWED_IS_APPROVED}
 
 ${WRITING}
+
+${PASSES}
 `;
 
 /**
@@ -768,4 +771,6 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   // a document's texts; and one rule on sending for review. No record is touched: a text of before stays exactly as it was
   // saved, and is brought onto the pages when it is next opened.
   25: WRITING,
+  // 26: GEN-14, GEN-15, one owner of each piece of work. A new table only, for what a person said is not theirs. No record is touched.
+  26: PASSES,
 };

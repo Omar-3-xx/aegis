@@ -15,7 +15,7 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, endOfCairoDay, fromCairo } from "../src/lib/time.ts";
 import { exportReport, runReport } from "../src/lib/reports.ts";
-import { todoFor } from "../src/lib/todo.ts";
+import { allWorkOf, todoFor } from "../src/lib/todo.ts";
 import type { User } from "../src/lib/users.ts";
 import { beforeSchema11, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -648,7 +648,8 @@ describe("RC-03 RC-09 what a recall asks of each person, in To Do", () => {
     step(w, id, "reached", 2, { customers: [store] });
     step(w, id, "mock_done", 3);
     closeRecall(w.db, w.approver, id, "Traced in three hours.", h(4));
-    const due = () => listed(w, w.controller, "incoming", "2027-11-14").concat(listed(w, w.controller, "incoming", "2027-11-13"));
+    // Any of Quality may start it; that it stands before one of them alone is GEN-14.
+    const due = () => ["2027-11-14", "2027-11-13"].flatMap((day) => allWorkOf(w.db, w.fresh(w.controller), day).filter((t) => t.module === "Recalls" && t.group === "incoming").map((t) => t.detail));
     expect(due()).toEqual(["The last was RCL-2026-12-01, on 14 Dec 2026. Start the next one"]);
     start(w, { type: "mock", source: "exercise", startedAt: typed(5) }, h(5));
     expect(due().some((d) => d.startsWith("The last was"))).toBe(false);

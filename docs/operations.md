@@ -47,7 +47,8 @@ the service, set the health check to `/api/healthz`, and switch on the disk's da
 1. The host takes a backup, and the backup is brought here into a temporary folder.
 2. The update opens a copy of that backup, as the host would, and `scripts/rehearse.ts` compares it with the backup:
    every row of every table is still there and unchanged, the audit chain is intact and reaches the record the backup
-   ended with, and each person's To Do holds the same work with the same due days as the running release gives it.
+   ended with, and each person's To Do holds the same work, theirs to do or with another, with the same due days as the
+   running release gives it. Work that nobody would have to do any more is said first.
 3. Only then is the update uploaded. Whatever happens, the temporary folder is deleted: it holds every person's record.
 
 - One changed or lost row stops it: nothing is uploaded, and the site runs what it ran.
@@ -236,7 +237,7 @@ The laptop task is not changed by this: it still checks every ZIP against its ma
 
 ## The Backup screen (BR-06, release 1.4.0)
 
-Everyone has **Backup** in the menu, with three buttons: **Back up to Google Drive**, **Back up to this computer**
+Everyone has **Backup** under their own name at the top of the screen, and whoever runs the system also on Administration, with three buttons: **Back up to Google Drive**, **Back up to this computer**
 and **Back up to an external disk**. Each saves one ZIP file into a folder the person picks once (their Google Drive
 folder on the computer, a folder, or a folder on the disk); the browser remembers the folder. A browser that cannot
 write to a folder (a phone, Firefox, Safari) downloads the file instead.

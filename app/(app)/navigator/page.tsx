@@ -1,162 +1,66 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { recentChanges } from "@/lib/changes";
-import { favourites, findFolder, navigatorTree, quickLinks, recentlyViewed, visibleDocuments, type SeenDocument, type Shortcut, type TreeDocument, type TreeFolder } from "@/lib/navigator";
-import { runReport } from "@/lib/reports";
-import { cairoDay, showDate } from "@/lib/time";
-import { todoFor, waitingCount } from "@/lib/todo";
+import { canGiveFeedback } from "@/lib/feedback";
+import { favourites, findFolder, navigatorTree, quickLinks, recentlyViewed, visibleDocuments, type SeenDocument, type TreeDocument, type TreeFolder } from "@/lib/navigator";
+import { showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { RefreshButton } from "@/ui/refresh";
 import { Icon } from "@/ui/icons";
 import { Section } from "@/ui/bar";
-import { Table, Tag } from "@/ui/ui";
+import { DocumentTree } from "@/ui/shell";
+import { PageHead, Table, Tag } from "@/ui/ui";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ doc?: string }> }) {
   const { doc } = await searchParams;
-  return { title: typeof doc === "string" && doc ? doc.toUpperCase() : "Document Navigator" };
+  return { title: typeof doc === "string" && doc ? doc.toUpperCase() : "Documents by department" };
 }
 
-/** NV-01, NV-03: the right side of the Navigator: a document, the contents of a folder, or the person's own shortcuts. */
+/** NV-01, NV-03, NV-04: every document this person may see, by department; or the contents of one folder. The same page for everyone. */
 export default async function Navigator({ searchParams }: { searchParams: Promise<{ doc?: string; folder?: string }> }) {
   const user = await requireUser();
   const store = db();
   const { doc, folder } = await searchParams;
-  // A document has one page, where it is read too: the Navigator's preview leads there, for everyone. The Navigator's
-  // home is Document Control's; everyone else's is Documents, and a folder still opens, as an AEGIS screen (the
-  // ease-of-use audit of 19 December 2026).
+  // A document has one page, where it is read too (the ease-of-use audit of 19 December 2026).
   if (typeof doc === "string" && doc.trim()) redirect(`/documents/${encodeURIComponent(doc.trim().toUpperCase())}?read=1#read`);
-  if (!can(user, "manageDocuments") && (typeof folder !== "string" || !folder)) redirect("/documents");
   const docs = visibleDocuments(store, user);
-
   const tree = navigatorTree(store, user, docs);
+  const controller = can(user, "manageDocuments");
   if (typeof folder === "string" && folder) {
     const found = findFolder(tree, folder);
-    if (!found) return <Nothing title="Not in your Navigator" text="That folder is not there any more, or it holds nothing you may open." />;
-    return <FolderView folder={found.folder} path={found.path} docs={docs} controller={can(user, "manageDocuments")} />;
+    if (!found) {
+      return (
+        <Section title="Not in your documents">
+          <p>That folder is not there any more, or it holds nothing you may open.</p>
+          <p>
+            <Link href="/navigator">Every document, by department</Link>
+          </p>
+        </Section>
+      );
+    }
+    return <FolderView folder={found.folder} path={found.path} docs={docs} controller={controller} />;
   }
-
-  const quick = quickLinks(store, user, tree);
-  const starred = favourites(store, user, docs);
-  const recent = recentlyViewed(store, user, docs);
-  const changes = recentChanges(store, user, 30);
-  const todo = todoFor(store, user);
-  const waiting = waitingCount(todo);
-  const mine = todo.filter((t) => t.group === "incoming");
-  const today = cairoDay();
-  const seesOpen = can(user, "readOpenIssues"); // AC-07: never the Inspector
-  const effective = docs.filter((d) => d.status === "effective").length;
   return (
     <>
-      <nav className="block nums" aria-label="At a glance">
-        <Link href="/navigator/search">
-          <span className="lbl">Effective documents</span>
-          <b>{effective}</b>
-        </Link>
-        {seesOpen ? (
-          <Link href="/navigator/reports/in-progress">
-            <span className="lbl">Issues in progress</span>
-            <b>{runReport(store, user, "in-progress")?.rows.length ?? 0}</b>
-          </Link>
-        ) : null}
-        <Link href="/navigator/changes">
-          <span className="lbl">Changed in 30 days</span>
-          <b>{changes.length}</b>
-        </Link>
-        <Link href="/navigator/to-do" className={waiting ? "due" : undefined}>
-          <span className="lbl">Waiting for you</span>
-          <b>{waiting}</b>
-        </Link>
-      </nav>
-      <div className="two-up">
-        <div>
-          <Section quiet title="Waiting for You" count={mine.length} tools={<RefreshButton />}>
-            {mine.length ? (
-              <ul className="plain-list">
-                {mine.slice(0, 5).map((t) => (
-                  <li key={t.key}>
-                    {t.href ? (
-                      <Link href={t.href}>
-                        {t.title}
-                        <small>{t.detail}</small>
-                      </Link>
-                    ) : (
-                      <span style={{ flex: 1 }}>{t.title}</span>
-                    )}
-                    {t.due ? t.due < today ? <Tag kind="overdue">{showDate(t.due)}</Tag> : <span className="at">Due {showDate(t.due)}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small muted">Nothing waits for you.</p>
-            )}
-          </Section>
-          <Section quiet title="Recently Viewed" count={recent.length}>
-            <Shortcuts list={recent.slice(0, 6)} empty="The documents you open are listed here." />
-          </Section>
-        </div>
-        <div>
-          <Section quiet title="Latest Changes" count={changes.length}>
-            {changes.length ? (
-              <ul className="plain-list">
-                {changes.slice(0, 5).map((c) => (
-                  <li key={c.key}>
-                    <span className="id">{c.shownCode}</span>
-                    {c.opens ? <Link href={`/documents/${c.code}`}>{c.title}</Link> : <span style={{ flex: 1 }}>{c.title}</span>}
-                    <span className="at">{showDate(c.on)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small muted">No controlled document changed in the last 30 days.</p>
-            )}
-          </Section>
-          <Section quiet title="Favourites" count={starred.length}>
-            <Shortcuts list={starred} empty="None yet. Open a document and press the star." />
-          </Section>
-          <Section quiet title="Quick Links" count={quick.length}>
-            {quick.length ? (
-              <ul className="plain-list">
-                {quick.map((q) => (
-                  <li key={q.key}>
-                    <Icon name="folder" />
-                    <Link href={`/navigator?folder=${q.key}`}>{q.path}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small muted">None yet. Point at a folder in the sidebar, open its menu and choose Add to Quick Links.</p>
-            )}
-          </Section>
-        </div>
+      <PageHead
+        eyebrow="Documents"
+        title={
+          <>
+            Every document, <em>by department.</em>
+          </>
+        }
+      />
+      <div className="library">
+        <DocumentTree
+          tree={tree}
+          quick={quickLinks(store, user, tree)}
+          favourites={favourites(store, user, docs)}
+          recent={recentlyViewed(store, user, docs)}
+          rights={{ controller, feedback: canGiveFeedback(user) }}
+        />
       </div>
     </>
-  );
-}
-
-function Shortcuts({ list, empty }: { list: Shortcut[]; empty: string }) {
-  if (!list.length) return <p className="small muted">{empty}</p>;
-  return (
-    <ul className="plain-list">
-      {list.map((s) => (
-        <li key={s.code}>
-          <span className="id">{s.shownCode}</span>
-          <Link href={`/documents/${s.code}`}>{s.title}</Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Nothing({ title, text }: { title: string; text: string }) {
-  return (
-    <Section title={title}>
-      <p>{text}</p>
-      <p>
-        <Link href="/navigator/search">Search the documents</Link>
-      </p>
-    </Section>
   );
 }
 
@@ -216,7 +120,9 @@ function FolderView({ folder, path, docs, controller }: { folder: TreeFolder; pa
           </>
         }
       >
-        {path.length > 1 ? <p className="small muted path">{path.join(" / ")}</p> : null}
+        <p className="small muted path">
+          <Link href="/navigator">Every document</Link> / {path.join(" / ")}
+        </p>
         {rows.length || !folder.folders.length ? <Register rows={rows} dates={dates} /> : null}
       </Section>
       {folder.folders.map((f) => (
