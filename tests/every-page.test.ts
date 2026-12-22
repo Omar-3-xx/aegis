@@ -11,7 +11,10 @@ import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/
 import { reportsFor } from "../src/lib/reports.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { getDb } from "../src/lib/store/db.ts";
+import { addDays, cairoDay } from "../src/lib/time.ts";
+import { todoFor } from "../src/lib/todo.ts";
 import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/users.ts";
+import { wrongHands } from "./helpers.ts";
 
 /**
  * Every screen of AEGIS, opened as every person of the demonstration company, on a store that holds a record at each of
@@ -19,9 +22,15 @@ import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/
  * person away or say that there is nothing of that name for them; it may never break, and never shows a gap in a sentence.
  * A new screen is found by itself, and fails here until the test is told which records it opens.
  */
-const session = vi.hoisted(() => ({ token: "", setUp: "" }));
+const session = vi.hoisted(() => ({ token: "", setUp: "", lang: "" }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: (name: string) => ({ aegis_session: session.token, aegis_setup: session.setUp }[name] ? { value: { aegis_session: session.token, aegis_setup: session.setUp }[name] } : undefined), set: () => undefined, delete: () => undefined }),
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = { aegis_session: session.token, aegis_setup: session.setUp, aegis_lang: session.lang }[name];
+      return value ? { value } : undefined;
+    },
+    set: () => undefined, delete: () => undefined,
+  }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
@@ -166,11 +175,21 @@ describe("every screen, as every person", () => {
   // One of each role, and the two sides of a line: a representative and the district manager.
   it.each(["Mariam Adel", "Nadia Samir", "Hossam Ibrahim", "Laila Mansour", "Youssef Hamdy", "Salma Nabil", "Rania Fouad", "Ahmed Lotfy", "Dina Hegazy"])("GEN-01 AC-07 no screen breaks for %s", async (name) => {
     who(name);
+    // An employee's own pages are in Arabic until they choose English (GEN-16): one of them has chosen it.
+    session.lang = name === "Ahmed Lotfy" ? "en" : "";
     const { answered, broken } = await openAll(PAGES);
+    session.lang = "";
     expect(broken).toEqual([]);
     // Signed in, everyone has Home, their training, their account and the help.
     for (const page of ["", "training", "account", "navigator/to-do", "how-to"]) expect([page, answered.get(page)]).toEqual([page, ["shown"]]);
   }, 180_000);
+
+  it("GEN-14 NV-05 every piece of work of a company in the middle of its work stands before one person, and nothing fell out of any list", () => {
+    const db = getDb();
+    for (const day of [cairoDay(), addDays(cairoDay(), 45)]) expect(wrongHands(db, day)).toEqual([]);
+    // There is work to hold: a company with nothing to do would prove nothing.
+    expect(people.flatMap((u) => todoFor(db, u).filter((i) => i.group === "incoming")).length).toBeGreaterThan(20);
+  });
 
   it("GEN-01 AC-07 somebody opens each screen, so none is dead", async () => {
     const shown = new Set<string>();
@@ -213,7 +232,10 @@ describe("every screen, as every person", () => {
     expect(await open("(app)/documents/[code]", "PVS002")).toBe("nothing there");
     const { default: Home } = (await import("../app/(app)/page.tsx")) as { default: (props: unknown) => Promise<ReactElement> };
     const home = async () => renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ reviewed: "PVS002" }) }));
-    expect(await home()).toContain("Your review of PVS002 Weekly Search of the Medical Literature is recorded.");
+    // An employee reads it in Arabic, and in English once they choose it (GEN-16).
+    expect(await home()).toContain("تم تسجيل مراجعتك للوثيقة <bdi>PVS002 Weekly Search of the Medical Literature</bdi>.");
+    session.lang = "en";
+    expect((await home()).replace(/<[^>]+>/g, "")).toContain("Your review of PVS002 Weekly Search of the Medical Literature is recorded.");
     who("Salma Nabil"); // she never reviewed it, so its name is not hers to read
     expect(await home()).not.toContain("PVS002");
   }, 60_000);

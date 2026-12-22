@@ -27,7 +27,7 @@
     },
     "GEN-06": {
       "method": "test",
-      "meets": "Home: src/lib/home.ts orders the To Do list of NV-05 and names the step of each item. The menu: menuFor in src/lib/screens.ts; every screen still checks the role on the server (AC-07). How to: src/lib/how-to.ts, shown by role."
+      "meets": "Home: homeFor and reportedBy in src/lib/home.ts order the To Do list of NV-05 and name the step of each item (verbOf); app/(app)/page.tsx shows the first alone. \"Report it\": startsFor in src/lib/home.ts and app/(app)/report. How to: src/lib/how-to.ts, shown by role."
     },
     "AC-01": {
       "method": "test",
@@ -471,7 +471,7 @@
     },
     "NV-01": {
       "method": "test",
-      "meets": "One tree built from the register for each person (src/lib/navigator.ts); the Navigator is one tab and the other tabs are unchanged."
+      "meets": "One tree built from the register for each person (src/lib/navigator.ts), on the one Documents page; every other screen keeps its address."
     },
     "NV-02": {
       "method": "test",
@@ -487,7 +487,7 @@
     },
     "NV-05": {
       "method": "test",
-      "meets": "One list worked out from reviews, drafts, training, periodic reviews and feedback; only notices and reminders can be cleared."
+      "meets": "One list worked out from reviews, drafts, training, periodic reviews and feedback (src/lib/todo.ts); a line that waits for another person names them; only notices and reminders can be cleared, and only \"Not mine\" moves work to another person."
     },
     "NV-06": {
       "method": "test",
@@ -931,11 +931,23 @@
     },
     "GEN-12": {
       "method": "test",
-      "meets": "What is this? on Home (whatIsThis in src/lib/what-is-this.ts; harmSaid and HARM_FIRST in src/lib/harm-words.ts; whatIsThisAction; WhatIsThis and CarryIn in src/ui/what-is-this.tsx on Home and the new deviation, complaint, non-conformance, change and issue forms; keepTitleSuggested in src/lib/quality-record.ts and titleBy in raiseIssue): harm to a patient said by AEGIS itself, in English and Arabic; only the logs the person may start offered, a pick of another dropped; nothing saved; a record opened with Claude's title says so in its journal, one typed by hand says nothing."
+      "meets": "What is this? on Report it (whatIsThis in src/lib/what-is-this.ts; harmSaid and HARM_FIRST in src/lib/harm-words.ts; whatIsThisAction; WhatIsThis and CarryIn in src/ui/what-is-this.tsx on Report it and the new deviation, complaint, non-conformance, change and issue forms; keepTitleSuggested in src/lib/quality-record.ts and titleBy in raiseIssue): harm to a patient said by AEGIS itself, in English and Arabic; only the logs the person may start offered, a pick of another dropped; nothing saved; a record opened with Claude's title says so in its journal, one typed by hand says nothing."
     },
     "GEN-13": {
       "method": "test",
       "meets": "The official holidays on the System screen (src/lib/holidays.ts; table holidays, src/lib/store/calendar-schema.ts), read by addWorkingDays, sameWorkingDay and workingDaysBefore in src/lib/time.ts: a holiday counts for a deadline only when it was on the list before the day the deadline is counted from, and stays counted for it after it is taken off. addAuthorityDays never counts one. The database refuses a holiday written on or after its day, changed or deleted. yearToWrite puts the list of the next year in the To Do of the System Administrators from 1 December."
+    },
+    "GEN-14": {
+      "method": "test",
+      "meets": "src/lib/one-owner.ts (openDesk: hands and whose), read by every line of src/lib/todo.ts: who can sign in, who is named for the step, who worked on the record last by the audit trail, then the role the step is written for. The one owner has the line under Incoming; the others who may do it have it under \"Waiting for others\" with the name. Worked out each time and never stored, so a person who leaves or is locked holds nothing."
+    },
+    "GEN-15": {
+      "method": "test",
+      "meets": "src/lib/not-mine.ts (passing, passingOf, notMine) and the table work_passes (src/lib/store/pass-schema.ts, schema 26), which the database refuses to change or delete; app/(app)/not-mine. The audit actions are \"Work passed on\" and \"Work given back\"."
+    },
+    "GEN-16": {
+      "method": "test",
+      "meets": "placesFor in src/lib/screens.ts and placeOf in src/lib/places.ts; the bar in src/ui/shell.tsx and src/ui/places.tsx; app/(app)/administration and app/(app)/account lead to the screens that left the bar. The words in Arabic: src/lib/arabic.ts; who reads it: langOf in src/server/lang.ts; the button: src/server/lang-actions.ts."
     },
     "AC-16": {
       "method": "test",

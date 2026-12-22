@@ -11,12 +11,10 @@ import { clearRecentAction, favouriteAction, presetAction, quickLinkAction, unli
 import { Icon } from "./icons";
 
 /**
- * The Navigator tab (NV-01, NV-04): the strip, the sidebar with its five parts and the menu of the part that is open.
- * It only shows what the server gave it and asks the server for every change.
+ * The parts of AEGIS that have a menu of their own (NV-01, GEN-06): each is its screen with its own short menu beside it.
+ * There is one bar and one menu, for everyone alike.
  */
 export type ShellRights = { controller: boolean; feedback: boolean };
-
-const SIDE_COOKIE = "aegis_side";
 
 function moduleOf(modules: ModuleDef[], path: string): ModuleDef | undefined {
   return modules
@@ -25,91 +23,14 @@ function moduleOf(modules: ModuleDef[], path: string): ModuleDef | undefined {
     .sort((a, b) => b.p.length - a.p.length)[0]?.m;
 }
 
-const STRIP: ModuleLink[] = [
-  { href: "/navigator/to-do", label: "To Do" },
-  { href: "/navigator", label: "Navigator" },
-  { href: "/navigator/search", label: "Search" },
-  { href: "/navigator/changes", label: "Document Changes" },
-  { href: "/navigator/reports", label: "Reports" },
-  { href: "/navigator/tools", label: "Tools" },
-  { href: "/how-to", label: "How to" },
-];
-
-export function Shell({ modules, screens, waiting, sideOpen, top, sidebar, children }: {
-  modules: ModuleDef[]; screens: ModuleLink[]; waiting: number; sideOpen: boolean; top: ReactNode; sidebar: ReactNode; children: ReactNode;
-}) {
+export function Shell({ modules, children }: { modules: ModuleDef[]; children: ReactNode }) {
   const path = usePathname();
-  const router = useRouter();
   const query = useSearchParams();
-  const [side, setSide] = useState(sideOpen);
-  const [drawer, setDrawer] = useState(false);
   const here = moduleOf(modules, path);
-  // The strip's own link, or Navigator for everything that has none (a document, its feedback). A folder is a tool.
-  const onStrip = STRIP.find((l) => l.href !== "/navigator" && (path === l.href || path.startsWith(`${l.href}/`) || l.label === here?.name))?.href ?? "/navigator";
-
-  // On a phone the sidebar is a drawer: choosing anything in it closes it.
-  useEffect(() => setDrawer(false), [path, query]);
-  useEffect(() => {
-    if (!drawer) return;
-    const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawer(false);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [drawer]);
-
-  function toggle() {
-    if (window.matchMedia("(max-width: 900px)").matches) return setDrawer((v) => !v);
-    document.cookie = `${SIDE_COOKIE}=${side ? "0" : "1"}; path=/; max-age=31536000; samesite=strict`;
-    setSide(!side);
-  }
-
-  // GEN-06: a part of Quality is the record and its own menu, nothing else.
-  if (here?.alone) {
-    return (
-      <div className="shell alone">
-        <div className="deck">
-          <ModuleMenu module={here} path={path} query={query} />
-          <div className="screen">{children}</div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className={`shell${side ? "" : " noside"}${drawer ? " drawer" : ""}`}>
-      {top}
-      <nav className="strip" aria-label="Navigator">
-        <div className="strip-pick">
-          <select aria-label="Go to" value={screens.find((m) => path.startsWith(m.href))?.href ?? "/navigator"} onChange={(e) => router.push(e.target.value)}>
-            <option value="/navigator">AEGIS Navigator</option>
-            {screens.map((m) => (
-              <option key={m.href} value={m.href}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="strip-side" onClick={toggle} aria-expanded={side} title="Show or hide the sidebar" aria-label="Show or hide the sidebar">
-            <Icon name="panel" size={18} />
-          </button>
-        </div>
-        <div className="strip-links">
-          {STRIP.map((l) => (
-            <Link key={l.href} href={l.href} aria-current={l.href === onStrip ? "page" : undefined}>
-              {l.label}
-              {l.href === "/navigator/to-do" && waiting ? <span className="n">{waiting}</span> : null}
-            </Link>
-          ))}
-        </div>
-      </nav>
-      <div className="deck">
-        <button type="button" className="scrim" aria-label="Close the sidebar" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <aside className="side" aria-label="Folders and documents">
-          <div className="side-in">{sidebar}</div>
-        </aside>
-        {here && here.menu.length ? <ModuleMenu module={here} path={path} query={query} /> : null}
-        <div className="screen">{children}</div>
-      </div>
+    <div className="deck">
+      {here?.menu.length ? <ModuleMenu module={here} path={path} query={query} /> : null}
+      <div className="screen">{children}</div>
     </div>
   );
 }
@@ -132,7 +53,7 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
   const record = !best && m.record && at && (!m.record.label || /^\d+$/.test(at)) ? m.record : null;
   const name = record?.names?.[at] ?? (record?.label ? `${record.label} ${at}` : at);
   return (
-    <nav className="modmenu" aria-label={m.name}>
+    <nav className="modmenu" aria-label={m.name} lang={m.lang} dir={m.lang === "ar" ? "rtl" : undefined}>
       <h2>{m.name}</h2>
       <ul>
         {m.menu.map((l) => (
@@ -169,36 +90,35 @@ function ModuleMenu({ module: m, path, query }: { module: ModuleDef; path: strin
   );
 }
 
-// ── The sidebar ──
+// ── The tree of documents ──
 
-type Part = "tree" | "quick" | "favourites" | "recent" | "modules";
+type Part = "tree" | "quick" | "favourites" | "recent";
+
+const KEPT = "aegis.tree";
 
 type MenuAt = { x: number; y: number; title: string; items: MenuItem[]; from: HTMLElement | null };
 type MenuItem = { label: string; href?: string; newTab?: boolean; run?: () => void; off?: boolean; rule?: boolean };
 
-export function Sidebar({ tree, quick, favourites, recent, screens, rights, broadcasts }: {
-  tree: TreeFolder[]; quick: QuickLink[]; favourites: Shortcut[]; recent: Shortcut[]; screens: ModuleLink[]; rights: ShellRights; broadcasts: { id: number; message: string }[];
+/** NV-01, NV-04: every document this person may see, by department, and under it their own quick links, favourites and what they read lately. */
+export function DocumentTree({ tree, quick, favourites, recent, rights }: {
+  tree: TreeFolder[]; quick: QuickLink[]; favourites: Shortcut[]; recent: Shortcut[]; rights: ShellRights;
 }) {
-  const path = usePathname();
-  const query = useSearchParams();
   const router = useRouter();
-  const [part, setPart] = useState<Part | null>(screens.some((m) => path.startsWith(m.href)) ? "modules" : "tree");
+  const [part, setPart] = useState<Part | null>("tree");
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [said, setSaid] = useState<ActState>(null);
   const [, start] = useTransition();
-  const doc = path === "/navigator" ? (query.get("doc") ?? "").toUpperCase() : path.startsWith("/navigator/document/") ? decodeURIComponent(path.split("/")[3]) : "";
-  const folder = path === "/navigator" ? (query.get("folder") ?? "") : "";
-  const [open, setOpen] = useState<Set<string>>(() => new Set(trail(tree, doc, folder)));
+  const [open, setOpen] = useState<Set<string>>(new Set());
 
-  // Opening a document or a folder from anywhere shows its place in the tree.
+  // The folders a person opened stay open when they come back from a document.
   useEffect(() => {
-    const keys = trail(tree, doc, folder);
-    if (!keys.length) return;
-    setOpen((was) => (keys.every((k) => was.has(k)) ? was : new Set([...was, ...keys])));
-    if (folder) setPart("tree");
-    // Only when the address changes: the tree itself is a new object after every refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, folder]);
+    try {
+      const kept: unknown = JSON.parse(sessionStorage.getItem(KEPT) ?? "[]");
+      if (Array.isArray(kept) && kept.length) setOpen(new Set(kept.map(String)));
+    } catch {
+      sessionStorage.removeItem(KEPT);
+    }
+  }, []);
 
   useEffect(() => {
     if (!said) return;
@@ -213,6 +133,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
   const toggle = (key: string) => setOpen((was) => {
     const next = new Set(was);
     if (!next.delete(key)) next.add(key);
+    sessionStorage.setItem(KEPT, JSON.stringify([...next]));
     return next;
   });
 
@@ -277,16 +198,15 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
   const renderDoc = (d: TreeDocument, level: number, where: string): ReactNode => {
     const key = `${where}/${d.key}`;
     const isOpen = open.has(key);
-    const here = doc === d.code;
     return (
       <li key={key}>
-        <div className={`node${here ? " here" : ""}`} style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, d.shownCode, docMenu(d))}>
+        <div className="node" style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, d.shownCode, docMenu(d))}>
           {d.docs.length ? (
             <button type="button" className={`caret${isOpen ? " open" : ""}`} onClick={() => toggle(key)} aria-expanded={isOpen} aria-label={`Forms and appendices of ${d.code}`} />
           ) : (
             <span className="caret none" />
           )}
-          <Link href={`/documents/${d.code}`} aria-current={here ? "page" : undefined} title={`${d.shownCode} ${d.title}`}>
+          <Link href={`/documents/${d.code}`} title={`${d.shownCode} ${d.title}`}>
             <Icon name={d.linkedIn ? "link" : "page"} />
             <span>
               <b>{d.shownCode}</b> {d.title}
@@ -306,7 +226,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
     const isOpen = open.has(f.key);
     return (
       <li key={f.key}>
-        <div className={`node folder${folder === f.key ? " here" : ""}${f.count ? "" : " bare"}`} style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, f.name, folderMenu(f))}>
+        <div className={`node folder${f.count ? "" : " bare"}`} style={{ paddingLeft: 8 + level * 16 }} onContextMenu={(e) => show(e, f.name, folderMenu(f))}>
           <button type="button" className="name" onClick={() => toggle(f.key)} aria-expanded={isOpen}>
             <span className={`caret${isOpen ? " open" : ""}${f.folders.length + f.docs.length ? "" : " none"}`} />
             <Icon name="folder" />
@@ -338,8 +258,8 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
     const inTree = findDoc(s.code);
     return (
       <li key={s.code}>
-        <div className={`node${doc === s.code ? " here" : ""}`} onContextMenu={(e) => inTree && show(e, s.shownCode, docMenu(inTree))}>
-          <Link href={`/documents/${s.code}`} aria-current={doc === s.code ? "page" : undefined}>
+        <div className="node" onContextMenu={(e) => inTree && show(e, s.shownCode, docMenu(inTree))}>
+          <Link href={`/documents/${s.code}`}>
             <Icon name="page" />
             <span>
               <b>{s.shownCode}</b> {s.title}
@@ -363,7 +283,7 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
         <ul className="tree">
           {quick.map((q) => (
             <li key={q.key}>
-              <div className={`node${folder === q.key ? " here" : ""}`}>
+              <div className="node">
                 <Link href={`/navigator?folder=${q.key}`} title={q.path}>
                   <Icon name="folder" />
                   <span>
@@ -397,32 +317,10 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
       ) : null,
       body: recent.length ? <ul className="tree">{recent.map((r) => shortcut(r))}</ul> : <p className="none-here">The documents you open are listed here.</p>,
     },
-    {
-      id: "modules", label: "My Additional Modules", count: screens.length,
-      body: (
-        <ul className="mods">
-          {screens.map((m) => (
-            <li key={m.href}>
-              <Link href={m.href} aria-current={path === m.href || path.startsWith(`${m.href}/`) ? "page" : undefined}>
-                {m.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ),
-    },
   ];
 
   return (
     <>
-      {broadcasts.length ? (
-        <div className="cast" role="note" aria-label="Broadcasts">
-          <b>Broadcasts</b>
-          {broadcasts.map((b) => (
-            <p key={b.id}>{b.message}</p>
-          ))}
-        </div>
-      ) : null}
       {parts.map((p) => (
         <section className="acc" key={p.id}>
           <h2>
@@ -447,27 +345,6 @@ export function Sidebar({ tree, quick, favourites, recent, screens, rights, broa
 
 /** Where the hairline of a level stands: under the caret of the row it belongs to. */
 const spine = (level: number) => ({ "--at": `${16 + level * 16}px` }) as CSSProperties;
-
-/** The keys that must be open for a document or a folder to be seen in the tree. */
-function trail(tree: TreeFolder[], doc: string, folder: string): string[] {
-  const inDocs = (docs: TreeDocument[], where: string): string[] | null => {
-    for (const d of docs) {
-      if (d.code === doc) return [];
-      const below = inDocs(d.docs, `${where}/${d.key}`);
-      if (below) return [`${where}/${d.key}`, ...below];
-    }
-    return null;
-  };
-  const go = (list: TreeFolder[]): string[] | null => {
-    for (const f of list) {
-      if (folder && f.key === folder) return [f.key];
-      const hit = (doc ? inDocs(f.docs, f.key) : null) ?? go(f.folders);
-      if (hit) return [f.key, ...hit];
-    }
-    return null;
-  };
-  return (doc || folder ? go(tree) : null) ?? [];
-}
 
 function ContextMenu({ menu, close, go }: { menu: MenuAt; close: () => void; go: (href: string) => void }) {
   const box = useRef<HTMLDivElement>(null);

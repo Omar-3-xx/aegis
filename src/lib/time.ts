@@ -16,6 +16,11 @@ export function cairoDay(at: number | string = Date.now()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 }
 
+/** The hour of the day in Cairo, 0 to 23. */
+export function cairoHour(at: number = Date.now()): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hour: "2-digit", hourCycle: "h23" }).format(at));
+}
+
 /** An instant as people read it: "14 Dec 2026, 04:57 Cairo time". */
 export function showTime(iso: string | null | undefined): string {
   if (!iso) return "";

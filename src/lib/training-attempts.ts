@@ -217,6 +217,14 @@ export function waitingRetraining(db: Db): FailedRow[] {
   ).all() as FailedRow[];
 }
 
+/** GEN-14: a test passed on a training Quality completes by its day (the induction). The person has done their part: Quality records the day. */
+export function waitingForDay(db: Db): FailedRow[] {
+  return db.prepare(
+    `SELECT a.id AS attempt_id, a.training_id, a.no, a.marked_at, a.score, u.name, u.hr_id, u.id AS user_id, t.title, t.due_on FROM tt_attempts a JOIN training t ON t.id = a.training_id JOIN users u ON u.id = a.user_id
+     WHERE a.passed = 1 AND t.status = 'open' AND t.passed = 1 AND t.issue_id IS NULL AND u.status = 'active' ORDER BY a.marked_at, a.id`,
+  ).all() as FailedRow[];
+}
+
 // ── Certificates (TR-18) ──
 
 export type Certificate = {

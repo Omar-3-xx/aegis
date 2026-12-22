@@ -1,4 +1,5 @@
 import { codeWithVersion, getDocumentById, getIssue, pad, type DocType, type IssueRow, type IssueStatus } from "./documents.ts";
+import type { Hands } from "./one-owner.ts";
 import { num } from "./settings.ts";
 import { needsEffectiveCopy } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
@@ -30,6 +31,11 @@ export const STANDS = {
   void: "Not used",
 } as const;
 export type Stand = keyof typeof STANDS;
+
+/** GEN-16: the same words on the page of the person who keeps the copy. */
+export const STANDS_AR: Record<Stand, string> = {
+  to_print: "لم تُطبع بعد", to_sign: "تنتظر توقيع الاستلام", in_use: "مستخدمة", to_collect: "مطلوب إعادتها", to_void: "لم تُطبع", returned: "أُعيدت", destroyed: "أُعدمت", lost: "مفقودة", void: "ملغاة",
+};
 
 /** The colour a stand is shown in: one of the tags AEGIS already has. */
 export const STAND_TAG: Record<Stand, string> = {
@@ -113,6 +119,8 @@ export const copyNo = (c: Pick<CopyRow, "copy_no">): string => pad(c.copy_no, 2)
  * so the number alone names two papers once a new issue starts (the ease-of-use audit of 19 December 2026).
  */
 export const copyLabel = (c: Pick<CopyRow, "copy_no" | "issue_no">): string => `Copy ${copyNo(c)}, issue ${pad(c.issue_no, 2)}`;
+/** GEN-16: the same name on the page of the person who keeps the copy. */
+export const copyLabelAr = (c: Pick<CopyRow, "copy_no" | "issue_no">): string => `النسخة ${copyNo(c)}، الإصدار ${pad(c.issue_no, 2)}`;
 const inWords = (c: Pick<CopyRow, "copy_no" | "issue_no">): string => `copy ${copyNo(c)}, issue ${pad(c.issue_no, 2)},`;
 export const copyName = (c: Pick<CopyRow, "copy_no" | "code" | "type" | "issue_no">): string => `copy ${copyNo(c)} of ${codeWithVersion(c, c.issue_no)} issue ${pad(c.issue_no, 2)}`;
 
@@ -217,7 +225,7 @@ export function destroyedRows(db: Db, period: { from: string; to: string }): Cop
 
 // ── What waits for a person ──
 
-export type CopyTask = { key: string; group: "incoming" | "outgoing" | "notifications"; title: string; detail: string; href: string; due: string | null; since: string; urgent?: boolean; clearable?: boolean };
+export type CopyTask = { key: string; group: "incoming" | "outgoing" | "notifications"; title: string; detail: string; href: string; due: string | null; since: string; urgent?: boolean; clearable?: boolean; hands?: Hands; sender?: Hands; on?: [string, string] };
 
 const DAYS_TOLD = 14;
 const nameOf = (c: Pick<CopyRow, "code" | "type" | "issue_no" | "title">) => `${codeWithVersion(c, c.issue_no)} ${c.title}`;
@@ -228,7 +236,7 @@ const names = (cs: CopyRow[]) => [...new Set(cs.map((c) => c.holder))].join(", "
 export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
   const out: CopyTask[] = [];
   for (const c of copiesHeldBy(db, user.id)) {
-    const base = { title: nameOf(c), href: `/documents/copies/${c.id}` };
+    const base = { title: nameOf(c), href: `/documents/copies/${c.id}`, on: ["document", c.code] as [string, string], sender: { right: "manageCopies", when: (u) => u.id !== user.id, on: ["document", c.code] } satisfies Hands };
     if (c.stand === "to_sign") out.push({ ...base, key: `pc-sign:${c.id}`, group: "incoming", detail: `Sign that you have printed ${inWords(c).slice(0, -1)}`, due: null, since: eventsOf(db, c.id).at(-1)!.at });
     if (c.stand === "to_collect") out.push({ ...base, key: `pc-back:${c.id}`, group: "incoming", detail: `Hand printed ${inWords(c)} back to Document Control. Do not work from it`, due: collectBy(db, c), since: `${c.obsolete_on}T00:00:00.000Z` });
   }
@@ -240,15 +248,17 @@ export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
     const list = all.filter((c) => c.issue_id === issueId);
     const [first] = list;
     const of = (...stands: Stand[]) => list.filter((c) => stands.includes(c.stand));
-    const add = (cs: CopyRow[], key: string, group: CopyTask["group"], detail: string, more: { due?: string | null; urgent?: boolean } = {}) => {
+    const add = (cs: CopyRow[], key: string, group: CopyTask["group"], detail: string, more: { due?: string | null; urgent?: boolean; hands?: Hands } = {}) => {
       if (!cs.length) return;
       const since = cs.map((c) => eventsOf(db, c.id).at(-1)!.at).sort()[0];
-      out.push({ key: `${key}:${issueId}`, group, title: nameOf(first), detail, href: `/documents/${first.code}/copies`, due: null, since, ...more });
+      out.push({ key: `${key}:${issueId}`, group, title: nameOf(first), detail, href: `/documents/${first.code}/copies`, due: null, since, ...(group === "incoming" ? { hands: { right: "manageCopies", on: ["document", first.code] } satisfies Hands } : {}), ...more });
     };
     const collect = of("to_collect").filter((c) => c.holder_id !== user.id);
-    add(collect, "pc-collect", "incoming", `Collect ${papers(collect.length)} of the old issue from ${names(collect)}`, { due: collect[0] && collectBy(db, collect[0]) });
+    // Whoever keeps one of them reads the others only, so their line is their own.
+    const takes = (cs: CopyRow[]): Hands => ({ right: "takeBackCopies", when: (u) => !cs.some((c) => c.holder_id === u.id), on: ["document", first.code] });
+    add(collect, "pc-collect", "incoming", `Collect ${papers(collect.length)} of the old issue from ${names(collect)}`, { due: collect[0] && collectBy(db, collect[0]), hands: takes(of("to_collect")) });
     const back = of("returned");
-    add(back, "pc-destroy", "incoming", `Destroy ${papers(back.length)} that came back, and record it`);
+    add(back, "pc-destroy", "incoming", `Destroy ${papers(back.length)} that came back, and record it`, { hands: takes([]) });
     if (!controller) continue;
     const print = of("to_print");
     add(print, "pc-print", "incoming", `Print ${countOf(print.length, "numbered copy", "numbered copies")}`);
@@ -273,7 +283,7 @@ export function copyTasks(db: Db, user: User, today = cairoDay()): CopyTask[] {
       const doc = getDocumentById(db, issue.document_id)!;
       out.push({
         key: `pc-new:${id}`, group: "incoming", title: nameOf({ ...doc, issue_no: issue.issue_no }), detail: `Give the new issue to the ${countOf(places.length, "place", "places")} that kept a printed copy of the old one`,
-        href: `/documents/${doc.code}/copies`, due: null, since: `${issue.effective_date}T00:00:00.000Z`,
+        href: `/documents/${doc.code}/copies`, due: null, since: `${issue.effective_date}T00:00:00.000Z`, hands: { right: "manageCopies", on: ["document", doc.code] },
       });
     }
   }

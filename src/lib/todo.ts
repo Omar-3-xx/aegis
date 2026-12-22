@@ -6,7 +6,7 @@ import { beforeTheDay, decidesEffect } from "./effect-day.ts";
 import { askedFor, stageOf, travelsWith } from "./pack.ts";
 import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
-import { issueName, listIssues, missingToClear } from "./issue-manager.ts";
+import { issueName, issueNumber, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
@@ -21,22 +21,30 @@ import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
 import { yearToWrite } from "./holidays.ts";
+import { openDesk, passedTo, type Hands, type Owner } from "./one-owner.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, addWorkingDays, cairoDay, endOfCairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
-import { CERT_WARN_DAYS, expiringCertificates, turnOf, waitingRetraining } from "./training-attempts.ts";
+import { CERT_WARN_DAYS, expiringCertificates, turnOf, waitingForDay, waitingRetraining } from "./training-attempts.ts";
 import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
-import { can, has, type User } from "./users.ts";
+import { can, getUser, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
  * NV-05: one list of what waits for a person, from every part of AEGIS. Incoming waits for them, Outgoing is what they
  * sent and others still hold, Notifications tell them something, Reminders are their own. The list is read from the
  * records each time: an item leaves Incoming or Outgoing only when the work is done, never because someone hid it.
+ * GEN-14: what several people may do is Incoming for one of them, and Outgoing, with that person's name, for the others.
  */
 export const TODO_GROUPS = ["incoming", "outgoing", "notifications", "reminders"] as const;
 export type TodoGroup = (typeof TODO_GROUPS)[number];
 export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", outgoing: "Outgoing", notifications: "Notifications", reminders: "Reminders" };
+
+export const TODO_LABELS_AR: Record<TodoGroup, string> = { incoming: "المطلوب منك", outgoing: "عند غيرك", notifications: "جديد", reminders: "تذكيراتك" };
+/** The part of AEGIS a line comes from, for whoever reads it in Arabic. */
+export const MODULE_AR: Record<TodoItem["module"], string> = {
+  Documents: "الوثائق", Training: "التدريب", "Staff link": "قائمة الموظفين", Access: "الحسابات", Issues: "المشاكل", CAPA: "CAPA", Changes: "التغييرات", Complaints: "الشكاوى", Recalls: "الاسترجاع", Audits: "التدقيق", Releases: "التشغيلات", "Non-conformance": "عدم المطابقة", Deviations: "الانحرافات", System: "النظام", Reminders: "تذكيراتك",
+};
 
 export type TodoItem = {
   key: string;
@@ -52,6 +60,22 @@ export type TodoItem = {
   urgent: boolean;
   /** A notification or a reminder can be cleared by the person; work cannot. */
   clearable: boolean;
+  /** GEN-06: harm to a patient stands before everything, then a real recall. */
+  first: 0 | 1 | 2;
+  /** GEN-14: whose it may be, when it is not one person's alone. */
+  hands?: Hands;
+  /** GEN-15: who can give it to another person, when it is this person's alone. Without one, nobody else may do it. */
+  sender?: Hands;
+  /** The record it is about, as the audit trail names it. */
+  on?: [entity: string, ref: string];
+  /** Who has it, when it is not this person. */
+  with?: Owner;
+  /** Why it came to this person from another. */
+  note?: string;
+  /** GEN-15: where work that was sent back is given to the right person. */
+  opens?: string;
+  /** An outgoing line: the key it has with whoever has it, and what it says once that person is known. */
+  asks?: { key: string; says: (who: string) => string };
 };
 
 const DAYS_NEW = 14;
@@ -65,16 +89,25 @@ const DAYS_BEFORE_QUALITY_SEES = 7;
 
 type OpenIssue = { id: number; issue_no: number; status: "draft" | "in_review" | "approved"; author_id: number; author: string; created_at: string; code: string; title: string; type: DocType };
 
-export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
+/** Document Control, in the lists: whoever prepares the document comes first, when they are of Document Control. */
+const control = (code: string, ...first: (number | null)[]): Hands => ({ right: "manageDocuments", first, on: ["document", code] });
+/** Who can give a person's own part of a record to another: the one who follows it, or Quality when they do so themselves. */
+const follower = (user: User, r: { owner_id: number; kind: string; number: string }): Hands => ({ right: "manageIssues", people: [r.owner_id], first: [r.owner_id], when: (u) => u.id !== user.id, on: [r.kind, r.number] });
+
+/**
+ * Everything this person may do or is told, before AEGIS says whose it is (GEN-14). It is what the list was until 1.68, and
+ * the tests hold the new list against it line by line: nothing may fall out.
+ */
+export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
   const out: TodoItem[] = [];
   const cleared = new Set((db.prepare("SELECT notice FROM cleared_notices WHERE user_id = ?").all(user.id) as { notice: string }[]).map((r) => r.notice));
   const add: Add = (item) => {
     if (item.clearable && cleared.has(item.key)) return;
-    out.push({ ...item, urgent: item.urgent ?? (item.due !== null && item.due < today), clearable: item.clearable ?? false });
+    out.push({ ...item, urgent: item.urgent ?? (item.due !== null && item.due < today), clearable: item.clearable ?? false, first: item.first ?? 2 });
   };
 
   for (const t of trainingOf(db, user.id)) {
-    if (t.status === "open") add({ key: `training:${t.id}`, module: "Training", title: t.title, href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at, ...trainingStep(db, t) });
+    if (t.status === "open") add({ key: `training:${t.id}`, module: "Training", title: t.title, href: `/training#t${t.id}`, due: t.due_on, since: t.assigned_at, on: ["training", user.name], ...trainingStep(db, user, t) });
   }
 
   // TR-22: a certificate of their own that has expired, or expires within CERT_WARN_DAYS. Those of the others a line
@@ -92,7 +125,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     const assigned = db.prepare(
       "SELECT r.assigned_at, EXISTS (SELECT 1 FROM reviews b WHERE b.issue_id = r.issue_id AND b.reviewer_id = r.reviewer_id AND b.responded_at IS NOT NULL) AS again FROM reviews r WHERE r.id = ?",
     ).get(r.id) as { assigned_at: string; again: number };
-    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: assigned.again ? "Changed since you answered. Read what changed and answer again" : "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at });
+    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: assigned.again ? "Changed since you answered. Read what changed and answer again" : "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at, on: ["document", r.code], sender: control(r.code) });
   }
 
   const controller = can(user, "manageDocuments");
@@ -103,8 +136,10 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   ).all() as OpenIssue[];
   for (const i of open) {
     if (travelsWith(db, getDocument(db, i.code)!)) continue; // DC-21: a form on its way with its SOP is the SOP's work, not another task
-    const base = { module: "Documents" as const, title: `${codeWithVersion(i, i.issue_no)} ${i.title}`, href: `/documents/${i.code}`, since: i.created_at };
+    const base = { module: "Documents" as const, title: `${codeWithVersion(i, i.issue_no)} ${i.title}`, href: `/documents/${i.code}`, since: i.created_at, on: ["document", i.code] as [string, string] };
     const mine = i.author_id === user.id;
+    const hands = control(i.code, i.author_id);
+    const signs: Hands = { right: "approveQuality", when: (u) => u.id !== i.author_id && !can(u, "manageDocuments"), on: ["document", i.code] };
     if (i.status === "draft") {
       const ready = stageOf(db, getIssue(db, i.id)!) === "send";
       // DC-33: comments came back. They are its author's to answer, and the author sends it back.
@@ -112,15 +147,15 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
       if (asked.length) {
         const who = asked.filter((r) => r.outcome === "comments").map((r) => r.reviewer_name).join(", ");
         const since = asked.map((r) => r.responded_at ?? "").sort().at(-1)!;
-        if (canSettle(db, user, i.id)) add({ ...base, since, key: `settle:${i.id}`, group: "incoming", detail: "Two rounds of comments. Decide, or leave it with its author", due: null });
-        if (mine) add({ ...base, since, key: `comments:${i.id}`, group: "incoming", detail: `${who} asked for changes. Make them or answer, then send it back`, due: null });
+        if (canSettle(db, user, i.id)) add({ ...base, since, key: `settle:${i.id}`, group: "incoming", detail: "Two rounds of comments. Decide, or leave it with its author", due: null, hands: { right: "approveQuality", when: (u) => canSettle(db, u, i.id), on: base.on } });
+        if (mine) add({ ...base, since, key: `comments:${i.id}`, group: "incoming", detail: `${who} asked for changes. Make them or answer, then send it back`, due: null, sender: hands });
         else if (controller) add({ ...base, since, key: `await-reply:${i.id}`, group: "outgoing", detail: `With ${i.author}, to answer the comments of ${who}`, due: null });
         continue;
       }
-      if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to finish", due: null });
-      else if (controller && ready) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null });
+      if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to finish", due: null, sender: hands });
+      else if (controller && ready) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null, hands });
       else if (controller) add({ ...base, key: `await-draft:${i.id}`, group: "outgoing", detail: `Draft being written by ${i.author}`, due: null });
-      else if (mine) add({ ...base, key: `await-send:${i.id}`, group: "outgoing", detail: "With Document Control, to send for review", due: null });
+      else if (mine) add({ ...base, key: `await-send:${i.id}`, group: "outgoing", due: null, hands, ...withWhom(`send:${i.id}`, "Document Control", "to send for review") });
       continue;
     }
     const waiting = db.prepare(
@@ -129,23 +164,27 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     ).all(i.id, i.id) as { name: string; due_on: string }[];
     // DC-31: nobody can answer or sign while a paper says what its document said before.
     const papers = papersToMake(db, i.id).map((p) => p.doc.code).join(", ");
-    if (papers && (controller || mine)) add({ ...base, key: `paper:${i.id}`, group: "incoming", detail: `The paper of ${papers} is to be made again, then its reviewers can answer`, due: null });
+    if (papers && (controller || mine)) add({ ...base, key: `paper:${i.id}`, group: "incoming", detail: `The paper of ${papers} is to be made again, then its reviewers can answer`, due: null, hands: { ...hands, people: [i.author_id] } });
     if (waiting.length) {
       if (controller || mine) add({ ...base, key: `await-review:${i.id}`, group: "outgoing", detail: `In review with ${waiting.map((w) => w.name).join(", ")}`, due: waiting.map((w) => w.due_on).sort()[0] });
     } else if (answeredBefore(db, i.id).length) {
-      if (controller) add({ ...base, key: `review-again:${i.id}`, group: "incoming", detail: "It changed after its review. Open it and send it again", due: null });
-      else if (mine) add({ ...base, key: `await-again:${i.id}`, group: "outgoing", detail: "It changed after its review. With Document Control, to send it again", due: null });
-    } else if (controller) add({ ...base, key: `approve:${i.id}`, group: "incoming", detail: "Reviewed. Record the signed approval or return it", due: null });
-    else if (approver && !mine) add({ ...base, key: `sign:${i.id}`, group: "incoming", detail: "Reviewed. The paper original is ready for your signature", due: null });
+      if (controller) add({ ...base, key: `review-again:${i.id}`, group: "incoming", detail: "It changed after its review. Open it and send it again", due: null, hands });
+      else if (mine) add({ ...base, key: `await-again:${i.id}`, group: "outgoing", due: null, hands, ...withWhom(`review-again:${i.id}`, "Document Control", "to send it again: it changed after its review") });
+    } else if (controller) add({ ...base, key: `approve:${i.id}`, group: "incoming", detail: "Reviewed. Record the signed approval or return it", due: null, hands });
+    else if (approver && !mine) add({ ...base, key: `sign:${i.id}`, group: "incoming", detail: "Reviewed. The paper original is ready for your signature", due: null, hands: signs });
     else if (mine) add({ ...base, key: `await-approval:${i.id}`, group: "outgoing", detail: "Reviewed, waiting for approval", due: null });
   }
 
   // DC-32: a reviewer who has not answered in time, or cannot sign in. Document Control names another; a week on, Quality sees it too.
   if (controller || approver) {
     for (const r of silentReviews(db, today)) {
-      const base = { module: "Documents" as const, title: `${r.code} ${r.title}`, href: `/documents/${r.code}`, due: r.due_on, since: r.assigned_at, urgent: true };
-      if (controller) add({ ...base, key: `replace:${r.id}`, group: "incoming", detail: `${r.why} Name another reviewer` });
-      else if (addDays(r.due_on, DAYS_BEFORE_QUALITY_SEES) < today) add({ ...base, key: `silent:${r.id}`, group: "outgoing", detail: `${r.why} With Document Control, to name another reviewer` });
+      const base = { module: "Documents" as const, title: `${r.code} ${r.title}`, href: `/documents/${r.code}`, due: r.due_on, since: r.assigned_at, urgent: true, hands: control(r.code) };
+      // GEN-15: a review its reviewer gave back is one line already, with whoever has it back.
+      if (controller) {
+        if (!r.back) add({ ...base, key: `replace:${r.id}`, group: "incoming", detail: `${r.why} Name another reviewer` });
+      } else if (addDays(r.due_on, DAYS_BEFORE_QUALITY_SEES) < today) {
+        add({ ...base, key: `silent:${r.id}`, group: "outgoing", ...(r.back ? { detail: `${r.why} With ${r.back.name}, to name another reviewer`, hands: undefined } : withWhom(`replace:${r.id}`, "Document Control", "to name another reviewer", `${r.why} `)) });
+      }
     }
   }
   // DC-35: approved, its day is close, and people have not signed yet.
@@ -153,27 +192,27 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
     const base = { module: "Documents" as const, title: `${codeWithVersion(w.doc, w.issue.issue_no)} ${w.doc.title}`, href: `/documents/${w.doc.code}`, due: w.issue.effective_date, since: `${w.issue.approved_on}T10:00:00.000Z` };
     const waitsForThem = `${countOf(w.people.length, "person has", "people have")} not signed that they read it`;
     if (w.signature && user.id === w.issue.approver_id) add({ ...base, key: `signature:${w.issue.id}`, group: "incoming", detail: "Its author recorded your signed original. Confirm that the signature is yours" });
-    else if (w.people.length && decidesEffect(db, user, w.issue.id) && !w.decided) add({ ...base, key: `effect:${w.issue.id}`, group: "incoming", detail: `${waitsForThem}. Let it take effect, or wait for them` });
+    else if (w.people.length && decidesEffect(db, user, w.issue.id) && !w.decided) add({ ...base, key: `effect:${w.issue.id}`, group: "incoming", detail: `${waitsForThem}. Let it take effect, or wait for them`, hands: { right: "approveQuality", when: (u) => decidesEffect(db, u, w.issue.id), first: [w.issue.approver_id], on: ["document", w.doc.code] } });
     else if (w.people.length || w.signature) add({ ...base, key: `await-effect:${w.issue.id}`, group: "outgoing", detail: w.people.length ? `${waitsForThem}. It waits for them${w.decided ? "" : ", or for the Quality Approver's word"}` : "With the person who signed it, to confirm the signature" });
   }
 
   if (approver) {
     for (const r of dueForReview(db, today)) {
-      add({ key: `periodic:${r.issue_id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Periodic review due", href: `/documents/${r.code}`, due: r.next_review_date, since: `${addDays(r.next_review_date, -60)}T00:00:00.000Z` });
+      add({ key: `periodic:${r.issue_id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Periodic review due", href: `/documents/${r.code}`, due: r.next_review_date, since: `${addDays(r.next_review_date, -60)}T00:00:00.000Z`, hands: { right: "approveQuality", on: ["document", r.code] } });
     }
   }
   if (controller) {
-    for (const f of waitingFeedback(db)) add({ key: `feedback:${f.id}`, group: "incoming", module: "Documents", title: `${f.code} ${f.title}`, detail: `Feedback from ${f.from_name} to answer`, href: `/navigator/feedback?id=${f.id}`, due: f.due_on, since: f.given_at });
+    for (const f of waitingFeedback(db)) add({ key: `feedback:${f.id}`, group: "incoming", module: "Documents", title: `${f.code} ${f.title}`, detail: `Feedback from ${f.from_name} to answer`, href: `/navigator/feedback?id=${f.id}`, due: f.due_on, since: f.given_at, hands: control(f.code) });
   }
   if (can(user, "runOperations")) {
     for (const r of db.prepare("SELECT id, at, detail FROM staff_reads WHERE result = 'held' ORDER BY id").all() as { id: number; at: string; detail: string }[]) {
-      add({ key: `held:${r.id}`, group: "incoming", module: "Staff link", title: "A staff-list read is held", detail: r.detail || "Release it or discard it", href: "/staff-link", due: null, since: r.at, urgent: true });
+      add({ key: `held:${r.id}`, group: "incoming", module: "Staff link", title: "A staff-list read is held", detail: r.detail || "Release it or discard it", href: "/staff-link", due: null, since: r.at, urgent: true, hands: { right: "runOperations" } });
     }
   }
 
   lockedToDo(db, user, add);
   const list = can(user, "runOperations") ? yearToWrite(db, today) : null;
-  if (list) add({ key: `holidays:${list.year}`, group: "incoming", module: "System", title: `Official holidays of ${list.year}`, detail: "Write them, so a deadline never falls on one", href: "/system#holidays", due: list.due, since: `${list.since}T00:00:00.000Z` });
+  if (list) add({ key: `holidays:${list.year}`, group: "incoming", module: "System", title: `Official holidays of ${list.year}`, detail: "Write them, so a deadline never falls on one", href: "/system#holidays", due: list.due, since: `${list.since}T00:00:00.000Z`, hands: { right: "runOperations" } });
 
   for (const t of copyTasks(db, user, today)) add({ ...t, module: "Documents" });
   testsToDo(db, user, add);
@@ -189,7 +228,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
       const href = `/navigator/feedback?id=${f.id}`;
-      if (!f.answered_at) add({ key: `my-feedback:${f.id}`, group: "outgoing", module: "Documents", title: `${f.code} ${f.title}`, detail: "Your feedback, with Document Control", href, due: f.due_on, since: f.given_at });
+      if (!f.answered_at) add({ key: `my-feedback:${f.id}`, group: "outgoing", module: "Documents", title: `${f.code} ${f.title}`, href, due: f.due_on, since: f.given_at, hands: control(f.code), ...withWhom(`feedback:${f.id}`, "Document Control", "to answer your feedback") });
       else add({ key: `answer:${f.id}`, group: "notifications", module: "Documents", title: `${f.code} ${f.title}`, detail: `${f.answered_by_name} answered your feedback`, href, due: null, since: f.answered_at, clearable: true });
     }
   }
@@ -211,7 +250,53 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   return out;
 }
 
-type Add = (item: Omit<TodoItem, "urgent" | "clearable"> & { urgent?: boolean; clearable?: boolean }) => void;
+type Add = (item: Omit<TodoItem, "urgent" | "clearable" | "first"> & { urgent?: boolean; clearable?: boolean; first?: 0 | 1 | 2 }) => void;
+
+/** An outgoing line of a piece of work that one of several people has: AEGIS puts the name in the place of the office. */
+function withWhom(key: string, office: string, to: string, before = ""): Pick<TodoItem, "detail" | "asks"> {
+  const says = (who: string) => `${before}With ${who}, ${to}`;
+  return { detail: says(office), asks: { key, says } };
+}
+
+/**
+ * GEN-14: the person's own list. Of the people who may take a step one has it; the rest read who, and since when. What a
+ * person said is not theirs waits with whoever gave it to them (GEN-15), and harm to a patient stays with both.
+ */
+export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
+  const desk = openDesk(db);
+  /** The same line, read by someone who does not have it: the name of whoever has comes first. */
+  const goesTo = (i: TodoItem, who: User, note?: string): TodoItem => ({ ...i, group: "outgoing", detail: `With ${who.name}: ${i.detail}`, with: { id: who.id, name: who.name }, ...(note ? { note } : {}) });
+  const list = allWorkOf(db, user, today).map((i): TodoItem => {
+    if (i.asks && i.hands) {
+      const owner = desk.whose(i.asks.key, i.hands).owner;
+      return owner ? { ...i, detail: i.asks.says(owner.name), with: { id: owner.id, name: owner.name } } : i;
+    }
+    if (i.group !== "incoming") return i;
+    if (!i.hands) {
+      const pass = desk.lastPass(i.key, user.id);
+      if (!pass) return i;
+      if (pass.to_id === user.id) return { ...i, note: `${pass.by_name} sent it back to you: ${pass.reason}` };
+      const to = getUser(db, pass.to_id);
+      // Whoever was asked can no longer act: it is this person's again, never nobody's.
+      if (!to || !desk.takes(i.sender, to.id, user)) return i;
+      return i.first === 0 ? { ...i, note: `With ${to.name} too, until one of you does it` } : goesTo(i, to, `You said it is not yours: ${pass.reason}`);
+    }
+    const { owner, able, pass } = desk.whose(i.key, i.hands);
+    // A list never hides work: when the two readings of who may do it differ, it stays with the person who reads it.
+    if (!owner || owner.id === user.id || !able.some((u) => u.id === user.id)) return pass && pass.to_id === user.id ? { ...i, note: `From ${pass.by_name}: ${pass.reason}` } : i;
+    if (i.first === 0 && desk.passedBy(i.key, user.id)) return { ...i, note: `With ${owner.name} too, until one of you does it` };
+    return goesTo(i, owner, pass?.by_id === user.id ? `You passed it on: ${pass.reason}` : undefined);
+  });
+  // What others say is not theirs, to give to the right person or send back.
+  for (const p of passedTo(db, user.id)) {
+    const holder = getUser(db, p.holder_id!);
+    if (!holder) continue;
+    const work = allWorkOf(db, holder, today).find((i) => i.key === p.item && i.group === "incoming" && !i.hands);
+    if (!work || !desk.takes(work.sender, user.id, holder)) continue;
+    list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href, since: p.at, hands: undefined, sender: undefined });
+  }
+  return list;
+}
 
 /** The access review comes into the System Administrators' list this many days before it is due. */
 const ACCESS_REVIEW_DAYS = 14;
@@ -223,21 +308,26 @@ function accessToDo(db: Db, user: User, today: string, add: Add) {
   if (!r) {
     const due = nextReviewDue(db, today);
     if (admin && addDays(due, -ACCESS_REVIEW_DAYS) <= today) {
-      add({ key: `access-start:${due}`, group: "incoming", module: "Access", title: "The access review", detail: startDetail(db), href: "/people/access-review", due, since: `${addDays(due, -ACCESS_REVIEW_DAYS)}T00:00:00.000Z` });
+      add({ key: `access-start:${due}`, group: "incoming", module: "Access", title: "The access review", detail: startDetail(db), href: "/people/access-review", due, since: `${addDays(due, -ACCESS_REVIEW_DAYS)}T00:00:00.000Z`, hands: { right: "manageUsers" } });
     }
     return;
   }
   const href = `/people/access-review/${r.id}`;
+  // AC-14: their own staff, and apart from them the people with no line manager, whom one Quality Approver confirms (GEN-14).
+  const confirm = (key: string, n: number, more: Partial<TodoItem>) => {
+    if (n) add({ key: `${key}:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Confirm the access of ${countOf(n, "person", "people")}`, href, due: r.due_on, since: r.started_at, on: ["access review", r.number], ...more });
+  };
   const mine = waitingOn(db, user, r.id);
-  if (mine.length) {
-    add({ key: `access-confirm:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Confirm the access of ${countOf(mine.length, "person", "people")}`, href, due: r.due_on, since: r.started_at });
-  }
-  const changes = changesToMake(linesOf(db, r.id)).filter((l) => l.user_id !== user.id);
+  const alone = mine.filter((l) => l.confirmer_id === null).length;
+  confirm("access-confirm", mine.length - alone, { sender: { right: "manageUsers", when: (u) => u.id !== user.id } });
+  confirm("access-quality", alone, { hands: { right: "approveQuality", when: (u) => waitingOn(db, u, r.id).some((l) => l.confirmer_id === null), on: ["access review", r.number] } });
+  const asked = changesToMake(linesOf(db, r.id));
+  const changes = asked.filter((l) => l.user_id !== user.id);
   if (admin && changes.length) {
-    add({ key: `access-changes:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Make the ${countOf(changes.length, "change")} asked, and record what was done`, href, due: r.due_on, since: r.started_at });
+    add({ key: `access-changes:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Make the ${countOf(changes.length, "change")} asked, and record what was done`, href, due: r.due_on, since: r.started_at, hands: { right: "manageUsers", when: (u) => !asked.some((l) => l.user_id === u.id), on: ["access review", r.number] } });
   }
   if (has(user, "quality_approver") && !has(user, "system_admin") && !accessLeft(db, r.id).length) {
-    add({ key: `access-close:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: "Everyone is confirmed: sign it closed", href, due: null, since: r.started_at });
+    add({ key: `access-close:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: "Everyone is confirmed: sign it closed", href, due: null, since: r.started_at, hands: { right: "approveQuality", when: (u) => !has(u, "system_admin"), on: ["access review", r.number] } });
   }
 }
 
@@ -254,22 +344,23 @@ function lockedToDo(db: Db, user: User, add: Add) {
   ).all(user.id) as { id: number; name: string; manager_hr_id: string | null; since: string | null }[];
   for (const p of locked) {
     const since = p.since ?? nowIso();
-    if (admin) add({ key: `unlock:${p.id}`, group: "incoming", module: "Access", title: `Unlock the account of ${p.name}`, detail: "Locked after wrong passwords or codes. Ask them first whether it was them", href: `/people/${p.id}`, due: null, since, urgent: true });
+    if (admin) add({ key: `unlock:${p.id}`, group: "incoming", module: "Access", title: `Unlock the account of ${p.name}`, detail: "Locked after wrong passwords or codes. Ask them first whether it was them", href: `/people/${p.id}`, due: null, since, urgent: true, hands: { right: "manageUsers", when: (u) => u.id !== p.id, on: ["user", p.name] } });
     else if (p.manager_hr_id && p.manager_hr_id.toLowerCase() === user.hr_id.toLowerCase()) add({ key: `locked-staff:${p.id}:${since}`, group: "notifications", module: "Access", title: `${p.name} cannot sign in`, detail: "The account is locked after wrong passwords or codes. A System Administrator unlocks it", href: "/", due: null, since, clearable: true });
   }
 }
 
 /** What an open training item waits for: the person, or Quality. */
-function trainingStep(db: Db, t: TrainingRow): Pick<TodoItem, "group" | "detail"> {
+function trainingStep(db: Db, user: User, t: TrainingRow): Pick<TodoItem, "group" | "detail" | "hands" | "sender" | "asks"> {
+  const quality: Hands = { right: "manageTraining", when: (u) => u.id !== user.id };
   const need = needFor(db, t);
-  if (need.state === "missing") return { group: "outgoing", detail: "With Quality, who write the test of this issue" };
+  if (need.state === "missing") return { group: "outgoing", hands: { right: "manageTraining" }, ...withWhom(`test-missing:${t.issue_id}`, "Quality", "to write the test of this issue") };
   if (need.state === "test" && t.passed !== 1) {
-    const { turn } = turnOf(db, t);
-    if (turn === "retraining") return { group: "outgoing", detail: "Not passed. With Quality, who arrange your retraining" };
-    return { group: "incoming", detail: turn === "resume" ? "Go on with its test" : t.issue_id ? "Read it, then take its test" : "Take its test" };
+    const { turn, last } = turnOf(db, t);
+    if (turn === "retraining") return { group: "outgoing", hands: quality, ...withWhom(`test-failed:${last!.id}`, "Quality", "to arrange your retraining", "Not passed. ") };
+    return { group: "incoming", sender: quality, detail: turn === "resume" ? "Go on with its test" : t.issue_id ? "Read it, then take its test" : "Take its test" };
   }
-  if (!t.issue_id) return need.state === "test" ? { group: "outgoing", detail: "Test passed. With Quality, who record the day it was held" } : { group: "incoming", detail: "Training to complete" };
-  return { group: "incoming", detail: t.passed === 1 ? "Test passed. Sign that you have read and understood it" : "Read it and confirm" };
+  if (!t.issue_id) return need.state === "test" ? { group: "outgoing", hands: quality, ...withWhom(`held-day:${t.id}`, "Quality", "to record the day it was held", "Test passed. ") } : { group: "incoming", sender: quality, detail: "Training to complete" };
+  return { group: "incoming", sender: quality, detail: t.passed === 1 ? "Test passed. Sign that you have read and understood it" : "Read it and confirm" };
 }
 
 /** TR-14 to TR-17: the tests to write, to approve and to follow up. */
@@ -278,17 +369,22 @@ function testsToDo(db: Db, user: User, add: Add) {
   for (const x of listTests(db)) {
     if (x.status !== "draft" && x.status !== "ready") continue;
     const base = { module: "Training" as const, title: `Test of ${subjectName(x)}`, href: `/training/tests/${x.id}`, due: null, since: x.written_at };
+    const approves: Hands = { right: "approveQuality", when: (u) => can(u, "manageTraining") && !whyNotApprove(db, u, x) };
     if (x.status === "draft") {
       if (x.written_by === user.id) add({ ...base, key: `test-write:${x.id}`, group: "incoming", detail: x.returned_note ? `Returned to change: ${x.returned_note}` : "Your draft to finish and send for approval" });
-    } else if (!whyNotApprove(db, user, x)) add({ ...base, key: `test-approve:${x.id}`, group: "incoming", detail: `Written by ${x.writer}. Read it and sign, or return it` });
-    else if (x.written_by === user.id) add({ ...base, key: `test-wait:${x.id}`, group: "outgoing", detail: "With a Quality Approver" });
+    } else if (!whyNotApprove(db, user, x)) add({ ...base, key: `test-approve:${x.id}`, group: "incoming", detail: `Written by ${x.writer}. Read it and sign, or return it`, hands: approves });
+    else if (x.written_by === user.id) add({ ...base, key: `test-wait:${x.id}`, group: "outgoing", hands: approves, ...withWhom(`test-approve:${x.id}`, "a Quality Approver", "to approve it") });
   }
   for (const m of issuesMissingTest(db)) {
-    add({ key: `test-missing:${m.id}`, group: "incoming", module: "Training", title: `${subjectName(m)} ${m.title}`, detail: `This issue needs its own test. ${countOf(m.waiting, "person waits", "people wait")} to sign`, href: "/training/tests", due: null, since: `${m.approved_on ?? cairoDay()}T00:00:00.000Z`, urgent: m.waiting > 0 });
+    add({ key: `test-missing:${m.id}`, group: "incoming", module: "Training", title: `${subjectName(m)} ${m.title}`, detail: `This issue needs its own test. ${countOf(m.waiting, "person waits", "people wait")} to sign`, href: "/training/tests", due: null, since: `${m.approved_on ?? cairoDay()}T00:00:00.000Z`, urgent: m.waiting > 0, hands: { right: "manageTraining" } });
+  }
+  for (const f of waitingForDay(db)) {
+    if (f.user_id === user.id) continue;
+    add({ key: `held-day:${f.training_id}`, group: "incoming", module: "Training", title: `${f.name}: ${f.title}`, detail: "Test passed. Record the day it was held", href: `/training/record/${f.hr_id}`, due: f.due_on, since: f.marked_at, hands: { right: "manageTraining", when: (u) => u.id !== f.user_id, on: ["training", f.name] } });
   }
   for (const f of waitingRetraining(db)) {
     if (f.user_id === user.id) continue;
-    add({ key: `test-failed:${f.attempt_id}`, group: "incoming", module: "Training", title: `${f.name}: ${f.title}`, detail: `Test not passed, attempt ${f.no}. Arrange the retraining${f.no >= 2 ? ", and raise it to HR and the manager" : ""}`, href: `/training/tests#a${f.attempt_id}`, due: f.due_on, since: f.marked_at });
+    add({ key: `test-failed:${f.attempt_id}`, group: "incoming", module: "Training", title: `${f.name}: ${f.title}`, detail: `Test not passed, attempt ${f.no}. Arrange the retraining${f.no >= 2 ? ", and raise it to HR and the manager" : ""}`, href: `/training/tests#a${f.attempt_id}`, due: f.due_on, since: f.marked_at, hands: { right: "manageTraining", when: (u) => u.id !== f.user_id, on: ["training", f.name] } });
   }
 }
 
@@ -297,7 +393,9 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
   const quality = can(user, "manageIssues");
   const readsOnly = has(user, "inspector");
   for (const i of listIssues(db, user, { view: "all" }, today)) {
-    const base = { module: "Issues" as const, title: `${issueName(i)} ${i.subject}`, href: `/navigator/issues/${i.id}` };
+    const on: [string, string] = ["quality issue", issueNumber(db, i.id)];
+    const base = { module: "Issues" as const, title: `${issueName(i)} ${i.subject}`, href: `/navigator/issues/${i.id}`, on };
+    const handles: Hands = { right: "manageIssues", people: [i.handler_id], first: [i.handler_id], when: (u) => u.id !== user.id, on };
     const mine = i.handler_id === user.id;
     const raised = i.raised_by === user.id;
     if (i.state !== "open") {
@@ -313,18 +411,21 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
     const since = actions.map((a) => a.ended_at ?? "").sort().at(-1) || i.raised_at;
     for (const a of issued) {
       const work = `${base.href}?tab=workflow#a${a.id}`;
-      if (a.owner_id === user.id) add({ ...base, href: work, key: `issue-action:${a.id}`, group: "incoming", detail: a.title, due: a.due_on, since: a.issued_at as string });
+      if (a.owner_id === user.id) add({ ...base, href: work, key: `issue-action:${a.id}`, group: "incoming", detail: a.title, due: a.due_on, since: a.issued_at as string, sender: handles });
       else if (mine) add({ ...base, href: work, key: `await-action:${a.id}`, group: "outgoing", detail: `${a.title}, with ${a.owner}`, due: a.due_on, since: a.issued_at as string });
-      if (quality && !a.owner_active) add({ ...base, href: work, key: `issue-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give ${a.title} to another person`, due: a.due_on, since: a.issued_at as string, urgent: true });
+      if (quality && !a.owner_active) add({ ...base, href: work, key: `issue-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give ${a.title} to another person`, due: a.due_on, since: a.issued_at as string, urgent: true, hands: { right: "manageIssues", first: [i.handler_id], on } });
     }
     const handler = db.prepare("SELECT status FROM users WHERE id = ?").get(i.handler_id) as { status: string };
-    if (quality && handler.status !== "active") add({ ...base, key: `issue-handler:${i.id}`, group: "incoming", detail: `${i.handler}, its handler, has left. Pass it to another person`, due: i.target_on, since: i.raised_at, urgent: true });
+    if (quality && handler.status !== "active") add({ ...base, key: `issue-handler:${i.id}`, group: "incoming", detail: `${i.handler}, its handler, has left. Pass it to another person`, due: i.target_on, since: i.raised_at, urgent: true, hands: { right: "manageIssues", on } });
     const ended = !issued.length && !actions.some((a) => a.status === "waiting") && actions.some((a) => a.status === "done");
     const missing = ended ? missingToClear(db, i) : [];
     const ready = ended && !missing.length;
-    if (ready && !whyNotClose(user, i) && (mine || i.clears === "approver")) add({ ...base, key: `issue-clear:${i.id}`, group: "incoming", detail: "Its actions are done. Read it and clear it", due: i.target_on, since });
+    const clears: Hands = { right: "approveQuality", people: [i.handler_id], first: [i.handler_id], when: (u) => !whyNotClose(u, i) && (u.id === i.handler_id || i.clears === "approver"), on };
+    if (ready && !whyNotClose(user, i) && (mine || i.clears === "approver")) add({ ...base, key: `issue-clear:${i.id}`, group: "incoming", detail: "Its actions are done. Read it and clear it", due: i.target_on, since, hands: clears });
     else if (mine && !issued.length) {
-      add({ ...base, key: `issue-move:${i.id}`, group: ready ? "outgoing" : "incoming", detail: ready ? "With Quality, to be cleared" : missing.length ? `Its actions are done. Still to answer: ${missing.join(", ")}` : "Raised, for you to handle", due: i.target_on, since });
+      const move = { ...base, key: `issue-move:${i.id}`, due: i.target_on, since };
+      if (ready) add({ ...move, group: "outgoing", hands: clears, ...withWhom(`issue-clear:${i.id}`, "Quality", "to be cleared") });
+      else add({ ...move, group: "incoming", detail: missing.length ? `Its actions are done. Still to answer: ${missing.join(", ")}` : "Raised, for you to handle", sender: { ...handles, people: [], first: [i.raised_by] } });
     }
     if (mine && issued.length && i.follow_up_on <= today) add({ ...base, key: `issue-follow:${i.id}:${i.follow_up_on}`, group: "notifications", detail: "Its follow-up day has come", due: i.follow_up_on, since: i.raised_at, urgent: false, clearable: true });
     if (raised && !mine) add({ ...base, key: `issue-raised:${i.id}`, group: "outgoing", detail: `You raised it. ${i.handler} handles it`, due: i.target_on, since: i.raised_at });
@@ -342,66 +443,78 @@ const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCair
 
 /** Everything a recall, a complaint or an audit waits for, in the list of the person whose part it is. */
 function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: User, rows: L[], of: {
-  module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance" | "Deviations"; key: string; owner: string; since: (r: L) => string; mine: (r: L, d: D) => boolean; who: (r: L, d: D) => string; skip?: (d: D, due: string | null, r: L) => boolean;
+  module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance" | "Deviations"; key: string; owner: string; since: (r: L) => string; mine: (user: User, r: L, d: D) => boolean; who: (r: L, d: D) => { who: string; ids: number[] }; skip?: (d: D, due: string | null, r: L) => boolean; first?: (r: L) => 0 | 1 | 2;
+  /** A step of the Quality Approver: they come before whoever may decide in their place. */
+  signs: (d: D) => boolean;
 }, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
   for (const r of rows) {
-    const base = { module: of.module, title: `${r.number} ${r.title}`, href: recordHref(r) };
+    const on: [string, string] = [r.kind, r.number];
+    const base = { module: of.module, title: `${r.number} ${r.title}`, href: recordHref(r), on };
     if (r.closed_at) {
       tellEnded(user, r, base, today, add);
       continue;
     }
     if (readsOnly) continue;
     const since = of.since(r);
+    const first = of.first?.(r) ?? 2;
     for (const d of r.duties) {
       const due = d.due ? cairoDay(d.due) : null;
       if (d.done || of.skip?.(d, due, r)) continue;
-      const item = { ...base, href: recordHref(r, d.tab), due, since };
-      if (of.mine(r, d)) add({ ...item, key: `${of.key}:${r.id}:${d.key}`, group: "incoming", detail: d.what, urgent: d.late });
-      else if (r.owner_id === user.id) add({ ...item, key: `${of.key}-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${of.who(r, d)}: ${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`, urgent: d.late });
+      const item = { ...base, href: recordHref(r, d.tab), due, since, first, urgent: d.late };
+      const { who, ids } = of.who(r, d);
+      const signs = of.signs(d);
+      const hands: Hands = { ...(ids.length && !signs ? {} : { right: signs ? "approveQuality" : "manageIssues" }), people: ids, when: (u) => of.mine(u, r, d), ...(signs ? {} : { first: [r.owner_id], on }) };
+      const key = `${of.key}:${r.id}:${d.key}`;
+      const said = `${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`;
+      if (of.mine(user, r, d)) add({ ...item, key, group: "incoming", detail: d.what, ...(ids.length === 1 && !signs ? { sender: follower(user, r) } : { hands }) });
+      else if (r.owner_id === user.id) add({ ...item, key: `${of.key}-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${who}: ${said}`, ...(ids.length === 1 && !signs ? {} : { hands, asks: { key, says: (name: string) => `With ${name}: ${said}` } }) });
     }
-    if (isQuality(user) && !r.owner_active) add({ ...base, key: `${of.key}-owner:${r.id}`, group: "incoming", detail: `${r.owner}, ${of.owner}, has left. Pass it to another person`, due: null, since, urgent: true });
+    if (isQuality(user) && !r.owner_active) add({ ...base, key: `${of.key}-owner:${r.id}`, group: "incoming", detail: `${r.owner}, ${of.owner}, has left. Pass it to another person`, due: null, since, urgent: true, first, hands: { right: "manageIssues", on } });
   }
 }
 
 /** CP-04, CP-08: what each complaint waits for; and Quality is told when the log is to be read. */
 function complaintsToDo(db: Db, user: User, today: string, add: Add) {
   dutiesToDo(user, listComplaints(db, user, { view: "all" }, momentOf(today)), {
-    module: "Complaints", key: "cp", owner: "its owner", since: (r) => r.complaint.received_at, mine: (r, d) => complaintMine(user, r, d), who: (r, d) => complaintWith(r, d).who,
+    module: "Complaints", key: "cp", owner: "its owner", since: (r) => r.complaint.received_at, mine: complaintMine, who: complaintWith, signs: (d) => d.part === "approver",
+    // Someone may have come to harm: until Pharmacovigilance has answered, and as long as it is critical.
+    first: (r) => ((r.complaint.safety !== "none" && !r.step("pv_answer")) || r.class?.class === "critical" ? 0 : 2),
   }, today, add);
   if (!can(user, "manageIssues")) return;
   const due = reviewDue(db);
-  if (due && due <= today) add({ key: `cp-review:${due}`, group: "incoming", module: "Complaints", title: "The monthly review of the Complaint Log", detail: "Read what is open, what is late and what came back", href: `${KIND.complaint.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+  if (due && due <= today) add({ key: `cp-review:${due}`, group: "incoming", module: "Complaints", title: "The monthly review of the Complaint Log", detail: "Read what is open, what is late and what came back", href: `${KIND.complaint.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["complaint-log", "monthly review"] } });
 }
 
 /** RL-01 to RL-12: what each batch and each non-conformance report waits for; and Quality is told when the month's report is due. */
 function releasesToDo(db: Db, user: User, today: string, add: Add) {
   const delegates = (db.prepare("SELECT user_id FROM br_delegates WHERE ended_at IS NULL").all() as { user_id: number }[]).map((r) => r.user_id);
   dutiesToDo(user, listReleases(db, user, { view: "all" }, momentOf(today)), {
-    module: "Releases", key: "br", owner: "who follows it for Quality", since: (r) => r.batch.arrived_at, mine: (r, d) => releaseMine(user, { ...r, delegates }, d), who: (r, d) => releaseWith(r, d).who,
+    module: "Releases", key: "br", owner: "who follows it for Quality", since: (r) => r.batch.arrived_at, mine: (u, r, d) => releaseMine(u, { ...r, delegates }, d), signs: (d) => d.part === "approver",
+    who: (r, d) => (d.part === "approver" ? { ...releaseWith(r, d), ids: delegates } : releaseWith(r, d)),
   }, today, add);
   dutiesToDo(user, listReports(db, user, { view: "all" }, momentOf(today)), {
-    module: "Non-conformance", key: "nc", owner: "who follows it for Quality", since: (r) => r.report.found_at, mine: (r, d) => ncMine(user, r, d), who: (r, d) => ncWith(r, d).who,
+    module: "Non-conformance", key: "nc", owner: "who follows it for Quality", since: (r) => r.report.found_at, mine: ncMine, who: ncWith, signs: (d) => d.part === "approver",
   }, today, add);
   // A batch on hold is never left waiting unseen, though its release is closed.
   if (can(user, "approveQuality")) {
     for (const h of holdsStanding(db)) {
-      add({ key: `br-hold:${h.id}`, group: "incoming", module: "Releases", title: `${h.number} ${h.title}`, detail: `On hold since ${showDate(cairoDay(h.at))}: lift the hold, or report it on a non-conformance report`, href: `${KIND.release.path}/${h.number}?tab=stock`, due: null, since: h.at, urgent: true });
+      add({ key: `br-hold:${h.id}`, group: "incoming", module: "Releases", title: `${h.number} ${h.title}`, detail: `On hold since ${showDate(cairoDay(h.at))}: lift the hold, or report it on a non-conformance report`, href: `${KIND.release.path}/${h.number}?tab=stock`, due: null, since: h.at, urgent: true, hands: { right: "approveQuality", on: ["release", h.number] } });
     }
   }
   if (!can(user, "manageIssues")) return;
   const due = releaseReviewDue(db);
-  if (due && due <= today) add({ key: `br-review:${due}`, group: "incoming", module: "Releases", title: "The monthly report of releases and non-conformances", detail: "Report the batches released, rejected and held, and the reports open, to the QA Manager", href: `${KIND.release.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+  if (due && due <= today) add({ key: `br-review:${due}`, group: "incoming", module: "Releases", title: "The monthly report of releases and non-conformances", detail: "Report the batches released, rejected and held, and the reports open, to the QA Manager", href: `${KIND.release.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["release-register", "monthly report"] } });
 }
 
 /** DV-02 to DV-12: what each deviation waits for, in the list of the person whose part it is; and Quality is told when the log is to be read. */
 function deviationsToDo(db: Db, user: User, today: string, add: Add) {
   dutiesToDo(user, listDeviations(db, user, { view: "all" }, momentOf(today)), {
-    module: "Deviations", key: "dv", owner: "who follows it for Quality", since: (r) => r.dev.found_at, mine: (r, d) => dvMine(user, r, d), who: (r, d) => dvWith(r, d).who,
+    module: "Deviations", key: "dv", owner: "who follows it for Quality", since: (r) => r.dev.found_at, mine: dvMine, who: dvWith, signs: (d) => d.part === "approver", first: (r) => (r.class?.class === "critical" ? 0 : 2),
   }, today, add);
   if (!can(user, "manageIssues")) return;
   const due = dvReviewDue(db);
-  if (due && due <= today) add({ key: `dv-review:${due}`, group: "incoming", module: "Deviations", title: "The monthly review of the Deviation Log", detail: "Read what is open, what is late, its trends and what came back", href: `${KIND.deviation.path}?review=1`, due, since: `${due}T00:00:00.000Z` });
+  if (due && due <= today) add({ key: `dv-review:${due}`, group: "incoming", module: "Deviations", title: "The monthly review of the Deviation Log", detail: "Read what is open, what is late, its trends and what came back", href: `${KIND.deviation.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["deviation-log", "monthly review"] } });
 }
 
 /** RC-03, RC-09: what each recall waits for; and Quality is told when a contact or the yearly exercise is due. */
@@ -409,17 +522,17 @@ function recallsToDo(db: Db, user: User, today: string, add: Add) {
   const quality = isQuality(user) && !has(user, "inspector");
   const rows = listRecalls(db, user, { view: "all" }, momentOf(today));
   dutiesToDo(user, rows, {
-    module: "Recalls", key: "rc", owner: "its coordinator", since: (r) => r.start ?? r.opened_at, mine: (r, d) => isMine(user, r, d), who: (r, d) => dutyWith(r, d).who,
+    module: "Recalls", key: "rc", owner: "its coordinator", since: (r) => r.start ?? r.opened_at, mine: isMine, who: dutyWith, signs: (d) => d.part === "approver", first: (r) => (r.recall.type === "mock" ? 2 : 1),
     // The statement of every day and the report of every week come into the list on their day.
     skip: (d, due) => (d.key === "daily" || d.key === "weekly") && due !== null && due > today,
   }, today, add);
   if (!quality) return;
   for (const c of checksDue(db, today)) {
-    add({ key: `rc-contact:${c.id}`, group: "incoming", module: "Recalls", title: c.name, detail: `Call ${c.person} on ${c.phone}: its recall contact is checked once a year`, href: "/navigator/recall/contacts", due: checkDue(c), since: `${checkDue(c)}T00:00:00.000Z` });
+    add({ key: `rc-contact:${c.id}`, group: "incoming", module: "Recalls", title: c.name, detail: `Call ${c.person} on ${c.phone}: its recall contact is checked once a year`, href: "/navigator/recall/contacts", due: checkDue(c), since: `${checkDue(c)}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["recall contacts", c.name] } });
   }
   const mock = lastMock(db);
   if (mock && addDays(mock.due, -MOCK_DAYS) <= today && !rows.some((r) => r.recall.type === "mock" && !r.closed_at)) {
-    add({ key: `rc-mock:${mock.due}`, group: "incoming", module: "Recalls", title: "The yearly mock recall", detail: `The last was ${mock.number}, on ${showDate(mock.on)}. Start the next one`, href: "/navigator/recall/new?type=mock", due: mock.due, since: `${addDays(mock.due, -MOCK_DAYS)}T00:00:00.000Z` });
+    add({ key: `rc-mock:${mock.due}`, group: "incoming", module: "Recalls", title: "The yearly mock recall", detail: `The last was ${mock.number}, on ${showDate(mock.on)}. Start the next one`, href: "/navigator/recall/new?type=mock", due: mock.due, since: `${addDays(mock.due, -MOCK_DAYS)}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["recall", mock.number] } });
   }
 }
 
@@ -428,7 +541,7 @@ function auditsToDo(db: Db, user: User, today: string, add: Add) {
   const rows = listAudits(db, user, { view: "all" }, momentOf(today));
   const early = (on: string | null) => on !== null && on > addDays(today, AUDIT_DAYS);
   dutiesToDo<AuditDuty, (typeof rows)[number]>(user, rows, {
-    module: "Audits", key: "au", owner: "its owner", since: (r) => r.opened_at, mine: (r, d) => auditMine(user, r, d), who: (_, d) => d.who,
+    module: "Audits", key: "au", owner: "its owner", since: (r) => r.opened_at, mine: auditMine, who: (_, d) => ({ who: d.who, ids: d.role ? [] : d.ids }), signs: (d) => d.role === "approver",
     // The approval of the plan is one thing, told once below. A step that cannot be taken yet, and one of an audit months away, is no work for today.
     skip: (d, due, r) => {
       const kind = d.key.split(":")[0];
@@ -439,10 +552,10 @@ function auditsToDo(db: Db, user: User, today: string, add: Add) {
   if (has(user, "inspector")) return;
   for (const r of rows) {
     const mine = r.closed_at || r.state === "planned" || early(noticeDue(r)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at);
-    if (mine) add({ key: `au-word:${mine.id}`, group: "incoming", module: "Audits", title: `${r.number} ${r.title}`, detail: `You are in its team. Say that you have no part in the work: ${aboutAudit(r)}`, href: recordHref(r, "prepare"), due: r.audit.starts_on, since: r.opened_at });
+    if (mine) add({ key: `au-word:${mine.id}`, group: "incoming", module: "Audits", title: `${r.number} ${r.title}`, detail: `You are in its team. Say that you have no part in the work: ${aboutAudit(r)}`, href: recordHref(r, "prepare"), due: r.audit.starts_on, since: r.opened_at, on: [r.kind, r.number], sender: follower(user, r) });
   }
   for (const d of programmeDuties(db, today)) {
-    if (d.mine(user)) add({ key: `au-${d.key}`, group: "incoming", module: "Audits", title: d.what, detail: d.detail, href: d.href, due: d.due, since: `${addDays(d.due, -MOCK_DAYS)}T00:00:00.000Z` });
+    if (d.mine(user)) add({ key: `au-${d.key}`, group: "incoming", module: "Audits", title: d.what, detail: d.detail, href: d.href, due: d.due, since: `${addDays(d.due, -MOCK_DAYS)}T00:00:00.000Z`, hands: { right: "manageIssues", when: d.mine, on: ["audit-plan", d.key] } });
   }
 }
 
@@ -452,7 +565,9 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
   const approver = can(user, "approveQuality");
   const quality = isQuality(user);
   for (const r of listRecords(db, user, kind, { view: "all" })) {
-    const base = { module: kind === "capa" ? ("CAPA" as const) : ("Changes" as const), title: `${r.number} ${r.title}`, href: recordHref(r) };
+    const base = { module: kind === "capa" ? ("CAPA" as const) : ("Changes" as const), title: `${r.number} ${r.title}`, href: recordHref(r), on: [r.kind, r.number] as [string, string] };
+    const runsIt: Hands = { right: "manageIssues", first: [r.owner_id], on: base.on };
+    const approves: Hands = { right: "approveQuality", when: (u) => u.id !== r.owner_id, on: base.on };
     if (r.closed_at) {
       tellEnded(user, r, base, today, add);
       continue;
@@ -465,21 +580,21 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
     const work = { ...base, href: recordHref(r, "actions") };
     for (const a of line.actions.filter(isOpenAction)) {
       if (a.status === "reported") {
-        if (quality && a.owner_id !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since });
+        if (quality && a.owner_id !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since, hands: { ...runsIt, when: (u) => u.id !== a.owner_id } });
         continue;
       }
-      if (a.owner_id === user.id) add({ ...work, key: `qa-action:${a.id}`, group: "incoming", detail: `C${a.no}: ${a.text}`, due: a.due_on, since });
+      if (a.owner_id === user.id) add({ ...work, key: `qa-action:${a.id}`, group: "incoming", detail: `C${a.no}: ${a.text}`, due: a.due_on, since, sender: follower(user, r) });
       else if (r.owner_id === user.id) add({ ...work, key: `qa-await:${a.id}`, group: "outgoing", detail: `C${a.no}, with ${a.owner}: ${a.text}`, due: a.due_on, since });
-      if (a.asked_id && approver && a.asked_by !== user.id) add({ ...work, key: `qa-time:${a.asked_id}`, group: "incoming", detail: `More time asked for C${a.no}, to ${showDate(a.asked_to)}`, due: a.due_on, since });
-      if (quality && !a.owner_active) add({ ...work, key: `qa-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give C${a.no} to another person`, due: a.due_on, since, urgent: true });
-      if (quality && heavy && a.due_on < today) add({ ...work, key: `qa-late:${a.id}`, group: "incoming", detail: `C${a.no}, with ${a.owner}, is overdue. Tell the Chief Executive Officer in the monthly review`, due: a.due_on, since, urgent: true });
+      if (a.asked_id && approver && a.asked_by !== user.id) add({ ...work, key: `qa-time:${a.asked_id}`, group: "incoming", detail: `More time asked for C${a.no}, to ${showDate(a.asked_to)}`, due: a.due_on, since, hands: { right: "approveQuality", when: (u) => u.id !== a.asked_by, on: base.on } });
+      if (quality && !a.owner_active) add({ ...work, key: `qa-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give C${a.no} to another person`, due: a.due_on, since, urgent: true, hands: runsIt });
+      if (quality && heavy && a.due_on < today) add({ ...work, key: `qa-late:${a.id}`, group: "incoming", detail: `C${a.no}, with ${a.owner}, is overdue. Tell the Chief Executive Officer in the monthly review`, due: a.due_on, since, urgent: true, hands: runsIt });
     }
-    if (quality && !r.owner_active) add({ ...base, key: `qa-owner:${r.id}`, group: "incoming", detail: `${r.owner}, its owner, has left. Pass it to another person`, due: null, since, urgent: true });
+    if (quality && !r.owner_active) add({ ...base, key: `qa-owner:${r.id}`, group: "incoming", detail: `${r.owner}, its owner, has left. Pass it to another person`, due: null, since, urgent: true, hands: runsIt });
     const next = line.next;
     // An action is told above, one by one.
     if (!next || line.actions.some((a) => isOpenAction(a) && (next.what.startsWith(`C${a.no}: `) || next.what === `Verify the evidence of C${a.no}`))) continue;
     const asked = change ? myAssessments(user, change) : [];
-    if (asked.length) add({ ...base, href: recordHref(r, "impact"), key: `qa-assess:${r.id}`, group: "incoming", detail: `Assess it: ${asked.map((a) => AREAS[a.area]).join("; ")}`, due: next.due, since });
+    if (asked.length) add({ ...base, href: recordHref(r, "impact"), key: `qa-assess:${r.id}`, group: "incoming", detail: `Assess it: ${asked.map((a) => AREAS[a.area]).join("; ")}`, due: next.due, since, sender: follower(user, r) });
     if (change && r.state === "assess" && change.areas.some((a) => !a.answered_on)) {
       if (r.owner_id === user.id && !asked.length) add({ ...base, key: `qa-wait:${r.id}`, group: "outgoing", detail: `Being assessed by ${next.who}`, due: next.due, since });
       continue;
@@ -487,12 +602,14 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
     // A check or a review three months away is not work yet: it comes into the list on its day. A minor CAPA may be checked before it.
     if (((r.state === "check" && heavy) || r.state === "effect") && next.due !== null && next.due > today) continue;
     const mine = next.whoId === user.id || (next.who === APPROVER && approver && r.owner_id !== user.id) || (next.who === QUALITY && quality && !(r.state === "effect" && r.owner_id === user.id));
-    if (mine) add({ ...base, href: recordHref(r, next.tab), key: `qa-next:${r.id}:${r.state}`, group: "incoming", detail: next.what, due: next.due, since });
-    else if (r.owner_id === user.id) add({ ...base, key: `qa-wait:${r.id}`, group: "outgoing", detail: `With ${next.who}: ${next.what.charAt(0).toLowerCase()}${next.what.slice(1)}`, due: next.due, since });
+    const key = `qa-next:${r.id}:${r.state}`;
+    const said = `${next.what.charAt(0).toLowerCase()}${next.what.slice(1)}`;
+    const hands = next.whoId ? null : next.who === APPROVER ? approves : next.who === QUALITY ? { ...runsIt, when: (u: User) => !(r.state === "effect" && r.owner_id === u.id) } : null;
+    if (mine) add({ ...base, href: recordHref(r, next.tab), key, group: "incoming", detail: next.what, due: next.due, since, ...(hands ? { hands } : { sender: follower(user, r) }) });
+    else if (r.owner_id === user.id) add({ ...base, key: `qa-wait:${r.id}`, group: "outgoing", detail: `With ${next.who}: ${said}`, due: next.due, since, ...(hands ? { hands, asks: { key, says: (name: string) => `With ${name}: ${said}` } } : {}) });
   }
 }
 
-/** The number beside To Do: what waits for the person now. Outgoing waits for others; a reminder counts from its day. */
 /**
  * What waits for this person: the same count as Home's "N things to do", wherever AEGIS shows it. A notice is news, not
  * work, so it is listed under Notifications and never counted here (the ease-of-use audit of 19 December 2026 found

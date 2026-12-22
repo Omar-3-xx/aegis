@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { HARM_FIRST, harmSaid } from "@/lib/harm-words";
+import { sayIn, type Lang } from "@/lib/arabic";
+import { HARM_FIRST, HARM_FIRST_AR, harmSaid } from "@/lib/harm-words";
 import type { WhatState } from "@/server/claude-draft";
 
 const KEY = "aegis.carry";
@@ -19,12 +20,13 @@ function put(c: Box, value: string) {
 }
 
 /**
- * GEN-12: "What is this?" on Home. The person says what happened; AEGIS warns at once of harm to a patient, and Claude
+ * GEN-12: "What is this?" on the page every problem is reported from, in the language of the person. The person says what happened; AEGIS warns at once of harm to a patient, and Claude
  * says which log it belongs in. Choosing a log opens its form with their own words in it; nothing is reported until they
  * send that form.
  */
-export function WhatIsThis({ action, claude }: { action: (words: string) => Promise<WhatState>; claude: boolean }) {
+export function WhatIsThis({ action, claude, lang = "en" }: { action: (words: string) => Promise<WhatState>; claude: boolean; lang?: Lang }) {
   const router = useRouter();
+  const say = sayIn(lang);
   const [words, setWords] = useState("");
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<WhatState>(null);
@@ -50,45 +52,49 @@ export function WhatIsThis({ action, claude }: { action: (words: string) => Prom
 
   return (
     <details className="fold what-is-this noprint">
-      <summary>Not sure where it goes? Say what happened</summary>
+      <summary>{say("Not sure where it goes? Say what happened", "لا تعرف أيها تختار؟ اكتب ما حدث")}</summary>
       <label className="fld">
-        <span>What happened, in your own words</span>
-        <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={3} maxLength={4000} />
-        <small>What, where, and to what product or batch. Never a patient&apos;s name or contact.</small>
+        <span>{say("What happened, in your own words", "ماذا حدث، بكلماتك")}</span>
+        <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={3} maxLength={4000} dir="auto" />
+        <small>{say("What, where, and to what product or batch. Never a patient's name or contact.", "ماذا، وأين، وأي منتج أو تشغيلة. بدون اسم أي مريض أو رقمه.")}</small>
       </label>
       {harm ? (
         <p className="msg err" role="alert">
-          {HARM_FIRST}
+          {say(HARM_FIRST, HARM_FIRST_AR)}
         </p>
       ) : null}
       {claude ? (
         <div className="acts">
           <button type="button" className="btn ghost small" onClick={ask} disabled={busy || words.trim().length < 15} aria-busy={busy}>
-            {busy ? "Reading…" : "What is this?"}
+            {busy ? say("Reading…", "جارٍ القراءة…") : say("What is this?", "أيها أختار؟")}
           </button>
         </div>
       ) : (
-        <p className="muted">Claude&apos;s key is not on this server, so AEGIS cannot suggest the log. The buttons below say what each one is for.</p>
+        <p className="muted">{say("Claude's key is not on this server, so AEGIS cannot suggest the log. The buttons on this page say what each one is for.", "اقتراح النوع غير متاح على هذا الخادم. كل زر في هذه الصفحة مكتوب عليه متى يُستخدم.")}</p>
       )}
       {state ? (
         state.ok ? (
           state.choices.length ? (
             <div className="fill-said" role="status" key={state.at}>
               <p>
-                It reads like {state.choices[0].name}. {state.why}
+                {say("It reads like ", "يبدو أنه: ")}
+                <bdi lang="en">
+                  {state.choices[0].name}. {state.why}
+                </bdi>
               </p>
               <div className="acts">
                 {state.choices.map((c, n) => (
                   <button key={c.href} type="button" className={n ? "btn ghost small" : "btn small"} onClick={() => go(c.href)}>
-                    Report it as {c.name}
+                    {say("Report it as ", "الإبلاغ عنه: ")}
+                    <bdi lang="en">{c.name}</bdi>
                   </button>
                 ))}
               </div>
-              <small>Your words go into its form as you wrote them, and Claude&apos;s title is marked until you change it. Nothing is reported until you send that form.</small>
+              <small>{say("Your words go into its form as you wrote them, and Claude's title is marked until you change it. Nothing is reported until you send that form.", "كلامك ينتقل إلى النموذج كما كتبته، والعنوان المقترح يبقى مميّزًا حتى تغيّره. لا يُرسل شيء قبل أن ترسل النموذج.")}</small>
             </div>
           ) : (
             <p className="muted" role="status" key={state.at}>
-              Claude could not tell which log it belongs in. Choose one below.
+              {say("Claude could not tell which log it belongs in. Choose one on this page.", "لم يتضح النوع من الكلام. اختر واحدًا من هذه الصفحة.")}
             </p>
           )
         ) : (
@@ -148,7 +154,7 @@ export function CarryIn({ title = "title", details = "details" }: { title?: stri
       {drafted ? <input type="hidden" name="drafted" value={title} /> : null}
       {carried ? (
         <small className="carried" role="status">
-          Your words from Home are in the form{drafted ? ", and the title Claude suggested is marked until you change it" : ""}. Read every box before you send it.
+          Your own words are in the form{drafted ? ", and the title Claude suggested is marked until you change it" : ""}. Read every box before you send it.
         </small>
       ) : null}
     </span>

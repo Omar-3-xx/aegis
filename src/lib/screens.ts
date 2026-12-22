@@ -1,31 +1,18 @@
-import { can, type User } from "./users.ts";
+import type { Place } from "./places.ts";
+import { can, has, type User } from "./users.ts";
 
 export type ModuleLink = { href: string; label: string };
 
-/**
- * NV-01: My Additional Modules in the Navigator: the logs of Quality, then every other screen the person may open. The
- * Issue Manager is not one of them: every kind of record Quality follows has a log of its own (IM-03).
- */
-export function additionalModules(user: User): ModuleLink[] {
-  return [
-    { href: "/navigator/capa", label: "CAPA" },
-    { href: "/navigator/change-control", label: "Change Control" },
-    { href: "/navigator/complaints", label: "Complaints" },
-    { href: "/navigator/recall", label: "Recall" },
-    { href: "/navigator/audits", label: "Internal Audit" },
-    { href: "/navigator/release", label: "Batch Release" },
-    { href: "/navigator/deviations", label: "Deviations" },
-    ...screensFor(user).filter((s) => s.href !== "/navigator" && s.href !== "/"),
-  ];
-}
+/** IM-03: the Issue Manager is in no menu, since every kind of record Quality follows has a log of its own. Its screens still open by their address, from Home and from a record that came from an issue. */
+export const ISSUES = "/navigator/issues";
 
 /** Each person sees the screens their role opens. Every screen checks the role again on the server (AC-07). */
 export function screensFor(user: User): ModuleLink[] {
   const links = [
     { href: "/", label: "Home" },
-    ...(can(user, "manageDocuments") ? [{ href: "/navigator", label: "Navigator" }] : []),
     { href: "/documents", label: "Documents" },
     { href: "/training", label: "Training" },
+    { href: "/quality", label: "Records" },
   ];
   if (can(user, "manageUsers") || can(user, "readAudit")) links.push({ href: "/people", label: "People" });
   if (can(user, "readAudit")) links.push({ href: "/audit", label: "Audit trail" });
@@ -36,20 +23,86 @@ export function screensFor(user: User): ModuleLink[] {
   return links;
 }
 
-/** A link of the main menu. It is also marked as the open one on the addresses it owns. */
-export type MenuLink = ModuleLink & { owns?: string[] };
+/** The logs of Quality, wherever they are listed. The Issue Manager is not one of them: every kind of record has a log of its own (IM-03). */
+export const LOGS: ModuleLink[] = [
+  { href: "/navigator/complaints", label: "Complaints" },
+  { href: "/navigator/deviations", label: "Deviations" },
+  { href: "/navigator/capa", label: "CAPA" },
+  { href: "/navigator/change-control", label: "Changes" },
+  { href: "/navigator/recall", label: "Recalls" },
+  { href: "/navigator/audits", label: "Audits" },
+  { href: "/navigator/release", label: "Batch releases" },
+  { href: "/navigator/nonconformance", label: "Non-conformance" },
+];
+
+/** Document Control and the System Administrator run the system: only they have the place where it is run. */
+export const hasAdministration = (user: User) => can(user, "manageDocuments") || can(user, "manageUsers");
+/** Quality: whoever runs or signs the records and the training. */
+export const isOfQuality = (user: User) => can(user, "manageIssues");
 
 /**
- * GEN-06: the main menu is four words and More. The four are what people do most days; every other screen a person may
- * open keeps its name and its address, under More.
+ * GEN-16: AEGIS is five places, and a person has only those that are their work: everyone has Home and Documents; Quality
+ * also Records and Training; whoever runs the system, who is always of Quality too (AC-07), also Administration. A screen
+ * with no place of its own is opened from the place it belongs to, and Home leads to whatever waits.
  */
-export function menuFor(user: User): { main: MenuLink[]; more: MenuLink[] } {
-  const main: MenuLink[] = [
-    { href: "/", label: "Home" },
-    { href: "/documents", label: "Documents" },
-    { href: "/training", label: "Training" },
-    { href: "/quality", label: "Quality", owns: ["/navigator/complaints", "/navigator/capa", "/navigator/change-control", "/navigator/recall", "/navigator/audits", "/navigator/release", "/navigator/nonconformance", "/navigator/deviations"] },
+export function placesFor(user: User): Place[] {
+  const quality = isOfQuality(user);
+  const run = hasAdministration(user);
+  const proof = ["/audit", "/compliance", "/system", "/people"];
+  // The logs belong to Records; without that place, to the one they are opened from.
+  const logs = ["/quality", ISSUES, "/navigator/reports", ...LOGS.map((l) => l.href)];
+  return [
+    { id: "home", href: "/", label: "Home", owns: ["/navigator/to-do", ...(quality ? [] : logs)] },
+    { id: "documents", href: "/documents", label: "Documents", owns: ["/documents", "/navigator"] },
+    ...(quality ? [{ id: "records" as const, href: "/quality", label: "Records", owns: [...logs, ...(run ? [] : proof)] }] : []),
+    ...(quality ? [{ id: "training" as const, href: "/training", label: "Training", owns: ["/training"] }] : []),
+    ...(run ? [{ id: "administration" as const, href: "/administration", label: "Administration", owns: ["/administration", "/navigator/tools", "/staff-link", "/backup", ...proof] }] : []),
   ];
-  const rest = screensFor(user).filter((s) => !main.some((m) => m.href === s.href));
-  return { main, more: [{ href: "/how-to", label: "How to" }, ...rest.map((s) => (s.href === "/navigator" ? { ...s, label: "Document Navigator" } : s))] };
 }
+
+export type Door = ModuleLink & { about: string };
+
+const ABOUT: Record<string, string> = {
+  "/documents": "Every document, its issues and what changed",
+  "/training": "What each person has read and passed",
+  "/quality": "Complaints, deviations, CAPA, changes, recalls, audits and batches",
+  "/people": "Accounts, roles and access",
+  "/audit": "Who did what, when and why",
+  "/staff-link": "Who joined, moved and left, from Phoenix",
+  "/compliance": "Each requirement, and the test that proves it",
+  "/system": "The settings, the holidays and what runs at night",
+  "/backup": "A copy to keep outside AEGIS",
+};
+const door = (l: ModuleLink): Door => ({ ...l, about: ABOUT[l.href] ?? "" });
+
+/** Everything a person may open that has no line of its own in the bar: under Records, or in Administration for whoever runs the system. */
+export function alsoHere(user: User): Door[] {
+  const inBar = new Set(placesFor(user).map((p) => p.href));
+  return screensFor(user).filter((s) => !inBar.has(s.href) && s.href !== "/backup").map(door).concat(broadcastDoor(user), reportsDoor(user));
+}
+const broadcastDoor = (user: User): Door[] => (can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", label: "Broadcasts", about: "A short message everyone sees on Home" }] : []);
+const reportsDoor = (user: User): Door[] => (can(user, "readEveryIssue") ? [{ href: "/navigator/reports", label: "Reports and figures", about: "Ready-made lists, to print or to take away" }] : []);
+
+/** GEN-16: Administration, for whoever runs the system: everything that has no work of its own waiting on Home. */
+export function administrationOf(user: User): { title: string; doors: Door[] }[] {
+  const has = (href: string) => screensFor(user).filter((l) => l.href === href).map(door);
+  const controller = can(user, "manageDocuments");
+  return [
+    { title: "People", doors: [...has("/people"), ...has("/staff-link")] },
+    {
+      title: "Documents",
+      doors: [
+        ...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress", label: "On their way", about: "Every issue being written, reviewed or signed" }] : []),
+        ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/review-due", label: "To review again", about: "Documents whose review day is near" }, { href: "/documents/copies", label: "Printed copies", about: "Every numbered copy, and who keeps it" }] : []),
+        ...(controller ? [{ href: "/navigator/tools/batch", label: "Batch upload", about: "Attach several draft files at once" }, { href: "/navigator/folder", label: "New folder", about: "In the document tree, for everyone or for some" }, { href: "/navigator/tools/presets", label: "Quick links for everyone", about: "The folders at the top of the tree" }] : []),
+      ],
+    },
+    { title: "The system", doors: [...has("/system"), ...has("/backup"), ...broadcastDoor(user)] },
+    { title: "The proof", doors: [...has("/audit"), ...has("/compliance"), ...reportsDoor(user)] },
+  ].filter((g) => g.doors.length);
+}
+
+/** GEN-04, CM-02: the Inspector reads what was done. Nothing waits for them, so their Home is where to look. */
+export const readsOnly = (user: User) => has(user, "inspector");
+/** What the Inspector may read, on their Home. */
+export const readingOf = (user: User): Door[] => screensFor(user).filter((l) => l.href !== "/" && l.href !== "/backup").map(door).concat(reportsDoor(user));

@@ -16,7 +16,7 @@ const B = [
   ["8 the list is not given the day", TA, ".map((c) => withValidity(db, c as Omit<Certificate, \"valid_until\">));", ".map((c) => ({ ...(c as Certificate), valid_until: null }));", T, F],
   ["9 the certificate page does not say it expired", CP, ") : state === \"expired\" ? (", ") : state === \"never\" ? (", T, F],
   ["10 the certificate page does not show the day", CP, "{c.valid_until ? <dd>Valid until", "{false ? <dd>Valid until", T, F],
-  ["11 the list does not show the day", CL, "(c.valid_until ? showDate(c.valid_until) : \"No end\")", "\"\"", T, F],
+  ["11 the list does not show the day", CL, "(c.valid_until ? dateIn(lang, c.valid_until) : say(\"No end\", \"بلا نهاية\"))", "\"\"", T, F],
   ["12 Home tells of it a day late", TA, "!c.valid_until || c.valid_until > limit) continue;", "!c.valid_until || c.valid_until >= limit) continue;", T, F],
   ["13 a newer certificate does not take the old one's place", TA, "    if (seen.has(key)) continue;\n", "    if (false) continue;\n", T, F],
   ["14 a person who has left is still told of", TA, "if (c.person_status !== \"active\" || c.issue_status", "if (c.issue_status", T, F],

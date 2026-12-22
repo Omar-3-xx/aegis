@@ -1,6 +1,6 @@
 /*
- * The Navigator tab (NV-01): its title, strip, sidebar, module menu and screen. Loaded by its own layout; every other
- * screen of AEGIS keeps app/globals.css alone.
+ * The Navigator (NV-01): the parts of AEGIS with a menu of their own, the tree of documents, and their screens. Loaded by its
+ * own layout; every other screen of AEGIS keeps app/globals.css alone.
  */
 .main:has(> .nv) {
   max-width: none;
@@ -9,67 +9,6 @@
 .nv {
   --band: #f2f2ee;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2361676d' stroke-width='1.4'/%3E%3C/svg%3E");
-  --side: 300px;
-}
-/* The title row stands on the same two edges as the bar above it; the working area below runs the full width. */
-.nv-top {
-  background: var(--white);
-}
-.nv-top-in {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 32px;
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: 15px 20px 14px;
-}
-.nv-title {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 34px;
-  line-height: 1.08;
-  letter-spacing: -0.005em;
-}
-.nv-title a {
-  text-decoration: none;
-}
-.nv-title em {
-  color: var(--sig);
-}
-.quick {
-  flex: 0 1 360px;
-  display: flex;
-  border: 1px solid var(--hair);
-  background: var(--paper);
-}
-.quick:focus-within {
-  border-color: var(--ink);
-  background: var(--white);
-}
-.quick input[type="search"] {
-  flex: 1 1 0;
-  border: 0;
-  background: none;
-  padding: 7px 12px;
-  font-size: 14px;
-}
-.quick button {
-  flex: 0 0 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-left: 1px solid var(--hair);
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-.quick button:hover {
-  background: var(--ink);
-  color: var(--white);
 }
 .nv select {
   appearance: none;
@@ -258,115 +197,30 @@
 .nv .msg {
   white-space: pre-line;
 }
-
-.strip {
-  display: flex;
-  align-items: stretch;
-  min-height: 40px;
-  background: var(--ground);
-  color: var(--ground-text);
-  border-bottom: 2px solid var(--ground-sig);
-}
-.strip-pick {
-  flex: 0 0 var(--side);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 10px 5px 14px;
-}
-.nv .strip-pick select {
-  flex: 1 1 0;
-  padding: 4px 30px 4px 10px;
-  font-size: 13px;
-  color: var(--ground-text);
-  background-color: var(--ink2);
-  border-color: var(--ground-line);
-}
-.strip-side {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ground-text);
-  cursor: pointer;
-}
-.strip-links {
-  flex: 1 1 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  padding: 0 12px;
-}
-.strip-links a {
-  display: flex;
-  align-items: center;
-  padding: 6px 13px 4px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  color: var(--ground-soft);
-  text-decoration: none;
-  cursor: pointer;
-}
-.strip-links a:hover,
-.strip-side:hover {
-  background: var(--ink2);
-}
-.strip-links a:hover {
-  color: var(--ground-text);
-}
-.strip-links .n {
-  margin-left: 7px;
-  font-family: var(--tech);
-  font-weight: 600;
-  font-size: 12.5px;
-  color: var(--ground-sig);
-}
-.strip-links a[aria-current="page"] {
-  border-bottom-color: var(--ground-sig);
-  color: var(--ground-text);
-  font-weight: 600;
-}
-.strip :focus-visible,
 .acc h2 :focus-visible {
   outline-color: var(--ground-text);
   outline-offset: -3px;
 }
 
+/* A part and its own short menu, on the bar's two edges (GEN-06). */
 .deck {
   display: flex;
   align-items: stretch;
+  max-width: var(--measure);
   min-height: 70vh;
+  margin: 0 auto;
+}
+/* The tree of every document by department, with the person's own shortcuts under it (NV-04). */
+.library {
+  max-width: 860px;
+  margin-top: 18px;
+  background: var(--white);
+  border: 1px solid var(--hair);
 }
 .screen {
   flex: 1 1 0;
   min-width: 0;
   padding: 20px 24px 56px;
-}
-.scrim {
-  display: none;
-}
-.side {
-  flex: 0 0 var(--side);
-  min-width: 0;
-  background: var(--white);
-  border-right: 1px solid var(--hair);
-}
-.noside .side {
-  display: none;
-}
-.side-in {
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--hair) transparent;
 }
 .acc h2 {
   display: flex;
@@ -414,8 +268,7 @@
   padding: 8px 0 14px;
 }
 .tree,
-.tree ul,
-.mods {
+.tree ul{
   list-style: none;
   margin: 0;
   padding: 0;
@@ -578,29 +431,6 @@ span.caret.none:not(.name *) {
   font-size: 13px;
   color: var(--grey);
 }
-.mods a {
-  display: block;
-  padding: 4px 14px;
-  font-size: 13.5px;
-  text-decoration: none;
-}
-.mods a:hover {
-  background: var(--band);
-}
-.mods a[aria-current="page"] {
-  background: var(--hair-soft);
-  box-shadow: inset 3px 0 0 var(--sig);
-  font-weight: 600;
-}
-.cast {
-  padding: 9px 14px 10px;
-  border-left: 4px solid var(--sig);
-  border-bottom: 1px solid var(--hair);
-  font-size: 13.5px;
-}
-.cast p {
-  margin: 3px 0 0;
-}
 .said {
   position: fixed;
   left: 16px;
@@ -663,8 +493,8 @@ span.caret.none:not(.name *) {
 }
 
 .modmenu {
-  flex: 0 0 186px;
-  padding: 20px 0 20px 14px;
+  flex: 0 0 192px;
+  padding: 20px 0 20px 20px;
 }
 .modmenu h2 {
   margin: 0;
@@ -1233,14 +1063,6 @@ span.caret.none:not(.name *) {
   font-size: 14px;
 }
 
-/* GEN-06: a part of Quality without the Navigator around it: its own short menu and the screen, on the bar's two edges. */
-.alone .deck {
-  max-width: var(--measure);
-  margin: 0 auto;
-}
-.alone .modmenu {
-  padding-left: 20px;
-}
 .setup > summary {
   cursor: pointer;
   padding: 9px 8px;
@@ -1263,22 +1085,6 @@ span.caret.none:not(.name *) {
   }
 }
 @media (max-width: 900px) {
-  .nv-top-in {
-    padding: 11px 14px;
-  }
-  .nv-title {
-    font-size: 25px;
-  }
-  .quick {
-    flex: 1 1 100%;
-  }
-  .quick input[type="search"] {
-    font-size: 16px;
-  }
-  .side-in {
-    position: static;
-    max-height: none;
-  }
   .node .n {
     top: 10px;
   }
@@ -1312,58 +1118,11 @@ span.caret.none:not(.name *) {
   .road li::after {
     top: 4px;
   }
-  .strip {
-    flex-direction: column;
-  }
-  .strip-pick {
-    flex: none;
-    justify-content: space-between;
-    padding: 6px 8px 2px 14px;
-  }
-  .nv .strip-pick select {
-    min-height: 36px;
-    font-size: 16px;
-  }
-  .strip-side {
-    width: 44px;
-    height: 40px;
-  }
-  .strip-links {
-    flex: none;
-    max-width: none;
-    justify-content: flex-start;
-    padding: 0 4px 2px;
-  }
-  .strip-links a {
-    min-height: 38px;
-  }
   .deck {
     display: block;
     min-height: 60vh;
   }
-  .side,
-  .noside .side {
-    display: none;
-  }
-  .drawer .side {
-    display: block;
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 40;
-    width: min(330px, 88vw);
-    overflow-y: auto;
-  }
-  .drawer .scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 39;
-    border: 0;
-    background: var(--ground);
-    opacity: 0.6;
-  }
-  .acc h2 button,
-  .mods a {
+  .acc h2 button{
     min-height: 40px;
   }
   .more {
@@ -1376,9 +1135,6 @@ span.caret.none:not(.name *) {
   }
   .modmenu {
     padding: 12px 14px 0;
-  }
-  .alone .modmenu {
-    padding-left: 14px;
   }
   .modmenu h2 {
     padding-bottom: 6px;
@@ -1424,10 +1180,6 @@ span.caret.none:not(.name *) {
 }
 
 @media print {
-  .nv-top,
-  .strip,
-  .side,
-  .scrim,
   .modmenu,
   .tabbar,
   .tools,

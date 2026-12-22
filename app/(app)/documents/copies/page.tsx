@@ -7,8 +7,9 @@ import { departments } from "@/lib/settings";
 import { cairoDay } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
+import { speakTo } from "@/server/lang";
 import { CopyTable } from "@/ui/copy-parts";
-import { PageHead, Section } from "@/ui/ui";
+import { InLang, PageHead, Section } from "@/ui/ui";
 
 export const metadata = { title: "Printed copies" };
 
@@ -24,24 +25,25 @@ export default async function Copies({ searchParams }: { searchParams: Promise<{
   const all = seesCopies(user);
   const controller = can(user, "manageCopies");
   if (p.for && all && getDocument(store, p.for)) redirect(`/documents/${encodeURIComponent(p.for)}/copies`);
+  const { lang, say } = await speakTo(user);
   const head = (
     <PageHead
-      eyebrow="Documents"
+      eyebrow={say("Documents", "الوثائق")}
       title={
         <>
-          Numbered <em>printed copies</em>
+          {say("Numbered", "النسخ")} <em>{say("printed copies", "المطبوعة")}</em>
         </>
       }
-      lead={all ? "Every copy that Document Control printed with the blue stamp: where it is, who keeps it, and whether it is still the issue in use." : "The printed copies you keep. Hand one back to Document Control as soon as a new issue starts."}
+      lead={all ? "Every copy that Document Control printed with the blue stamp: where it is, who keeps it, and whether it is still the issue in use." : say("The printed copies you keep. Hand one back to Document Control as soon as a new issue starts.", "النسخ المطبوعة التي عندك. أعد النسخة إلى ضبط الوثائق فور بدء إصدار جديد.")}
     />
   );
 
   if (!all) {
     return (
-      <>
+      <InLang lang={lang}>
         {head}
-        <CopyTable store={store} rows={copiesHeldBy(store, user.id)} empty="You keep no printed copy." named />
-      </>
+        <CopyTable store={store} rows={copiesHeldBy(store, user.id)} empty={say("You keep no printed copy.", "لا توجد نسخ مطبوعة عندك.")} named lang={lang} />
+      </InLang>
     );
   }
 

@@ -137,7 +137,10 @@ describe("what was reviewed is what is approved (DC-31)", () => {
     correctTitle(w.db, w.controller, r.id, "Cold storage of medical samples", "The title names the samples.");
     expect(papersToMake(w.db, r.id).map((p) => p.doc.code)).toEqual([r.document.code]);
     expect(() => says(w, r.id, w.reviewer)).toThrow(/Its paper is made again first/);
-    for (const u of [w.author, w.controller]) expect(work(w, u)).toContainEqual(["paper", "incoming", `The paper of ${r.document.code} is to be made again, then its reviewers can answer`]);
+    // Either of them may make it: its author has it, and Document Control reads who has it (GEN-14).
+    const asked = `The paper of ${r.document.code} is to be made again, then its reviewers can answer`;
+    expect(work(w, w.author)).toContainEqual(["paper", "incoming", asked]);
+    expect(work(w, w.controller)).toContainEqual(["paper", "outgoing", `With Dina Lotfy: ${asked}`]);
     await papersNow(w, r.id);
     says(w, r.id, w.reviewer);
     expect(work(w, w.author).some(([k]) => k === "paper")).toBe(false);
@@ -153,7 +156,7 @@ describe("what was reviewed is what is approved (DC-31)", () => {
     expect(answeredBefore(w.db, r.id)).toHaveLength(4);
     expect(() => recordPackApproval(w.db, w.controller, r.id, approval(w))).toThrow(/answered on QAS001 as it was before/);
     expect(work(w, w.controller)).toEqual([["review-again", "incoming", "It changed after its review. Open it and send it again"]]);
-    expect(work(w, w.author)).toEqual([["await-again", "outgoing", "It changed after its review. With Document Control, to send it again"]]);
+    expect(work(w, w.author)).toEqual([["await-again", "outgoing", "With Mona Adel, to send it again: it changed after its review"]]);
     expect([status(w, r.id), status(w, r.formId)]).toEqual(["in_review", "in_review"]);
   });
 
@@ -344,7 +347,7 @@ describe("a reviewer who does not answer (DC-32)", () => {
     clock("2026-12-28");
     expect(work(w, w.approver)).toEqual([]);
     clock("2026-12-29");
-    expect(work(w, w.approver)).toEqual([["silent", "outgoing", "Salma Hegazy has not answered by 21 Dec 2026. With Document Control, to name another reviewer"]]);
+    expect(work(w, w.approver)).toEqual([["silent", "outgoing", "Salma Hegazy has not answered by 21 Dec 2026. With Mona Adel, to name another reviewer"]]);
     expect(row()[0]).toEqual({ late: true, cells: ["Salma Hegazy", "14 Dec 2026"] });
   });
 });

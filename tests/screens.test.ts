@@ -9,7 +9,7 @@ import type { User } from "../src/lib/users.ts";
  * given by the test instead of the browser's cookie, and the words it would send are read. This checks what a screen
  * shows, where the tests of src/lib check only the functions it calls.
  */
-const signedIn = vi.hoisted(() => ({ store: null as unknown as Db, user: null as unknown as User }));
+const signedIn = vi.hoisted(() => ({ store: null as unknown as Db, user: null as unknown as User, lang: "en" }));
 vi.mock("../src/server/context.ts", async (original) => ({
   ...(await original<typeof import("../src/server/context.ts")>()),
   db: () => signedIn.store,
@@ -27,10 +27,13 @@ vi.mock("../src/server/context.ts", async (original) => ({
   },
 }));
 
+// An employee's own pages are in Arabic until they choose English (GEN-16); the words read here are the English ones, and
+// the tests of the Arabic pages choose Arabic.
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "aegis_lang" ? { value: signedIn.lang } : undefined) }), headers: async () => new Headers() }));
 // The refresh button of a log asks the browser's router, which a page rendered here has not got.
 vi.mock("../src/ui/refresh.tsx", () => ({ RefreshButton: () => null }));
 // So does the reader of a document, which asks it to refresh once the file is shown; redirects stay the real ones.
-vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ refresh: () => undefined }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
@@ -168,26 +171,22 @@ describe("the screens", () => {
     expect(last).toContain('href="/audit-export?action=Shelf+checked"');
   });
 
-  it("NV-01 GEN-06 the Navigator is Document Control's: everyone else meets its parts as AEGIS screens and opens a document on its own page", async () => {
+  it("NV-01 GEN-16 every part has the same menu for everyone, the documents by department are open to everyone, and a document opens on its own page", async () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
-    // Every part of the Navigator stands alone, under the AEGIS head and menu, for all but Document Control.
-    for (const u of [w.rep, w.approver, w.reviewer, w.inspector]) {
-      const parts = modulesFor(w.db, u, []);
-      expect(parts.filter((m) => !m.alone).map((m) => m.name), u.name).toEqual([]);
-      const documents = parts.find((m) => m.name === "Documents")!;
+    // One application, not two: Document Control's menus are everyone's, with the links of its own work added.
+    for (const u of [w.rep, w.approver, w.reviewer, w.inspector, w.controller]) {
+      const documents = modulesFor(w.db, u, []).find((m) => m.name === "Documents")!;
       expect(documents.paths, u.name).toEqual(expect.arrayContaining(["/navigator", "/navigator/search", "/navigator/changes"]));
-      expect(documents.menu.map((l) => l.label), u.name).toContain("Search");
+      expect(documents.menu.map((l) => l.label), u.name).toEqual(expect.arrayContaining(["Documents", "By department", "Search", "Document Changes", "Printed Copies"]));
     }
-    expect(modulesFor(w.db, w.controller, []).filter((m) => !m.alone).map((m) => m.name)).toEqual(["To Do", "Documents", "Reports", "Tools"]);
 
-    // The Navigator's home sends everyone else to Documents, and a document to its own page; a folder still opens.
+    // The tree opens for everyone with what they may see, a document goes to its own page, and a folder still opens.
     const { default: Navigator } = await import("../app/(app)/navigator/page.tsx");
     const sent = (u: User, q: Record<string, string>) => screen(w.db, u, Navigator, { searchParams: Promise.resolve(q) }).then(() => "", (e: { digest?: string }) => e.digest ?? String(e));
-    expect(await sent(w.rep, {})).toContain(";/documents;");
+    for (const u of [w.rep, w.controller]) expect(words(await screen(w.db, u, Navigator, { searchParams: Promise.resolve({}) })), u.name).toContain("Every document, by department. AEGIS Navigator");
     expect(await sent(w.approver, { doc: document.code.toLowerCase() })).toContain(`;/documents/${document.code}?read=1#read;`);
     expect(await sent(w.rep, { folder: "nothing-here" })).toBe("");
-    expect(await sent(w.controller, {})).toBe("");
 
     // Search leads everyone to the document's page, Document Control too.
     const { default: Search } = await import("../app/(app)/navigator/search/page.tsx");
@@ -508,6 +507,34 @@ describe("the screens", () => {
     expect(offered(complaint, "receiver")).toContain(`Quality Assurance: ${w.approver.name}`);
   });
 
+  it("CM-02 GEN-06 GEN-15 the Inspector's Home shows their own training above what they may read; an employee says why work is not theirs and is shown no names", async () => {
+    const w = await makeWorld();
+    const { default: Home } = await import("../app/(app)/page.tsx");
+    const { default: NotMine } = await import("../app/(app)/not-mine/page.tsx");
+    const { addToMatrix } = await import("../src/lib/training.ts");
+    const { todoFor } = await import("../src/lib/todo.ts");
+    const home = (u: User) => screen(w.db, u, Home, { searchParams: Promise.resolve({}) });
+    expect(words(await home(w.inspector))).toContain("What would you like to read?");
+    const { document } = effectiveDocument(w);
+    for (const title of ["Internal Auditor", "Medical Representative"]) addToMatrix(w.db, w.approver, title, document.id, "Needed for the job.", TODAY);
+    const his = await home(w.inspector);
+    expect(his).toContain('class="starts"');
+    expect(his).toMatch(/<section class="first[^>]*>[^]*?Preparation and control of SOPs[^]*?<\/section>/);
+    expect(his).not.toContain("/not-mine");
+    const item = todoFor(w.db, w.rep, TODAY).find((i) => i.key.startsWith("training:"))!.key;
+    const page = await screen(w.db, w.rep, NotMine, { searchParams: Promise.resolve({ item }) });
+    expect(page).not.toContain("<select");
+    for (const other of ["Dina Lotfy", "Laila Mansour", "HR Specialist"]) expect(words(page), other).not.toContain(other);
+    expect(page).toContain("Mona Adel");
+    // GEN-16: what they write in Arabic stands apart from the English around it, on the page of whoever it goes to and on their Home.
+    const { notMine } = await import("../src/lib/not-mine.ts");
+    const why = "نُقلت إلى فريق آخر.";
+    notMine(w.db, w.fresh(w.rep), { item, reason: why }, TODAY);
+    const back = todoFor(w.db, w.controller, TODAY).find((i) => i.key.startsWith("back:"))!;
+    expect(await screen(w.db, w.controller, NotMine, { searchParams: Promise.resolve({ item: back.key }) })).toContain(`<p class="said"><bdi lang="ar">${why}</bdi></p>`);
+    expect(await home(w.controller)).toContain(`<bdi lang="ar">${why}</bdi>`);
+  });
+
   it("GEN-06 AEGIS has one help, How to: a contents list over the tasks and every part, the Navigator's help folded into it", async () => {
     const w = await makeWorld();
     const { default: HowTo } = await import("../app/(app)/how-to/page.tsx");
@@ -526,18 +553,18 @@ describe("the screens", () => {
     expect(rep).not.toContain("speech mark");
     expect(rep).not.toContain("Press Quality, then Report a problem");
     expect(words(rep)).toContain("press Give feedback to tell Document Control");
-    // The Navigator's own screen is Document Control's, so only they read how it works.
-    expect(contents).not.toContain("The Document Navigator");
-    expect(words(rep)).not.toContain("A folder of your own");
-    const controller = await help(w.controller);
-    expect(words(controller)).toContain("The Document Navigator");
-    expect(words(controller)).toContain("A folder of your own");
+    // The list by department is open to everyone, and so is its help; the tools are Document Control's.
+    expect(words(contents)).toContain("Documents by department");
+    for (const tool of ["batch upload", "A folder of your own"]) {
+      expect(words(rep), tool).not.toContain(tool);
+      expect(words(await help(w.controller)), tool).toContain(tool);
+    }
 
     // A part asked for is drawn open, and only it; with none asked for, the first task is open.
     const opened = (html: string) => [...html.matchAll(/<details id="([^"]+)" class="fold" open="">/g)].map((m) => m[1]);
     expect(opened(await help(w.rep, "deviations"))).toEqual(["deviations"]);
     expect(opened(rep)).toEqual(["read"]);
-    expect(opened(await help(w.rep, "navigator"))).toEqual(["read"]);
+    expect(opened(await help(w.rep, "nothing-here"))).toEqual(["read"]);
     expect(opened(await help(w.controller, "navigator"))).toEqual(["navigator"]);
 
     // Every word in «» is a word on a screen.
@@ -545,7 +572,7 @@ describe("the screens", () => {
     const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.endsWith("help.ts") && !f.endsWith("how-to.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
     for (const word of HELP.flatMap((p) => p.lines.flatMap((l) => [...l.text.matchAll(/«([^»]+)»/g)].map((m) => m[1])))) expect(screens.includes(word), word).toBe(true);
 
-    // The Navigator's help sends to its part of How to, and the Navigator's strip links there too.
+    // The Navigator's help sends to its part of How to, and the foot of every screen links there.
     const { default: NavigatorHelp } = await import("../app/(app)/navigator/help/page.tsx");
     let sent = "";
     try {
@@ -554,8 +581,8 @@ describe("the screens", () => {
       sent = (e as { digest?: string }).digest ?? String(e);
     }
     expect(sent).toContain(";/how-to?open=navigator#navigator;");
-    expect(readFileSync("src/ui/shell.tsx", "utf8")).toContain('{ href: "/how-to", label: "How to" }');
-    expect(readFileSync("src/ui/shell.tsx", "utf8")).not.toContain("/navigator/help");
+    expect(readFileSync("app/(app)/layout.tsx", "utf8")).toContain('<Link href="/how-to">');
+    expect(screens).not.toContain('"/navigator/help"');
   });
 
   it("TR-01 GEN-06 the training matrix is one grid of job titles by documents, kept with one reason for all its changes", async () => {
@@ -687,15 +714,15 @@ describe("the screens", () => {
     expect(labels).toEqual(expect.arrayContaining(["New complaint", "Report a deviation", "Ask for a planned deviation", "Receive a batch", "Report a non-conformance", "Propose a change", "New recall", "New audit", "QA delegates", "Complaint Log"]));
     expect(labels.filter((l) => /^(New|Report a|Receive a|Propose a|Ask for a) [a-z-]*[A-Z](?!APA)/.test(l))).toEqual([]);
 
-    // On a phone the mark, the name and Sign out share one line, the person and Your password the next, the menu one more.
+    // On a phone the head is one line, the mark and the person, and the places stand under the thumb, in rows a finger can hit.
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const phone = css.slice(css.indexOf("/* GEN-05: on a phone the head"));
-    expect(phone).toContain(`@media (max-width: 480px) {\n  .bar-in {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    grid-template-areas: "brand out" "me pw";`);
-    expect(phone).toContain(".brand-sub {\n    display: none;");
-    expect(phone).toContain(".who {\n    display: contents;");
-    expect(phone).toContain(".who .roles {\n    display: none;");
-    expect(phone).toContain(".nav-in {\n    flex-wrap: nowrap;");
+    const narrow = phone.slice(phone.indexOf("@media (max-width: 720px) {"), phone.indexOf("@media (max-width: 560px) {"));
+    expect(narrow).toContain(".bar-in {\n    padding: 0 14px;\n    min-height: 52px;");
+    expect(narrow).toContain(".brand-sub,\n  .bar .nav,\n  .who .rep,\n  .who .out {\n    display: none;");
+    expect(narrow).toContain(".thumbbar {\n    display: flex;\n    position: fixed;");
+    expect(narrow).toContain("min-height: 56px;");
     // And the name of a copy breaks only between the copy and its issue, never inside either, rather than push the page sideways.
     expect(phone).toContain(".id {\n    white-space: normal;");
     const { createElement } = await import("react");

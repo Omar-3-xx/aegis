@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
+import { dateIn, inside, STATUS_AR, type Lang } from "@/lib/arabic";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
@@ -21,12 +22,13 @@ import { accessText, folderAccess, folderPath, seenDocument } from "@/lib/naviga
 import { CAN, can, listUsers, ROLE_LABELS } from "@/lib/users";
 import { draftSummaryAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
+import { speakTo } from "@/server/lang";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
 import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
 import { FavouriteButton, Reader } from "@/ui/viewer";
-import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
+import { Facts, InLang, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
   attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, deleteDraftAction, effectiveCopyAction, periodicAction, returnAction,
   revisionAction,
@@ -40,6 +42,8 @@ const DECISION_WORDS: Record<IssueDecision, string> = {
   reply: "Answered the comments and sent it back", settled: "Settled the comments: it goes to its signature as it is", signature: "Confirmed the signature on the scanned original",
   wait: "It waits until everyone has signed", go: "It takes effect on its date with people still to sign", held: "It did not take effect on its date",
 };
+
+const dateOr = (lang: Lang, day: string | null) => (day ? dateIn(lang, day) : "");
 
 function fileLink(issue: IssueRow, what: "file" | "scan", label: string) {
   return (
@@ -56,6 +60,7 @@ function fileLink(issue: IssueRow, what: "file" | "scan", label: string) {
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams?: Promise<{ read?: string }> }) {
   const user = await requireUser();
   const store = db();
+  const { lang, say } = await speakTo(user);
   const doc = getDocument(store, decodeURIComponent((await params).code));
   if (!doc) notFound();
   const readAll = can(user, "readAllIssues");
@@ -207,13 +212,15 @@ export default async function DocumentPage({ params, searchParams }: { params: P
     <Section title="Changes to this document">{deletion}</Section>
   ) : null;
 
+  const statusOf = (s: string) => say(STATUS_LABELS[s as keyof typeof STATUS_LABELS], STATUS_AR[s] ?? s);
+
   return (
-    <>
-      <PageHead eyebrow={`${doc.type} · ${deptName}`} code={displayCode} title={doc.title}>
+    <InLang lang={lang}>
+      <PageHead eyebrow={<bdi>{doc.type} · {deptName}</bdi>} code={displayCode} title={<bdi>{doc.title}</bdi>}>
         <p style={{ marginTop: 10 }}>
-          <Tag kind={status}>{STATUS_LABELS[status as keyof typeof STATUS_LABELS]}</Tag>
+          <Tag kind={status}>{statusOf(status)}</Tag>
           {open && seeOpen && eff ? (
-            <span className="small muted" style={{ marginLeft: 14 }}>
+            <span className="small muted" lang="en" dir="ltr" style={{ marginInlineStart: 14 }}>
               Issue {pad(open.issue_no, 2)} is {STATUS_LABELS[open.status]} ·{" "}
               <Link href={`/documents/${doc.code}/compare?from=${eff.issue_no}&to=${open.issue_no}`}>see what changed from issue {pad(eff.issue_no, 2)}</Link>
             </span>
@@ -225,21 +232,21 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <p className="acts" style={{ marginBottom: 18 }}>
           {readable ? (
             <Link className="btn" href={`/documents/${doc.code}?read=1#read`}>
-              Read it here
+              {say("Read it here", "قراءة الوثيقة هنا")}
             </Link>
           ) : null}
-          {inNavigator ? <FavouriteButton code={doc.code} favourite={favourite} /> : null}
+          {inNavigator ? <FavouriteButton code={doc.code} favourite={favourite} lang={lang} /> : null}
           {canGiveFeedback(user) && !doc.cancelled ? (
             <Link className="btn ghost" href={`/navigator/feedback?doc=${doc.code}`}>
-              Give feedback
+              {say("Give feedback", "ملاحظة على الوثيقة")}
             </Link>
           ) : null}
         </p>
       ) : null}
 
       {reading && readable ? (
-        <Section title={`Issue ${pad(readable.issue_no, 2)}, ${STATUS_LABELS[readable.status]}`} id="read">
-          <Reader title={`${displayCode} ${doc.title}`} issueId={readable.id} closeHref={`/documents/${doc.code}`} />
+        <Section title={say(`Issue ${pad(readable.issue_no, 2)}, ${STATUS_LABELS[readable.status]}`, `الإصدار ${readable.issue_no}، ${STATUS_AR[readable.status]}`)} id="read">
+          <Reader title={`${displayCode} ${doc.title}`} issueId={readable.id} closeHref={`/documents/${doc.code}`} lang={lang} />
         </Section>
       ) : null}
 
@@ -247,18 +254,18 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <p className="note">
           {wasDeleted(store, doc)
             ? "This draft was deleted before it was ever approved. Its record stays here and in the audit trail, and its code will never be given to another document."
-            : "This document is cancelled. Its code is retired and will never be given to another document."}
+            : say("This document is cancelled. Its code is retired and will never be given to another document.", "هذه الوثيقة ملغاة. لا يُعمل بها، ولا يُعطى كودها لوثيقة أخرى.")}
         </p>
       ) : null}
 
-      {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} since={since} /> : null}
+      {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} since={since} lang={lang} /> : null}
 
       {eff ? (
-        <Section title="The working version">
+        <Section title={say("The working version", "الإصدار المعمول به")}>
           <p className="acts" style={{ marginBottom: 14 }}>
             {eff.file_sha256 ? (
               <a className="btn ghost" href={`/files/${eff.id}/file`} target="_blank" rel="noopener">
-                Print, or open in its own window
+                {say("Print, or open in its own window", "طباعة، أو فتح في نافذة وحدها")}
               </a>
             ) : null}
             {readAll && eff.scan_sha256 ? (
@@ -279,16 +286,16 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </p>
           <Facts
             items={[
-              ["Issue", pad(eff.issue_no, 2)],
-              ["Issue date", showDate(eff.issue_date)],
-              ["Effective from", showDate(eff.effective_date)],
-              ["Next review", showDate(eff.next_review_date)],
-              ["Approved by", eff.approver_id ? `${nameOf(eff.approver_id)}, ${ROLE_LABELS.quality_approver}, on ${showDate(eff.approved_on)}` : ""],
+              [say("Issue", "الإصدار"), pad(eff.issue_no, 2)],
+              [say("Issue date", "تاريخ الإصدار"), dateOr(lang, eff.issue_date)],
+              [say("Effective from", "يُعمل به من"), dateOr(lang, eff.effective_date)],
+              [say("Next review", "موعد المراجعة القادمة"), dateOr(lang, eff.next_review_date)],
+              [say("Approved by", "اعتمده"), eff.approver_id ? <bdi key="a">{`${nameOf(eff.approver_id)}, ${ROLE_LABELS.quality_approver}, on ${showDate(eff.approved_on)}`}</bdi> : ""],
             ]}
           />
           <p className="small muted">
-            {eff.effective_sha256 ? "This is the Effective copy of the approved paper; the approved draft stays exactly as it was signed. " : ""}
-            Your copy is stamped For Information with your name and the time. The signed paper original is the official record.
+            {eff.effective_sha256 ? say("This is the Effective copy of the approved paper; the approved draft stays exactly as it was signed. ", "") : ""}
+            {say("Your copy is stamped For Information with your name and the time. The signed paper original is the official record.", `نسختك عليها ختم ${inside("For Information")} واسمك والوقت. الأصل الورقي الموقّع هو السجل الرسمي.`)}
             {exporter && eff.word_sha256 ? " A Word copy says Uncontrolled copy on every page and is never a controlled copy." : ""}
           </p>
           {controller && needsEffectiveCopy(store, eff) ? (
@@ -340,18 +347,18 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </Section>
       ) : null}
 
-      <FormsOf store={store} user={user} doc={doc} open={seeOpen ? open : null} />
+      <FormsOf store={store} user={user} doc={doc} open={seeOpen ? open : null} lang={lang} />
 
       {appendices.length ? (
-        <Section title="Appendices" count={appendices.length}>
+        <Section title={say("Appendices", "الملاحق")} count={appendices.length}>
           <Table
             rows={appendices}
             keyOf={(a) => a.id}
             empty=""
             dim={(a) => !!a.cancelled}
             columns={[
-              { label: "Code", width: "12rem", cell: (a) => <Link className="id" href={`/documents/${a.code}`}>{a.code}</Link> },
-              { label: "Title", cell: (a) => a.title },
+              { label: say("Code", "الكود"), width: "12rem", cell: (a) => <Link className="id" href={`/documents/${a.code}`}>{a.code}</Link> },
+              { label: say("Title", "العنوان"), cell: (a) => <bdi>{a.title}</bdi> },
             ]}
           />
         </Section>
@@ -390,16 +397,16 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       {!open ? changes : null}
 
       <details className="fold">
-        <summary>Details and history</summary>
-        <Section title="The record">
+        <summary>{say("Details and history", "تفاصيل الوثيقة")}</summary>
+        <Section title={say("The record", "بيانات الوثيقة")}>
           <Facts
             items={[
-              ["Code", <span key="c" className="id">{doc.code}</span>],
-              ["Kind", doc.type],
-              ["Department", deptName],
-              ["Belongs to", parent ? <Link key="p" className="id" href={`/documents/${parent.code}`}>{parent.code}</Link> : "Stands on its own"],
-              ["Process owner", doc.process_owner],
-              ["Retention", RETENTION_LABELS[doc.retention_class]],
+              [say("Code", "الكود"), <span key="c" className="id">{doc.code}</span>],
+              [say("Kind", "النوع"), <bdi key="k">{doc.type}</bdi>],
+              [say("Department", "الإدارة"), <bdi key="d">{deptName}</bdi>],
+              [say("Belongs to", "تابعة لـ"), parent ? <Link key="p" className="id" href={`/documents/${parent.code}`}>{parent.code}</Link> : say("Stands on its own", "مستقلة")],
+              [say("Process owner", "مسؤول العملية"), <bdi key="o">{doc.process_owner}</bdi>],
+              [say("Retention", "مدة الحفظ"), <bdi key="r">{RETENTION_LABELS[doc.retention_class]}</bdi>],
               ...(readAll
                 ? ([
                     ["Job titles that need it", titles.length ? titles.join(", ") : "None yet. Quality sets them in the training matrix."],
@@ -410,19 +417,21 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           />
         </Section>
 
-        <Section title="Who sees it" id="access">
+        <Section title={say("Who sees it", "من يراها")} id="access">
           <Facts
             items={[
-              ["The Effective issue", doc.cancelled ? "None: the document is cancelled." : "Every person with an AEGIS account."],
-              ["A draft, in review or approved", `Its author, its reviewers, and these roles: ${roles}.`],
-              ["An old issue, and the signed original", `These roles: ${roles}.`],
-              ["Who changes it", `${ROLE_LABELS.document_controller}, and the author while it is Draft or In Review. The ${ROLE_LABELS.quality_approver} approves, reviews and cancels.`],
+              [say("The Effective issue", "الإصدار الساري"), doc.cancelled ? say("None: the document is cancelled.", "لا أحد: الوثيقة ملغاة.") : say("Every person with an AEGIS account.", "كل من له حساب في AEGIS.")],
+              [say("A draft, in review or approved", "المسودة، وما تحت المراجعة"), say(`Its author, its reviewers, and these roles: ${roles}.`, `كاتبها ومراجعوها، وهذه الأدوار: \u2068${roles}\u2069.`)],
+              [say("An old issue, and the signed original", "الإصدار القديم، والأصل الموقّع"), say(`These roles: ${roles}.`, `هذه الأدوار: \u2068${roles}\u2069.`)],
+              [say("Who changes it", "من يعدّلها"), say(`${ROLE_LABELS.document_controller}, and the author while it is Draft or In Review. The ${ROLE_LABELS.quality_approver} approves, reviews and cancels.`, "ضبط الوثائق، وكاتبها قبل الاعتماد. وتعتمدها الجودة أو تلغيها.")],
               ...(readAll ? ([["Limited folders that link to it", folders.filter((f) => f.seenBy !== "Everyone").map((f) => `${f.path}: ${f.seenBy}`).join("; ") || "None"]] as [string, ReactNode][]) : []),
             ]}
           />
-          <p className="small muted">A print or a saved copy carries the person&apos;s name and the time, and every opening is in the audit trail.</p>
+          <p className="small muted">{say("A print or a saved copy carries the person's name and the time, and every opening is in the audit trail.", "كل نسخة مطبوعة أو محفوظة عليها اسم صاحبها والوقت، وكل فتح للوثيقة مسجّل.")}</p>
         </Section>
 
+        {/* What the author, the reviewers and Quality work with is in English, as the text itself is. */}
+        <div lang="en" dir="ltr">
         {open && seeOpen ? (
           <Section title={`Issue ${pad(open.issue_no, 2)}, in progress`}>
             <Facts
@@ -610,6 +619,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         ) : null}
 
         {open ? changes : null}
+        </div>
 
         {issues.length ? (
           <Section title="Every issue" count={issues.length}>
@@ -670,6 +680,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </Section>
         ) : null}
       </details>
-    </>
+    </InLang>
   );
 }

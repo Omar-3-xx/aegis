@@ -39,7 +39,8 @@ const RULES = `You help a person at Sato Pharma, a pharmaceutical company, choos
 export async function whatIsThis(db: Db, user: User, words: string, ask: Ask | null): Promise<WhatItIs> {
   const text = draftClip(words, 4000);
   if (text.length < 15) throw new AegisError("Say in a sentence or two what happened: what, where, and to what.");
-  const may = new Set(startsFor(db, user).quality.map((s) => s.href));
+  const starts = startsFor(db, user);
+  const may = new Set([...starts.report, ...starts.quality].map((s) => s.href));
   const logs = (Object.keys(LOGS) as Log[]).filter((k) => may.has(LOGS[k].href));
   if (!logs.length) throw new AegisError("You may not report into any log. Tell Quality what happened.");
   const safety = harmSaid(text);

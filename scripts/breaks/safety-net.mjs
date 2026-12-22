@@ -44,7 +44,7 @@ const B = [
   ["37 a chain that left the laptop's copy behind is not told", BC, "alertTamper(db, \"The audit chain differs", "if (false) alertTamper(db, \"The audit chain differs", N, "AT-08"],
   ["38 the rehearsal misses a changed row", RE, "else missing += 1;", "else missing += 0;", N, "BR-08"],
   ["39 the rehearsal misses a table that went", RE, "problems.push(`table ${table} is gone, with ${was.rows.length} rows`);", "", N, "BR-08"],
-  ["40 the rehearsal misses a due day that moved", RE, "else if (was[key] !== now[key]) say(", "else if (false) say(", N, "BR-08"],
+  ["40 the rehearsal misses a due day that moved", RE, "if (was[key].due !== now[key].due) say(", "if (false) say(", N, "BR-08"],
   ["41 the rehearsal misses work that went", RE, "if (!(key in now)) say(", "if (false) say(", N, "BR-08"],
   ["42 the rehearsal does not read the audit chain", OW, "chain: chain.ok ? (head?.hash === hash ? null : `record ${seq} is not the one the backup recorded`) : (chain.problem ?? \"it does not verify\")", "chain: null", N, "BR-08"],
   ["43 a rehearsal that failed passes", RH, "  process.exitCode = 1;", "  process.exitCode = 0;", N, "BR-08"],

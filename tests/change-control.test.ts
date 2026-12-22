@@ -8,7 +8,7 @@ import { openCapa } from "../src/lib/capa.ts";
 import { actionsOfRecord, changeOwner, getRecord, journalOfRecord, reportAction, saveAction, seenRecord, verifyAction, withdrawAction, type ActionInput } from "../src/lib/quality-record.ts";
 import { reportsFor, runReport } from "../src/lib/reports.ts";
 import { addDays, addMonths } from "../src/lib/time.ts";
-import { todoFor } from "../src/lib/todo.ts";
+import { allWorkOf, todoFor } from "../src/lib/todo.ts";
 import { actorOf, disableUser, grantRole, type User } from "../src/lib/users.ts";
 import { makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
 
@@ -472,7 +472,8 @@ describe("CC-09 the Change Log", () => {
 
   it("CC-09 each step waits in the To Do list of the person it waits for, with its own due date", async () => {
     const w = await makeWorld();
-    const mine = (u: User, today = TODAY) => todoFor(w.db, w.fresh(u), today).filter((t) => t.module === "Changes" && t.group === "incoming").map((t) => [t.detail, t.due]);
+    // Everyone who may take the step; that it stands before one of them alone is GEN-14.
+    const mine = (u: User, today = TODAY) => allWorkOf(w.db, w.fresh(u), today).filter((t) => t.module === "Changes" && t.group === "incoming").map((t) => [t.detail, t.due]);
     const id = propose(w);
     expect([mine(w.controller), mine(w.rep)]).toEqual([[["Say whether it is a change", "2026-12-16"]], []]);
     screenChange(w.db, w.controller, id, "", "", TODAY);

@@ -11,7 +11,7 @@ const B = [
   ["The document is read on its own page when asked", PAGE, `const reading = !!readable && (await searchParams)?.read === "1";`, "const reading = false;", S, ONE],
   ["The page offers to read the document there", PAGE, "{readable ? (\n            <Link className=\"btn\" href={`/documents/${doc.code}?read=1#read`}>", "{false ? (\n            <Link className=\"btn\" href={`/documents/${doc.code}?read=1#read`}>", S, ONE],
   ["A document is added to Favourites from its page", PAGE, "{inNavigator ? <FavouriteButton", "{false ? <FavouriteButton", S, ONE],
-  ["The page says who sees the document", PAGE, `["The Effective issue", doc.cancelled ?`, `["The issue", doc.cancelled ?`, S, ONE],
+  ["The page says who sees the document", PAGE, `[say("The Effective issue", "الإصدار الساري"), doc.cancelled ?`, `[say("The issue", "الإصدار"), doc.cancelled ?`, S, ONE],
   ["The job titles and folders are shown to Quality only", PAGE, "...(readAll\n                ? ([\n                    [\"Job titles that need it\"", "...(true\n                ? ([\n                    [\"Job titles that need it\"", S, ONE],
   ["A file shown inside its page is opened as a read", "src/lib/openings.ts", `asked.get("view") === "page" ? "read" : "file"`, `false ? "read" : "file"`, S, ONE],
   ["A saved copy is never recorded as a read", "src/lib/openings.ts", `asked.get("download") !== "1" && `, "", S, ONE],

@@ -2,6 +2,7 @@ import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts
 import { formsAndAppendicesOf, getDocumentById, getIssue, issueLabel, latestRound, openIssue, reviewsOf, type DocumentRow, type IssueRow, type ReviewRow } from "./documents.ts";
 import { sha256 } from "./files.ts";
 import { num } from "./settings.ts";
+import { givenBack } from "./one-owner.ts";
 import { draftSource } from "./pack.ts";
 import { formsListed, latestSopText, paperRecord } from "./sop-text.ts";
 import type { IssueDecision, ReviewEnd } from "./store/review-schema.ts";
@@ -168,24 +169,29 @@ export function suggestedReviewers(db: Db, issueId: number): number[] {
 
 // ── A reviewer who does not answer ──
 
-/** DC-32: why this reviewer may be replaced now, as a sentence; null while they still have time and can sign in. */
-export function whyReplace(db: Db, r: Pick<ReviewRow, "reviewer_id" | "due_on">, today = cairoDay()): string | null {
+/** GEN-15: the reviewer said it is not theirs, and Document Control has it to give to another or to send back. */
+const reviewBack = (db: Db, r: Pick<ReviewRow, "id" | "reviewer_id">) => givenBack(db, `review:${r.id}`, r.reviewer_id, "manageDocuments");
+
+/** DC-32: why this reviewer may be replaced now, as a sentence; null while they still have time, can sign in and have not said it is not theirs. */
+export function whyReplace(db: Db, r: Pick<ReviewRow, "id" | "reviewer_id" | "due_on">, today = cairoDay()): string | null {
   const p = getUser(db, r.reviewer_id)!;
   if (p.status !== "active") return `${p.name} no longer has an active account.`;
   if (!p.has_password) return `${p.name} has not set a password yet, so cannot sign in to answer.`;
+  const back = reviewBack(db, r);
+  if (back) return `${p.name} said it is not theirs to review: ${back.reason.replace(/[.!?]?$/, ".")}`;
   return r.due_on < today ? `${p.name} has not answered by ${showDate(r.due_on)}.` : null;
 }
 
 /** Every review waiting for a reviewer who may be replaced, once for each pack, the longest waiting first. */
-export function silentReviews(db: Db, today = cairoDay()): (ReviewRow & { code: string; title: string; why: string })[] {
+export function silentReviews(db: Db, today = cairoDay()): (ReviewRow & { code: string; title: string; why: string; back: User | null })[] {
   const open = db.prepare("SELECT id FROM issues WHERE status = 'in_review' ORDER BY id").all() as { id: number }[];
   return open
     .filter(({ id }) => reviewedTogether(db, id)[0].issue.id === id)
     .flatMap(({ id }) => {
       const doc = getDocumentById(db, getIssue(db, id)!.document_id)!;
-      return latestRound(db, id).filter((r) => !r.responded_at).map((r) => ({ ...r, code: doc.code, title: doc.title, why: whyReplace(db, r, today) }));
+      return latestRound(db, id).filter((r) => !r.responded_at).map((r) => ({ ...r, code: doc.code, title: doc.title, why: whyReplace(db, r, today), back: reviewBack(db, r)?.to ?? null }));
     })
-    .filter((r): r is ReviewRow & { code: string; title: string; why: string } => !!r.why)
+    .filter((r): r is ReviewRow & { code: string; title: string; why: string; back: User | null } => !!r.why)
     .sort((a, b) => a.due_on.localeCompare(b.due_on) || a.id - b.id);
 }
 

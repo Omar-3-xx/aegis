@@ -159,7 +159,10 @@ describe("a locked account is somebody's work (AC-16)", () => {
     await givePassword(w, w.rep);
     await lock(w, w.rep);
     expect(w.fresh(w.rep).locked).toBeTruthy();
-    for (const u of [w.admin, w.admin2]) expect(unlocks(w, u)).toEqual([["incoming", "Unlock the account of Ahmed Samir", true]]);
+    // It is in the list of both of them: one has it, and the other reads who does (GEN-14).
+    const both = [w.admin, w.admin2].map((u) => unlocks(w, u));
+    expect(both.flat().map((u) => u.slice(1))).toEqual([["Unlock the account of Ahmed Samir", true], ["Unlock the account of Ahmed Samir", true]]);
+    expect(both.flat().map(([group]) => group).sort()).toEqual(["incoming", "outgoing"]);
     expect(unlocks(w, w.dm)).toEqual([["notifications", "Ahmed Samir cannot sign in", false]]);
     for (const u of [w.controller, w.approver, w.rep2, w.inspector]) expect(unlocks(w, u)).toEqual([]);
     unlockUser(w.db, w.admin, w.rep.id, "They typed it on a new telephone.");
@@ -246,11 +249,18 @@ describe("an update is rehearsed on a copy first (BR-08)", () => {
   });
 
   it("BR-08 work that leaves a To Do, comes to it or changes its day is said, and stops the update unless it is meant", () => {
-    const was = { "1": { "review:4": "2026-12-21", "training:7": "2026-12-20" }, "2": { "review:5": "2026-12-21" } };
+    const mine = (due: string) => ({ due, mine: true }), others = (due: string) => ({ due, mine: false });
+    const was = { "1": { "review:4": mine("2026-12-21"), "training:7": mine("2026-12-20") }, "2": { "review:5": mine("2026-12-21"), "training:7": others("2026-12-20") } };
     expect(listsBetween(was, structuredClone(was))).toEqual([]);
-    expect(listsBetween(was, { "1": { "review:4": "2026-12-22", "holidays:2027": "2026-12-31" }, "2": { "review:5": "2026-12-21", "holidays:2027": "2026-12-31" } })).toEqual([
-      "review:4 was due 2026-12-21 and is now due 2026-12-22", "training:7 is no longer on a list", "holidays:2027 is new on a list, for 2 people",
+    expect(listsBetween(was, { "1": { "review:4": mine("2026-12-22"), "holidays:2027": mine("2026-12-31") }, "2": { "review:5": mine("2026-12-21"), "training:7": mine("2026-12-20"), "holidays:2027": mine("2026-12-31") } })).toEqual([
+      "review:4 was due 2026-12-21 and is now due 2026-12-22", "training:7 is no longer on a list", "holidays:2027 is new on a list, for 2 people", "training:7 is now theirs to do",
     ]);
+  });
+
+  it("BR-08 GEN-14 work that changes hands is said, and work no one has to do any more is said first", () => {
+    const line = (mine: boolean) => ({ "send:9": { due: null, mine } });
+    expect(listsBetween({ "1": line(true), "2": line(true) }, { "1": line(true), "2": line(false) })).toEqual(["send:9 is now with another person"]);
+    expect(listsBetween({ "1": line(true), "2": line(true) }, { "1": line(false), "2": line(false) })).toEqual(["send:9 IS BEFORE NOBODY", "send:9 is now with another person, for 2 people"]);
   });
 
   it("BR-08 a copy whose trail was changed never passes", async () => {

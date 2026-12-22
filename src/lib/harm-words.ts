@@ -7,3 +7,4 @@ const HARM = /(side[ -]?effect|adverse|reaction|allerg|rash|hospital|died|death|
 export const harmSaid = (text: string) => HARM.test(text);
 
 export const HARM_FIRST = "If a patient had a side effect, or may have been harmed, that is an adverse event: tell Pharmacovigilance today, as the PV procedures ask, whatever else is recorded here.";
+export const HARM_FIRST_AR = "إذا ظهر على مريض أي عرض جانبي، أو كان من الممكن أنه تضرر، فأبلغ اليقظة الدوائية اليوم، مهما كُتب هنا.";
