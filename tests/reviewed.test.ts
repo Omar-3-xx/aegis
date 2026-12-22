@@ -545,7 +545,12 @@ describe("nobody works to an SOP they were never trained on by accident (DC-35)"
     expect(() => decideEffect(w.db, w.controller, r.id, "go", "They read it on paper.")).toThrow(/role/);
     decideEffect(w.db, w.approver, r.id, "wait", "");
     expect([status(w, r.id), work(w, w.approver)[0]]).toEqual(["approved", ["await-effect", "outgoing", "2 people have not signed that they read it. It waits for them"]]);
-    decideEffect(w.db, w.approver, r.id, "go", "Both are on leave and read it before their next visit.");
+    // One step for both, the form first: when the form cannot take effect, its SOP does not either.
+    w.db.exec(`CREATE TEMP TRIGGER form_stops BEFORE UPDATE OF status ON main.issues WHEN NEW.id = ${r.formId} AND NEW.status = 'effective' BEGIN SELECT RAISE(ABORT, 'the form stopped'); END`);
+    expect(() => decideEffect(w.db, w.approver, r.id, "go", "Both are on leave and read it before their next visit.")).toThrow(/the form stopped/);
+    expect([status(w, r.id), status(w, r.formId)]).toEqual(["approved", "approved"]);
+    w.db.exec("DROP TRIGGER form_stops");
+    expect(runEffectiveSwitch(w.db)).toBe(2);
     expect([status(w, r.id), status(w, r.formId), getIssue(w.db, r.id)!.effective_date]).toEqual(["effective", "effective", TODAY]);
     for (const id of [r.id, r.formId]) expect(decisionsOf(w.db, id).map((d) => [d.kind, JSON.parse(d.details).unsigned])).toEqual([["wait", ["Ahmed Samir", "Rania Fathy"]], ["go", ["Ahmed Samir", "Rania Fathy"]]]);
     expect(auditActions(w.db)).toContain("Takes effect before everyone has signed");
