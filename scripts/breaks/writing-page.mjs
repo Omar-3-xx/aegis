@@ -55,6 +55,7 @@ const B = [
   ["47 what is pasted late goes where the author is by now", CM, "  h.dispatch(between(h.state, at));\n  places.add(here);\n", "  places.add(here);\n", T, "DC-37 what is pasted late"],
   ["48 the author is taken away from their line by a late paste", CM, "    h.dispatch(between(h.state, here).scrollIntoView());\n", "", T, "DC-37 what is pasted late"],
   ["49 a release without its packages beside it stops the update, and the way back", "scripts/open-with.ts", "      return next(name, { ...context, parentURL: import.meta.url });", "      throw error;", "tests/night.test.ts", "BR-08 the code of an update"],
+  ["50 words come in a new row while it is under review", WS, "CREATE TRIGGER sop_drafts_of_a_draft_new BEFORE INSERT ON sop_drafts\nWHEN NEW", "CREATE TRIGGER sop_drafts_of_a_draft_new BEFORE INSERT ON sop_drafts\nWHEN 0 AND NEW", T, "DC-31 DC-36 under review"],
 ];
 // node scripts/breaks/writing-page.mjs 7,38,39 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

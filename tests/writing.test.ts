@@ -261,8 +261,13 @@ describe("no typed word is lost, and nobody writes over anybody (DC-36)", () => 
     const seen = hold(w.db, w.author, r.id, ONE, {}, at(1));
     expect(seen).toMatchObject({ held: null, status: "in_review" });
     expect(why(() => keepWords(w.db, w.author, r.id, { tab: ONE, revision: seen.revision, text: saying("Half a word") }, at(2)))).toEqual(["moved", "QAS001 went for review while this page was open. Load the page again."]);
-    expect(() => w.db.prepare("INSERT INTO sop_drafts (issue_id, writer_id, tab, since, seen_at, content, content_by, content_at) VALUES (?, ?, NULL, ?, ?, '{}', ?, ?) ON CONFLICT (issue_id) DO UPDATE SET content = excluded.content, content_by = excluded.content_by, content_at = excluded.content_at")
+    // The database refuses it too, in the row that is there and in a new one.
+    expect(() => w.db.prepare("UPDATE sop_drafts SET content = '{}', content_by = ?, content_at = ? WHERE issue_id = ?").run(w.author.id, "2026-12-14", r.id)).toThrow(/Only a Draft has words that are not saved yet/);
+    w.db.exec("SAVEPOINT without");
+    w.db.prepare("DELETE FROM sop_drafts WHERE issue_id = ?").run(r.id);
+    expect(() => w.db.prepare("INSERT INTO sop_drafts (issue_id, writer_id, tab, since, seen_at, content, content_by, content_at) VALUES (?, ?, NULL, ?, ?, '{}', ?, ?)")
       .run(r.id, w.author.id, "2026-12-14", "2026-12-14", w.author.id, "2026-12-14")).toThrow(/Only a Draft has words that are not saved yet/);
+    w.db.exec("ROLLBACK TO without; RELEASE without");
     expect(why(() => saveWords(w.db, w.author, r.id, { tab: ONE, revision: seen.revision, base: "an older text", text: saying("Changed") }, at(3)))[0]).toBe("moved");
     expect(answersThatEnd(w.db, r.id)).toEqual(["Salma Hegazy"]);
 
