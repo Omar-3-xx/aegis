@@ -46,7 +46,7 @@ async function opened(): Promise<World> {
 const notices = (w: World, u: User) => (w.db.prepare("SELECT subject FROM outbox WHERE to_user_id = ? ORDER BY id").all(u.id) as { subject: string }[]).map((r) => r.subject);
 const messages = (w: World, u: User) => w.db.prepare("SELECT * FROM messages WHERE user_id = ? ORDER BY id").all(u.id) as Message[];
 /** Where an action sent the browser, or what it said. */
-async function sent(run: Promise<{ ok: boolean; message: string } | null>): Promise<string> {
+async function sent(run: Promise<{ message: string } | null>): Promise<string> {
   try {
     return (await run)?.message ?? "nothing";
   } catch (error) {
@@ -228,6 +228,8 @@ describe("the pages of it (AC-17)", () => {
     const iat = Math.floor(Date.now() / 1000);
     expect(await sent(fromPhoenixAction("nothing of Phoenix"))).toBe(ENDED);
     expect(await sent(fromPhoenixAction(undefined as unknown as string))).toBe(ENDED);
+    // What it says in Arabic is what it says in English: Quality is not sent back to Phoenix.
+    for (const [who, ar] of [["T-08x", "انتهت صلاحية هذه الصفحة. افتح AEGIS مرة أخرى من Phoenix."], [w.controller.hr_id, "صلاحيتك تحتاج رمزًا من مسؤول النظام وتطبيق المصادقة، وليس من Phoenix."]]) expect(await fromPhoenixAction(ticket(who, { iat, exp: iat + 60 }))).toMatchObject({ ar });
     expect(browser.jar.size).toBe(0);
     expect(await sent(fromPhoenixAction(ticket("T-08", { iat, exp: iat + 60 })))).toBe(`to ${PHOENIX_PATH}/password`);
     expect(browser.jar.get(PHOENIX_COOKIE)).toMatchObject({ httpOnly: true, sameSite: "strict", path: PHOENIX_PATH, maxAge: PASS_MINUTES * 60 });

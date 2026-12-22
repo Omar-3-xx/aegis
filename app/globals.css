@@ -783,6 +783,9 @@ form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-titl
 
 /* Sign-in */
 .gate {
+  /* The signal and the grey of the paper are too dark to read on this ground. */
+  --sig: var(--ground-sig);
+  --grey: var(--ground-muted);
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -830,6 +833,14 @@ form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-titl
 .gate .msg {
   color: #9ccaa6;
   border-inline-start-color: #9ccaa6;
+}
+.gate-card > .msg {
+  margin-bottom: 18px;
+}
+/* Before anyone is signed in, what is said twice is said on two lines, each from its own side. */
+.gate-card p > span[lang="ar"] {
+  display: block;
+  margin-top: 4px;
 }
 .gate a {
   color: var(--ground-soft);

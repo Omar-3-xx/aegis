@@ -67,14 +67,19 @@ export async function setUpAction(_: ActState, form: FormData): Promise<ActState
   }
 }
 
+/** Why a page did not open, in both languages: nobody is signed in there, so nobody's own language is known. */
+export type NotOpened = { message: string; ar: string };
+
 /** AC-17: the ticket Phoenix signed is spent, and the page of the password opens. Nobody is signed in by it. */
-export async function fromPhoenixAction(ticket: string): Promise<ActState> {
+export async function fromPhoenixAction(ticket: string): Promise<NotOpened> {
   try {
     const { pass } = enterFromPhoenix(db(), typeof ticket === "string" ? ticket : "");
     await writePass(pass);
     redirect(`${PHOENIX_PATH}/password`);
   } catch (error) {
-    return refusal(error);
+    unstable_rethrow(error);
+    const message = publicMessage(error);
+    return { message, ar: arabicOf(message) ?? arabicOf(ENDED)! };
   }
 }
 

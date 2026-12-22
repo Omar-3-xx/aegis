@@ -24,12 +24,12 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           Your password is set. Sign in with it now. <span lang="ar" dir="rtl">كلمة مرورك جاهزة. سجّل الدخول بها الآن.</span>
         </p>
       ) : null}
-      {copy ? <p className="msg" style={{ marginBottom: 18 }}>Sign in to see whether this printed copy is still in use.</p> : null}
+      {copy ? <p className="msg">Sign in to see whether this printed copy is still in use.</p> : null}
       {message ? (
-        <p className="msg" style={{ marginBottom: 18 }}>
+        <p className="msg">
           Sign in, and what waits for you opens. <span lang="ar" dir="rtl">سجّل الدخول، وسيفتح ما ينتظرك.</span>
         </p>
-      ) : back ? <p className="msg" style={{ marginBottom: 18 }}>Your session ended, so this did not open. Sign in again and it opens.</p> : null}
+      ) : back ? <p className="msg">Your session ended, so this did not open. Sign in again and it opens.</p> : null}
       <ActionForm action={signInAction}>
         {copy ? <input type="hidden" name="copy" value={copy} /> : null}
         {back ? <input type="hidden" name="open" value={back} /> : null}
@@ -47,7 +47,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         <>
           <p className="note small">
             First time, or forgot your password? <a href={phoenix}>Open AEGIS in Phoenix</a> and choose it there.
-            <span lang="ar" dir="rtl" style={{ display: "block", marginTop: 4 }}>
+            <span lang="ar" dir="rtl">
               أول مرة، أو نسيت كلمة المرور؟ <a href={phoenix}>افتح AEGIS من Phoenix</a> واخترها من هناك.
             </span>
           </p>

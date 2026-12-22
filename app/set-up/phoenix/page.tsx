@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { arabicOf } from "@/lib/arabic";
+import { ENDED } from "@/lib/phoenix-entry";
 import { fromPhoenixAction } from "@/server/auth-actions";
 import { FromPhoenix } from "@/ui/from-phoenix";
 import { Gate } from "@/ui/gate";
@@ -11,7 +13,7 @@ export default function ComesFromPhoenix() {
     <Gate>
       <p className="gate-word">AEGIS</p>
       <p className="gate-sub">Sato Quality Management System</p>
-      <FromPhoenix enter={fromPhoenixAction} />
+      <FromPhoenix enter={fromPhoenixAction} ended={{ message: ENDED, ar: arabicOf(ENDED)! }} />
       <p className="small">
         <Link href="/sign-in">Sign in</Link>
       </p>
