@@ -186,6 +186,18 @@ describe("what was reviewed is what is approved (DC-31)", () => {
     expect([status(w, r.id), status(w, r.formId), auditActions(w.db).length]).toEqual(["in_review", "in_review", before]);
   });
 
+  it("DC-31 the paper that is signed names everyone who reviewed it: an answer from someone it does not name refuses the approval", async () => {
+    const w = await makeWorld();
+    const second = person(w, "T-11", "Nadia Fouad", "Quality Lead", ["quality_approver"]);
+    const r = await underReview(w, [w.reviewer]);
+    says(w, r.id, w.reviewer);
+    // The screens cannot leave this behind: a new reviewer answers only once the paper names them. Written by hand here.
+    w.db.prepare(`INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on, responded_at, outcome, comments, read_sha256)
+      SELECT issue_id, round, ?, assigned_at, due_on, responded_at, outcome, comments, read_sha256 FROM reviews WHERE issue_id = ?`).run(second.id, r.id);
+    expect(() => recordPackApproval(w.db, w.controller, r.id, approval(w))).toThrow(/was changed after its paper was made\. Make its paper again, then print and sign that one/);
+    expect(status(w, r.id)).toBe("in_review");
+  });
+
   it("DC-31 the record of why an answer ended is kept: never changed, never deleted, and an answer is never passed over in silence", async () => {
     const w = await makeWorld();
     const r = await underReview(w);

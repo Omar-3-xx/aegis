@@ -54,8 +54,10 @@ const B = [
   ["47 the first copy that fails stops the others silently", ST, "  if (failed.length) throw new Error(", "  if (false) throw new Error(", T, "DC-35"],
   ["48 the same person is given it twice", TR, ".filter((p) => !hasOpenOrDone(db, p.id, issueId));", ";", T, "DC-34|DC-35"],
 ];
+// node scripts/breaks/reviewed.mjs 7,38,39 runs only those, to finish a run that was cut.
+const only = (process.argv[2] ?? "").split(",").filter(Boolean);
 let bad = 0;
-for (const [name, file, from, to, test, filter] of B) {
+for (const [name, file, from, to, test, filter] of B.filter(([n]) => !only.length || only.includes(n.split(" ")[0]))) {
   const was = readFileSync(file, "utf8");
   const text = was.replace(/\r\n/g, "\n");
   if (text.split(from).length !== 2) { console.log(`?? ${name}: not found once`); bad++; continue; }
