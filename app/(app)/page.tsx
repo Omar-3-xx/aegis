@@ -15,7 +15,7 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
 import { ActionForm } from "@/ui/client";
-import { told } from "@/ui/told";
+import { titleOf, told } from "@/ui/told";
 import { InLang, Section, Table, Tag } from "@/ui/ui";
 import { removeItemsAction } from "./navigator/to-do/actions";
 
@@ -302,13 +302,9 @@ function Others({ rows, ...words }: { rows: TodoItem[] } & In) {
       {rows.map((t) => (
         <li key={t.key}>
           {t.href && t.href !== "/" ? (
-            <Link href={t.href}>
-              <bdi>{t.title}</bdi>
-            </Link>
+            <Link href={t.href}>{titleOf(words.lang, t)}</Link>
           ) : (
-            <b>
-              <bdi>{t.title}</bdi>
-            </b>
+            <b>{titleOf(words.lang, t)}</b>
           )}
           <span className="t">
             {t.detail ? told(words.lang, t.detail) : null}

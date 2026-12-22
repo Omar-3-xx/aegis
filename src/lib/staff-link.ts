@@ -3,12 +3,13 @@ import { alertAdmins } from "./notices.ts";
 import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, isDay, nowIso } from "./time.ts";
+import { leavingOf, stillHas, tellOfStaff, type Done } from "./staff-notices.ts";
 import { onJoiner, onMover } from "./training.ts";
-import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, wouldLeaveTooFewAdmins, type User } from "./users.ts";
+import { actorOf, assertCan, createUser, disableUser, getUser, listUsers, userByHrId, wouldLeaveTooFewAdmins, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
- * The staff link (SL-01 to SL-06). AEGIS reads Phoenix's staff list one way, read-only, with its own token
+ * The staff link (SL-01 to SL-07). AEGIS reads Phoenix's staff list one way, read-only, with its own token
  * (Phoenix route GET /api/integrations/aegis/staff, live since PR 1104). Each read is compared with the last
  * accepted one; every joiner, mover and leaver is written to the audit trail and drives accounts and training.
  * AEGIS never writes to Phoenix.
@@ -190,15 +191,18 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
       return { result: "held" as const, readId: id, ...counts, detail };
     });
   }
+  const leaving = leavingOf(loadSnapshot(db), feed.employees, today);
   return tx(db, () => {
     const at = nowIso();
     let held = 0;
+    /** SL-07: what is told of this read. */
+    const done: Done[] = [];
     for (const c of changes) {
       if (c.kind === "joiner") {
         const p = c.person;
         const existing = db.prepare("SELECT 1 FROM users WHERE email = ?").get(p.workEmail ?? "");
         const user = createUser(db, SYSTEM, { hrId: p.hrId, name: p.fullName, email: existing ? null : p.workEmail, jobTitle: p.jobTitle, department: p.department, managerHrId: p.managerHrId, joinedOn: p.joiningDate || null }, "Joiner from the Phoenix staff list.", at);
-        onJoiner(db, user.id, today);
+        done.push({ change: c, given: onJoiner(db, user.id, today) });
       } else if (c.kind === "returner") {
         audit(db, SYSTEM, { action: "Returner in the staff list", entity: "user", ref: c.name, summary: `${c.name} is active in the Phoenix staff list again. The account stays disabled until a System Administrator enables it.` }, at);
         alertAdmins(db, `${c.name} is back in the staff list`, `${c.name} is active in Phoenix again. Their AEGIS account stays disabled until you enable it under People.`);
@@ -208,7 +212,10 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
         if (wouldLeaveTooFewAdmins(db, user.id)) {
           holdAdminLeaver(db, source, { hold: "last-admin", hrId: c.hrId, name: c.name, leftOn: c.leftOn, reason }, at);
           held += 1;
-        } else disableUser(db, SYSTEM, user.id, c.leftOn, reason, at);
+        } else {
+          done.push({ change: c, has: stillHas(db, getUser(db, user.id)!, today) });
+          disableUser(db, SYSTEM, user.id, c.leftOn, reason, at);
+        }
       } else {
         const p = c.person;
         const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(p.hrId) as { id: number };
@@ -221,9 +228,14 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
           before: { name: c.before.fullName, jobTitle: c.before.jobTitle, department: c.before.department, manager: c.before.managerHrId },
           after: { name: p.fullName, jobTitle: p.jobTitle, department: p.department, manager: p.managerHrId },
         }, at);
-        if (c.kind === "mover" && c.before.jobTitle.toLowerCase() !== p.jobTitle.toLowerCase()) onMover(db, user.id, today);
+        if (c.kind === "mover") done.push({ change: c, ...(c.before.jobTitle.toLowerCase() !== p.jobTitle.toLowerCase() ? onMover(db, user.id, today) : {}) });
       }
     }
+    for (const l of leaving) {
+      const user = userByHrId(db, l.person.hrId);
+      if (user?.status === "active") done.push({ change: l, has: stillHas(db, user, today) });
+    }
+    tellOfStaff(db, done, today, at);
     db.exec("DELETE FROM staff_snapshot");
     const put = db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)");
     for (const p of feed.employees) put.run(p.hrId.toLowerCase(), JSON.stringify(p));

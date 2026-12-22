@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { dateIn } from "@/lib/arabic";
+import { LONGEST_LEAVE, mayBeOnLeave } from "@/lib/late-training";
 import { outbox, overdue, showCompleted, trainingOf, isManagerOfAnyone } from "@/lib/training";
-import { cairoDay, datesIn, showDate, showTime } from "@/lib/time";
+import { addDays, cairoDay, datesIn, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
 import { InLang, PageHead, Section, Table, Tag } from "@/ui/ui";
 import { certificateOf, placesToRead, turnOf } from "@/lib/training-attempts";
 import { needFor } from "@/lib/training-tests";
-import { SignForm } from "./parts";
+import { LeaveForm, SignForm } from "./parts";
 
 export const metadata = { title: "Training" };
 
@@ -24,6 +25,7 @@ export default async function Training() {
   const runs = can(user, "manageTraining") || quality;
   const late = quality ? overdue(store, today) : isManagerOfAnyone(store, user) ? overdue(store, today, user.hr_id) : [];
   const notices = can(user, "manageTraining") ? outbox(store).filter((o) => o.subject.startsWith("Overdue")) : [];
+  const onLeave = mayBeOnLeave(store, user).map((u) => ({ id: u.id, name: u.name }));
 
   return (
     <InLang lang={lang}>
@@ -144,6 +146,7 @@ export default async function Training() {
               <span>{say("Training compliance", "كل شخص وما تبقى عليه")}</span>
             </Link>
           </nav>
+          {onLeave.length ? <LeaveForm people={onLeave} from={addDays(today, 1)} until={addDays(today, LONGEST_LEAVE)} say={say} /> : null}
         </Section>
       ) : null}
 

@@ -55,7 +55,8 @@ import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, nowIso } from "../src/lib/time.ts";
 import { addReminder } from "../src/lib/todo.ts";
-import { addToMatrix, confirmRead, prepareOverdueNotices, trainingOf } from "../src/lib/training.ts";
+import { prepareOverdueNotices } from "../src/lib/late-training.ts";
+import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
 import { markAttempt, recordRetraining, startAttempt } from "../src/lib/training-attempts.ts";
 import { approveTest, questionsOf, saveQuestion, sendTest, writeTest } from "../src/lib/training-tests.ts";
 import {

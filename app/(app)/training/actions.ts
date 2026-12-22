@@ -1,6 +1,8 @@
 "use server";
 
 import { addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, recordAssessment } from "@/lib/training";
+import { onLeave } from "@/lib/late-training";
+import { showDate } from "@/lib/time";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { keepUpload } from "@/server/files";
 
@@ -59,5 +61,14 @@ export async function correctAction(trainingId: number, _: ActState, form: FormD
   return act(["/training", "/training/record/[hrId]"], (store, user) => {
     correctEntry(store, user, trainingId, text(form, "correction"), text(form, "reason"));
     return "Correction added. The original entry stays visible.";
+  });
+}
+
+/** TR-25: the line manager, or Quality, says when a person on leave is back. */
+export async function leaveAction(_: ActState, form: FormData): Promise<ActState> {
+  return act(["/training", "/training/record/[hrId]"], (store, user) => {
+    const backOn = text(form, "backOn");
+    const { person, moved } = onLeave(store, user, id(form, "person"), backOn);
+    return `${person.name} is back on ${showDate(backOn)}. Training moved to that day: ${moved}.`;
   });
 }

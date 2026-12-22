@@ -130,7 +130,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
                 <input name="reason" required />
               </label>
             </div>
-            <p className="small muted">A System Administrator never approves, and the author of an issue never reviews or approves it: AEGIS refuses both.</p>
+            <p className="small muted">A System Administrator never approves, and the author of an issue never reviews or approves it: AEGIS refuses both. The first of Document Controller, Quality Approver or System Administrator ends the person&apos;s password: give them a set-up code, and they set a new one with an authenticator.</p>
             <button className="btn" type="submit">
               Give the role
             </button>

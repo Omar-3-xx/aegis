@@ -12,6 +12,7 @@ import { RELEASE_RULES, RELEASES } from "./release-schema.ts";
 import { HELD_THEN_EFFECTIVE, reviewedIsApproved } from "./review-schema.ts";
 import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
+import { MESSAGES } from "./message-schema.ts";
 import { PASSES } from "./pass-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
@@ -20,7 +21,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export const ROLES = [
   "system_admin",
@@ -634,6 +635,8 @@ ${REVIEWED_IS_APPROVED}
 ${WRITING}
 
 ${PASSES}
+
+${MESSAGES}
 `;
 
 /**
@@ -773,4 +776,8 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   25: WRITING,
   // 26: GEN-14, GEN-15, one owner of each piece of work. A new table only, for what a person said is not theirs. No record is touched.
   26: PASSES,
+  // 27: MS-01 to MS-05, AC-17, TR-25: what AEGIS tells a person inside Phoenix, the way from Phoenix to a password, and the
+  // day a person on leave is back. New tables only. No record is touched, and nobody is told anything until a System
+  // Administrator chooses who.
+  27: MESSAGES,
 };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { arabicOf, dateIn, timeIn } from "@/lib/arabic";
+import { dateIn, timeIn } from "@/lib/arabic";
 import { cairoDay } from "@/lib/time";
 import { MODULE_AR, TODO_GROUPS, TODO_LABELS, TODO_LABELS_AR, todoFor, type TodoGroup, type TodoItem } from "@/lib/todo";
 import { db, requireUser } from "@/server/context";
@@ -9,6 +9,7 @@ import { RefreshButton } from "@/ui/refresh";
 import { Icon } from "@/ui/icons";
 import { Section } from "@/ui/bar";
 import { InLang, Table, Tag } from "@/ui/ui";
+import { titleOf, told } from "@/ui/told";
 import { removeItemsAction } from "./actions";
 
 export const metadata = { title: "To Do" };
@@ -43,8 +44,6 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ g
       </Link>
     );
   };
-  // What AEGIS says of a line, in the person's language; a sentence with no Arabic is shown as it is.
-  const told = (said: string) => (lang === "ar" ? (arabicOf(said) ?? <bdi>{said}</bdi>) : said);
   const clearable = rows.some((r) => r.clearable);
   const list = (
     <Table
@@ -57,8 +56,8 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ g
           label: say("Item", "العمل"), head: head("title"),
           cell: (r) => (
             <>
-              {r.href ? <Link href={r.href}><b><bdi>{r.title}</bdi></b></Link> : <b><bdi>{r.title}</bdi></b>}
-              {[r.detail, r.note].map((said, n) => (said ? <div key={n} className="small muted" style={{ whiteSpace: "pre-line" }}>{told(said)}</div> : null))}
+              {r.href ? <Link href={r.href}><b>{titleOf(lang, r)}</b></Link> : <b>{titleOf(lang, r)}</b>}
+              {[r.detail, r.note].map((said, n) => (said ? <div key={n} className="small muted" style={{ whiteSpace: "pre-line" }}>{told(lang, said)}</div> : null))}
             </>
           ),
         },

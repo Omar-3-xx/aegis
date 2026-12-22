@@ -10,6 +10,8 @@ export type HowTo = {
   id: string; href: string; en: string; ar: string; steps: { en: string; ar: string }[]; for?: (user: User) => boolean;
   /** The kind of Home item this task is. When one waits for this person, «Go there» opens it rather than the general place. */
   waiting?: string;
+  /** Only for whoever has people of their own, or keeps the training of everyone. */
+  team?: true;
 };
 
 const controller = (u: User) => can(u, "manageDocuments");
@@ -99,6 +101,14 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "leave", href: "/training", en: "Say that somebody in your team is on leave", ar: "أحد أعضاء فريقك في إجازة", team: true,
+    steps: [
+      { en: "On «Training», open «Somebody is on leave».", ar: "في «Training|التدريب» افتح «Somebody is on leave|أحد أعضاء الفريق في إجازة»." },
+      { en: "Choose the person and the day they are back at work, and press «Save».", ar: "اختر الاسم ويوم العودة إلى العمل، واضغط «Save|حفظ»." },
+      { en: "What was due before that day is due on it. The first day stays in their record, with your name.", ar: "ما كان موعده قبل هذا اليوم يصبح موعده يوم العودة. ويبقى الموعد الأول في سجل الشخص، ومعه اسمك." },
+    ],
+  },
+  {
     id: "find", href: "/documents", en: "Find an SOP or a form", ar: "البحث عن تعليمة أو نموذج",
     steps: [
       { en: "On «Documents», type its code, its title or words inside it, and press «Find».", ar: "في «Documents|الوثائق» اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find|بحث»." },
@@ -166,6 +176,6 @@ export const HOW_TO: HowTo[] = [
   },
 ];
 
-/** The tasks of this person's role. Reporting a problem is shown once Quality has set it up (`reporting`). */
-export const howToFor = (user: User, reporting = true): HowTo[] =>
-  HOW_TO.filter((h) => (staff(user) ? (!h.for || h.for(user)) && (reporting || h.id !== "problem") : h.id === "find"));
+/** The tasks of this person's role. Reporting a problem is shown once Quality has set it up (`reporting`), and those of a team to whoever has one. */
+export const howToFor = (user: User, reporting = true, team = false): HowTo[] =>
+  HOW_TO.filter((h) => (staff(user) ? (!h.for || h.for(user)) && (reporting || h.id !== "problem") && (team || !h.team) : h.id === "find"));

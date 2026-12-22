@@ -3,6 +3,7 @@ import { FillFromFile } from "@/ui/fill-from-file";
 import { notFound } from "next/navigation";
 import { num } from "@/lib/settings";
 import { cairoDay, datesIn, showDate } from "@/lib/time";
+import { leavesOf } from "@/lib/late-training";
 import { canSeeRecordOf, showCompleted, trainingOf } from "@/lib/training";
 import { attemptsOf, certificateOf, retrainingAfter } from "@/lib/training-attempts";
 import { getTest, mayReadAnswers, needFor } from "@/lib/training-tests";
@@ -114,6 +115,11 @@ export default async function Record({ params }: { params: Promise<{ hrId: strin
                   {r.title}
                   {r.statement ? <div className="small muted">{datesIn(r.statement)}</div> : null}
                   {r.reason ? <div className="small muted">Reason: {r.reason}</div> : null}
+                  {leavesOf(store, r.id).map((l) => (
+                    <div key={l.at} className="small muted">
+                      On leave until {showDate(l.back_on)}: it was due on {showDate(l.was_due)}. Moved by {l.by_name} on {showDate(cairoDay(l.at))}.
+                    </div>
+                  ))}
                   {testLines(r)}
                   {r.score !== null && !testOf(r).attempts.length ? <div className="small">Assessment {r.score}%: {r.passed ? "passed" : "not passed"}</div> : null}
                   {r.file_sha256 ? <div className="small muted">Scan kept in AEGIS</div> : null}

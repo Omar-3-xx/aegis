@@ -187,6 +187,30 @@ describe("accounts and access", () => {
     expect(auditActions(w.db)).toEqual(expect.arrayContaining(["Account locked", "Account unlocked", "Failed sign-in"]));
   });
 
+  it("AC-05 an account whose password was never set is not locked by wrong sign-ins, and each is recorded", async () => {
+    const w = await makeWorld();
+    for (let i = 0; i < LOCK_AFTER + 2; i += 1) expect(await signIn(w.db, "T-08", "a guess of somebody")).toEqual({ ok: false, message: "That HR id or password is not right." });
+    expect(getUser(w.db, w.rep.id)).toMatchObject({ locked: 0, failed_attempts: 0 });
+    expect(lastAudit(w.db)).toMatchObject({ action: "Failed sign-in", entity: "user", summary: "Sign-in refused: Ahmed Samir has not set a password yet." });
+  });
+
+  it("AC-04 AC-17 the first role that approves, controls or administers ends the password chosen without an authenticator, with its sessions; a second one does not", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.rep);
+    const session = createSession(w.db, w.rep.id, "full");
+    grantRole(w.db, w.admin, w.rep.id, "reviewer", "Reviews field SOPs.");
+    expect(sessionUser(w.db, session)?.id).toBe(w.rep.id);
+    grantRole(w.db, w.admin, w.rep.id, "document_controller", "Joins Document Control.");
+    expect(sessionUser(w.db, session)).toBeNull();
+    expect(getUser(w.db, w.rep.id)!.has_password).toBeFalsy();
+    expect(lastAudit(w.db)).toMatchObject({ action: "Role granted", summary: "Document Controller given to Ahmed Samir. Their password was ended: they set a new one with a set-up code and an authenticator." });
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(false);
+    // Set again with the authenticator, it stays when another such role comes.
+    await givePassword(w, w.fresh(w.rep));
+    grantRole(w.db, w.admin, w.rep.id, "quality_approver", "Approves as well.");
+    expect((await signIn(w.db, "T-08", PASSWORD)).ok).toBe(true);
+  });
+
   it("AC-06 a session ends after 15 minutes without activity", async () => {
     const w = await makeWorld();
     const t0 = Date.parse("2026-12-14T08:00:00Z");

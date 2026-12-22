@@ -4,14 +4,15 @@ import { ownCopy } from "../src/lib/backup-copy.ts";
 import { attachDraftFile, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { listWordCopy } from "../src/lib/exports.ts";
 import { runReport } from "../src/lib/reports.ts";
-import { cairoDay } from "../src/lib/time.ts";
+import { leavesOf, LONGEST_LEAVE, mayBeOnLeave, onLeave, prepareOverdueNotices } from "../src/lib/late-training.ts";
+import { addDays, cairoDay } from "../src/lib/time.ts";
 import {
   addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, heldOnAt, matrix, matrixDocuments, matrixGaps, onMover, outbox, overdue,
-  prepareOverdueNotices, recordAssessment, removeFromMatrix, runRefresher, showCompleted, trainingOf,
+  recordAssessment, removeFromMatrix, runRefresher, showCompleted, trainingOf,
 } from "../src/lib/training.ts";
 import { getUser } from "../src/lib/users.ts";
 import { unzip } from "../src/lib/zip.ts";
-import { approve, auditActions, documentInReview, docxPart, effectiveDocument, givePassword, makeWorld, NOBODYS_JOB, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
+import { approve, auditActions, documentInReview, docxPart, effectiveDocument, givePassword, lastAudit, makeWorld, NOBODYS_JOB, PASSWORD, storePdf, TODAY, type World } from "./helpers.ts";
 
 function pvSop(w: World) {
   const doc = effectiveDocument(w, { department: "PV", title: "Handling of adverse event reports", retention: "pv_document" });
@@ -95,6 +96,22 @@ describe("training", () => {
     expect(open.find((t) => t.issue_id === qa.issue.id)).toMatchObject({ kind: "mover", due_on: "2027-01-13" });
   });
 
+  it("TR-04 what only the old title asked for is taken off when it is still open, and what was signed stays", async () => {
+    const w = await makeWorld();
+    const { issue } = pvSop(w);
+    const old = effectiveDocument(w, { title: "Sampling in the field" });
+    addToMatrix(w.db, w.approver, "Medical Representative", old.document.id, "Reps hand out samples.", TODAY);
+    await givePassword(w, w.rep);
+    const signed = trainingOf(w.db, w.rep.id).find((t) => t.issue_id === issue.id)!;
+    await confirmRead(w.db, w.fresh(w.rep), signed.id, PASSWORD);
+    w.db.prepare("UPDATE users SET job_title = 'District Manager' WHERE id = ?").run(w.rep.id);
+    expect(onMover(w.db, w.rep.id, TODAY)).toEqual({ given: 0, dropped: 1 });
+    expect(trainingOf(w.db, w.rep.id).map((t) => [t.issue_id, t.status])).toEqual(expect.arrayContaining([[issue.id, "done"], [old.issue.id, "superseded"]]));
+    // Nobody hears that it is late, and the colleague who stayed still has it to read.
+    expect(overdue(w.db, "2027-01-20").map((r) => r.name)).toEqual(["Rania Fathy", "Rania Fathy"]);
+    expect(lastAudit(w.db)).toMatchObject({ summary: "Ahmed Samir moved to District Manager: 0 documents assigned, and 1 open training item of the old job taken off.", before_json: expect.stringContaining("Sampling in the field") });
+  });
+
   it("TR-05 the refresher is assigned on its date, once a year", async () => {
     const w = await makeWorld();
     pvSop(w);
@@ -158,10 +175,69 @@ describe("training", () => {
     expect(overdue(w.db, "2027-01-15", "t-07")).toHaveLength(2);
     expect(overdue(w.db, "2027-01-15", "T-04")).toHaveLength(0);
     expect(prepareOverdueNotices(w.db, "2027-01-15")).toBe(1);
-    expect(prepareOverdueNotices(w.db, "2027-01-15")).toBe(0); // one a day
+    expect(prepareOverdueNotices(w.db, "2027-01-15")).toBe(0);
+    expect(prepareOverdueNotices(w.db, "2027-01-16")).toBe(0); // told once, not every night
     const [notice] = outbox(w.db);
     expect(notice).toMatchObject({ to_name: "Laila Mansour", sent_at: null });
     expect(notice.body).toContain("Ahmed Samir");
+  });
+
+  it("TR-09 a week late, Quality is told too, once; and at once when the person has no line manager here", async () => {
+    const w = await makeWorld();
+    const { document } = pvSop(w);
+    prepareOverdueNotices(w.db, "2027-01-15");
+    expect(prepareOverdueNotices(w.db, "2027-01-19")).toBe(0);
+    expect(prepareOverdueNotices(w.db, "2027-01-20")).toBe(1);
+    const [weekLate] = outbox(w.db);
+    expect(weekLate).toMatchObject({ to_name: "Mona Adel", subject: "Training a week late, 2027-01-20" });
+    expect(weekLate.body.split("\n").map((l) => l.split(":")[0])).toEqual(["Ahmed Samir", "Rania Fathy"]);
+    for (const day of ["2027-01-21", "2027-02-20", "2027-06-20"]) expect(prepareOverdueNotices(w.db, day), day).toBe(0);
+    // Laila has no line manager in AEGIS: nobody would hear of it, so Quality is told on the first day.
+    addToMatrix(w.db, w.approver, "District Manager", document.id, "Managers coach it.", TODAY);
+    expect(prepareOverdueNotices(w.db, "2027-01-15")).toBe(1);
+    expect(outbox(w.db)[0]).toMatchObject({ to_name: "Mona Adel", body: expect.stringContaining("Laila Mansour: ") });
+    expect(outbox(w.db)[0].body).not.toContain("Ahmed Samir");
+  });
+
+  it("TR-25 the line manager says when a person on leave is back; what was due before is due that day, and the first day stays", async () => {
+    const w = await makeWorld();
+    pvSop(w);
+    const other = effectiveDocument(w, { title: "Field coaching" });
+    addToMatrix(w.db, w.approver, "Medical Representative", other.document.id, "Every rep is coached.", "2027-01-20");
+    expect(mayBeOnLeave(w.db, w.dm).map((u) => u.name)).toEqual(["Ahmed Samir", "Rania Fathy"]);
+    expect(onLeave(w.db, w.dm, w.rep.id, "2027-02-01", "2027-01-10")).toMatchObject({ person: { name: "Ahmed Samir" }, moved: 1 });
+    const mine = trainingOf(w.db, w.rep.id);
+    expect(mine.map((t) => t.due_on).sort()).toEqual(["2027-02-01", "2027-02-19"]);
+    const moved = mine.find((t) => t.due_on === "2027-02-01")!;
+    expect(leavesOf(w.db, moved.id)).toMatchObject([{ was_due: "2027-01-13", back_on: "2027-02-01", by_name: "Laila Mansour" }]);
+    // Nobody is told of a delay that was agreed, and somebody is when the new day passes too.
+    prepareOverdueNotices(w.db, "2027-01-15");
+    expect(outbox(w.db)[0].body).not.toContain("Ahmed Samir");
+    prepareOverdueNotices(w.db, "2027-02-02");
+    expect(outbox(w.db).find((n) => n.to_name === "Laila Mansour")!.body).toContain("Ahmed Samir: PVS001 issue 01: Handling of adverse event reports, due 2027-02-01");
+    expect(w.db.prepare("SELECT summary, actor_name, reason FROM audit_events WHERE action = 'Training moved for a leave'").get()).toEqual({
+      summary: "Ahmed Samir is on leave until 01 Feb 2027: 1 training item due before that day is due on it.", actor_name: "Laila Mansour", reason: "On leave.",
+    });
+    expect(() => w.db.exec("UPDATE training_leaves SET was_due = '2027-01-01'")).toThrow(/never changed/);
+    expect(() => w.db.exec("DELETE FROM training_leaves")).toThrow(/never deleted/);
+  });
+
+  it("TR-25 nobody moves their own training, another team's, what is signed, or a day too far", async () => {
+    const w = await makeWorld();
+    pvSop(w);
+    for (const u of [w.rep, w.rep2, w.author, w.reviewer]) expect(() => onLeave(w.db, u, w.rep.id, "2027-02-01", TODAY), u.name).toThrow(/line manager, or Quality/);
+    expect(mayBeOnLeave(w.db, w.rep)).toEqual([]);
+    for (const u of [w.dm, w.controller]) expect(() => onLeave(w.db, u, u.id, "2027-02-01", TODAY), u.name).toThrow(/line manager, or Quality/);
+    for (const day of ["", "2027-02-31", TODAY, "2026-12-01"]) expect(() => onLeave(w.db, w.dm, w.rep.id, day, TODAY), day).toThrow(/after today/);
+    expect(() => onLeave(w.db, w.dm, w.rep.id, addDays(TODAY, LONGEST_LEAVE + 1), TODAY)).toThrow(/at most 120 days/);
+    // Back before anything is due: nothing changes, and nothing is written.
+    expect(() => onLeave(w.db, w.dm, w.rep.id, "2026-12-20", TODAY)).toThrow(/nothing was changed/);
+    await givePassword(w, w.rep);
+    await confirmRead(w.db, w.fresh(w.rep), trainingOf(w.db, w.rep.id)[0].id, PASSWORD);
+    expect(() => onLeave(w.db, w.dm, w.rep.id, "2027-02-01", TODAY)).toThrow(/nothing was changed/);
+    // Quality may, for anyone but themselves.
+    expect(onLeave(w.db, w.controller, w.rep2.id, "2027-02-01", TODAY).moved).toBe(1);
+    expect(auditActions(w.db).filter((a) => a === "Training moved for a leave")).toHaveLength(1);
   });
 
   it("TR-10 a training record is never deleted or changed once complete; a correction is a new entry", async () => {

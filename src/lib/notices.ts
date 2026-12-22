@@ -1,5 +1,22 @@
 import type { Db } from "./store/db.ts";
+import type { MessageStep } from "./store/message-schema.ts";
 import { nowIso } from "./time.ts";
+
+/** How the notices begin that the message of the morning names (MS-01). The words of the notice are the notice's own. */
+export const LATE_IN_TEAM = "Overdue SOP training in your team";
+export const LATE_A_WEEK = "Training a week late";
+export const STAFF_CHANGES = "Staff changes";
+
+/** MS-02, TR-09: what a person was already told of a piece of work. Each step of it is said once. */
+export const wasTold = (db: Db, userId: number, item: string, step: MessageStep): boolean => !!db.prepare("SELECT 1 FROM message_steps WHERE user_id = ? AND item = ? AND step = ?").get(userId, item, step);
+export function told(db: Db, userId: number, item: string, step: MessageStep, at: string) {
+  db.prepare("INSERT INTO message_steps (user_id, item, step, at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, item, step) DO UPDATE SET at = excluded.at").run(userId, item, step, at);
+}
+
+/** One notice on a person's Home. */
+export function notice(db: Db, userId: number, subject: string, body: string, at = nowIso()) {
+  db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(userId, subject, body, at);
+}
 
 /**
  * Notices AEGIS prepares for people. They wait in the outbox and are shown on the person's home screen. Nothing

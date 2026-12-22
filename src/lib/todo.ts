@@ -62,6 +62,10 @@ export type TodoItem = {
   clearable: boolean;
   /** GEN-06: harm to a patient stands before everything, then a real recall. */
   first: 0 | 1 | 2;
+  /** MS-03: a step that protects nobody by itself waits for the message of the morning; one that comes back on a new day under the same name is told on that day. */
+  tells?: "wait" | "day";
+  /** MS-03: it is sent to the Authority, so its last day is told at once. */
+  authority?: true;
   /** GEN-14: whose it may be, when it is not one person's alone. */
   hands?: Hands;
   /** GEN-15: who can give it to another person, when it is this person's alone. Without one, nobody else may do it. */
@@ -241,7 +245,7 @@ export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
     add({ key: `effective:${e.id}`, group: "notifications", module: "Documents", title: `${codeWithVersion(e, e.issue_no)} ${e.title}`, detail: e.issue_no === 1 ? "New document for your job, now Effective" : `Issue ${String(e.issue_no).padStart(2, "0")} is now Effective`, href: `/documents/${e.code}`, due: null, since: `${e.effective_date}T00:00:00.000Z`, clearable: true });
   }
   for (const n of db.prepare("SELECT id, subject, body, created_at FROM outbox WHERE to_user_id = ? ORDER BY id DESC LIMIT 100").all(user.id) as { id: number; subject: string; body: string; created_at: string }[]) {
-    add({ key: `notice:${n.id}`, group: "notifications", module: /staff/i.test(n.subject) ? "Staff link" : /train/i.test(n.subject) ? "Training" : "Documents", title: n.subject, detail: n.body, href: "/", due: null, since: n.created_at, clearable: true });
+    add({ key: `notice:${n.id}`, group: "notifications", module: noticeModule(n.subject), title: n.subject, detail: n.body, href: "/", due: null, since: n.created_at, clearable: true });
   }
 
   for (const r of db.prepare("SELECT id, title, note, due_on, created_at FROM reminders WHERE user_id = ? AND removed_at IS NULL ORDER BY due_on, id").all(user.id) as { id: number; title: string; note: string; due_on: string; created_at: string }[]) {
@@ -249,6 +253,10 @@ export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
   }
   return out;
 }
+
+/** Where a notice belongs, by how it begins. */
+const noticeModule = (subject: string): TodoItem["module"] =>
+  /password/i.test(subject) ? "Access" : /staff|phoenix/i.test(subject) ? "Staff link" : /train/i.test(subject) ? "Training" : "Documents";
 
 type Add = (item: Omit<TodoItem, "urgent" | "clearable" | "first"> & { urgent?: boolean; clearable?: boolean; first?: 0 | 1 | 2 }) => void;
 
@@ -441,11 +449,26 @@ function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "tit
 /** The moment a list of that day is read at: now, or the end of another day. */
 const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCairoDay(today));
 
+/** What is sent to the Authority, by the names the records give their steps. */
+const TO_AUTHORITY = new Set(["authority", "authority_final", "authority_answer", "final", "disposal_request"]);
+/**
+ * MS-03: of a critical complaint or deviation, and of a recall, the steps that protect no patient by themselves: a paper to
+ * finish, an answer to give, a sample to send back. A phone that rings at night for these is soon not listened to. A step that
+ * is not named here is told at once.
+ */
+const CAN_WAIT = {
+  cp: ["ack", "history", "sample", "findings", "report", "delay", "authority_final", "capa", "replied", "shared", "sample_ended", "close"],
+  dv: ["ra_consulted", "interim", "report", "maker_report", "carried_out", "corrected", "capa", "checked", "close"],
+  rc: ["investigation", "reconciled", "final", "disposal_request", "disposal_answer", "destroyed", "appeal", "capa", "close"],
+};
+
 /** Everything a recall, a complaint or an audit waits for, in the list of the person whose part it is. */
 function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: User, rows: L[], of: {
   module: "Recalls" | "Complaints" | "Audits" | "Releases" | "Non-conformance" | "Deviations"; key: string; owner: string; since: (r: L) => string; mine: (user: User, r: L, d: D) => boolean; who: (r: L, d: D) => { who: string; ids: number[] }; skip?: (d: D, due: string | null, r: L) => boolean; first?: (r: L) => 0 | 1 | 2;
   /** A step of the Quality Approver: they come before whoever may decide in their place. */
   signs: (d: D) => boolean;
+  /** MS-03: how it is told in Phoenix, when not at once. */
+  tells?: (d: D) => TodoItem["tells"];
 }, today: string, add: Add) {
   const readsOnly = has(user, "inspector");
   for (const r of rows) {
@@ -461,7 +484,8 @@ function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: 
     for (const d of r.duties) {
       const due = d.due ? cairoDay(d.due) : null;
       if (d.done || of.skip?.(d, due, r)) continue;
-      const item = { ...base, href: recordHref(r, d.tab), due, since, first, urgent: d.late };
+      const tells = of.tells?.(d);
+      const item = { ...base, href: recordHref(r, d.tab), due, since, first, urgent: d.late, ...(tells ? { tells } : {}), ...(TO_AUTHORITY.has(d.key) ? { authority: true as const } : {}) };
       const { who, ids } = of.who(r, d);
       const signs = of.signs(d);
       const hands: Hands = { ...(ids.length && !signs ? {} : { right: signs ? "approveQuality" : "manageIssues" }), people: ids, when: (u) => of.mine(u, r, d), ...(signs ? {} : { first: [r.owner_id], on }) };
@@ -480,6 +504,7 @@ function complaintsToDo(db: Db, user: User, today: string, add: Add) {
     module: "Complaints", key: "cp", owner: "its owner", since: (r) => r.complaint.received_at, mine: complaintMine, who: complaintWith, signs: (d) => d.part === "approver",
     // Someone may have come to harm: until Pharmacovigilance has answered, and as long as it is critical.
     first: (r) => ((r.complaint.safety !== "none" && !r.step("pv_answer")) || r.class?.class === "critical" ? 0 : 2),
+    tells: (d) => (CAN_WAIT.cp.includes(d.key) ? "wait" : undefined),
   }, today, add);
   if (!can(user, "manageIssues")) return;
   const due = reviewDue(db);
@@ -511,11 +536,14 @@ function releasesToDo(db: Db, user: User, today: string, add: Add) {
 function deviationsToDo(db: Db, user: User, today: string, add: Add) {
   dutiesToDo(user, listDeviations(db, user, { view: "all" }, momentOf(today)), {
     module: "Deviations", key: "dv", owner: "who follows it for Quality", since: (r) => r.dev.found_at, mine: dvMine, who: dvWith, signs: (d) => d.part === "approver", first: (r) => (r.class?.class === "critical" ? 0 : 2),
+    tells: (d) => (CAN_WAIT.dv.includes(d.key) ? "wait" : undefined),
   }, today, add);
   if (!can(user, "manageIssues")) return;
   const due = dvReviewDue(db);
   if (due && due <= today) add({ key: `dv-review:${due}`, group: "incoming", module: "Deviations", title: "The monthly review of the Deviation Log", detail: "Read what is open, what is late, its trends and what came back", href: `${KIND.deviation.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["deviation-log", "monthly review"] } });
 }
+
+const EVERY_FEW_DAYS = new Set(["daily", "weekly"]);
 
 /** RC-03, RC-09: what each recall waits for; and Quality is told when a contact or the yearly exercise is due. */
 function recallsToDo(db: Db, user: User, today: string, add: Add) {
@@ -524,7 +552,8 @@ function recallsToDo(db: Db, user: User, today: string, add: Add) {
   dutiesToDo(user, rows, {
     module: "Recalls", key: "rc", owner: "its coordinator", since: (r) => r.start ?? r.opened_at, mine: isMine, who: dutyWith, signs: (d) => d.part === "approver", first: (r) => (r.recall.type === "mock" ? 2 : 1),
     // The statement of every day and the report of every week come into the list on their day.
-    skip: (d, due) => (d.key === "daily" || d.key === "weekly") && due !== null && due > today,
+    skip: (d, due) => EVERY_FEW_DAYS.has(d.key) && due !== null && due > today,
+    tells: (d) => (EVERY_FEW_DAYS.has(d.key) ? "day" : CAN_WAIT.rc.includes(d.key) ? "wait" : undefined),
   }, today, add);
   if (!quality) return;
   for (const c of checksDue(db, today)) {
