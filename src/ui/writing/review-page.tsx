@@ -115,7 +115,7 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
     if (!(await ask(outcome === "comments"
       ? {
           title: say(`Send your ${countOf(n, "comment")} on ${all}?`, `إرسال ${comments(say, n)} على ${all}؟`), go: true,
-          text: say("This is your answer. The author reads each comment on its line and answers it. Once sent, a comment is not changed.", "هذا هو ردك. يقرأ الكاتب كل ملاحظة على سطرها ويرد عليها. بعد الإرسال لا تتغير الملاحظة."),
+          text: say(`This is your answer. The author reads each comment${text ? " on its line" : ""} and answers it. Once sent, a comment is not changed.`, `هذا هو ردك. يقرأ الكاتب كل ملاحظة${text ? " على سطرها" : ""} ويرد عليها. بعد الإرسال لا تتغير الملاحظة.`),
           no: say("Not yet", "ليس الآن"), yes: say("Send", "إرسال"),
         }
       : {
@@ -218,8 +218,8 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
       </div>
 
       {text ? (
-        <Foot seen={seen} zoom={(by) => editor.current?.zoom(by)}>
-          <span>{seen ? say(`${words.toLocaleString("en")} words`, `${words.toLocaleString("en")} كلمة`) : ""}</span>
+        <Foot seen={view === "text" ? seen : null} zoom={(by) => editor.current?.zoom(by)} say={say}>
+          <span dir="auto">{words ? say(`${words.toLocaleString("en")} words`, `${words.toLocaleString("en")} كلمة`) : ""}</span>
           <span dir="auto">{text.version}</span>
         </Foot>
       ) : null}
@@ -300,7 +300,7 @@ function Second({ s, back, me, say, show, whole }: { s: SecondReading; back: num
         ) : null}
         {s.old.length ? (
           <section>
-            {h(say(`Your ${s.old.length === 1 ? "comment" : countOf(s.old.length, "comment")}, and what was done`, `${comments(say, s.old.length)}، وما تم فيها`))}
+            {h(say(`Your ${s.old.length === 1 ? "comment" : countOf(s.old.length, "comment")}, and what was done`, s.old.length === 1 ? "ملاحظتك، وما تم فيها" : `ملاحظاتك (${s.old.length})، وما تم فيها`))}
             <ol>
               {s.old.map((o) => (
                 <li key={o.id} className="nt-old">
@@ -330,10 +330,10 @@ function Second({ s, back, me, say, show, whole }: { s: SecondReading; back: num
           {h(s.old.length ? say("The other changes", "التغييرات الأخرى") : say("What changed since you answered", "ما تغيّر بعد ردك"))}
           {s.also.map((l) => <p key={l} dir="auto">{l}</p>)}
           {s.why ? <p dir="auto">{s.why}</p> : null}
-          {rows.some((r) => r.kind !== "same") ? <div lang="en" dir="ltr"><Changes rows={rows} all={false} show={show ? { label: say("Show it", "عرض"), go: (p) => show(p.text) } : undefined} /></div> : null}
+          {rows.some((r) => r.kind !== "same") ? <div lang="en" dir="ltr"><Changes rows={rows} all={false} say={say} show={show ? { label: say("Show it", "عرض"), go: (p) => show(p.text) } : undefined} /></div> : null}
           {others ? null : <p dir="auto">{s.old.length ? say("Nothing else in it changed.", "لم يتغير فيها شيء آخر.") : say("Nothing in it changed since you answered.", "لم يتغير فيها شيء بعد ردك.")}</p>}
         </section>
-        <p><button type="button" className="wp-act wp-go" onClick={whole}>{say("Read the whole text, and comment on it", "قراءة النص كله، وكتابة الملاحظات")}</button></p>
+        <p dir="auto"><button type="button" className="wp-act wp-go" onClick={whole}>{say("Read the whole text, and comment on it", "قراءة النص كله، وكتابة الملاحظات")}</button></p>
       </div>
     </div>
   );

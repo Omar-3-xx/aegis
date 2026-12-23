@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { dateIn, inside } from "@/lib/arabic";
+import { arabicOf, dateIn, inside } from "@/lib/arabic";
 import { changedSince } from "@/lib/compare";
 import { getDocument, openIssue, pad } from "@/lib/documents";
 import { filesDir } from "@/lib/files";
@@ -81,8 +81,9 @@ export default async function ReviewDocumentPage({ params }: { params: Promise<{
     // The reply they have not read yet: the one to their last answer. When every comment was answered on its line, there is no other.
     const reply = first && !before!.ended ? replyBefore(store, issue!.id, own!.round) : null;
     if (!first && !old.length && !change) return null;
+    const told = (line: string) => say(line, arabicOf(line) ?? line);
     return {
-      said, old, rows: change?.rows ?? [], also: change?.also ?? [], why: change?.why ?? null, again: !!before!.ended,
+      said, old, rows: change?.rows ?? [], also: (change?.also ?? []).map(told), why: change?.why ? told(change.why) : null, again: !!before!.ended,
       reply: reply && reply.round === before!.round && !JSON.parse(reply.details).counted ? { by: reply.decider ?? "", words: reply.reason } : null,
       pieces: Object.fromEntries(old.flatMap((o) => (o.now !== null && o.now !== o.was ? [[o.id, wordPieces(o.was, o.now)]] : []))),
     };

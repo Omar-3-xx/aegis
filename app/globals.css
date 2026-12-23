@@ -1555,6 +1555,11 @@ section.next {
 .next-body p {
   margin: 0;
 }
+/* The one part of it that is in the reader's own language keeps the same air between its lines. */
+.next-body > div[lang] {
+  display: grid;
+  gap: 14px;
+}
 .next-do {
   font-family: var(--serif);
   font-weight: 400;
@@ -2446,6 +2451,10 @@ form[data-filled="claude"] {
   text-transform: uppercase;
   color: var(--sig);
   padding-top: 2px;
+}
+.cmp .k[lang="ar"] {
+  font-size: 13.5px;
+  letter-spacing: 0;
 }
 .cmp .where {
   display: block;

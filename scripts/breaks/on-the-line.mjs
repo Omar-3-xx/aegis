@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 // Comments on the line itself, DC-40 to DC-42: each part is broken on purpose, its test is run, the file is restored, and
 // the test must FAIL.
-const NO = "src/lib/review-notes.ts", NS = "src/lib/store/note-schema.ts", LI = "src/lib/lines.ts", PA = "src/lib/pack.ts", DO = "src/lib/documents.ts", T = "tests/notes.test.ts", C = "tests/compare.test.ts";
+const NO = "src/lib/review-notes.ts", NS = "src/lib/store/note-schema.ts", LI = "src/lib/lines.ts", PA = "src/lib/pack.ts", DO = "src/lib/documents.ts", T = "tests/notes.test.ts", C = "tests/compare.test.ts", A = "tests/arabic.test.ts";
 const B = [
   ["1 someone who is not asked writes a comment", NO, "r.reviewer_id === userId && !r.responded_at", "!r.responded_at", T, "DC-40"],
   ["2 a comment is written on a text that changed meanwhile", NO, "if (!pages || pages.sha256 !== input.text) throw", "if (!pages) throw", T, "DC-40"],
@@ -48,6 +48,10 @@ const B = [
   ["42 the rows of a table are compared with their bars", LI, "const sameWords = (a: string, b: string) => a === b || (", "const sameWords = (a: string, b: string) => a === b || (false && ", C, "DC-28"],
   ["43 the count of the changes counts each row of the table", "src/lib/compare.ts", "changed: saidOnce(rows).filter(", "changed: rows.filter(", C, "DC-28"],
   ["44 a changed row of a table is said to be nowhere on the page", LI, "return said === want;", "return false;", T, "DC-42"],
+  ["45 a reviewer who reads Arabic is told in English where the document stands", "src/ui/next-step.tsx", "if (lang === \"ar\" && !controller && !mine && ", "if (false && ", A, "GEN-16 DC-40"],
+  ["46 the changes are named in English to a reviewer who reads Arabic", "src/ui/changes.tsx", "{say(...KIND_WORD[r.kind])}", "{KIND_WORD[r.kind][0]}", A, "GEN-16 DC-40"],
+  ["47 what changed beside the lines has no Arabic", "src/lib/arabic.ts", "\"It is new: it was not there when you answered.\": ", "\"It is new.\": ", A, "GEN-16 DC-42"],
+  ["48 a review that was given back sends Quality to the reviewer's own page", "src/lib/todo.ts", "work.href.replace(/\\/review$/, \"\")", "work.href", "tests/one-owner.test.ts", "GEN-15"],
 ];
 // node scripts/breaks/on-the-line.mjs 7,38 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

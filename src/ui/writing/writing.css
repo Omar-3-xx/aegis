@@ -954,8 +954,13 @@ span.wp-hint {
   .wp-top .wp-name {
     flex: 1 1 60%;
   }
+  /* The day an answer is due is read whole. */
+  .wp-name p {
+    white-space: normal;
+  }
   /* The page and its size are what a hand needs at the foot of a phone. */
-  .wp-foot > .at ~ span:not(.sp) {
+  .wp-foot > span:not(.at):not(.sp),
+  .wp-foot:not(:has(.at)) {
     display: none;
   }
   p.wp-hint {

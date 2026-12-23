@@ -4,7 +4,7 @@ import { ClaudeCheck } from "./claude-advice";
 import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, sendForReviewAction } from "../../app/(app)/documents/actions";
-import { countAr, dateIn, sayIn, type Lang } from "@/lib/arabic";
+import { countAr, dateIn, inside, sayIn, STATUS_AR, type Lang } from "@/lib/arabic";
 import { codeWithVersion, effectiveIssue, formsOf, jobTitlesOf, latestRound, needsJobTitles, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
 import { askedFor, draftSource, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
 import { commentsTogether, unsentNotes } from "@/lib/review-notes";
@@ -42,11 +42,14 @@ export function NextStep({ store, user, doc, issue, lang = "en" }: { store: Db; 
           </li>
         ))}
       </ol>
-      {/* Writing and moving an SOP is in English, as its text is; only the answer of its reviewer is in both (GEN-16). */}
+      {/* Writing and moving an SOP is in English, as its text is; the answer of its reviewer, and where it stands for whoever only reads it, are in both (GEN-16). */}
       <div className="next-body" lang="en" dir="ltr">{body(store, user, doc, issue, stage, lang)}</div>
     </section>
   );
 }
+
+/** A form (نموذج) is masculine, a document (وثيقة) is not. */
+const FORM_AR: Record<string, string> = { effective: "ساري", approved: "معتمد، ولم يبدأ العمل به", obsolete: "قديم", cancelled: "ملغى" };
 
 const Do = ({ children }: { children: ReactNode }) => <h2 className="next-do">{children}</h2>;
 
@@ -57,6 +60,8 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   const author = getUser(store, issue.author_id)!.name;
   const kind = doc.type === "SOP" ? "SOP" : doc.type.toLowerCase();
   const parent = travelsWith(store, doc);
+  if (lang === "ar" && !controller && !mine && !(stage === "reviewing" && latestRound(store, issue.id).some((r) => r.reviewer_id === user.id && !r.responded_at)))
+    return <Stands store={store} issue={issue} stage={stage} parent={parent} author={author} />;
 
   if (stage === "approved") {
     const past = issue.effective_date! < cairoDay();
@@ -395,6 +400,33 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
   );
 }
 
+/** GEN-16: an employee who has nothing to do here, such as a reviewer who has answered, reads where it stands in Arabic. */
+function Stands({ store, issue, stage, parent, author }: { store: Db; issue: IssueRow; stage: ReturnType<typeof stageOf>; parent: DocumentRow | null; author: string }) {
+  const waiting = latestRound(store, issue.id).filter((r) => !r.responded_at).map((r) => inside(r.reviewer_name)).join(" و");
+  const cameBack = askedFor(store, issue.id).length > 0;
+  const now =
+    stage === "approved" ? `معتمدة، ويبدأ العمل بها في ${dateIn("ar", issue.effective_date!)}`
+    : parent ? `تمر بخطواتها مع ${inside(parent.code)}`
+    : stage === "write" || stage === "send" ? (cameBack ? `عادت إلى ${inside(author)} للرد على الملاحظات` : `تُكتب الآن، عند ${inside(author)}`)
+    : stage === "reviewing" ? `في انتظار رد ${waiting}`
+    : stage === "comments" ? "تعود إلى كاتبها ومعها الملاحظات"
+    : answeredBefore(store, issue.id).length ? "تغيّرت بعد مراجعتها، لذلك تُراجع من جديد"
+    : "انتهت مراجعتها، والخطوة التالية هي التوقيع";
+  return (
+    <InLang lang="ar">
+      <Do>{now}</Do>
+      <p className="acts">
+        {parent ? (
+          <Link className="btn" href={`/documents/${parent.code}`}>
+            فتح {parent.code}
+          </Link>
+        ) : null}
+        <Draft issue={issue} label="الشكل المطبوع" />
+      </p>
+    </InLang>
+  );
+}
+
 function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow; issue: IssueRow; people: User[]; pack: PackItem[] }) {
   const today = cairoDay();
   const authors = new Set([issue.author_id, ...pack.map((p) => p.issue.author_id)]);
@@ -559,14 +591,14 @@ export function FormsOf({ store, user, doc, open, lang = "en" }: { store: Db; us
               width: "13rem",
               cell: (f) => {
                 const now = openIssue(store, f.id);
-                if (f.cancelled) return <Tag kind="cancelled">{STATUS_LABELS.cancelled}</Tag>;
+                if (f.cancelled) return <Tag kind="cancelled">{say(STATUS_LABELS.cancelled, "ملغى")}</Tag>;
                 if (now?.status === "draft" && !now.file_sha256) {
                   // DC-25: a form written in AEGIS needs no PDF; its paper is made when its SOP is sent.
-                  if (draftSource(store, now) !== "text") return <Tag kind="open">To write</Tag>;
-                  return stillToDo(store, now.id).text.length ? <Tag kind="open">Being written</Tag> : <Tag kind="draft">Written</Tag>;
+                  if (draftSource(store, now) !== "text") return <Tag kind="open">{say("To write", "لم يُكتب بعد")}</Tag>;
+                  return stillToDo(store, now.id).text.length ? <Tag kind="open">{say("Being written", "قيد الكتابة")}</Tag> : <Tag kind="draft">{say("Written", "مكتوب")}</Tag>;
                 }
                 const status = effectiveIssue(store, f.id) ? "effective" : (now?.status ?? "draft");
-                return <Tag kind={status}>{status === "effective" ? say(STATUS_LABELS[status], "ساري") : STATUS_LABELS[status]}</Tag>;
+                return <Tag kind={status}>{say(STATUS_LABELS[status], FORM_AR[status] ?? STATUS_AR[status])}</Tag>;
               },
             },
           ]}

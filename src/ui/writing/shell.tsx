@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { Say } from "@/lib/arabic";
 import type { Question, Seen } from "./editor";
 
 /**
@@ -95,15 +96,21 @@ export function Parts({ seen, label, go, counts }: { seen: Seen | null; label: s
   );
 }
 
-export function Foot({ seen, zoom, children }: { seen: Seen | null; zoom: (by: 1 | -1 | 0) => void; children?: ReactNode }) {
+/** The page the reader is on and its size, for as long as the pages are what is on the screen. */
+export function Foot({ seen, zoom, say = (en) => en, children }: { seen: Seen | null; zoom: (by: 1 | -1 | 0) => void; say?: Say; children?: ReactNode }) {
+  const smaller = say("Smaller", "تصغير"), larger = say("Larger", "تكبير");
   return (
     <footer className="wp-foot">
-      <span className="at">{seen ? `Page ${seen.page} of ${seen.pages}` : ""}</span>
+      {seen ? <span className="at" dir="auto">{say(`Page ${seen.page} of ${seen.pages}`, `صفحة ${seen.page} من ${seen.pages}`)}</span> : null}
       {children}
       <span className="sp" />
-      <button type="button" aria-label="Smaller" title="Smaller" onClick={() => zoom(-1)}>−</button>
-      <button type="button" title="Fit the page to the window" onClick={() => zoom(0)}>{seen ? `${seen.zoom}%` : "100%"}</button>
-      <button type="button" aria-label="Larger" title="Larger" onClick={() => zoom(1)}>+</button>
+      {seen ? (
+        <>
+          <button type="button" aria-label={smaller} title={smaller} onClick={() => zoom(-1)}>−</button>
+          <button type="button" title={say("Fit the page to the window", "ملء عرض الشاشة")} onClick={() => zoom(0)}>{`${seen.zoom}%`}</button>
+          <button type="button" aria-label={larger} title={larger} onClick={() => zoom(1)}>+</button>
+        </>
+      ) : null}
     </footer>
   );
 }

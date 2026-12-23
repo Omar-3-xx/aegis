@@ -130,6 +130,10 @@ Object.assign(SAME, {
   "Your review is recorded. Everyone has answered, and it went back to its author with the comments.": "تم تسجيل مراجعتك. رد الجميع، وعادت الوثيقة إلى كاتبها ومعها الملاحظات.",
   "Your review is recorded. Everyone has answered, and it goes to its signature.": "تم تسجيل مراجعتك. رد الجميع، والخطوة التالية هي التوقيع.",
   "Write your comment first.": "اكتب ملاحظتك أولًا.",
+  // DC-42: what changed since they answered, beside the lines themselves
+  "It is new: it was not there when you answered.": "وثيقة جديدة: لم تكن موجودة وقت ردك.",
+  "Every word is the same. How it is laid out changed: a table, bold words or the size of a picture.": "الكلام كله كما هو. تغيّر الشكل فقط: جدول أو كلمات بخط عريض أو حجم صورة.",
+  "Its PDF was replaced, and a PDF with no words in it cannot be compared. Read it again.": "تم تغيير ملف PDF، ولا يمكن مقارنته لأنه بلا نص. اقرأه من جديد.",
   "A comment holds 4,000 characters. Write the rest as a comment of its own.": "الملاحظة أطول من اللازم. الحد 4000 حرف. اكتب الباقي في ملاحظة أخرى.",
   "A review holds 300 comments. Send these first.": "الحد 300 ملاحظة في المراجعة الواحدة. أرسل هذه أولًا.",
   "You are not asked to review this now. Load the page again.": "هذه المراجعة لم تعد مطلوبة منك الآن. حمّل الصفحة من جديد.",
@@ -211,6 +215,8 @@ const SENTENCES: [string, (...m: string[]) => string][] = [
   [`You are in its team\\. Say that you have no part in the work: ${T}`, (a) => `أنت ضمن فريق التدقيق. المطلوب تأكيد أنه لا علاقة لك بالعمل محل التدقيق: ${inside(a)}`],
   [`Being assessed by ${T}`, (a) => `تقييم أثره عند ${inside(a)}`],
   [`You wrote (\\d+) comments?\\. Read on, then send your answer`, (n) => `كتبت ${countAr(Number(n), "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")}. أكمل القراءة ثم أرسل ردك`],
+  [`Its title was “${T}”\\. It is “${T}” now\\.`, (was, is) => `كان عنوانها «${inside(was)}»، وأصبح «${inside(is)}».`],
+  [`Its line in the change history was “${T}”\\. It is “${T}” now\\.`, (was, is) => `كان سطرها في سجل التغييرات «${inside(was)}»، وأصبح «${inside(is)}».`],
   // A step of Quality has no Arabic: whoever waits for it reads who has it, never half a sentence in another language.
   [`With ${T}: ${T}`, (a, b) => { const step = arabicOf(b.charAt(0).toUpperCase() + b.slice(1)); return `عند ${inside(a)}${step ? `: ${step}` : ""}`; }],
   [`With ${T} too, until one of you does it`, (a) => `عند ${inside(a)} أيضًا، حتى ينهيه أحدكما`],
