@@ -140,7 +140,9 @@ function Because({ id, ask, first, must, busy, save, stop }: { id: number; ask: 
       return first;
     }
   });
-  useEffect(() => box.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+  }, []);
   const write = (now: string) => {
     setWords(now);
     try {

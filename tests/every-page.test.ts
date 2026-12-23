@@ -197,7 +197,7 @@ describe("every screen, as every person", () => {
 
   it("GEN-01 AC-07 somebody opens each screen, so none is dead", async () => {
     const shown = new Set<string>();
-    for (const name of ["Hossam Ibrahim", "Nadia Samir", "Mariam Adel", "Salma Nabil", "Tarek Zaki", "Laila Mansour"]) {
+    for (const name of ["Hossam Ibrahim", "Nadia Samir", "Mariam Adel", "Salma Nabil", "Tarek Zaki", "Laila Mansour", "Youssef Hamdy"]) {
       who(name);
       const { answered } = await openAll(PAGES.filter((p) => !shown.has(place(p))));
       for (const [page, how] of answered) if (how.includes("shown")) shown.add(page);

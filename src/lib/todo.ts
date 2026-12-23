@@ -310,7 +310,7 @@ export function todoFor(db: Db, user: User, today = cairoDay(), now = momentOf(t
     if (!holder) continue;
     const work = allWorkOf(db, holder, today, now).find((i) => i.key === p.item && i.group === "incoming" && !i.hands);
     if (!work || !desk.takes(work.sender, user.id, holder)) continue;
-    list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href, since: p.at, hands: undefined, sender: undefined });
+    list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href.replace(/\/review$/, ""), since: p.at, hands: undefined, sender: undefined });
   }
   return list;
 }

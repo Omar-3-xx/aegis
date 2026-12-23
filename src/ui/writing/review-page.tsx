@@ -269,7 +269,9 @@ function Own({ m, on, name, say, general, write, save, drop, close }: { m: Mine;
 /** A PDF that was uploaded, read here. Opening it is recorded where the file is sent from (DC-11). */
 function Pdf({ issueId, title, say }: { issueId: number; title: string; say: Say }) {
   const [inPage, setInPage] = useState<boolean | null>(null);
-  useEffect(() => setInPage(navigator.pdfViewerEnabled !== false), []);
+  useEffect(() => {
+    setInPage(navigator.pdfViewerEnabled !== false);
+  }, []);
   if (inPage === null) return <div className="nt-pdf" />;
   return (
     <div className="nt-pdf">
