@@ -545,11 +545,11 @@
     },
     "RP-01": {
       "method": "test",
-      "meets": "sendReport in src/lib/report.ts; the table reports (src/lib/store/report-schema.ts, schema 28), which refuses a change, a deletion and a second use of a number or of a draft; app/(app)/report and ReportForm in src/ui/report-form.tsx. The browser gives each report its own name before it is sent, so a poor line cannot send it twice."
+      "meets": "sendReport in src/lib/report.ts; the table reports (src/lib/store/report-schema.ts, schema 28), which refuses a change, a deletion and a second use of a number or of a draft; app/(app)/report and ReportForm in src/ui/report-form.tsx. The browser gives each page its own name before it is sent; the name and the answers together are kept as one fingerprint, so a poor line cannot send a report twice, and an answer that was changed makes another report."
     },
     "RP-02": {
       "method": "test",
-      "meets": "HARM_SAID and the word asked about (harmWord in src/lib/harm-words.ts) in sendReport and addToReport, on the server whatever the screen asked; seenReport, readsContact and photoOf in src/lib/report.ts decide who reads the report, the contact and the photo (app/files/report/[sha])."
+      "meets": "HARM_SAID and the word asked about (harmWord in src/lib/harm-words.ts) in sendReport and addToReport, on the server whatever the screen asked; seenReport, readsContact and photoOf in src/lib/report.ts decide who reads the report, the contact and the photo (app/files/report/[sha]); readsPerson in src/lib/complaint.ts decides it on the complaint and on its printed page. saidThere in src/lib/report.ts keeps the words out of the audit trail."
     },
     "RP-03": {
       "method": "test",
@@ -557,7 +557,7 @@
     },
     "RP-04": {
       "method": "test",
-      "meets": "sortReport in src/lib/report-sort.ts, inside one transaction with openComplaint, openDeviation and openReport of the three logs; the table report_sorts refuses a second record while the first stands. reportsNear and recordsNear give what stands near it. app/(app)/report/[number]/sort and every report at /reports."
+      "meets": "sortReport in src/lib/report-sort.ts, inside one transaction with openComplaint, openDeviation and openReport of the three logs; the table report_sorts refuses a second record while the first stands. notWith says why a report cannot be kept with an earlier one, and pvAwaited which answer is still missing. reportsNear and recordsNear give what stands near it. app/(app)/report/[number]/sort and every report at /reports."
     },
     "RP-05": {
       "method": "test",
@@ -565,7 +565,7 @@
     },
     "RP-06": {
       "method": "test",
-      "meets": "answerSafety, tellCeo and saveCaseNumber in src/lib/safety-work.ts, the answer inside signed(); the table safety_answers accepts an answer only from a person who holds QPPV or Deputy QPPV at that moment, and refuses any change but its number, once. writePvStep in src/lib/complaint-work.ts writes both steps on the complaint. app/(app)/safety."
+      "meets": "answerSafety, tellCeo and saveCaseNumber in src/lib/safety-work.ts, the answer inside signed(); the table safety_answers accepts an answer only from a person who holds QPPV or Deputy QPPV at that moment, and refuses any change but its number, once. writePvStep in src/lib/complaint-work.ts writes both steps on the complaint, where pvStays keeps them. The table safety_steps keeps each opening and each call, and refuses a change. app/(app)/safety."
     },
     "RP-07": {
       "method": "test",
