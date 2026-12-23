@@ -1,6 +1,7 @@
 import { AegisError, audit, requireReason, SYSTEM, type Actor, recordEvent } from "./audit.ts";
 import { runEffectiveSwitch } from "./effect-day.ts";
 import { assertPapersSayIt, assertReviewed, changing, endReview, whatIsRead, whatIsReadTogether, whyNotReviewer } from "./review-round.ts";
+import { askReview, asRecord, putInPlace, unsentNotes } from "./review-notes.ts";
 import type { ReviewEnd } from "./store/review-schema.ts";
 import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -376,7 +377,7 @@ export function startReview(db: Db, sender: User, issueId: number, reviewerIds: 
   tx(db, () => {
     const { n } = db.prepare("SELECT COALESCE(MAX(round), 0) AS n FROM reviews WHERE issue_id = ?").get(issueId) as { n: number };
     const at = nowIso();
-    for (const r of reviewers) db.prepare("INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on) VALUES (?, ?, ?, ?, ?)").run(issueId, n + 1, r!.id, at, due);
+    for (const r of reviewers) askReview(db, issueId, n + 1, r!.id, at, due);
     db.prepare("UPDATE issues SET status = 'in_review' WHERE id = ?").run(issueId);
     audit(db, actorOf(sender), {
       action: "Sent for review", entity: "document", ref: doc.code,
@@ -412,7 +413,8 @@ export function latestRound(db: Db, issueId: number): ReviewRow[] {
 
 /**
  * DC-06, DC-31: the reviewer's answer on one document. `read` is the fingerprint of what the reviewer opened, carried by
- * the form they answer on: if anything was changed meanwhile, the answer is not taken and they read it again.
+ * the form they answer on: if anything was changed meanwhile, the answer is not taken and they read it again. DC-40: the
+ * comments written on its lines go with the answer, so "no comments" is not an answer while there are any.
  */
 export function recordReview(db: Db, reviewer: User, reviewId: number, outcome: "no_comments" | "comments", comments: string, read: string) {
   const { issue_id } = (db.prepare("SELECT issue_id FROM reviews WHERE id = ?").get(reviewId) ?? {}) as { issue_id?: number };
@@ -424,23 +426,26 @@ export function recordReview(db: Db, reviewer: User, reviewId: number, outcome: 
   const { issue, doc } = needIssue(db, review.issue_id);
   if (issue.status !== "in_review") throw new AegisError("This issue is no longer in review.");
   const text = comments.trim();
-  if (outcome === "comments" && text.length < 3) throw new AegisError("Please write your comments.");
+  const notes = unsentNotes(db, issue.id, reviewer.id).length;
+  if (outcome === "comments" && text.length < 3 && (text || !notes)) throw new AegisError("Please write your comments.");
+  if (outcome === "no_comments" && notes) throw new AegisError(`You wrote ${countOf(notes, "comment")}. Send ${notes === 1 ? "it" : "them"}, or delete ${notes === 1 ? "it" : "them"} first.`);
   if (read !== whatIsReadTogether(db, issue.id)) throw new AegisError(`${doc.code} was changed after you opened it, so your answer was not recorded. Read it as it is now, then answer.`);
   assertPapersSayIt(db, issue.id);
   answer(db, reviewer, review, outcome, text);
 }
 
-/** Writes the answer, with the fingerprint of the document it was given on. */
+/** Writes the answer, with the fingerprint of the document it was given on and every comment on its lines. */
 export function answer(db: Db, reviewer: User, review: ReviewRow, outcome: "no_comments" | "comments", text: string) {
   const { issue, doc } = needIssue(db, review.issue_id);
   const at = nowIso();
   const read = whatIsRead(db, { doc, issue });
   tx(db, () => {
-    db.prepare("UPDATE reviews SET responded_at = ?, outcome = ?, comments = ?, read_sha256 = ? WHERE id = ?").run(at, outcome, outcome === "comments" ? text : null, read, review.id);
+    const notes = putInPlace(db, { doc, issue }, review.id), whole = outcome === "comments" && text ? text : null;
+    db.prepare("UPDATE reviews SET responded_at = ?, outcome = ?, comments = ?, read_sha256 = ? WHERE id = ?").run(at, outcome, whole, read, review.id);
     audit(db, actorOf(reviewer), {
       action: "Review recorded", entity: "document", ref: doc.code,
-      summary: `${reviewer.name} reviewed ${issueLabel(doc, issue)}: ${outcome === "comments" ? "comments" : "no comments"}.`,
-      after: { outcome, comments: outcome === "comments" ? text : null, read },
+      summary: `${reviewer.name} reviewed ${issueLabel(doc, issue)}: ${outcome === "comments" ? (notes.length ? countOf(notes.length, "comment") : "comments") : "no comments"}.`,
+      after: { outcome, comments: whole, read, ...(notes.length ? { notes: notes.map(asRecord) } : {}) },
     }, at);
   });
 }
@@ -737,12 +742,13 @@ export function printStamp(user: User, doc: DocumentRow, issue: IssueRow, at = n
 }
 
 /** DC-11: every opening is recorded; one read on the document's own page is called a read, never a print. */
-export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: Opening, at = nowIso()) {
+export function recordPrint(db: Db, user: User, doc: DocumentRow, issue: IssueRow, what: Opening, at = nowIso(), after?: { text: string }) {
   recordEvent(db, actorOf(user), {
     action: what === "scan" ? "Signed original viewed" : what === "read" ? "Document read on its page" : "Document printed or downloaded", entity: "document", ref: doc.code,
     summary: what === "read"
       ? `${user.name} read ${issueLabel(doc, issue)} (${STATUS_LABELS[issue.status]}) on its page in AEGIS.`
       : `${user.name} opened ${issueLabel(doc, issue)} (${STATUS_LABELS[issue.status]}) for print or download.`,
+    after,
   }, at);
 }
 

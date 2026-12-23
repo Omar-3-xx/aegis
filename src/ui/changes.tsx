@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
-import type { Para, Row } from "@/lib/compare";
+import type { Para, Piece, Row } from "@/lib/lines";
 
 const KIND_WORD = { changed: "Changed", added: "Put in", removed: "Taken out", same: "" } as const;
+
+/** A line with the words that went and the words that came. */
+export const Pieces = ({ pieces }: { pieces: Piece[] }) => pieces.map((p, i) => (p.kind === "same" ? <span key={i}>{p.text}</span> : p.kind === "del" ? <del key={i}>{p.text}</del> : <ins key={i}>{p.text}</ins>));
 
 function Text({ para, children }: { para: Para; children: ReactNode }) {
   const no = para.no ? <span className="n">{para.no} </span> : null;
@@ -18,8 +21,8 @@ function Text({ para, children }: { para: Para; children: ReactNode }) {
   );
 }
 
-/** The rows; with only the changes, each change carries the section it is in. */
-export function Changes({ rows, all }: { rows: Row[]; all: boolean }) {
+/** The rows; with only the changes, each change carries the section it is in. `show` leads from a change to its line on the page. */
+export function Changes({ rows, all, show }: { rows: Row[]; all: boolean; show?: { label: string; go: (para: Para) => void } }) {
   let section = "";
   const items: ReactNode[] = [];
   rows.forEach((r, n) => {
@@ -34,7 +37,7 @@ export function Changes({ rows, all }: { rows: Row[]; all: boolean }) {
           {!all && where && !para.heading ? <span className="where">{where}</span> : null}
           {r.kind === "changed" ? (
             <Text para={r.to}>
-              {r.pieces.map((p, i) => (p.kind === "same" ? <span key={i}>{p.text}</span> : p.kind === "del" ? <del key={i}>{p.text}</del> : <ins key={i}>{p.text}</ins>))}
+              <Pieces pieces={r.pieces} />
             </Text>
           ) : r.kind === "added" ? (
             <Text para={r.para}>
@@ -47,6 +50,11 @@ export function Changes({ rows, all }: { rows: Row[]; all: boolean }) {
           ) : (
             <Text para={r.para}>{r.para.text}</Text>
           )}
+          {show && r.kind !== "removed" ? (
+            <button type="button" className="go" onClick={() => show.go(para)}>
+              {show.label}
+            </button>
+          ) : null}
         </div>
       </li>,
     );

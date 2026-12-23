@@ -44,6 +44,14 @@ export const look = (paper: string) => `${paper}
   .wr .addt:focus-visible { outline: 2px solid #C23A1E; outline-offset: 1px; }
   .reading .addt, .reading .imh { display: none; }
 
+  .wr .cmt { background: rgba(194, 58, 30, .13); box-shadow: inset 0 -1.5px 0 #C23A1E; cursor: pointer; }
+  .wr .cmt.on { background: rgba(194, 58, 30, .24); }
+  .wr .cmt.all { background: none; box-shadow: none; outline: 1.5px solid #C23A1E; outline-offset: 2px; }
+  .wr .near { outline: 1px dashed #15181B; outline-offset: 2px; }
+  .wr.rv :is(p, .st, .im) { cursor: pointer; }
+  .wr.rv :is(p, .st, .im):hover { background: rgba(21, 24, 27, .045); }
+  .wr.rv .auto :is(p, .st, .im) { background: none; cursor: default; }
+
   .ProseMirror-hideselection *::selection { background: transparent; }
   .ProseMirror-hideselection { caret-color: transparent; }
   .ProseMirror-gapcursor { display: none; position: relative; pointer-events: none; }

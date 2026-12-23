@@ -9,6 +9,7 @@ import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Selection, type Command } from "prosemirror-state";
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
+import { follow as followLines, lineAt, linesIn, wordsOf } from "@/lib/lines";
 import { idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
 import { chrome, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "@/paper/pages.mjs";
 import type { PaperPieces } from "@/paper/paper";
@@ -19,6 +20,7 @@ import {
 } from "./commands";
 import { el, hasWords } from "./dom";
 import { look } from "./look";
+import { goNear, marksIn, marksPlugin, putMarks, readerHand, spotsOn, type Mark, type Picked, type Spot } from "./marks";
 import { endPages, PAGES, pagesPlugin } from "./pages-plugin";
 import { lose, readPaste, type KeepPicture, type Struck } from "./paste";
 import { printable } from "../picture";
@@ -31,7 +33,8 @@ import { AutoView, PictureView, RefView, SectionView, type Fills } from "./views
  *
  * The paper stands in a shadow tree of its own, so it wears the rules of the printed paper and none of the screen's.
  */
-export type Question = { title: string; text?: string; items?: string[]; no?: string; yes: string };
+/** `go` marks a question whose yes is what the person came for, and loses nothing. */
+export type Question = { title: string; text?: string; items?: string[]; no?: string; yes: string; go?: boolean };
 export type Part = { no: string; name: string; key: string; page: number };
 /** What the bars show: read again after every change, sent on only when something in it is different. */
 export type Seen = {
@@ -60,6 +63,23 @@ export type Setup = {
   settled: (left: ToFinish[], words: number) => void;
   /** Ctrl+S inside the text. */
   save: () => void;
+  notes?: NotesOn;
+};
+/** DC-40: the comments beside the lines, on a page that has them. */
+export type NotesOn = {
+  marks: Mark[];
+  /** The room the comments take beside the paper. */
+  side: () => number;
+  /** A press on the words of a comment. */
+  press: (id: string) => void;
+  /** Where the words of each comment end now. */
+  spots: (spots: Spot[]) => void;
+  /** For whoever reads the text under review: a line was pressed, or words were dragged over. */
+  pick?: (at: Picked) => void;
+  /** A press where no comment on a line can stand: a page AEGIS fills in, or the heading of a section. */
+  none?: (why: "front" | "head" | "auto") => void;
+  /** The arrows went to a line: what it says, for those who hear the page. */
+  near?: (words: string) => void;
 };
 export type Editor = {
   /** The text as it is kept, with how many of its rows or pictures are taller than a page. */
@@ -77,6 +97,13 @@ export type Editor = {
   goTo: (pos: number) => void;
   goToPart: (no: string) => void;
   zoom: (by: 1 | -1 | 0) => void;
+  /** Puts these comments on the page (or leaves those it has), with the one that is open. */
+  marks: (list: Mark[] | undefined, on: string | null) => void;
+  toMark: (id: string) => void;
+  /** What the words of a comment say now; null when its line was taken out. */
+  says: (id: string) => string | null;
+  /** Shows a line, by its place or by what it says; null takes the sign away. False when it is not there. */
+  toLine: (line: number | string | null) => boolean;
   focus: () => void;
   close: () => void;
 };
@@ -99,7 +126,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   const room = root.appendChild(el("div", "room")), sizer = room.appendChild(el("div", "sizer")), scale = sizer.appendChild(el("div", "scale"));
   const front = scale.appendChild(el("div", "front")), paper = scale.appendChild(el("div", "paper"));
   const sheets = paper.appendChild(el("div", "sheets")), place = paper.appendChild(el("div", "text"));
-  front.addEventListener("click", () => setup.say("AEGIS fills in this page by itself: the code, the names, the dates and the contents."));
+  front.addEventListener("click", () => (setup.notes?.none ? setup.notes.none("front") : setup.say("AEGIS fills in this page by itself: the code, the names, the dates and the contents.")));
 
   // ── The text ──
   const fills: Fills = {
@@ -112,12 +139,14 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     },
   };
   const autos = new Map<Element, AutoView>();
+  let marks = setup.notes?.marks ?? [];
   const stateOf = (doc: Node) => {
     const s = EditorState.create({
       doc,
       plugins: [
         inputRules({ rules: typed }), keys, keymap(baseKeymap), columnDrag(), tableEditing(), history({ newGroupDelay: 600 }), dropCursor({ color: "#C23A1E", width: 2 }), gapCursor(),
         guard({ mayWrite: () => writing, say: setup.say }), numbering(() => forms.length > 0), linking(), pagesPlugin(() => dirty(true)),
+        ...(setup.notes ? [marksPlugin(() => marks)] : []),
       ],
     });
     // A table that came with a hole in it is made whole before anyone writes in it.
@@ -158,7 +187,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
 
   const view: EditorView = new EditorView(place, {
     state: stateOf(richSchema.nodeFromJSON(setup.text)),
-    attributes: () => ({ class: `wr ${kind() === "SOP" ? "sop" : "doc"}`, spellcheck: "true", lang: "en", role: "textbox", "aria-multiline": "true", "aria-label": `The text of ${setup.code}` }),
+    attributes: () => ({ class: `wr ${kind() === "SOP" ? "sop" : "doc"}${setup.notes?.pick ? " rv" : ""}`, spellcheck: setup.notes?.pick ? "false" : "true", lang: "en", role: "textbox", "aria-multiline": "true", "aria-label": `The text of ${setup.code}`, ...(setup.notes?.pick ? { tabindex: "0", "aria-readonly": "true" } : {}) }),
     nodeViews: {
       section: (n, _v, _g, deco) => new SectionView(n, deco, fills),
       forms: (n, _v, _g, deco) => auto(new AutoView(n, deco, fills)),
@@ -201,6 +230,11 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       },
       mousedown: () => (leaving = false),
       blur: () => (leaving = false),
+      click(_v, e) {
+        const mark = setup.notes && !setup.notes.pick && (e.composedPath()[0] as Element).closest?.("[data-nt]");
+        if (mark) setup.notes!.press(mark.getAttribute("data-nt")!);
+        return false;
+      },
       paste(v, e) {
         const html = e.clipboardData?.getData("text/html") ?? "", own = /data-pm-slice/.test(html);
         if (!v.editable || (own ? !foreign(html) : !hasWords(html))) return false;
@@ -257,6 +291,15 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     if (measured.tall.length !== tallSaid) settleSoon();
     tallSaid = measured.tall.length;
     show();
+    tellSpots();
+  }
+  let stood = "";
+  function tellSpots() {
+    if (!setup.notes) return;
+    const spots = spotsOn(view, desk), sig = JSON.stringify(spots);
+    if (sig === stood) return;
+    stood = sig;
+    setup.notes.spots(spots);
   }
   const blankSheet = () => {
     const t = el("template");
@@ -298,7 +341,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     for (const a of front.querySelectorAll<HTMLElement>(".tp")) a.textContent = String((m.pageOf.get(a.dataset.for!) ?? 0) + fronts + 2).padStart(2, "0");
   }
   function size() {
-    if (fit) zoom = Math.max(0.3, Math.min(1.3, (desk.clientWidth - EDGE) / (210 * MM)));
+    if (fit) zoom = Math.max(0.3, Math.min(1.3, (desk.clientWidth - (setup.notes?.side() ?? 0) - EDGE) / (210 * MM)));
     scale.style.transform = `scale(${zoom})`;
     sizer.style.width = `${210 * MM * zoom}px`;
     sizer.style.height = `${scale.offsetHeight * zoom}px`;
@@ -322,24 +365,33 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   }
   function seenNow(): Seen {
     const s = view.state, table = isInTable(s), list = listAt(s)?.node.type, pageOf = measured?.pageOf;
+    const pages = measured?.pages ?? 1, read = writing ? null : readNow();
     let page = 0;
     try {
-      page = Math.floor((view.coordsAtPos(s.selection.head).top - paper.getBoundingClientRect().top) / zoom / PITCH);
+      if (!read) page = Math.floor((view.coordsAtPos(s.selection.head).top - paper.getBoundingClientRect().top) / zoom / PITCH);
     } catch {
       // The cursor stands nowhere yet.
     }
-    const pages = measured?.pages ?? 1;
     return {
       step: inNode(s, N.step), strong: marked(s, M.strong), em: marked(s, M.em), underline: marked(s, M.underline), sup: marked(s, M.sup), sub: marked(s, M.sub),
       ol: list === N.ordered_list, ul: list === N.bullet_list, note: inNode(s, N.note), inList: !!list, inTable: table,
       picture: s.selection instanceof NodeSelection && s.selection.node.type === N.image,
       merge: table && mergeCells(s), split: table && splitCell(s), heading: table && isHeading(selectedRect(s).table),
       align: alignedTo(s), undo: undoDepth(s) > 0, redo: redoDepth(s) > 0,
-      at: numbersIn(s).parts.findLast((p) => p.pos <= s.selection.from)?.no ?? "",
-      page: Math.max(0, Math.min(pages - 1, page)) + fronts + 2, pages: pages + fronts + 1,
+      at: read ? read.at : (numbersIn(s).parts.findLast((p) => p.pos <= s.selection.from)?.no ?? ""),
+      page: read ? read.page : Math.max(0, Math.min(pages - 1, page)) + fronts + 2, pages: pages + fronts + 1,
       parts: numbersIn(s).parts.map((p) => ({ no: p.no, name: p.name, key: p.key, page: (pageOf?.get(p.no) ?? 0) + fronts + 2 })), zoom: Math.round(zoom * 100),
     };
   }
+  /** Whoever only reads has no cursor: the page and the section are those the desk stands at. */
+  function readNow(): { page: number; at: string } {
+    const y = desk.getBoundingClientRect().top + desk.clientHeight * 0.4, above = (e: Element) => e.getBoundingClientRect().top <= y;
+    return { page: Math.max(1, [...front.children, ...sheets.children].filter(above).length), at: Array.from(view.dom.querySelectorAll<HTMLElement>("h2.s")).findLast(above)?.dataset.sec ?? "" };
+  }
+  const scrolled = () => {
+    if (!writing) show();
+  };
+  desk.addEventListener("scroll", scrolled, { passive: true });
   const withTall = () => N.doc.create({ ...view.state.doc.attrs, tall: measured?.tall.length ?? 0 }, view.state.doc.content);
   /** The author's own words: the headings of a table that the template gives are not. */
   const words = () => {
@@ -543,13 +595,21 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   }
 
   const watch = new ResizeObserver(() => {
-    if (!fit) return;
-    size();
+    if (fit) size();
     dirty();
   });
   watch.observe(desk);
   const fontsCame = () => dirty();
   document.fonts.addEventListener("loadingdone", fontsCame);
+  const letGo = setup.notes?.pick
+    ? readerHand(view, {
+        pick(at) {
+          getSelection()?.removeAllRanges();
+          setup.notes!.pick!(at);
+        },
+        press: setup.notes.press, none: (why) => setup.notes!.none?.(why), near: (l) => setup.notes!.near?.(`${l.place}: ${l.text}`),
+      })
+    : null;
   // It opens on the first section: the pages before it are AEGIS's own. It stays there while its faces arrive, until somebody does something.
   let opening = true;
   const opened = () => (opening = false), acts = ["wheel", "pointerdown", "click", "keydown"];
@@ -565,6 +625,9 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       const doc = richSchema.nodeFromJSON(text);
       if (byAuthor) replaceWhole(doc);
       else {
+        // The comments go with their lines to the text that came.
+        const was = marksIn(view), at = was.length ? followLines(linesIn(view.state.doc), linesIn(doc), was) : [];
+        marks = was.flatMap((m, i) => (at[i] ? [{ id: m.id, ...at[i] }] : []));
         view.updateState(stateOf(doc));
         dirty();
         settleSoon();
@@ -608,9 +671,28 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       dirty();
       show();
     },
+    marks(list, on) {
+      putMarks(view, list, on);
+      dirty();
+    },
+    toMark(id) {
+      const at = spotsOn(view, desk).find((s) => s.id === id);
+      if (at) desk.scrollTo({ top: at.y - desk.clientHeight * 0.4 });
+    },
+    says(id) {
+      const at = marksIn(view).find((m) => m.id === id), n = numbersIn(view.state), line = at && lineAt(linesIn(view.state.doc, n), at.from, at.to);
+      return at && line ? wordsOf(line, at, n) : null;
+    },
+    toLine(line) {
+      const at = typeof line === "string" ? linesIn(view.state.doc, numbersIn(view.state)).find((l) => l.text === line)?.from : line;
+      goNear(view, at ?? null);
+      return at !== undefined && at !== null;
+    },
     focus: () => view.focus(),
     close() {
       closed = true;
+      letGo?.();
+      desk.removeEventListener("scroll", scrolled);
       watch.disconnect();
       document.fonts.removeEventListener("loadingdone", fontsCame);
       for (const act of acts) window.removeEventListener(act, opened, true);

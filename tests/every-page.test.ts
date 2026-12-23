@@ -233,10 +233,9 @@ describe("every screen, as every person", () => {
     const [own, ...others] = latestRound(db, issue.id).filter((r) => !r.responded_at);
     expect([effectiveIssue(db, document.id), issue.status, others]).toEqual([null, "in_review", []]);
     who(people.find((u) => u.id === own.reviewer_id)!.name);
-    const form = new FormData();
-    for (const [name, value] of [["outcome", "comments"], ["comments", "Say how many days the search covers."], ["read", whatIsReadTogether(db, issue.id)]]) form.set(name, value);
-    const { reviewAction } = await import("../app/(app)/documents/actions.ts");
-    await expect(reviewAction("PVS002", own.id, null, form)).rejects.toMatchObject({ digest: expect.stringContaining("/?reviewed=PVS002") });
+    const { saveNoteAction, sendReviewAction } = await import("../app/(app)/documents/[code]/review/actions.ts");
+    expect(await saveNoteAction(issue.id, null, { comment: "Say how many days the search covers." })).toMatchObject({ ok: true });
+    expect(await sendReviewAction("PVS002", own.id, "comments", whatIsReadTogether(db, issue.id))).toMatchObject({ ok: true, to: "/?reviewed=PVS002" });
     expect(openIssue(db, document.id)!.status).toBe("draft");
     expect(await open("(app)/documents/[code]", "PVS002")).toBe("nothing there");
     const { default: Home } = (await import("../app/(app)/page.tsx")) as { default: (props: unknown) => Promise<ReactElement> };

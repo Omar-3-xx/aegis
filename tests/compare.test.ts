@@ -1,6 +1,7 @@
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
-import { comparable, compareIssues, compareParas, diff, wordPieces, writtenParas } from "../src/lib/compare.ts";
+import { comparable, compareIssues, writtenParas } from "../src/lib/compare.ts";
+import { compareParas, diff, wordPieces } from "../src/lib/lines.ts";
 import { createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { filesDir } from "../src/lib/files.ts";
 import { makeSopPdf, saveSopText, type SopText } from "../src/lib/sop-text.ts";

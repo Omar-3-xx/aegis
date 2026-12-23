@@ -1,27 +1,104 @@
+import type { ReactNode } from "react";
 import {
-  effectAction, papersAgainAction, replaceReviewerAction, returnAction, reviewAction, sendBackAction, settleAction, signatureAction,
+  answerCommentAction, effectAction, papersAgainAction, replaceReviewerAction, returnAction, sendBackAction, settleAction, signatureAction,
 } from "../../app/(app)/documents/actions";
-import { sayIn, type Lang } from "@/lib/arabic";
-import type { Since } from "@/lib/compare";
 import { latestRound, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
 import { approvedTogether, decidesEffect, effectDecision, nearItsDay, signatureToConfirm, unsigned } from "@/lib/effect-day";
-import { canSendBack } from "@/lib/pack";
-import { canSettle, papersToMake, replyBefore, reviewersFor, suggestedReviewers, whatIsReadTogether, whyReplace } from "@/lib/review-round";
+import { canSendBack, draftSource, needsReply } from "@/lib/pack";
+import { commentsTogether, leftToAnswer, notesOf, type Note } from "@/lib/review-notes";
+import { papersToMake, reviewedTogether, reviewersFor, suggestedReviewers, whyReplace } from "@/lib/review-round";
 import type { Db } from "@/lib/store/db";
 import { cairoDay, showDate } from "@/lib/time";
 import { can, getUser, type User } from "@/lib/users";
 import { countOf, namesOf } from "@/lib/words";
-import { Changes } from "./changes";
 import { ActionForm } from "./client";
 import { Day } from "./quality-forms";
 
-/** The comments of these reviewers, each under their name. */
-export function Comments({ said }: { said: ReviewRow[] }) {
-  return said.map((r) => (
-    <p className="note" key={r.id} style={{ whiteSpace: "pre-line" }}>
-      <b>{r.reviewer_name}:</b> {r.comments}
-    </p>
-  ));
+/** DC-40, DC-41: comments as they were sent: the line, the words they are on, and how each was answered. */
+export function NoteList({ notes, by = false, children }: { notes: Note[]; by?: boolean; children?: (n: Note) => ReactNode }) {
+  return notes.length ? (
+    <ol className="note-list">
+      {notes.map((n) => (
+        <li key={n.id}>
+          {by || n.place ? (
+            <p className="small muted">
+              {by ? <b>{n.reviewer}{n.place ? ", " : ""}</b> : null}
+              {n.place ? <>{n.place}: <q dir="auto">{n.said}</q></> : null}
+            </p>
+          ) : null}
+          <p className="said" dir="auto">{n.comment}</p>
+          {n.answer ? (
+            <p className="small">
+              <b>{n.answer.kind === "changed" ? "Changed" : "Not changed"}</b>, {n.answer.by}
+              {n.answer.words ? <>: <bdi>{n.answer.words}</bdi></> : null}
+            </p>
+          ) : null}
+          {children?.(n)}
+        </li>
+      ))}
+    </ol>
+  ) : null;
+}
+
+/** What these reviewers wrote in the box of their answer and, with `lines`, every comment on the documents reviewed together. */
+export function Comments({ store, said, lines = false }: { store: Db; said: ReviewRow[]; lines?: boolean }) {
+  const items = lines && said.length ? reviewedTogether(store, said[0].issue_id).map((p) => ({ code: p.doc.code, notes: latestRound(store, p.issue.id).filter((r) => r.responded_at).flatMap((r) => notesOf(store, r.id)) })).filter((x) => x.notes.length) : [];
+  return (
+    <>
+      {said.filter((r) => r.comments).map((r) => (
+        <p className="note" key={r.id} style={{ whiteSpace: "pre-line" }}>
+          <b>{r.reviewer_name}:</b> {r.comments}
+        </p>
+      ))}
+      {items.map((x) => (
+        <section key={x.code} aria-label={`Comments on ${x.code}`}>
+          {items.length > 1 ? <h3 className="sub">{x.code}</h3> : null}
+          <NoteList notes={x.notes} by />
+        </section>
+      ))}
+    </>
+  );
+}
+
+/** DC-41: the comments on an uploaded PDF are answered here, for want of a page of AEGIS to stand beside. */
+export function AnswerHere({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
+  const items = commentsTogether(store, issue.id).filter((x) => x.notes.length && draftSource(store, x.item.issue) !== "text");
+  return items.length ? (
+    <section id="answers" aria-label="The comments to answer here">
+      {items.map(({ item, notes }) => (
+        <div key={item.doc.id}>
+          <h3 className="sub">Comments on {item.doc.code}</h3>
+          <NoteList notes={notes} by>
+            {(n) => (can(user, "manageDocuments") || item.issue.author_id === user.id) && n.reviewer_id !== user.id ? (
+              <details className="panel" open={!n.answer}>
+                <summary>{n.answer ? "Change this answer" : "Answer it"}</summary>
+                <ActionForm action={answerCommentAction.bind(null, doc.code, n.id)}>
+                  <div className="checks">
+                    <label className="check">
+                      <input type="radio" name="kind" value="changed" defaultChecked={n.answer?.kind === "changed"} required />
+                      <span>Changed</span>
+                    </label>
+                    <label className="check">
+                      <input type="radio" name="kind" value="no_change" defaultChecked={n.answer?.kind === "no_change"} />
+                      <span>No change</span>
+                    </label>
+                  </div>
+                  <label className="fld">
+                    <span>What you changed, or why it is not changed</span>
+                    <textarea name="words" rows={2} dir="auto" defaultValue={n.answer?.words ?? ""} />
+                    <small>A comment that is not followed needs the reason.</small>
+                  </label>
+                  <button className="btn" type="submit">
+                    Save the answer
+                  </button>
+                </ActionForm>
+              </details>
+            ) : null}
+          </NoteList>
+        </div>
+      ))}
+    </section>
+  ) : null;
 }
 
 /** DC-32: who reviews it. The names AEGIS suggests are ticked; those who cannot answer are named with the reason, not offered. */
@@ -79,71 +156,6 @@ export function PaperAgain({ store, user, doc, issue }: { store: Db; user: User;
   );
 }
 
-/** What changed in the documents since the reviewer answered (DC-31). */
-export function WhatChanged({ since, lang = "en" }: { since: Since[]; lang?: Lang }) {
-  return since.map(({ doc, rows, also, why }) => (
-    <section key={doc.id} aria-label={sayIn(lang)(`What changed in ${doc.code}`, `ما تغيّر في ${doc.code}`)}>
-      <h3 className="sub">{sayIn(lang)(`What changed in ${doc.code} since you answered`, `ما تغيّر في ${doc.code} بعد ردك`)}</h3>
-      {also.map((line) => (
-        <p className="small" key={line}>
-          {line}
-        </p>
-      ))}
-      {why ? <p className="note">{why}</p> : null}
-      {rows.length ? (
-        <div lang="en" dir="ltr">
-          <Changes rows={rows} all={false} />
-        </div>
-      ) : null}
-    </section>
-  ));
-}
-
-/** The reviewer's own answer. The form carries the fingerprint of what is on the page, so an answer is on what was read. */
-export function MyReview({ store, doc, issue, own, before, since, lang = "en" }: { store: Db; doc: DocumentRow; issue: IssueRow; own: ReviewRow; before: ReviewRow | null; since: Since[]; lang?: Lang }) {
-  const say = sayIn(lang);
-  const reply = replyBefore(store, issue.id, own.round);
-  return (
-    <>
-      {before ? (
-        <>
-          <p className="note" style={{ whiteSpace: "pre-line" }}>
-            <b>{say("Your answer before:", "ردك السابق:")}</b> <bdi>{before.outcome === "comments" ? before.comments : say("No comments.", "لا توجد ملاحظات.")}</bdi>
-          </p>
-          {reply ? (
-            <p className="note" style={{ whiteSpace: "pre-line" }}>
-              <b>{reply.decider}:</b> <bdi>{reply.reason}</bdi>
-            </p>
-          ) : null}
-          {since.length ? <WhatChanged since={since} lang={lang} /> : <p className="small muted">{say("Nothing in it changed since you answered.", "لم يتغير فيها شيء بعد ردك.")}</p>}
-        </>
-      ) : null}
-      {papersToMake(store, issue.id).length ? null : (
-        <ActionForm action={reviewAction.bind(null, doc.code, own.id)}>
-          <input type="hidden" name="read" value={whatIsReadTogether(store, issue.id)} />
-          <div className="checks">
-            <label className="check">
-              <input type="radio" name="outcome" value="no_comments" required />
-              <span>{say("No comments", "لا توجد ملاحظات")}</span>
-            </label>
-            <label className="check">
-              <input type="radio" name="outcome" value="comments" />
-              <span>{say("I have comments", "عندي ملاحظات")}</span>
-            </label>
-          </div>
-          <label className="fld">
-            <span>{say("Comments, if you have any", "الملاحظات، إن وُجدت")}</span>
-            <textarea name="comments" dir="auto" />
-          </label>
-          <button className="btn" type="submit">
-            {say("Record my review", "تسجيل ردي")}
-          </button>
-        </ActionForm>
-      )}
-    </>
-  );
-}
-
 /** Who has not answered, by when, and for Document Control the way to ask someone else (DC-32). */
 export function StillToAnswer({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
   const round = latestRound(store, issue.id);
@@ -187,38 +199,41 @@ export function StillToAnswer({ store, user, doc, issue }: { store: Db; user: Us
   });
 }
 
-/** DC-33: comments came back. The author answers them and sends it back; after two rounds the Quality Approver may decide. */
-export function AnswerComments({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
-  const names = namesOf(latestRound(store, issue.id).map((r) => r.reviewer_name));
+/** DC-33: two rounds without agreement. The Quality Approver may let it go on as it is, with the reason. */
+export function Settle({ doc, issue }: { doc: DocumentRow; issue: IssueRow }) {
   return (
-    <>
-      {canSettle(store, user, issue.id) ? (
-        <ActionForm action={settleAction.bind(null, doc.code, issue.id)}>
-          <label className="fld">
-            <span>Two rounds, and they have not agreed. Why it goes on as it is</span>
-            <textarea name="reason" required minLength={5} />
-            <small>Your reason stays with the comments. Leave it empty and do nothing if its author should change it.</small>
-          </label>
-          <button className="btn" type="submit">
-            Send it to its signature as it is
-          </button>
-        </ActionForm>
-      ) : null}
-      {canSendBack(store, user, issue.id) ? (
-        <ActionForm action={sendBackAction.bind(null, doc.code, issue.id)}>
-          <label className="fld">
-            <span>What you did about the comments, or why not</span>
-            <textarea name="reply" required minLength={5} />
-            <small>
-              {names} {latestRound(store, issue.id).length === 1 ? "reads" : "read"} it beside what changed.
-            </small>
-          </label>
-          <button className="btn" type="submit">
-            Send it back to its reviewers
-          </button>
-        </ActionForm>
-      ) : null}
-    </>
+    <ActionForm action={settleAction.bind(null, doc.code, issue.id)}>
+      <label className="fld">
+        <span>Two rounds, and they have not agreed. Why it goes on as it is</span>
+        <textarea name="reason" required minLength={5} />
+        <small>Your reason stays with the comments. Leave it empty and do nothing if its author should change it.</small>
+      </label>
+      <button className="btn" type="submit">
+        Send it to its signature as it is
+      </button>
+    </ActionForm>
+  );
+}
+
+/** DC-33, DC-41: an uploaded PDF goes back from here once each comment is answered; a text written in AEGIS goes back from its own page. */
+export function SendBack({ store, user, doc, issue }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow }) {
+  if (!canSendBack(store, user, issue.id) || leftToAnswer(store, issue.id)) return null;
+  const readers = latestRound(store, issue.id), names = `${namesOf(readers.map((r) => r.reviewer_name))} ${readers.length === 1 ? "reads" : "read"}`;
+  return (
+    <ActionForm action={sendBackAction.bind(null, doc.code, issue.id)}>
+      {needsReply(store, issue.id) ? (
+        <label className="fld">
+          <span>What you did about the comments, or why not</span>
+          <textarea name="reply" required minLength={5} />
+          <small>{names} it beside what changed.</small>
+        </label>
+      ) : (
+        <p className="small muted">{names} your answers beside what changed.</p>
+      )}
+      <button className="btn" type="submit">
+        Send it back to its reviewers
+      </button>
+    </ActionForm>
   );
 }
 

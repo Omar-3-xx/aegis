@@ -80,8 +80,18 @@ export const HOW_TO: HowTo[] = [
     id: "review", href: "/", waiting: "review", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
     steps: [
       { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review|مراجعة»." },
-      { en: "Read the SOP and its forms.", ar: "اقرأ التعليمة ونماذجها." },
-      { en: "Choose «No comments», or «I have comments» and write them. Press «Record my review».", ar: "اختر «No comments|لا توجد ملاحظات»، أو «I have comments|عندي ملاحظات» واكتب ملاحظاتك، ثم اضغط «Record my review|تسجيل ردي»." },
+      { en: "Read it on its pages. To comment on a line, press the line and write beside it. For the whole document, press «On the whole document».", ar: "اقرأها على صفحاتها. لكتابة ملاحظة على سطر، اضغط على السطر واكتب بجانبه. ولملاحظة على الوثيقة كلها اضغط «On the whole document|على الوثيقة كلها»." },
+      { en: "Its forms are at the top of the page, after «Reviewed with it:». Read each one the same way.", ar: "نماذجها في أعلى الصفحة بعد «Reviewed with it:|تُراجع معها:». اقرأ كل نموذج بالطريقة نفسها." },
+      { en: "Your comments are saved as you write, and nobody reads them before you send them. Press «Send my comments», or «I have no comments». One answer goes for all of it.", ar: "ملاحظاتك تُحفظ أولًا بأول، ولا يقرؤها أحد قبل أن ترسلها. اضغط «Send my comments|إرسال ملاحظاتي»، أو «I have no comments|لا توجد ملاحظات». رد واحد يكفي للوثيقة ونماذجها." },
+      { en: "If it comes to you again, the page opens on «What changed»: what was done about each of your comments, and what else changed. «The whole text» is one press away.", ar: "إذا عادت إليك مرة أخرى، تفتح الصفحة على «What changed|ما تغيّر»: ما تم في كل ملاحظة، وما تغيّر غيرها. وللنص كاملًا اضغط «The whole text|النص كله»." },
+    ],
+  },
+  {
+    id: "answer", href: "/documents", waiting: "comments", en: "Answer the comments of the reviewers", ar: "الرد على ملاحظات المراجعين", for: controller,
+    steps: [
+      { en: "It is on your Home. Press «Answer», then «Answer the comments on the page».", ar: "تجدها في صفحتك الرئيسية. اضغط «Answer»، ثم «Answer the comments on the page»." },
+      { en: "Each comment stands beside its line. Change the line and press «Changed», or press «No change, because…» and write why.", ar: "كل ملاحظة تقف بجانب سطرها. عدّل السطر ثم اضغط «Changed»، أو اضغط «No change, because…» واكتب السبب." },
+      { en: "When every comment is answered, press «Send back to the reviewer». AEGIS makes the paper again, and the same people read what changed.", ar: "بعد الرد على كل الملاحظات اضغط «Send back to the reviewer». يعد النظام النسخة الورقية من جديد، ويقرأ نفس المراجعين ما تغيّر." },
     ],
   },
   {

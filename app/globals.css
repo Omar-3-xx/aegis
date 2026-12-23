@@ -510,6 +510,28 @@ td .day.late .tag {
   color: var(--ink);
 }
 
+/* DC-40: comments as they were sent, each with its line and its answer. */
+.note-list {
+  list-style: none;
+  margin: 10px 0 14px;
+  padding: 0;
+  max-width: 80ch;
+}
+.note-list li {
+  padding: 9px 0;
+  border-top: 1px solid var(--hair-soft);
+}
+.note-list li > p {
+  margin: 0;
+}
+.note-list .said {
+  margin: 3px 0;
+  white-space: pre-line;
+}
+.note-list details.panel {
+  margin-top: 8px;
+}
+
 /* Forms */
 .f {
   display: grid;

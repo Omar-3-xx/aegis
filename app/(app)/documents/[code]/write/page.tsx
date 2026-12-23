@@ -2,13 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { canDeleteDraft, effectiveIssue, formsOf, getDocument, neverApproved, openIssue, pad, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
-import { draftSource } from "@/lib/pack";
-import { numbersOf, richSchema } from "@/lib/rich";
+import { askedFor, canSendBack, draftSource, needsReply } from "@/lib/pack";
+import { commentsTogether, placeNotes } from "@/lib/review-notes";
+import { isSettled } from "@/lib/review-round";
+import { numbersOf, richSchema, type Rich } from "@/lib/rich";
 import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, startingText, textVersions, typeWord, writtenKind, type SopFacts } from "@/lib/sop-text";
 import { answersThatEnd, openText } from "@/lib/sop-writing";
 import type { Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
 import { can, type User } from "@/lib/users";
+import { namesOf } from "@/lib/words";
 import { paperPieces } from "@/paper/paper";
 import { db, requireUser } from "@/server/context";
 import { checkSopAction } from "@/server/claude-advice";
@@ -18,6 +21,7 @@ import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
 import { SopWriter } from "@/ui/sop-writer";
 import { Facts, PageHead, Tag } from "@/ui/ui";
+import type { CameBack } from "@/ui/writing/answers";
 import { WritingPage, type FormLine } from "@/ui/writing/writing-page";
 import { addFormAction, changeSummaryAction, correctTitleAction, deleteDraftAction } from "../../actions";
 import { importWordAction, saveSopAction, stillWritingAction } from "./actions";
@@ -67,6 +71,7 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
       versions={textVersions(store, issue.id)}
       answered={answersThatEnd(store, issue.id)}
       reviewedWith={facts.parent?.code ?? null}
+      came={cameBack(store, user, issue, opened.text)}
       importFile={importWordAction.bind(null, doc.code, issue.id)}
       addForm={mayAddForm ? addFormAction.bind(null, doc.code, issue.id) : null}
       check={kind === "SOP" ? <ClaudeCheck action={checkSopAction.bind(null, issue.id)} label="Check the SOP" intro={SOP_CHECK} none="Nothing to point out in the saved text." /> : null}
@@ -97,6 +102,26 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
       }
     />
   );
+}
+
+/** DC-41: the comments its reviewers sent, each on its line in the text that opens, and where it goes back from. */
+function cameBack(store: Db, user: User, issue: IssueRow, text: Rich): CameBack | null {
+  const together = commentsTogether(store, issue.id), main = together[0].item, asked = askedFor(store, main.issue.id);
+  const here = together.find((x) => x.item.issue.id === issue.id);
+  if (!here || !asked.length || isSettled(store, main.issue.id)) return null;
+  const at = placeNotes(store, here.item, here.notes, text), first = here.item.issue.id === main.issue.id;
+  return {
+    notes: here.notes.map((n) => ({ ...n, at: at.get(n.id) ?? null })),
+    boxes: askedFor(store, issue.id).flatMap((r) => (r.comments ? [{ id: r.id, by: r.reviewer_name, words: r.comments }] : [])),
+    others: together.filter((x) => x !== here && (x.notes.length || x.item === main)).map(({ item, left }) => ({
+      code: item.doc.code, left: left.length,
+      // The comments on an uploaded PDF are answered on the page of the document it goes with.
+      href: draftSource(store, item.issue) === "text" && canWriteSop(store, user, item.issue.id) ? `/documents/${item.doc.code}/write` : `/documents/${main.doc.code}#answers`,
+    })),
+    names: namesOf(asked.map((r) => r.reviewer_name)),
+    back: first && canSendBack(store, user, issue.id) ? { code: main.doc.code, issueId: issue.id, needsReply: needsReply(store, issue.id) } : null,
+    from: first ? null : main.doc.code,
+  };
 }
 
 const factsOf = (doc: DocumentRow, facts: SopFacts): [string, ReactNode][] => [

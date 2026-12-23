@@ -4,11 +4,11 @@ import { ClaudeCheck } from "./claude-advice";
 import { FillFromFile } from "./fill-from-file";
 import type { ReactNode } from "react";
 import { addFormAction, approvalAction, attachAction, attachFormsAction, sendForReviewAction } from "../../app/(app)/documents/actions";
-import { dateIn, sayIn, type Lang } from "@/lib/arabic";
-import type { Since } from "@/lib/compare";
+import { countAr, dateIn, sayIn, type Lang } from "@/lib/arabic";
 import { codeWithVersion, effectiveIssue, formsOf, jobTitlesOf, latestRound, needsJobTitles, openIssue, opensDocument, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
 import { askedFor, draftSource, packOf, STAGE_NO, stageOf, stillToDo, travelsWith, type PackItem } from "@/lib/pack";
-import { answerBefore, answeredBefore } from "@/lib/review-round";
+import { commentsTogether, unsentNotes } from "@/lib/review-notes";
+import { answerBefore, answeredBefore, canSettle } from "@/lib/review-round";
 import { whatHolds } from "@/lib/effect-day";
 import { num } from "@/lib/settings";
 import { canWriteSop, isWritten, latestSopText, typeWord } from "@/lib/sop-text";
@@ -17,9 +17,9 @@ import type { Db } from "@/lib/store/db";
 import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
 import { jobTitles } from "@/lib/training";
 import { can, getUser, has, listUsers, type User } from "@/lib/users";
-import { namesOf } from "@/lib/words";
+import { countOf, namesOf } from "@/lib/words";
 import { ActionForm } from "./client";
-import { AnswerComments, BeforeItsDay, Comments, MyReview, OpenAgain, PaperAgain, Reviewers, StillToAnswer } from "./review-parts";
+import { AnswerHere, BeforeItsDay, Comments, OpenAgain, PaperAgain, Reviewers, SendBack, Settle, StillToAnswer } from "./review-parts";
 import { InLang, Section, Table, Tag } from "./ui";
 
 const STEPS = ["Write", "Review", "Sign", "Effective"];
@@ -29,7 +29,7 @@ const DAYS_TO_READ = 14;
 const STEPS_AR = ["كتابة", "مراجعة", "توقيع", "سارية"];
 
 /** The four steps of every issue, and the one thing it is waiting for now. Everything else is under Details and history. */
-export function NextStep({ store, user, doc, issue, since = [], lang = "en" }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; since?: Since[]; lang?: Lang }) {
+export function NextStep({ store, user, doc, issue, lang = "en" }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; lang?: Lang }) {
   const stage = stageOf(store, issue);
   const at = STAGE_NO[stage];
   return (
@@ -43,14 +43,14 @@ export function NextStep({ store, user, doc, issue, since = [], lang = "en" }: {
         ))}
       </ol>
       {/* Writing and moving an SOP is in English, as its text is; only the answer of its reviewer is in both (GEN-16). */}
-      <div className="next-body" lang="en" dir="ltr">{body(store, user, doc, issue, stage, since, lang)}</div>
+      <div className="next-body" lang="en" dir="ltr">{body(store, user, doc, issue, stage, lang)}</div>
     </section>
   );
 }
 
 const Do = ({ children }: { children: ReactNode }) => <h2 className="next-do">{children}</h2>;
 
-function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>, since: Since[], lang: Lang): ReactNode {
+function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: ReturnType<typeof stageOf>, lang: Lang): ReactNode {
   const controller = can(user, "manageDocuments");
   const mine = issue.author_id === user.id;
   const people = listUsers(store).filter((p) => p.status === "active");
@@ -126,7 +126,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       return (
         <>
           <Do>Attach the {kind} as a PDF</Do>
-          <Comments said={said} />
+          <Comments store={store} said={said} />
           <AttachPdf code={doc.code} issue={issue} />
         </>
       );
@@ -135,7 +135,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       return (
         <>
           <Do>{left.forms.length === 1 ? "Write its form" : "Write each form"}</Do>
-          <Comments said={said} />
+          <Comments store={store} said={said} />
           <p className="small muted">Write {left.forms.length === 1 ? "the form" : "each form"} in AEGIS. It then goes for review with the SOP.</p>
           <ul className="form-todo">
             {left.forms.map((f) => {
@@ -183,7 +183,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     return (
       <>
         <Do>{started ? `Finish writing the ${what}` : `Write the ${what}`}</Do>
-        <Comments said={said} />
+        <Comments store={store} said={said} />
         {unsaved ? (
           <p className="small">
             The last words {unsaved.by} wrote, {showTime(unsaved.at)}, are kept but not saved. Open the text and press Save.
@@ -251,17 +251,43 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
       />
     ) : null;
     if (asked.length) {
-      const said = asked.filter((r) => r.outcome === "comments");
+      const said = asked.filter((r) => r.outcome === "comments"), answers = mine || controller, settles = canSettle(store, user, issue.id);
+      const sent = commentsTogether(store, issue.id), notes = sent.reduce((n, x) => n + x.notes.length, 0), left = sent.filter((x) => x.left.length);
       return (
         <>
           <Do>
-            {namesOf(said.map((r) => r.reviewer_name))} asked for changes{mine || controller ? "" : `. ${author} answers them`}
+            {namesOf(said.map((r) => r.reviewer_name))} asked for changes{answers ? "" : `. ${author} answers them`}
           </Do>
-          <Comments said={said} />
-          <p className="acts">{write}</p>
-          {fromText || !(controller || mine) ? null : <ReplacePdf code={doc.code} issue={issue} open />}
+          {/* DC-41: whoever answers the comments reads each one beside its line. Whoever decides, or only follows it, reads them here. */}
+          <Comments store={store} said={said} lines={!answers || settles} />
+          {settles ? <Settle doc={doc} issue={issue} /> : null}
+          {answers ? (
+            <>
+              {notes ? (
+                <p className="small">
+                  {left.length ? `Still to answer: ${left.map((x) => `${countOf(x.left.length, "comment")} in ${x.item.doc.code}`).join(", ")}.` : "Every comment is answered."}
+                </p>
+              ) : null}
+              <AnswerHere store={store} user={user} doc={doc} issue={issue} />
+              {fromText ? (
+                <p className="acts">
+                  <Link className="btn" href={`/documents/${doc.code}/write`}>
+                    {left.length || !notes ? "Answer the comments on the page" : "Open the page and send it back"}
+                  </Link>
+                  <Preview code={doc.code} />
+                </p>
+              ) : (
+                <>
+                  <p className="acts">{write}</p>
+                  <ReplacePdf code={doc.code} issue={issue} open />
+                  <SendBack store={store} user={user} doc={doc} issue={issue} />
+                </>
+              )}
+            </>
+          ) : (
+            <p className="acts">{write}</p>
+          )}
           {check}
-          <AnswerComments store={store} user={user} doc={doc} issue={issue} />
           {controller ? (
             <details className="panel">
               <summary>Send it to other reviewers instead</summary>
@@ -286,24 +312,30 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     const own = round.find((r) => r.reviewer_id === user.id && !r.responded_at);
     const waiting = round.filter((r) => !r.responded_at);
     if (own) {
-      const before = answerBefore(store, issue.id, user.id);
+      const before = answerBefore(store, issue.id, user.id), written = unsentNotes(store, issue.id, user.id).length;
       const say = sayIn(lang);
       return (
         <InLang lang={lang}>
           <Do>
-            {before
-              ? say(`Read ${since.length ? "what changed" : "the reply to the comments"}, then answer again`, since.length ? "اقرأ ما تغيّر، ثم أجب من جديد" : "اقرأ الرد على الملاحظات، ثم أجب من جديد")
-              : say("Read it, then give your answer", "اقرأها، ثم اكتب ردك")}{" "}
+            {before ? say("Read what changed since you answered, then answer again", "اقرأ ما تغيّر بعد ردك، ثم أجب من جديد") : say("Read it, then give your answer", "اقرأها، ثم اكتب ردك")}{" "}
             {say("by", "قبل")} {dateIn(lang, own.due_on)}
           </Do>
+          {written ? (
+            <p className="small">
+              {say(`You wrote ${countOf(written, "comment")} and have not sent ${written === 1 ? "it" : "them"} yet.`, `كتبت ${countAr(written, "ملاحظة واحدة", "ملاحظتين", "ملاحظات", "ملاحظة")} ولم تُرسل بعد.`)}
+            </p>
+          ) : null}
+          {/* DC-40: it is read, commented on and answered on its own pages. */}
           <p className="acts">
-            <Draft issue={issue} label={say(`Read ${doc.code}`, `قراءة ${doc.code}`)} main />
+            <Link className="btn" href={`/documents/${doc.code}/review`}>
+              {written ? say("Go on with your review", "متابعة المراجعة") : say("Read and review it", "قراءة الوثيقة ومراجعتها")}
+            </Link>
+            <Draft issue={issue} label={say("See its paper", "الشكل المطبوع")} />
             {pack.map((p) => (
               <Draft key={p.doc.id} issue={p.issue} label={p.doc.code} />
             ))}
           </p>
           <PaperAgain store={store} user={user} doc={doc} issue={issue} />
-          <MyReview store={store} doc={doc} issue={issue} own={own} before={before} since={since} lang={lang} />
           {controller && waiting.length > 1 ? <StillToAnswer store={store} user={user} doc={doc} issue={issue} /> : null}
         </InLang>
       );
@@ -326,7 +358,7 @@ function body(store: Db, user: User, doc: DocumentRow, issue: IssueRow, stage: R
     return (
       <>
         <Do>{namesOf(said.map((r) => r.reviewer_name))} asked for changes</Do>
-        <Comments said={said} />
+        <Comments store={store} said={said} lines />
         {controller ? <OpenAgain doc={doc} issue={issue} reason="Changes asked for in the review." /> : <p className="small muted">Document Control opens it for changes.</p>}
       </>
     );
