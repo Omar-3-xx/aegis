@@ -717,7 +717,7 @@
     {
       "id": "DC-23",
       "group": "Document control",
-      "text": "An SOP or a form already written in Word (.docx) shall be readable into AEGIS: the SOP's sections found by their headings, with their numbering, bullets and tables, and the forms it lists shown for Document Control to add. Reading the file shall save nothing: the author checks the text and saves it, and the save shall record the file's name and fingerprint. A file that is not a Word file, is damaged or is too large shall be refused in plain words.",
+      "text": "An SOP or a form already written in Word (.docx) shall be readable into AEGIS: the SOP's sections found by their headings, with their numbering, bullets, tables and the signs Word keeps in its picture fonts, and the forms it lists shown for Document Control to add. A sign that is not known shall be marked in its place and told, and footnotes shall be told. Reading the file shall save nothing: the author checks the text and saves it, and the save shall record the file's name and fingerprint. A file that is not a Word file, is damaged or is too large shall be refused in plain words.",
       "source": "Quality request (Dr Nour El-Din), 19/12/2026",
       "criticality": "Medium",
       "depth": "Full",
@@ -944,7 +944,7 @@
     {
       "id": "DC-43",
       "group": "Document control",
-      "text": "A form shall be written on the pages it is printed on, as an SOP is: its head filled in by AEGIS, then its headings, words, lists and tables, with boxes to tick, spaces and lines to write on by hand, rows as tall as a hand needs and tables with no lines, on a paper that stands or lies on its side. A form in Word shall be read as it stands on its own paper: its side, its tables with their merged cells, widths and heights, its two rows of headings, its boxes and its spaces, and what is there for the pen at the head and the foot of its pages; what is left out or cannot be read shall be told, and nothing shall be saved by reading. An empty form shall not go for review; the empty cells of a form shall not stop it. A form written in the boxes of before shall come onto its pages with every word, and what was saved shall keep its fingerprint.",
+      "text": "A form shall be written on the pages it is printed on, as an SOP is: its head filled in by AEGIS, then its headings, words, lists and tables, with boxes to tick, spaces and lines to write on by hand, rows as tall as a hand needs and tables with no lines, on a paper that stands or lies on its side. A form in Word shall be read as it stands on its own paper: its side, its tables with their merged cells, widths and heights, its two rows of headings, its boxes and its spaces, the signs Word keeps in its picture fonts, and what is there for the pen at the head and the foot of its pages; what is left out or cannot be read shall be told, a sign that is not known shall be marked in its place, and nothing shall be saved by reading. What belongs to the pages of a form shall not come into the text of an SOP by pasting. An empty form shall not go for review; the empty cells of a form shall not stop it. A form written in the boxes of before shall come onto its pages with every word, and what was saved shall keep its fingerprint.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 9)",
       "criticality": "Medium",
       "depth": "Full",

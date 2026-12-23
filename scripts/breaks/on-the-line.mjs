@@ -52,6 +52,10 @@ const B = [
   ["46 the changes are named in English to a reviewer who reads Arabic", "src/ui/changes.tsx", "{say(en, ar)}", "{en}", A, "GEN-16 DC-40"],
   ["47 what changed beside the lines has no Arabic", "src/lib/arabic.ts", "\"It is new: it was not there when you answered.\": ", "\"It is new.\": ", A, "GEN-16 DC-42"],
   ["48 a review that was given back sends Quality to the reviewer's own page", "src/lib/todo.ts", "work.href.replace(/\\/review$/, \"\")", "work.href", "tests/one-owner.test.ts", "GEN-15"],
+  ["49 sent to other reviewers, the answers never reach the audit trail", PA, "    if (answers.length) {", "    if (false) {", T, "DC-41"],
+  ["50 settled, the answers given never reach the audit trail", "src/lib/review-round.ts", "...(answers.length ? { answers } : {}) }", "}", T, "DC-41"],
+  ["51 a document sent for the first time says its comments were answered", PA, "    if (answers.length) {", "    if (true) {", T, "DC-41"],
+  ["52 a comment that was sent is written over through another review", NS, "WHEN EXISTS (SELECT 1 FROM review_notes WHERE id = NEW.id)", "WHEN 0", T, "DC-40"],
 ];
 // node scripts/breaks/on-the-line.mjs 7,38 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

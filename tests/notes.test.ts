@@ -14,7 +14,7 @@ import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { cairoDay } from "../src/lib/time.ts";
 import { actorOf, createUser, getUser, grantRole, type Role, type User } from "../src/lib/users.ts";
 import { sopPaperHtml } from "../src/paper/paper.ts";
-import { beforeSchema29, lastAudit, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema29, lastAudit, lastAuditOf, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
 
 /**
  * Step 9 of the approved design (22 December 2026): a comment is written on the line itself, its author answers it beside
@@ -327,6 +327,31 @@ describe("each comment is answered on its line (DC-41)", () => {
     expect(getIssue(w.db, r.id)!.status).toBe("in_review");
   });
 
+  it("DC-41 sent to other reviewers, or settled, the answers are in the audit trail all the same", async () => {
+    const w = await makeWorld(), r = await returned(w), other = person(w, "T-21", "Heba Sami", ["reviewer"]);
+    const told = (action: string) => JSON.parse(lastAuditOf(w.db, action).after_json as string) as { round: number; answers?: { comment: string; answer: string; words: string; by: string }[] };
+    answerNote(w.db, w.author, r.a.id, "no_change", "It is 8 in the guideline.");
+    answerNote(w.db, w.author, r.b.id, "changed", "");
+    for (const id of [r.id, r.formId]) await paper(w, id, [other.id]);
+    sendPack(w.db, w.controller, r.id, [other.id], cairoDay());
+    expect(lastAuditOf(w.db, "Comments answered").summary).toBe(`The comments of round 1 on ${r.document.code} were answered, and Mona Adel sent it for review again.`);
+    expect(told("Comments answered")).toMatchObject({ round: 1, answers: [{ comment: "The limit is 8 degrees Celsius.", answer: "no_change", words: "It is 8 in the guideline.", by: "Dina Lotfy" }, { comment: "Say the day first.", answer: "changed" }] });
+    // The second round is answered in part when the Quality Approver settles it.
+    const c = note(w, r.id, "door", "Which door?", other);
+    note(w, r.formId, "Reading", "In which unit?", other);
+    says(w, r.id, other);
+    answerNote(w.db, w.author, c.id, "no_change", "There is one door.");
+    settleComments(w.db, w.approver, r.id, "The guideline writes it this way.");
+    const settled = (w.db.prepare("SELECT entity_ref, after_json FROM audit_events WHERE action = 'Comments settled' ORDER BY seq").all() as { entity_ref: string; after_json: string }[]).map((x) => [x.entity_ref, JSON.parse(x.after_json).answers]);
+    expect(settled).toEqual([[r.document.code, [expect.objectContaining({ comment: "Which door?", answer: "no_change", words: "There is one door.", by: "Dina Lotfy" })]], [r.form.code, undefined]]);
+  });
+
+  it("DC-41 a document sent for the first time says nothing of answers", async () => {
+    const w = await makeWorld();
+    await underReview(w);
+    expect(w.db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'Comments answered'").get()).toEqual({ n: 0 });
+  });
+
   it("DC-41 with every comment answered on its line no reply is asked for, and AEGIS counts the answers itself", async () => {
     const w = await makeWorld(), r = await returned(w);
     answerNote(w.db, w.author, r.a.id, "no_change", "It is 8 in the guideline.");
@@ -417,6 +442,14 @@ describe("the record (DC-40, DC-41)", () => {
     old.exec(beforeSchema29(SCHEMA));
     for (let v = 29; v <= SCHEMA_VERSION; v += 1) old.exec(MIGRATIONS[v]);
     expect(shapeOf(old)).toEqual(shapeOf(openDb(":memory:")));
+  });
+
+  it("DC-40 a comment that was sent is not written over through a review that is still open", async () => {
+    const w = await makeWorld(), other = person(w, "T-21", "Heba Sami", ["reviewer"]), r = await underReview(w, [w.reviewer, other]), a = note(w, r.id, "8 C", "The limit is 8 degrees Celsius.");
+    says(w, r.id);
+    const open = latestRound(w.db, r.id).find((x) => x.reviewer_id === other.id)!.id;
+    expect(() => w.db.prepare("INSERT OR REPLACE INTO review_notes (id, review_id, comment, written_at) VALUES (?, ?, 'Nothing to say.', ?)").run(a.id, open, `${TODAY}T09:00:00.000Z`)).toThrow(/never written over/);
+    expect(notesOf(w.db, a.review_id)[0].comment).toBe("The limit is 8 degrees Celsius.");
   });
 
   it("DC-41 what is sent back says so in the audit trail, and the chain holds", async () => {

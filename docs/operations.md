@@ -394,8 +394,8 @@ only by Quality's decision.
 - **A form in Word** is read with **Read a file** on its writing page. What AEGIS could not read, or left out because it
   prints its own head and foot, is listed under **Check against the file**: compare it with the file before Save.
 - **Going back to an earlier release** (`--back`) keeps the comments and their answers, but the earlier release does not
-  show them: have the open comments answered before going back, because a document with one unanswered does not go for
-  review there either. A form saved on its pages opens there by its plain parts, with every word, its spaces to write in as
+  show them: before going back, have the open comments answered, and have each reviewer send or delete what they wrote
+  and did not send, because a document with a comment unanswered does not go for review there either. A form saved on its pages opens there by its plain parts, with every word, its spaces to write in as
   underscores, and without its boxes, its merged cells and its sideways paper.
 
 ## Claude (DC-26, GEN-07 to GEN-12, DC-29, DC-30, TR-21, TR-23, TR-24, CA-09, DV-13, CC-10, AU-13, RC-11, IM-12, NV-11; releases 1.35.0 to 1.62.0)

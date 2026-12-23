@@ -1,5 +1,6 @@
 import { undo } from "prosemirror-history";
-import type { Node } from "prosemirror-model";
+import { Slice, type Node } from "prosemirror-model";
+import { EditorState } from "prosemirror-state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writtenParas } from "../src/lib/compare.ts";
 import { getIssue, latestRound, openIssue } from "../src/lib/documents.ts";
@@ -10,11 +11,12 @@ import { answerNote, notesOf, pagesOf, readLines, settledNotes, writeNote } from
 import { reviewedTogether, whatIsReadTogether } from "../src/lib/review-round.ts";
 import { asForm, asRich, docOf, emptyRich, formOf, MAX_LINES, plainOf, readRich, richFrom, richSchema, toFinish, type Rich } from "../src/lib/rich.ts";
 import { partsOf } from "../src/lib/sop-check.ts";
+import { levelNo } from "../src/lib/sop-import.ts";
 import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, sopTextHash, type SopText } from "../src/lib/sop-text.ts";
 import { hold, keepWords, openText, saveWords } from "../src/lib/sop-writing.ts";
 import { zipWrite } from "../src/lib/word.ts";
 import { paperPieces, sopPaperHtml } from "../src/paper/paper.ts";
-import { headRows, insertBox, insertLines, insertRule, insertSpace, moreLines, moveBy, sizeSpace, turnSheet, typeAfter } from "../src/ui/writing/commands.ts";
+import { headRows, insertBox, insertLines, insertRule, insertSpace, moreLines, moveBy, pastedIn, sizeSpace, turnSheet, typeAfter } from "../src/ui/writing/commands.ts";
 import { hideLines, rowHeight } from "../src/ui/writing/tables.ts";
 import { handOn } from "./hand.ts";
 import { makeWorld, pdfBytes, TODAY, type World } from "./helpers.ts";
@@ -214,6 +216,69 @@ describe("a form of Word is read as it stands on its paper (DC-43)", () => {
     expect(readWord(wp(r("Sign here")), wp(DRAWING)).checks).toEqual([expect.stringMatching(/a picture or a drawn shape\. AEGIS reads words and tables only/)]);
     expect(readWord(wp(r("Sign here"))).checks).toBeUndefined();
     expect(() => readWord(wp(""))).toThrow(/no text AEGIS can read/);
+  });
+});
+
+describe("a file is read for what it prints, and what is not read is told (DC-43)", () => {
+  const sym = (font: string, char: string) => `<w:r><w:sym w:font="${font}" w:char="${char}"/></w:r>`, inFont = (font: string, text: string) => `<w:r><w:rPr><w:rFonts w:ascii="${font}"/></w:rPr><w:t>${text}</w:t></w:r>`;
+
+  it("DC-43 a sign of Word's picture fonts is the sign it prints: a limit keeps its sign, and a microgram is no milligram", () => {
+    const got = readWord(wp(r("Keep at ") + sym("Symbol", "F0A3") + r(" 25 ") + sym("Symbol", "F0B0") + r("C, ") + sym("Symbol", "F0B1") + r(" 2")), wp(r("Take 5 ") + inFont("Symbol", "m") + r("g")), wp(sym("Times New Roman", "2265") + r(" 60 % ") + inFont("Symbol", "\uf0b3")));
+    expect(short(docOf(got.text)!)).toEqual(["paragraph: Keep at ≤ 25 °C, ± 2", "paragraph: Take 5 µg", "paragraph: ≥ 60 % ≥"]);
+    expect(got.checks).toBeUndefined();
+    // A tick of a picture font is a tick, and its empty box is a box of the form.
+    expect(short(treeOf(wp(sym("Wingdings", "F0FC") + r(" Done ") + TICK + r(" Not done"))))).toEqual(["paragraph: ✓ Done ☐ Not done"]);
+  });
+
+  it("DC-43 a sign it does not know is marked where it stood and told, and so is a footnote", () => {
+    const got = readWord(wp(r("Handle with care ") + sym("Wingdings", "F04A")), wp(r("Read twice") + "<w:r><w:footnoteReference w:id=\"1\"/></w:r>" + r(" a day") + "<w:r><w:footnoteReference w:id=\"2\"/></w:r>"));
+    expect(short(docOf(got.text)!)).toEqual(["paragraph: Handle with care [?]", "paragraph: Read twice a day"]);
+    expect(got.checks).toEqual([
+      "A sign of a picture font could not be read. Its place is marked [?]: write what the file shows there.",
+      "The file has 2 footnotes. AEGIS does not read footnotes: write what they say where it belongs.",
+    ]);
+    // "[?]" written by somebody is their own words.
+    expect(readWord(wp(r("Is it [?] or not"))).checks).toBeUndefined();
+  });
+
+  it("DC-43 a crafted file asks for no more than Word itself allows", () => {
+    expect([levelNo("1000000000"), levelNo("-3"), levelNo("x"), levelNo("2"), levelNo(undefined)]).toEqual([8, 0, 0, 2, 0]);
+    expect(short(treeOf(wp(`<w:r><w:rPr><w:sz w:val="2000000000"/></w:rPr><w:t>Name ${DOTS(30)} here</w:t></w:r>`)))).toEqual(["paragraph: Name ______ here"]);
+    expect(() => readWord(tbl([1000], [tr([{ p: wp(r("Wide")), span: 150 }, "x"])], { lined: true }))).toThrow(/more than 100 columns/);
+    const at = performance.now();
+    treeOf(wp(r(`Name ${DOTS(60_000)}x`)));
+    expect(performance.now() - at).toBeLessThan(2_000);
+  });
+});
+
+describe("what only a form has stays in forms (DC-43)", () => {
+  const formDoc = () => richFrom(formText(`Read by ${DOTS(80)} ☐ Morning\n${DOTS(400)}\n| Time | ☐ Yes |\n| | |`, "Reading"), "Form");
+  const only = new Set(["box", "blank", "lines", "rule"]), held = (parts: readonly Node[]) => parts.flatMap((b) => { const out = only.has(b.type.name) ? [b.type.name] : []; b.descendants((c) => void (only.has(c.type.name) && out.push(c.type.name))); return out; });
+
+  it("DC-43 copied into an SOP, its boxes and spaces are signs and its table is a table; pasted into a form they stay what they are", () => {
+    const table = N.table.create({ high: 12, bare: true }, N.table_row.create(null, N.table_cell.create(null, N.paragraph.create(null, N.box.create()))));
+    const slice = new Slice(formDoc().child(1).content.addToEnd(N.rule.create()).addToEnd(table), 0, 0);
+    expect(held(slice.content.content)).toEqual(expect.arrayContaining(["box", "blank", "lines", "rule"]));
+    const inSop = pastedIn(EditorState.create({ doc: emptyRich("SOP") }), slice);
+    expect(held(inSop.content.content)).toEqual([]);
+    expect(inSop.content.textBetween(0, inSop.content.size, "\n")).toMatch(/^.*Read by ______ ☐ Morning/s);
+    expect(inSop.content.lastChild!.attrs).toEqual({ cols: null, high: null, bare: false });
+    inSop.content.forEach((b) => b.check());
+    expect(held(pastedIn(EditorState.create({ doc: emptyRich("Form") }), slice).content.content)).toEqual(expect.arrayContaining(["box", "blank", "lines"]));
+    // Words copied from the middle of a line have no block round them.
+    const inline = new Slice(N.paragraph.create(null, [richSchema.text("Yes "), N.box.create()]).content, 0, 0);
+    expect(pastedIn(EditorState.create({ doc: emptyRich("SOP") }), inline).content.textBetween(0, 5)).toBe("Yes ☐");
+  });
+
+  it("DC-43 an SOP that holds one is refused, because the release before could not open it", () => {
+    for (const bit of [N.box.create(), N.blank.create()]) {
+      const sop = emptyRich("SOP"), at = sop.child(0).nodeSize; let to = 0;
+      sop.descendants((c, pos) => { if (!to && c.type === N.paragraph && pos >= at) to = pos + 1; });
+      const doc = sop.replace(to, to, new Slice(N.paragraph.create(null, bit).content, 0, 0));
+      expect(held([doc])).toHaveLength(1);
+      expect(() => readRich(asRich(doc), "SOP")).toThrow(/does not have the sections of its template/);
+    }
+    expect(readRich(asRich(formDoc()), "Form").attrs.kind).toBe("Form");
   });
 });
 

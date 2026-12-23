@@ -206,6 +206,9 @@ export function commentsTogether(db: Db, issueId: number): { item: Reviewed; not
     return { item, notes, left: notes.filter((n) => !n.answer) };
   });
 }
+/** The comments of the last round that were answered, each with its answer, as the audit trail keeps them (DC-41). */
+export const answersOn = (db: Db, item: Reviewed) =>
+  commentsOn(db, item.issue.id).flatMap((n) => (n.answer ? [{ document: item.doc.code, reviewer: n.reviewer, ...asRecord(n), answer: n.answer.kind, words: n.answer.words, by: n.answer.by }] : []));
 /** What keeps the document from going back, in words; null when every comment is answered. */
 export function leftToAnswer(db: Db, issueId: number): string | null {
   const left = commentsTogether(db, issueId).filter((x) => x.left.length);

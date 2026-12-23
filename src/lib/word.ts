@@ -16,7 +16,7 @@ export type ZipEntry = { name: string; data: Buffer };
 
 /**
  * Reads every file in a zip (stored or deflated, as Word writes them). `only` reads just the parts named; `maxBytes`
- * refuses a part that unpacks to more than that, so a crafted file cannot fill the server's memory.
+ * refuses parts that unpack to more than that together, so a crafted file cannot fill the server's memory.
  */
 export function zipRead(bytes: Uint8Array, limits: { only?: (name: string) => boolean; maxBytes?: number } = {}): ZipEntry[] {
   const buf = Buffer.from(bytes);
@@ -31,6 +31,7 @@ export function zipRead(bytes: Uint8Array, limits: { only?: (name: string) => bo
   const count = buf.readUInt16LE(end + 10);
   let at = buf.readUInt32LE(end + 16);
   const entries: ZipEntry[] = [];
+  let unpacked = 0;
   for (let n = 0; n < count; n++) {
     if (buf.readUInt32LE(at) !== 0x02014b50) throw new AegisError("That Word file is damaged.");
     const method = buf.readUInt16LE(at + 10);
@@ -46,7 +47,7 @@ export function zipRead(bytes: Uint8Array, limits: { only?: (name: string) => bo
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + size);
     if (method !== 0 && method !== 8) throw new AegisError("That Word file uses a compression AEGIS cannot read.");
-    const max = limits.maxBytes;
+    const max = limits.maxBytes && Math.max(1, limits.maxBytes - unpacked);
     if (max && method === 0 && raw.length > max) throw new AegisError("That Word file is too large for AEGIS to read.");
     let data: Buffer;
     try {
@@ -54,6 +55,7 @@ export function zipRead(bytes: Uint8Array, limits: { only?: (name: string) => bo
     } catch {
       throw new AegisError(max ? "That Word file is too large for AEGIS to read, or it is damaged." : "That Word file is damaged.");
     }
+    unpacked += data.length;
     entries.push({ name, data });
   }
   return entries;

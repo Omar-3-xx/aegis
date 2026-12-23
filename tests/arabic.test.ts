@@ -77,20 +77,20 @@ async function open(w: World, u: User, page: string, lang?: "en" | "ar"): Promis
   return renderToStaticMarkup((await Screen({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) } as never)) as Parameters<typeof renderToStaticMarkup>[0]);
 }
 
-/** What a page says that is not marked as English, as somebody's own words, or as one choice of a list. */
+/** What a page says that is not marked as English, as somebody's own words, or as one choice of a list. What is marked as Arabic is read wherever it stands. */
 function said(html: string): string {
   const alone = /^(br|hr|img|input|meta|link|path|circle|rect|line|use|col|wbr)$/;
   const stack: boolean[] = [];
   let out = "";
   let at = 0;
   for (const m of html.matchAll(/<(\/?)([a-z0-9]+)\b([^>]*?)(\/?)>/gi)) {
-    if (!stack.includes(true)) out += `${html.slice(at, m.index)} `;
+    if (!stack.at(-1)) out += `${html.slice(at, m.index)} `;
     at = m.index + m[0].length;
     if (m[1]) stack.pop();
-    else if (!m[4] && !alone.test(m[2])) stack.push(/^(bdi|option|style|script)$/.test(m[2]) || /\slang="en"/.test(m[3]));
+    else if (!m[4] && !alone.test(m[2])) stack.push(/^(bdi|option|style|script)$/.test(m[2]) || /\slang="en"/.test(m[3]) || (!/\slang="ar"/.test(m[3]) && !!stack.at(-1)));
   }
   // A code (QAS001, QAS001-F02) is no word: it is read as it is printed.
-  return (stack.includes(true) ? out : out + html.slice(at)).replace(/\b[A-Z]{3}\d{3}[A-Z\d-]*/g, " ").replace(/\u2068[^\u2069]*\u2069/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  return (stack.at(-1) ? out : out + html.slice(at)).replace(/\b[A-Z]{3}\d{3}[A-Z\d-]*/g, " ").replace(/\u2068[^\u2069]*\u2069/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
 }
 /** The English words left in what an Arabic page says: the names of AEGIS, of its kinds of paper and of codes are not words. */
 const english = (html: string) => [...new Set((said(html).match(/[A-Za-z][A-Za-z'-]*[A-Za-z]/g) ?? []).filter((x) => !/^(AEGIS|Phoenix|SOP|SOPs|CAPA|PDF|Word)$/.test(x)))];

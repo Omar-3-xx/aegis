@@ -4,8 +4,8 @@ import {
   sendForReview, startReview, type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention,
 } from "./documents.ts";
 import { runEffectiveSwitch, waitsFor } from "./effect-day.ts";
-import { asRecord, commentsTogether, leftToAnswer } from "./review-notes.ts";
-import { decisionsOf, isSettled, whyNotReviewer, writeDecision } from "./review-round.ts";
+import { answersOn, commentsTogether, leftToAnswer } from "./review-notes.ts";
+import { decisionsOf, isSettled, reviewedTogether, whyNotReviewer, writeDecision } from "./review-round.ts";
 import { approvedPaperText, latestSopText, missingParts, typeWord, writtenKind } from "./sop-text.ts";
 import { unsavedWords } from "./sop-writing.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -164,6 +164,12 @@ export function sendPack(db: Db, controller: User, issueId: number, reviewerIds:
   assertReady(db, controller, issueId, reviewerIds);
   const { doc } = need(db, issueId);
   return tx(db, () => {
+    // DC-41: the answers to the last round are fixed from here on, whoever is asked next, so they go into the audit trail first.
+    const answers = reviewedTogether(db, issueId).flatMap((p) => answersOn(db, p));
+    if (answers.length) {
+      const { round } = latestRound(db, issueId)[0];
+      audit(db, actorOf(controller), { action: "Comments answered", entity: "document", ref: doc.code, summary: `The comments of round ${round} on ${doc.code} were answered, and ${controller.name} sent it for review again.`, after: { round, answers } });
+    }
     sendForReview(db, controller, issueId, reviewerIds, today);
     const sent = packOf(db, doc.id).filter((p) => p.issue.status === "draft");
     for (const p of sent) sendForReview(db, controller, p.issue.id, reviewerIds, today);
@@ -211,7 +217,7 @@ export function sendBack(db: Db, user: User, issueId: number, reply: string, tod
   const { doc } = need(db, issueId);
   const { round } = askedFor(db, issueId)[0];
   return tx(db, () => {
-    const answered = commentsTogether(db, issueId).flatMap((x) => x.notes.map((n) => ({ document: x.item.doc.code, reviewer: n.reviewer, ...asRecord(n), answer: n.answer!.kind, words: n.answer!.words, by: n.answer!.by })));
+    const answered = reviewedTogether(db, issueId).flatMap((p) => answersOn(db, p));
     const kept = answered.filter((a) => a.answer === "no_change").length;
     const words = reply.trim() || `Each comment is answered on its line: ${[answered.length - kept ? `${answered.length - kept} changed` : "", kept ? `${kept} not changed, with the reason` : ""].filter(Boolean).join(", ")}.`;
     writeDecision(db, issueId, "reply", actorOf(user), words, reply.trim() ? {} : { counted: true }, round);

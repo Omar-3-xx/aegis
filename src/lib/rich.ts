@@ -244,7 +244,7 @@ export function readRich(value: unknown, kind: RichKind): Node {
   doc.descendants((_, pos) => {
     deep = Math.max(deep, doc.resolve(pos).depth);
   });
-  if (doc.type !== N.doc || doc.attrs.kind !== kind || shapeOf(doc) !== SHAPE[kind].join() || (doc.attrs.wide && kind !== "Form") || deep > MAX_DEPTH) throw new RichError("The text does not have the sections of its template. Load the page again.");
+  if (doc.type !== N.doc || doc.attrs.kind !== kind || shapeOf(doc) !== SHAPE[kind].join() || (doc.attrs.wide && kind !== "Form") || (kind !== "Form" && holdsPen(doc)) || deep > MAX_DEPTH) throw new RichError("The text does not have the sections of its template. Load the page again.");
   return doc;
 }
 
@@ -798,6 +798,22 @@ export function asForm(blocks: Node[], keepRows = false, full = LINE_UNITS): Nod
   for (const b of blocks) out.push(...join(again(b, true, full), out));
   return out;
 }
+/** What only a form has: the release before DC-43 cannot open a text that holds one. */
+const PEN = new Set<string>([N.box.name, N.blank.name, N.lines.name, N.rule.name]);
+const holdsPen = (doc: Node) => {
+  let pen = false;
+  doc.descendants((c) => void (pen ||= PEN.has(c.type.name)));
+  return pen;
+};
+/** Copied from a form into another document: its boxes and its spaces are the signs of one, and its rows as tall as their words. */
+export const outOfForm = (parts: readonly Node[]): Node[] => parts.map((b) => {
+  if (b.type === N.box || b.type === N.blank) return richSchema.text(b.type.spec.leafText!(b));
+  if (b.type === N.lines) return p(richSchema.text(BLANK));
+  if (b.type === N.rule) return p();
+  if (b.isLeaf) return b;
+  const inside = Fragment.from(outOfForm(b.content.content));
+  return b.type === N.table ? N.table.create({ cols: b.attrs.cols }, inside) : b.copy(inside);
+});
 /** How much of the width of the page each cell of a table takes, from 0 to 1. */
 function sharesOf(table: Node): Map<Node, number> {
   const grid = gridOf(table), width = Math.max(...grid.map((r) => r.length)), out = new Map<Node, number>();

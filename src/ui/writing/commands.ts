@@ -1,13 +1,13 @@
 import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
 import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { InputRule, wrappingInputRule } from "prosemirror-inputrules";
-import type { Node, NodeType, ResolvedPos } from "prosemirror-model";
+import { Fragment, Slice, type Node, type NodeType, type ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { addRowAfter, goToNextCell, isInTable, TableMap } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import {
-  asForm, COLUMNS, endsLine, forThePen, freshId, hasTail, idsIn, isEmpty, MAX_LINES, needsTail, NOTHING, numbersOf, printed, richSchema, shapeOf, startTable, stepNamed, stepsNamed, targetsOf, type Numbers,
+  asForm, COLUMNS, endsLine, forThePen, freshId, hasTail, idsIn, isEmpty, MAX_LINES, needsTail, NOTHING, numbersOf, outOfForm, printed, richSchema, shapeOf, startTable, stepNamed, stepsNamed, targetsOf, type Numbers,
   type PartOfPaper,
 } from "@/lib/rich";
 
@@ -469,6 +469,18 @@ function penIn(s: EditorState, at: number): Transaction | null {
   if (!isForm(s) || line.type !== N.paragraph) return null;
   const made = $a.depth === 2 ? asForm([line]) : [forThePen(line)];
   return made.length === 1 && made[0] === line ? null : s.tr.replaceWith($a.before(), $a.after(), made);
+}
+
+/**
+ * What is pasted, for the document it is pasted in. The dots and the boxes of a form are spaces to write in and boxes to tick,
+ * as in one that is read from a file; in any other document they are the signs of them (DC-43).
+ */
+export function pastedIn(s: EditorState, slice: Slice): Slice {
+  const all = slice.content.content as Node[];
+  if (!isForm(s)) return new Slice(Fragment.from(outOfForm(all)), slice.openStart, slice.openEnd);
+  if (!all[0]?.isBlock) return slice;
+  const list = asForm(all, true);
+  return new Slice(Fragment.from(list), list[0].isLeaf ? 0 : slice.openStart, list.at(-1)!.isLeaf ? 0 : slice.openEnd);
 }
 
 // ── A line that names another step points at the step itself (DC-37) ──

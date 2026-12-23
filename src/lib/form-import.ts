@@ -3,7 +3,7 @@ import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
 import { asForm, asRich, BOX, formOf, richSchema, roman, ROW_MM, ticks } from "./rich.ts";
 import { dotUnits, LINE_UNITS } from "./sop-format.ts";
-import { find, headingLevel, kid, kids, on, openWord, styleBold, styleNum, styleRtl, val, type El, type Imported, type Word } from "./sop-import.ts";
+import { find, headingLevel, kid, kids, levelNo, notRead, on, openWord, saidIn, signOf, styleBold, styleNum, styleRtl, val, type El, type Imported, type Word } from "./sop-import.ts";
 import { normaliseSopText } from "./sop-text.ts";
 
 /**
@@ -24,6 +24,7 @@ export function formFromWord(bytes: Uint8Array, fileName: string, title: string)
   // A picture, or a box drawn as a shape, is no text: its place is said, never passed over in silence.
   const drawn = count(body!, DRAWN);
   if (drawn) checks.push(`The file has ${drawn === 1 ? "a picture or a drawn shape" : `${drawn} pictures or drawn shapes`}. AEGIS reads words and tables only: put back what is missing.`);
+  checks.push(...[body!, word.head, word.foot].flatMap((el) => (el ? notRead(el) : [])));
   // Neither is a title that is not the one it has in AEGIS, nor a line at the foot.
   const left = [...head, ...foot].filter((b) => !forPen(b)).map((b) => wordsIn(b).replace(/\s+/g, " ").trim()).filter((s) => s && same(s) !== same(title) && !OWN.test(s));
   if (left.length) checks.push(`AEGIS prints its own head and foot, so this was left out: ${left.map((s) => `“${s}”`).join(", ")}.`);
@@ -58,8 +59,8 @@ const TICK_MM = 14;
 
 /** What Word says of its pages: their size, or their margins. */
 const pages = (el: El, name: string): El[] => el.kids.flatMap((k) => (typeof k === "string" || k.name === "w:tbl" ? [] : k.name === name ? [k] : pages(k, name)));
-/** Word's usual size, in points. */
-const DOT_PT = 11;
+/** Word's usual size, in points, and the largest a run of dots is measured by. */
+const DOT_PT = 11, MAX_PT = 72;
 /** How many dots fill a line of the page: at that size a dot is close to one millimetre wide. */
 function dotsAcross(body: El): number {
   const size = pages(body, "w:pgSz").at(-1)?.attrs ?? {}, margin = pages(body, "w:pgMar").at(-1)?.attrs ?? {};
@@ -73,6 +74,8 @@ const drawnSide = (b: El | undefined, side: string) => {
   return v === undefined ? undefined : v !== "nil" && v !== "none";
 };
 const SIDES = [["top", "insideH"], ["bottom", "insideH"], ["left", "insideV"], ["right", "insideV"]] as const;
+/** Word stops at 63 columns; no page holds a hundred. */
+const MAX_COLUMNS = 100;
 const isDark = (shd: El | undefined) => !!shd && !/^(auto|ffffff)$/i.test(shd.attrs["w:fill"] ?? "auto");
 const letters = (n: number) => String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26));
 const counted = (n: number, format: string) => {
@@ -192,11 +195,11 @@ class Reader {
       for (const k of el.kids) {
         if (typeof k === "string" || NOT_WORDS.has(k.name)) continue;
         if (k.name === "w:r") {
-          const points = Number(val(kid(kid(k, "w:rPr"), "w:sz")) ?? 0) / 2;
+          const points = Math.min(MAX_PT, Number(val(kid(kid(k, "w:rPr"), "w:sz")) ?? 0) / 2);
           large = points > DOT_PT + 1 ? points / DOT_PT : 1;
           walk(k, this.marks(kid(k, "w:rPr"), styleBold(styles, styleId)));
         } else if (k.name === "w:t") {
-          const s = k.kids.filter((x): x is string => typeof x === "string").join("");
+          const s = saidIn(el, k);
           put(!s.trim() && s.length > 4 && lined(marks) ? "_".repeat(s.length) : s, marks);
         } else if (k.name === "w:tab" || k.name === "w:ptab") put(lined(marks) ? "_".repeat(12) : "\t", marks);
         else if (k.name === "w:br" && k.attrs["w:type"] === "page") newPage ||= !inline.length;
@@ -204,6 +207,7 @@ class Reader {
         else if (k.name === "w:noBreakHyphen") put("-", marks);
         else if (k.name === "w:sym") {
           if (SYMBOL_BOXES[k.attrs["w:font"] ?? ""]?.test((k.attrs["w:char"] ?? "").replace(/^F0/i, ""))) inline.push(N.box.create());
+          else put(signOf(k), marks);
         } else if (k.name === "w:fldChar") {
           if (find(k, "w:checkBox")) inline.push(N.box.create());
         } else walk(k, marks);
@@ -211,7 +215,7 @@ class Reader {
     };
     walk(p, []);
 
-    const own = kid(pPr, "w:numPr"), num = own ? { numId: val(kid(own, "w:numId")) ?? "0", ilvl: Number(val(kid(own, "w:ilvl")) ?? 0) } : styleNum(styles, styleId);
+    const own = kid(pPr, "w:numPr"), num = own ? { numId: val(kid(own, "w:numId")) ?? "0", ilvl: levelNo(val(kid(own, "w:ilvl"))) } : styleNum(styles, styleId);
     const id = num && num.numId !== "0" ? numbering.listOf.get(num.numId) ?? `n${num.numId}` : null, levels = id ? numbering.levels.get(id) : undefined;
     const level = num ? levels?.get(num.ilvl) : undefined;
     let list: Par["list"] = null;
@@ -272,6 +276,7 @@ class Reader {
       rows.push(row);
     });
     if (!width) return null;
+    if (width > MAX_COLUMNS) throw new AegisError(`A table in that Word file has more than ${MAX_COLUMNS} columns, which no page holds. Divide it in Word, then read the file again.`);
     // A row that stops before the others is filled with an empty cell, so every row is as wide as the table.
     const taken = rows.map(() => 0);
     rows.forEach((row, r) => row.forEach((c) => { for (let y = 0; y < c.down && r + y < rows.length; y += 1) taken[r + y] += c.across; }));
@@ -368,7 +373,7 @@ function usual(heights: number[]): number {
 // ── Lines ──
 
 /** A space to write in, and the name of the one after it on the same line. */
-const NEXT_NAME = /[.…_·]{2,}[\s\u00a0]*(?=[^\s.…_·][^.…_·:]{0,40}:)/gu;
+const NEXT_NAME = /(?<![.…_·])[.…_·]{2,}[\s\u00a0]*(?=[^\s.…_·][^.…_·:]{0,40}:)/gu;
 /**
  * Names with a space after each, typed one after another in one paragraph, as Word sets them: a new line begins before the
  * name that has no room on the line. A letter takes the room of about two dots.

@@ -39,6 +39,10 @@ CREATE INDEX review_notes_by_review ON review_notes(review_id, id);
 CREATE TRIGGER review_notes_while_asked BEFORE INSERT ON review_notes
 WHEN ${sent("NEW.review_id")} OR ${ended("NEW.review_id")}
 BEGIN SELECT RAISE(ABORT, 'A comment is written only while its reviewer is asked.'); END;
+-- INSERT OR REPLACE takes the row that was there away and asks no other trigger.
+CREATE TRIGGER review_notes_once BEFORE INSERT ON review_notes
+WHEN EXISTS (SELECT 1 FROM review_notes WHERE id = NEW.id)
+BEGIN SELECT RAISE(ABORT, 'A comment is never written over another.'); END;
 -- A comment that was sent is never changed. One not sent yet goes on with its own reviewer when they are asked again, word for word.
 CREATE TRIGGER review_notes_sent_locked BEFORE UPDATE ON review_notes
 WHEN ${sent("OLD.review_id")} OR NEW.id <> OLD.id

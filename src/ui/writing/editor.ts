@@ -4,18 +4,18 @@ import { gapCursor } from "prosemirror-gapcursor";
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { inputRules, undoInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
-import { DOMParser as Reader, DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
+import { DOMParser as Reader, DOMSerializer, type Node } from "prosemirror-model";
 import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Selection, type Command } from "prosemirror-state";
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
 import { follow as followLines, lineAt, lineSaying, linesIn, wordsOf } from "@/lib/lines";
-import { asForm, asRich, idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
+import { asRich, idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
 import { chrome, flowPages, furnish, GAP_MM, MM, sheetOf, type Measured } from "@/paper/pages.mjs";
 import type { PaperPieces } from "@/paper/paper";
 import { contentsHtml, sheetClass } from "@/paper/rich-paper";
 import {
-  align, alignedTo, bold, clearAcross, dropNumber, followWords, guard, indent, inNode, insertBox, insertBreak, insertLines, insertRule, insertSpace, insertTable, isForm, italic, lastCell, lineEnd, linkedFirst, linking,
+  align, alignedTo, bold, clearAcross, dropNumber, followWords, guard, indent, inNode, insertBox, insertBreak, insertLines, insertRule, insertSpace, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, pastedIn,
   linkLine, listAt, M, marked, moreLines, moveBy, N, nameStep, nextCell, numbering, numbersIn, NUMBERS, outdent, putAt, putBlock, sectionAt, selectSection, sizeSpace, startSection, stepsToName, sub, sup, toggleList,
   toggleNote, toggleStep, turnSheet, typeAfter, typed, underHeading, underline, type Place,
 } from "./commands";
@@ -251,12 +251,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
         return true;
       },
     },
-    // The dots and the boxes of a form that is pasted are spaces to write in and boxes to tick, as in one that is read from a file.
-    transformPasted(slice, v) {
-      if (!isForm(v.state) || !slice.content.firstChild?.isBlock) return slice;
-      const list = asForm(slice.content.content as Node[], true);
-      return new Slice(Fragment.from(list), list[0].isLeaf ? 0 : slice.openStart, list.at(-1)!.isLeaf ? 0 : slice.openEnd);
-    },
+    transformPasted: (slice, v) => pastedIn(v.state, slice),
     transformPastedHTML: (html) => (/data-pm-slice/.test(html) ? ownWords(html) : html),
     clipboardSerializer: copier(),
     // A picture by itself.

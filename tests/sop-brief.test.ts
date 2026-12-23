@@ -144,6 +144,16 @@ describe("an SOP read from a Word file (DC-23)", () => {
     expect(missingParts(read.text, "Form")).toEqual([]);
   });
 
+  it("DC-23 a sign of Word's picture fonts is read as the sign it prints, and one that is not known is marked and told", () => {
+    const sop = (scope: string) => sopFromWord(docx([h1("1. Purpose"), p("To keep the samples cold."), h1("2. Scope"), `<w:p>${scope}</w:p>`, h1("3. Procedure"), h2("3.1 Reading"), p("Read the fridge.")].join("")), "signs.docx");
+    const t = (s: string) => `<w:r><w:t xml:space="preserve">${s}</w:t></w:r>`, sym = (font: string, char: string) => `<w:r><w:sym w:font="${font}" w:char="${char}"/></w:r>`;
+    const read = sop(t("Samples kept at ") + sym("Symbol", "F0A3") + t(" 8 ") + sym("Symbol", "F0B0") + t("C, 5 ") + '<w:r><w:rPr><w:rFonts w:ascii="Symbol"/></w:rPr><w:t>m</w:t></w:r>' + t("g each."));
+    expect([read.text.scope, read.checks]).toEqual(["Samples kept at ≤ 8 °C, 5 µg each.", undefined]);
+    const odd = sop(t("Samples ") + sym("Wingdings", "F04A") + t(" only.") + '<w:r><w:footnoteReference w:id="1"/></w:r>');
+    expect(odd.text.scope).toBe("Samples [?] only.");
+    expect(odd.checks).toEqual([expect.stringMatching(/^A sign of a picture font could not be read/), expect.stringMatching(/^The file has a footnote/)]);
+  });
+
   it("DC-23 a file that is not a Word file, or is damaged, crafted or too large, is refused in plain words", () => {
     expect(() => sopFromWord(pdfBytes("a PDF"), "a.docx")).toThrow(/not a Word \(\.docx\) file/);
     expect(() => sopFromWord(zipWrite([{ name: "notes.txt", data: Buffer.from("hello") }]), "a.docx")).toThrow(/not a Word \(\.docx\) file/);
@@ -157,6 +167,10 @@ describe("an SOP read from a Word file (DC-23)", () => {
     const bomb = zipWrite([{ name: "word/document.xml", data: Buffer.alloc(200_000, 32) }]);
     expect(() => zipRead(bomb, { maxBytes: 10_000 })).toThrow(/too large/);
     expect(zipRead(bomb, { only: (n) => n === "word/styles.xml", maxBytes: 10_000 })).toEqual([]);
+    // Nor do many parts that are each small enough.
+    const many = zipWrite(["header1", "header2", "header3"].map((n) => ({ name: `word/${n}.xml`, data: Buffer.alloc(8_000, 32) })));
+    expect(() => zipRead(many, { maxBytes: 10_000 })).toThrow(/too large/);
+    expect(zipRead(many, { maxBytes: 30_000 })).toHaveLength(3);
     expect(() => sopFromWord(new Uint8Array(15 * 1024 * 1024 + 1), "big.docx")).toThrow(/larger than 15 MB/);
     expect(wordFileName("C:\\Users\\someone\\QAS001\u0007.docx")).toBe("QAS001.docx");
   });
