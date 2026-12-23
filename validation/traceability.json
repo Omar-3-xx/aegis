@@ -516,6 +516,22 @@
       "method": "test",
       "meets": "Version and release list with date and change control reference (System). The release is recorded when the server starts (src/server/start.ts)."
     },
+    "IN-01": {
+      "method": "test",
+      "meets": "dossierOf in src/lib/dossier.ts, read by the pages and the paper alike."
+    },
+    "IN-02": {
+      "method": "test",
+      "meets": "Each part names what it lacks (FilePart.missing in src/lib/dossier.ts); the page and the contents page of the paper say it first. A mark on a scan that could not be drawn is said by src/lib/inspection-paper.ts."
+    },
+    "IN-03": {
+      "method": "test",
+      "meets": "makeFile in src/lib/inspection-paper.ts prints it, counts its pages from the printed paper itself and puts the scans behind it, with the marks and signatures on them (src/lib/pdf-marks.ts); keepFile keeps it by its fingerprint. The database refuses any change."
+    },
+    "IN-04": {
+      "method": "test",
+      "meets": "makesFiles, giveFile and fileFor in src/lib/inspection.ts, for the page, Home and the paper itself (app/files/inspection/[number]/route.ts). The database keeps whom a file was given to, and refuses one given to nobody."
+    },
     "NF-01": {
       "method": "procedure",
       "meets": "Hosted in Europe with HTTPS and an encrypted disk.",
@@ -1006,6 +1022,38 @@
     "DV-14": {
       "method": "test",
       "meets": "The small path of a deviation (sendMinor, decideMinor, answerRepeat and sendBack in src/lib/small-path.ts) calls the same functions as the long one, in one transaction, so who may do each step and in what order is unchanged; a refused form keeps nothing. The database accepts the answer about a repeat only from a Quality Approver who does not own the deviation, and never changes it (dv_repeats)."
+    },
+    "MN-01": {
+      "method": "test",
+      "meets": "figuresOf in src/lib/month-figures.ts counts it and headlineOf in src/lib/month.ts says it; settleMonths makes it in the night (src/lib/night.ts), and src/ui/month-view.tsx shows it."
+    },
+    "MN-02": {
+      "method": "test",
+      "meets": "figuresOf in src/lib/month-figures.ts counts with the functions each log is read with and keeps each list beside its figure; whose turn it is follows the rule of the lists themselves (src/lib/one-owner.ts); trainingOfMonth in src/lib/training-compliance.ts counts as the compliance of the year does."
+    },
+    "MN-03": {
+      "method": "test",
+      "meets": "signMonth in src/lib/month.ts, in one transaction with the four reviews. The database refuses any other signer and any change after it (src/lib/store/month-schema.ts), and the page is sealed (src/lib/seals.ts)."
+    },
+    "MN-04": {
+      "method": "test",
+      "meets": "settleMonths passes on what nobody signed, with its figures kept; openMonth and giveMonthByHand in src/lib/month-pages.ts keep how it reached them."
+    },
+    "MN-05": {
+      "method": "test",
+      "meets": "readsMonth and pagesForCeo in src/lib/month-pages.ts decide it for the page, the list and Home; the page is drawn without links for them."
+    },
+    "GP-01": {
+      "method": "test",
+      "meets": "missingNow and lookForGaps in src/lib/gaps.ts; the line stands in one list by the rule of GEN-14 (src/lib/todo.ts), and has no message (tells: never)."
+    },
+    "GP-02": {
+      "method": "test",
+      "meets": "openGaps reads what is still missing at that moment; the night writes the day it was mended. The database refuses any other change."
+    },
+    "GP-03": {
+      "method": "test",
+      "meets": "sayOfGap in src/lib/gaps.ts. The last word holds for the same thing whenever it is found again."
     },
     "QR-01": {
       "method": "test",

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.76.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "The page of the month, what is missing, and the inspection file. On the first working day of each month AEGIS makes one page of the month before by itself: what may hurt a patient or did in that month, what is late and with whom, what came back, and what waits for a decision (MN-01). Every figure is counted by the rule of its own log and opens the list it was counted from, and what is late takes in training, documents, questions about harm and the lists of Quality (MN-02). A Quality Approver signs it with their own password, and that is the monthly review of the logs of complaints, deviations, audits and releases, which leave their lists; nothing on the page changes after it (MN-03). It then reaches the Chief Executive Officer, on their Home or by hand; what nobody signed in five working days goes on as it stands, and says so (MN-04, MN-05). Every Sunday AEGIS looks for what is missing in itself, such as a job title with no training or a role with no stand-in: one line for each kind, with one person who can mend it, and no message (GP-01, GP-02). A line that is intended is said so once, with a reason (GP-03). For a document or a person, everything that proves it was done is on one page, with what is missing first and the signature of every reader in its audit trail (IN-01, IN-02). One button makes it into one PDF with a contents page and the signed papers behind it, kept as it was made (IN-03), and Quality alone decides whether the Inspector is given it, and who held that role then is kept with it (IN-04). Schema 33: the pages of the months, what was found missing, and the inspection files. No record is changed by the update. Step 10 of the approved design.",
+  },
+  {
     version: "1.75.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

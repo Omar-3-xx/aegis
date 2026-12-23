@@ -465,10 +465,10 @@ describe("DV-12 the Deviation Log, its trends and its review", () => {
     expect(t.spread).toEqual([{ cause: "equipment", departments: ["Purchasing", "Sales"] }]);
     expect(listDeviations(w.db, w.approver, { class: "major" }, h(4)).map((r) => r.id)).toEqual([b]);
     expect(listDeviations(w.db, w.rep2, { view: "mine" }, h(4)).map((r) => r.id).sort()).toEqual([a, b, c].sort());
-    expect(reviewDue(w.db)).toBe("2027-01-14");
+    expect(reviewDue(w.db)).toBe("2027-01-10");
     expect(() => reviewLog(w.db, w.controller, "Two open, none overdue.", h(5))).toThrow();
     reviewLog(w.db, w.approver, "Two open, none overdue. The air conditioning is the common cause.", h(5));
-    expect(lastReview(w.db)).toMatchObject({ on: TODAY, by: "Youssef Kamal", due: "2027-01-14" });
+    expect(lastReview(w.db)).toMatchObject({ on: TODAY, by: "Youssef Kamal", due: "2027-01-10" });
   });
 
   it("DV-12 the log and its figures are in Reports, and each person's part waits in their To Do", async () => {
@@ -492,9 +492,8 @@ describe("DV-12 the Deviation Log, its trends and its review", () => {
     expect(items(w.controller)).toEqual(expect.arrayContaining(["outgoing DEV-2026-002 With Rania Fathy: finish the investigation"]));
     expect(items(w.controller).some((x) => x.startsWith("incoming DEV-2026-001"))).toBe(false);
     expect(items(w.approver)).toEqual(expect.arrayContaining(["incoming DEV-2026-001 Decide on batch 2612A of Satocal"]));
-    // Once a month the log is to be read, by those who manage the issues.
-    expect(todoFor(w.db, w.controller, "2027-01-14").some((t) => t.key === "dv-review:2027-01-14")).toBe(true);
-    expect(todoFor(w.db, w.rep, "2027-01-14").some((t) => t.key.startsWith("dv-review"))).toBe(false);
+    // MN-03: the log is read with the page of the month, so it has no line of its own.
+    expect(todoFor(w.db, w.controller, "2027-01-14").some((t) => t.key.startsWith("dv-review"))).toBe(false);
     expect(dv(w, a).capas).toEqual([]);
   });
 });

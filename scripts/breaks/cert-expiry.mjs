@@ -13,7 +13,7 @@ const B = [
   ["5 the refresher date Quality sets is ignored", TA, "const mmdd = String(getParam(db, \"P-06\"));\n  let refresher", "const mmdd = \"07-01\";\n  let refresher", T, F],
   ["6 the induction expires too", TA, "if (!c.code) return null;", "if (!c) return null;", T, F],
   ["7 an expired withdrawn certificate says expired", TA, "  if (c.withdrawn_at) return \"withdrawn\";\n  if (c.issue_status === \"obsolete\") return \"earlier\";\n  return c.valid_until", "  if (c.valid_until && c.valid_until < today) return \"expired\";\n  if (c.withdrawn_at) return \"withdrawn\";\n  if (c.issue_status === \"obsolete\") return \"earlier\";\n  return c.valid_until", T, F],
-  ["8 the list is not given the day", TA, ".map((c) => withValidity(db, c as Omit<Certificate, \"valid_until\">));", ".map((c) => ({ ...(c as Certificate), valid_until: null }));", T, F],
+  ["8 the list is not given the day", TA, "like, like, like, like).map((c) => withValidity(db, c as Omit<Certificate, \"valid_until\">));", "like, like, like, like).map((c) => ({ ...(c as Certificate), valid_until: null }));", T, F],
   ["9 the certificate page does not say it expired", CP, ") : state === \"expired\" ? (", ") : state === \"never\" ? (", T, F],
   ["10 the certificate page does not show the day", CP, "{c.valid_until ? <dd>Valid until", "{false ? <dd>Valid until", T, F],
   ["11 the list does not show the day", CL, "(c.valid_until ? dateIn(lang, c.valid_until) : say(\"No end\", \"بلا نهاية\"))", "\"\"", T, F],

@@ -1,8 +1,9 @@
 import { mayWrite } from "./issue-manager.ts";
+import { readAgainBy } from "./month-days.ts";
 import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import { keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
-import { addMonths, addWorkingDays, cairoDay, daysBetween, endOfCairoDay, nowIso } from "./time.ts";
+import { addWorkingDays, cairoDay, daysBetween, endOfCairoDay, nowIso } from "./time.ts";
 import { has, type User } from "./users.ts";
 
 /**
@@ -318,13 +319,13 @@ export function monthOfReleases(rows: ReleaseLine[], month: string): MonthReport
 /** The last review of the month's report, and the day the next one is due. */
 export function lastReview(db: Db): { on: string; by: string; due: string } | null {
   const row = db.prepare("SELECT at, actor_name FROM audit_events WHERE entity = 'release-register' AND action = 'Release report reviewed' ORDER BY seq DESC LIMIT 1").get() as { at: string; actor_name: string } | undefined;
-  return row ? { on: cairoDay(row.at), by: row.actor_name, due: addMonths(cairoDay(row.at), 1) } : null;
+  return row ? { on: cairoDay(row.at), by: row.actor_name, due: readAgainBy(db, cairoDay(row.at)) } : null;
 }
 export function reviewDue(db: Db): string | null {
   const last = lastReview(db);
   if (last) return last.due;
   const { first } = db.prepare("SELECT MIN(opened_on) AS first FROM qa_records WHERE kind IN ('release', 'nonconformance')").get() as { first: string | null };
-  return first ? addMonths(first, 1) : null;
+  return first ? readAgainBy(db, first) : null;
 }
 
 /** Whether this person may enter a batch, or record what the store does: anybody who may write. */

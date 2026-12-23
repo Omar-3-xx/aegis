@@ -50,7 +50,7 @@ export function placesFor(user: User): Place[] {
   const run = hasAdministration(user);
   const proof = ["/audit", "/compliance", "/system", "/people"];
   // The logs belong to Records; without that place, to the one they are opened from.
-  const logs = ["/quality", "/report", "/reports", "/safety", ISSUES, "/navigator/reports", ...LOGS.map((l) => l.href)];
+  const logs = ["/quality", "/month", "/gaps", "/inspection", "/report", "/reports", "/safety", ISSUES, "/navigator/reports", ...LOGS.map((l) => l.href)];
   return [
     { id: "home", href: "/", label: "Home", owns: ["/navigator/to-do", ...(quality ? [] : logs)] },
     { id: "documents", href: "/documents", label: "Documents", owns: ["/documents", "/navigator"] },
@@ -74,6 +74,15 @@ const ABOUT: Record<string, string> = {
   "/backup": "A copy to keep outside AEGIS",
 };
 const door = (l: ModuleLink): Door => ({ ...l, about: ABOUT[l.href] ?? "" });
+
+/** MN-01, GP-01, IN-01: Quality as a whole, on the page of its records: the month, what is missing, and what proves it to an inspector. */
+export const wholeOf = (user: User): Door[] => (isOfQuality(user)
+  ? [
+      { href: "/month", label: "The month", about: "What is dangerous, late or came back, counted this moment" },
+      { href: "/inspection", label: "For an inspection", about: "Everything that proves one document or one person, on one page" },
+      { href: "/gaps", label: "What is missing", about: "Job titles with no training, roles with no stand-in and the like" },
+    ]
+  : []);
 
 /** Everything a person may open that has no line of its own in the bar: under Records, or in Administration for whoever runs the system. */
 export function alsoHere(user: User): Door[] {

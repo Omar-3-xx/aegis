@@ -58,8 +58,8 @@
     {
       "id": "GEN-06",
       "group": "General and operating model",
-      "text": "Home shall be one page that shows each person everything that waits for them: the first thing to do alone at the top, with one button named for its step, then the others one line each, harm to a patient first, then a recall, then the late and the soonest. It shall show what the person waits for from others and who has it, what AEGIS tells them, and what became of what they reported, with who has it now. It shall show no figure about the company. Whatever a person may report shall be behind one button, \"Report it\". Short steps for the everyday tasks of the person's role shall be shown in English and in Arabic.",
-      "source": "User need; Human Resources request, 17/12/2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4)",
+      "text": "Home shall be one page that shows each person everything that waits for them: the first thing to do alone at the top, with one button named for its step, then the others one line each, harm to a patient first, then a recall, then the late and the soonest. It shall show what the person waits for from others and who has it, what AEGIS tells them, and what became of what they reported, with who has it now. It shall show no figure about the company, except to the Chief Executive Officer, whose Home is the page of the month (MN-05). Whatever a person may report shall be behind one button, \"Report it\". Short steps for the everyday tasks of the person's role shall be shown in English and in Arabic.",
+      "source": "User need; Human Resources request, 17/12/2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); step 10 of the approved design of 22 December 2026",
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": [
@@ -1963,8 +1963,8 @@
     {
       "id": "CP-08",
       "group": "Complaints",
-      "text": "A justified complaint, and the same defect on the same product within 12 months, shall need a CAPA that names it, or the word of a Quality Approver that an open CAPA covers it. Quality shall review the log every month, and what the review showed shall be kept.",
-      "source": "Owner's request, 17/12/2026; QAS009 (decide and act; trends and review); GSDP section 9",
+      "text": "A justified complaint, and the same defect on the same product within 12 months, shall need a CAPA that names it, or the word of a Quality Approver that an open CAPA covers it. Quality shall review the log every month, with the page of the month (MN-03), and what the review showed shall be kept.",
+      "source": "Owner's request, 17/12/2026; QAS009 (decide and act; trends and review); GSDP section 9; step 10 of the approved design of 22 December 2026",
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": [
@@ -2101,8 +2101,8 @@
     {
       "id": "AU-10",
       "group": "Internal audit",
-      "text": "One log shall hold every audit and inspection, and one every finding, with its CAPA, its owner, its dates and its state. Quality shall review them every month, and what the review showed shall be kept. Each step shall wait in the To Do of the person who owes it. The figures of any period shall show how many audits kept to their times. When a year ends, its summary shall be written for the management review before the next plan is approved, and shall never be rewritten.",
-      "source": "Owner's request, 17/12/2026; QAS011 (the yearly summary and management review); QAS011-F03",
+      "text": "One log shall hold every audit and inspection, and one every finding, with its CAPA, its owner, its dates and its state. Quality shall review them every month, with the page of the month (MN-03), and what the review showed shall be kept. Each step shall wait in the To Do of the person who owes it. The figures of any period shall show how many audits kept to their times. When a year ends, its summary shall be written for the management review before the next plan is approved, and shall never be rewritten.",
+      "source": "Owner's request, 17/12/2026; QAS011 (the yearly summary and management review); QAS011-F03; step 10 of the approved design of 22 December 2026",
       "criticality": "Medium",
       "depth": "Scripted",
       "risks": [
@@ -2293,8 +2293,8 @@
     {
       "id": "RL-12",
       "group": "Batch release",
-      "text": "A report shall close only when its disposition is carried out with evidence, the quantities reconcile (RL-13), and its CAPA is raised, an open CAPA covers it, or a Quality Approver records why none is needed; it shall then never be changed. A report made twice may be withdrawn by a Quality Approver before its stock is decided, and a report on a rejected batch never. Each month the register, the statement of non-conforming stock and the figures of releases, rejections, holds, their times and the reports by source and product shall be in Reports, with the review kept. What waits on each person shall be in their To Do.",
-      "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide; trends and management review)",
+      "text": "A report shall close only when its disposition is carried out with evidence, the quantities reconcile (RL-13), and its CAPA is raised, an open CAPA covers it, or a Quality Approver records why none is needed; it shall then never be changed. A report made twice may be withdrawn by a Quality Approver before its stock is decided, and a report on a rejected batch never. Each month the register, the statement of non-conforming stock and the figures of releases, rejections, holds, their times and the reports by source and product shall be in Reports, with the review kept, which is made with the page of the month (MN-03). What waits on each person shall be in their To Do.",
+      "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide; trends and management review); step 10 of the approved design of 22 December 2026",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -2442,8 +2442,8 @@
     {
       "id": "DV-12",
       "group": "Deviations",
-      "text": "The Deviation Log (QAS006-F02) shall show every deviation with its class, state, due date and what it waits for, with the open and overdue ones in sight. The log and its figures for any period, by class, department, type and root cause, with the repeats, the causes that spread and the times to classify, investigate and close, shall be in Reports, as QAS006 gives them to the QA Manager each quarter; the QA Manager's review of the log each month, with its trends, shall be kept. What waits on each person shall be in their To Do.",
-      "source": "Owner's request, 17/12/2026; QAS006 (step 11, trending; QAS006-F02)",
+      "text": "The Deviation Log (QAS006-F02) shall show every deviation with its class, state, due date and what it waits for, with the open and overdue ones in sight. The log and its figures for any period, by class, department, type and root cause, with the repeats, the causes that spread and the times to classify, investigate and close, shall be in Reports, as QAS006 gives them to the QA Manager each quarter; the QA Manager's review of the log each month, with its trends, shall be made with the page of the month (MN-03) and kept. What waits on each person shall be in their To Do.",
+      "source": "Owner's request, 17/12/2026; QAS006 (step 11, trending; QAS006-F02); step 10 of the approved design of 22 December 2026",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -2475,6 +2475,102 @@
         "R-98",
         "R-99",
         "R-103"
+      ]
+    },
+    {
+      "id": "MN-01",
+      "group": "The page of the month",
+      "text": "On the first working day of each month AEGIS shall make one page of the month before, always, also when nothing happened, and no month shall be left out when a night was missed. It shall say first what may hurt a patient, or did since the month began: a recall with its packs that are back, held, used and not found, a question Pharmacovigilance has not answered or answered with a safety case, what was classed critical, and stock that may be falsified. One event shall be told once, and what is over shall say on which day it ended. Then what is late, what came back more than once within twelve months, what waits for a decision, what was closed, and what comes in the month after. When nobody holds the role of Quality Approver, the page shall say that nothing can be decided. Nobody shall write in it: every line shall be read from the records. The month that is running shall be shown the same way at any time.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; QAS006, QAS009, QAS011, QAS012 (monthly review)",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-33",
+        "R-43",
+        "R-68"
+      ]
+    },
+    {
+      "id": "MN-02",
+      "group": "The page of the month",
+      "text": "Every figure on the page shall be counted by the rule its own log is read with, and shall open the list it was counted from. What is late shall be whole: the steps of every record, documents on their way and their periodic reviews, overdue training, questions about harm, actions of the Issue Manager, the access review, and whatever is past its day in the lists of Quality. It shall say with whom it is and by how many days, never with somebody who may not take it, and shall say when that person left or when nobody can take it. The day it was counted shall stand on the page. The training of the month shall be counted by the rule of the compliance of its year (TR-08).",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026",
+      "criticality": "Medium",
+      "depth": "Scripted",
+      "risks": [
+        "R-29",
+        "R-33"
+      ]
+    },
+    {
+      "id": "MN-03",
+      "group": "The page of the month",
+      "text": "A Quality Approver shall sign with their own password that they read the page, within five working days. When something may hurt a patient, is late or came back, they shall write what is done about it. The signature shall be the monthly review of the logs of complaints, deviations, audits and releases (CP-08, DV-12, AU-10, RL-12), each kept with its own figures, and shall wait for the signer's overdue training on their SOPs (TR-20). A page that changed since it was opened shall be read again before it is signed. From the signature on, neither its figures nor its lists shall ever change.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; 21 CFR Part 11, 11.50 and 11.70",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-33",
+        "R-43",
+        "R-47"
+      ]
+    },
+    {
+      "id": "MN-04",
+      "group": "The page of the month",
+      "text": "A signed page shall reach the Chief Executive Officer at once. One that nobody signed in its five working days shall reach them as it stood on that day, and shall say that it was not reviewed; signed later, it shall keep those figures. When they opened it shall be kept, once for the page that was not signed and once for the signed one. While they cannot sign in to AEGIS, somebody of Quality shall give them the page by hand and write how, also one that went to them unsigned, and again once that one is signed.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-100"
+      ]
+    },
+    {
+      "id": "MN-05",
+      "group": "The page of the month",
+      "text": "The page shall be read by Quality and the System Administrators, and by the Chief Executive Officer, for whom it is Home with the pages of the months before it, once it was signed or went to them unsigned. It shall open no record for them and ask them for no approval. Nobody else shall read it.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; Owner's decision on the page of the Chief Executive Officer, 22/12/2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-30",
+        "R-33"
+      ]
+    },
+    {
+      "id": "GP-01",
+      "group": "What is missing",
+      "text": "Every Sunday AEGIS shall look for what is missing in the system itself: a document in use that no job title is given, a job title with no training, somebody who holds a role and cannot sign in, a role with nobody to stand in for it, and a form whose SOP is not in use. When a Sunday was missed it shall look on the next night. A role that nobody holds shall be found the same night, and a word said about its stand-in shall not cover it. Each kind shall be one line in the list of one person who can mend it, with the place where it is mended, and no message shall be sent about it.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; QAS002; EU GMP Chapter 2",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-13",
+        "R-32"
+      ]
+    },
+    {
+      "id": "GP-02",
+      "group": "What is missing",
+      "text": "A line shall leave the list at once when it is mended, and the day it was found and the day it was mended shall be kept and never be changed or deleted. What is missing again shall be found again.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026",
+      "criticality": "Low",
+      "depth": "Scripted",
+      "risks": [
+        "R-32"
+      ]
+    },
+    {
+      "id": "GP-03",
+      "group": "What is missing",
+      "text": "Whoever can mend a line shall be able to say, with a reason, that it is intended. It shall then stay out of the list, also when it is found again, until somebody who can mend it takes that back with a reason.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026",
+      "criticality": "Low",
+      "depth": "Scripted",
+      "risks": [
+        "R-32"
       ]
     },
     {
@@ -3061,6 +3157,53 @@
       "depth": "Full",
       "risks": [
         "R-22"
+      ]
+    },
+    {
+      "id": "IN-01",
+      "group": "Inspection file",
+      "text": "For a document that is or was in use, or for a person, AEGIS shall gather on one page everything that proves it was done. For a document: the request, the reviews, the signed original, its days in use, who read it and signed, its test, its printed copies with those of earlier issues that were never handed back, its earlier issues, who cancelled it and why, and every line of its audit trail, with the signatures of its readers and the lines on its requests. For a person: the day they joined, their induction, what they read and signed with its tests, their certificates, the training held outside AEGIS, the corrections beside what they correct, and the audit trail of their training under every name they had. Each person shall be counted once, however many times they read it. Nobody shall write in it. An issue that is still being written shall be no part of it (CM-02), except for its lines in the audit trail, which is never shortened.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; EDA GVP v3 (inspection)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-30",
+        "R-115"
+      ]
+    },
+    {
+      "id": "IN-02",
+      "group": "Inspection file",
+      "text": "What should be there and is not shall be said first, each by its name, and shall never be left out: among others whoever left or whose issue was withdrawn before they read it, a yearly reading or a periodic review past its day, and a signature on a scan that could not be put in the file. A line of the audit trail under a name that two people had shall be counted and said, and shown in the file of neither.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; ALCOA+ (complete)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-115"
+      ]
+    },
+    {
+      "id": "IN-03",
+      "group": "Inspection file",
+      "text": "Quality shall make it into one PDF with one button: a contents page with the page of each part, then the signed papers behind it with what was signed or drawn on them, every page with the number of the file and its own number. A paper that cannot be put in shall be named with the reason. The file shall be kept as it was made, with its number, who made it and when, and shall never be changed or deleted.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-19",
+        "R-115"
+      ]
+    },
+    {
+      "id": "IN-04",
+      "group": "Inspection file",
+      "text": "Only Quality and the System Administrators shall make a file, and they decide whether the Inspector is given it; nothing shall be given by itself. The Inspector shall choose a document or a person on their Home, and shall read a file only once it was given to whoever held that role then, and until it is taken back with a reason. The names of whom it was given to shall be kept. Giving a file, taking it back and every opening of it shall be in the audit trail.",
+      "source": "Owner's request, 23/12/2026 (\"start step 10\"); step 10 of the approved design of 22 December 2026; EDA GVP v3 (inspection)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-24",
+        "R-30"
       ]
     },
     {

@@ -1,4 +1,5 @@
 import { mayWrite } from "./issue-manager.ts";
+import { readAgainBy } from "./month-days.ts";
 import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import { capasNaming, keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import { pvPeople, pvSignsIn, questionOnComplaint, questionsKeptWith, waits, type Question } from "./safety.ts";
@@ -351,15 +352,15 @@ export const productsKnown = (db: Db) => (db.prepare(
 /** The last review of the log, and the day the next one is due. */
 export function lastReview(db: Db): { on: string; by: string; due: string } | null {
   const row = db.prepare("SELECT at, actor_name FROM audit_events WHERE entity = 'complaint-log' AND action = 'Complaint Log reviewed' ORDER BY seq DESC LIMIT 1").get() as { at: string; actor_name: string } | undefined;
-  return row ? { on: cairoDay(row.at), by: row.actor_name, due: addMonths(cairoDay(row.at), 1) } : null;
+  return row ? { on: cairoDay(row.at), by: row.actor_name, due: readAgainBy(db, cairoDay(row.at)) } : null;
 }
 
-/** When the log is to be read next: a month after the last review, or after the first complaint in it. */
+/** When the log is to be read next: with the page of the month its last review is in, or its first complaint (MN-03). */
 export function reviewDue(db: Db): string | null {
   const last = lastReview(db);
   if (last) return last.due;
   const { first } = db.prepare("SELECT MIN(opened_on) AS first FROM qa_records WHERE kind = 'complaint'").get() as { first: string | null };
-  return first ? addMonths(first, 1) : null;
+  return first ? readAgainBy(db, first) : null;
 }
 
 /** What the review of the log reads: what is open, what is late, and what came back (QAS009, step 8). */

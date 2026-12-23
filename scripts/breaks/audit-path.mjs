@@ -17,7 +17,7 @@ const B = [
   ["11 half of a refused report is kept", AP, "  tx(db, () => {\n    if (input.sampled", "  ((_d, f) => f())(db, () => {\n    if (input.sampled", T, "AU-14 the report is written"],
   ["12 the approval gives the report to nobody", AP, "    give(db, user, id, \"report\", to, now);\n", "", T, "AU-14 the head of the area"],
   ["13 the management responsible is forgotten", AP, "...(active(management) && !ceo.some((c) => c.id === management.id) ? [", "...(false ? [", T, "AU-14 the head of the area"],
-  ["14 somebody of the office is taken for the Chief Executive Officer", AP, "const CEO = /^(chief", "const CEO = /(chief", T, "AU-14 the head of the area"],
+  ["14 somebody of the office is taken for the Chief Executive Officer", "src/lib/heads.ts", "CEO.has(user.job_title.trim().toLowerCase())", "user.job_title.toLowerCase().includes(\"chief executive officer\")", T, "AU-14 the head of the area"],
   ["15 who was given the report cannot open it", QR, "      OR EXISTS (SELECT 1 FROM au_given g WHERE g.record_id = r.id AND g.user_id = ?)\n", "      OR ? = 0\n", T, "AU-14 the head of the area"],
   ["16 who was given it is deleted", SS, "CREATE TRIGGER au_given_no_delete BEFORE DELETE ON au_given BEGIN SELECT RAISE(ABORT, 'Who was given the papers of an audit is never deleted.'); END;\n", "", T, "AU-14 the head of the area"],
   ["17 the hour it was opened is changed", SS, "WHEN OLD.opened_at IS NOT NULL OR NEW.opened_at IS NULL OR", "WHEN NEW.opened_at IS NULL OR", T, "AU-14 it is written when"],

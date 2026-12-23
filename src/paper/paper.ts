@@ -28,7 +28,8 @@ const TECH = `"Barlow Semi Condensed", "Noto Serif", "Arial Narrow", sans-serif`
 type Assets = { fonts: string; pages: string; logo: string; logoReverse: string; arabicInk: string; arabicWhite: string; mark: string };
 const cache = new Map<string, Assets>();
 
-function assets(root: string): Assets {
+/** The faces and marks of an AEGIS paper, each inside the page itself. */
+export function assets(root: string): Assets {
   const hit = cache.get(root);
   if (hit) return hit;
   const data = (path: string, mime: string) => `data:${mime};base64,${readFileSync(path).toString("base64")}`;

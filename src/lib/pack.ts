@@ -308,17 +308,17 @@ export const STAGE_LABELS: Record<Stage, string> = {
  * DC-32: where a document on its way stands: who it waits for, since when, and whether that is late. No SOP stops where
  * nobody looks: the report "Issues in progress" is this, one line for each.
  */
-export function whereItStands(db: Db, issue: IssueRow, today = cairoDay()): { who: string; since: string; late: boolean } {
+export function whereItStands(db: Db, issue: IssueRow, today = cairoDay()): { who: string; since: string; late: boolean; /** The day it was due, when it has one. */ due?: string | null } {
   const parent = travelsWith(db, need(db, issue.id).doc);
   if (parent) return { ...whereItStands(db, openIssue(db, parent.id)!, today), who: `${parent.code}, which it goes with` };
   const stage = stageOf(db, issue);
   const rows = latestRound(db, issue.id);
   const last = (list: (string | null | undefined)[], or: string) => list.filter((x): x is string => !!x).sort().at(-1) ?? or;
   const author = getUser(db, issue.author_id)!.name;
-  if (stage === "approved") return { who: waitsFor(db, issue, today), since: last(decisionsOf(db, issue.id).map((d) => d.decided_at), `${issue.approved_on}T10:00:00.000Z`), late: issue.effective_date! < today };
+  if (stage === "approved") return { who: waitsFor(db, issue, today), since: last(decisionsOf(db, issue.id).map((d) => d.decided_at), `${issue.approved_on}T10:00:00.000Z`), late: issue.effective_date! < today, due: issue.effective_date };
   if (stage === "reviewing") {
     const waiting = rows.filter((r) => !r.responded_at);
-    return { who: waiting.map((r) => r.reviewer_name).join(", "), since: waiting.map((r) => r.assigned_at).sort()[0], late: waiting.some((r) => r.due_on < today) };
+    return { who: waiting.map((r) => r.reviewer_name).join(", "), since: waiting.map((r) => r.assigned_at).sort()[0], late: waiting.some((r) => r.due_on < today), due: waiting.map((r) => r.due_on).sort()[0] };
   }
   const answered = last(rows.map((r) => r.responded_at), issue.created_at);
   if (stage === "sign") return { who: "Its signature: Document Control prints it and records the approval", since: last(decisionsOf(db, issue.id).filter((d) => d.kind === "settled").map((d) => d.decided_at), answered), late: false };
@@ -330,8 +330,11 @@ export function whereItStands(db: Db, issue: IssueRow, today = cairoDay()): { wh
 /** Every document on its way that this person moves on, and what each one waits for. A form is counted with its SOP. */
 export function onTheirWay(db: Db, user: User): { doc: DocumentRow; issue: IssueRow; stage: Stage }[] {
   const all = can(user, "manageDocuments");
-  return (db.prepare("SELECT id, document_id FROM issues WHERE status IN ('draft', 'in_review', 'approved') ORDER BY id DESC").all() as { id: number; document_id: number }[])
-    .map((r) => need(db, r.id))
-    .filter((p) => (all || p.issue.author_id === user.id) && !travelsWith(db, p.doc))
-    .map((p) => ({ ...p, stage: stageOf(db, p.issue) }));
+  return everyoneOnTheWay(db).filter((p) => all || p.issue.author_id === user.id).map((p) => ({ ...p, stage: stageOf(db, p.issue) }));
+}
+
+/** Every document on its way, whoever moves it on. */
+export function everyoneOnTheWay(db: Db): PackItem[] {
+  return (db.prepare("SELECT id FROM issues WHERE status IN ('draft', 'in_review', 'approved') ORDER BY id DESC").all() as { id: number }[])
+    .map((r) => need(db, r.id)).filter((p) => !travelsWith(db, p.doc));
 }

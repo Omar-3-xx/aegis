@@ -62,6 +62,13 @@ import { recordPackReview } from "../src/lib/pack.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
 import { addCairoDays, addDays, addHours, cairoDay, cairoMinute, nowIso } from "../src/lib/time.ts";
+import { printOf, settleMonths, signMonth } from "../src/lib/month.ts";
+import { figuresOf } from "../src/lib/month-figures.ts";
+import { madeOn, monthAfter, signBy } from "../src/lib/month-days.ts";
+import { pageOf } from "../src/lib/month-pages.ts";
+import { lookForGaps, openGaps, sayOfGap } from "../src/lib/gaps.ts";
+import { dossierOf } from "../src/lib/dossier.ts";
+import { giveFile, keepFile, nextFileNumber } from "../src/lib/inspection.ts";
 import { addReminder } from "../src/lib/todo.ts";
 import { prepareOverdueNotices } from "../src/lib/late-training.ts";
 import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
@@ -103,6 +110,7 @@ const SPECS: Spec[] = [
   { hrId: "DEMO-009", name: "Rania Fouad", title: "District Manager", dept: "Sales", roles: [] },
   { hrId: "DEMO-010", name: "Ahmed Lotfy", title: "External Auditor", dept: "Quality Assurance", roles: ["inspector"] },
   { hrId: "DEMO-011", name: "Dina Hegazy", title: "HR Specialist", dept: "Human Resources", roles: [] },
+  { hrId: "DEMO-013", name: "Farida Mansy", title: "Chief Executive Officer", dept: "Executive Office", roles: [] },
 ];
 
 const first = SPECS[0];
@@ -974,6 +982,27 @@ decideRequest(db, hossam, cars.id, { yes: false, reason: "It is not quality work
 saveSopAction(db, hossam, "capa", fridge, null, {
   kind: "preventive", area: "", text: "Write into the SOP who reads the sample temperature log at the weekend", proof: "The new issue, in use and signed", changeRef: "", ownerId: nadia.id, dueOn: addDays(today, 40),
 }, "The duty list of one office does not bind the others.", { code: sas001, newTitle: "" }, today);
+
+// ── The pages of the two months before: one signed after its last day, one that still waits (MN-01 to MN-04) ──
+const lastMonth = monthAfter(today.slice(0, 7), -1), monthBefore = monthAfter(lastMonth, -1);
+for (const m of [monthBefore, lastMonth]) db.prepare("INSERT INTO month_pages (month, made_on, made_at, due_on) VALUES (?, ?, ?, ?)").run(m, madeOn(m), `${madeOn(m)}T04:00:00.000Z`, signBy(m));
+settleMonths(db);
+await sign(hossam, () => signMonth(db, hossam, monthBefore, {
+  note: "The late CAPA has a new date. The tablets that came back are on the agenda of the meeting with their manufacturer.", shown: printOf(pageOf(db, monthBefore)!.figures ?? figuresOf(db, monthBefore)),
+}));
+
+// ── What is missing, one line of it intended (GP-01 to GP-03) ──
+lookForGaps(db);
+const alone = openGaps(db).find((g) => g.kind === "roles");
+if (alone) sayOfGap(db, admin, alone.id, true, "One person is enough while AEGIS is on trial.");
+
+// ── Two files for an inspection: one the Inspector has, one still with Quality (IN-01 to IN-04) ──
+for (const [about, give] of [[{ document: getDocument(db, pvs001)!.id }, true], [{ person: district.id }, false]] as const) {
+  const d = dossierOf(db, nadia, about, today)!, number = nextFileNumber(db, today);
+  const paper = await pdf(number, "01", d.title, d.parts.map((p) => [p.title, p.says || "Missing"]));
+  keepFile(db, nadia, number, { ...d, papers: [] }, { sha256: paper, pages: 1 });
+  if (give) giveFile(db, nadia, number, true);
+}
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {

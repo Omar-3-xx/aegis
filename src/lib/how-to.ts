@@ -196,6 +196,32 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
+    id: "month", href: "/month", waiting: "month-sign", en: "Read and sign the page of the month", ar: "قراءة صفحة الشهر والتوقيع عليها", for: (u) => can(u, "manageIssues"),
+    steps: [
+      { en: "AEGIS makes it by itself on the first working day of each month. It is on the Home of the Quality Approver, who has five working days.", ar: "يجهزها النظام وحده في أول يوم عمل من كل شهر، وتجدها في الصفحة الرئيسية لمسؤول اعتماد الجودة، وأمامه خمسة أيام عمل." },
+      { en: "Read «Harm and recalls» first, then «Late, and with whom». Press a figure to see what it was counted from.", ar: "اقرأ «Harm and recalls» أولًا، ثم «Late, and with whom». اضغط أي رقم لترى ما حُسب منه." },
+      { en: "Write what is done about it, enter your password and press «I have reviewed the month». It is the monthly review of the complaints, the deviations, the audits and the releases as well.", ar: "اكتب ما يتم بشأنه، وأدخل كلمة المرور، واضغط «I have reviewed the month». هذا التوقيع هو أيضًا المراجعة الشهرية للشكاوى والانحرافات والتدقيق والإفراج." },
+      { en: "The Chief Executive Officer has it at once. While they cannot sign in, press «Print the page», give it to them, write how, and press «Record it».", ar: "تصل فورًا إلى الرئيس التنفيذي. وإذا لم يكن له دخول إلى النظام، اضغط «Print the page» وسلّمها له واكتب كيف سُلّمت، ثم اضغط «Record it»." },
+    ],
+  },
+  {
+    id: "missing", href: "/gaps", waiting: "gaps", en: "Mend what is missing in AEGIS", ar: "استكمال ما ينقص في النظام", for: (u) => can(u, "manageIssues"),
+    steps: [
+      { en: "AEGIS looks every Sunday for a job title with no training, a role with no stand-in and the like. It puts one line for each kind on the Home of one person who can mend it. A role nobody holds is found the same night.", ar: "يبحث النظام كل يوم أحد عن مسمى وظيفي بلا تدريب، أو دور بلا بديل، وما يشبه ذلك، ويضع سطرًا واحدًا لكل نوع في الصفحة الرئيسية لشخص يمكنه استكماله. أما الدور الذي لا يشغله أحد فيظهر في الليلة نفسها." },
+      { en: "Open it and press the link beside the line. It leads to where it is mended, and the line leaves by itself.", ar: "افتحه واضغط الرابط بجانب السطر، فيأخذك إلى مكان استكماله، ويختفي السطر وحده بعد ذلك." },
+      { en: "Is it meant to be so? Press «This is intended» and write why. It does not come back.", ar: "هل هو مقصود؟ اضغط «This is intended» واكتب السبب، فلن يعود." },
+    ],
+  },
+  {
+    id: "show", href: "/inspection", en: "Show an inspector that something was done", ar: "إثبات أن شيئًا قد تم أمام مفتش", for: (u) => can(u, "manageIssues"),
+    steps: [
+      { en: "On «Records», press «For an inspection». Choose a document or a person and press «Show it».", ar: "من «Records» اضغط «For an inspection». اختر وثيقة أو شخصًا واضغط «Show it»." },
+      { en: "Read what is missing: it is at the top, and stays in the file.", ar: "اقرأ ما ينقص: تجده في الأعلى، ويبقى مكتوبًا في الملف." },
+      { en: "Press «Print it as one file». The signed papers stand behind a contents page, in one PDF that is kept as it was made.", ar: "اضغط «Print it as one file». تأتي الأوراق الموقعة خلف صفحة محتويات في ملف PDF واحد يُحفظ كما صدر." },
+      { en: "Press «Give it to the Inspector» if the Inspector is to read it. Nothing is given by itself.", ar: "اضغط «Give it to the Inspector» إذا كان المفتش سيقرؤه. لا يُعطى شيء وحده." },
+    ],
+  },
+  {
     id: "planned", href: "/navigator/deviations/new?planned=1", en: "Ask to do something differently once", ar: "طلب استثناء مؤقت", for: canRaise,
     steps: [
       { en: "Ask before it starts: press «Report it», then «Ask to do it differently once».", ar: "اطلب قبل البدء: اضغط «Report it|إبلاغ»، ثم «Ask to do it differently once|طلب استثناء مؤقت»." },

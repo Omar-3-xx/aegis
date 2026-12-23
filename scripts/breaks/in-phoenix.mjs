@@ -68,7 +68,7 @@ const B = [
   ["56 anyone says that a person is on leave", LT, "if (!person || !mayGiveLeave(by, person)) throw", "if (!person) throw", T, "TR-25 nobody moves"],
   ["57 a leave has no longest day", LT, "  if (backOn > addDays(today, LONGEST_LEAVE)) throw", "  if (false) throw", T, "TR-25 nobody moves"],
   ["58 the first day a training was due is lost", LT, "      db.prepare(\"INSERT INTO training_leaves (training_id, by_id, was_due, back_on, at) VALUES (?, ?, ?, ?, ?)\").run(r.id, by.id, r.due_on, backOn, at);\n", "", T, "TR-25 the line manager says"],
-  ["59 open training of the old job stays after a move", "src/lib/training.ts", "    for (const t of old) db.prepare(\"UPDATE training SET status = 'superseded' WHERE id = ? AND status = 'open'\").run(t.id);\n", "", T, "TR-04"],
+  ["59 open training of the old job stays after a move", "src/lib/training.ts", "    for (const t of old) db.prepare(\"UPDATE training SET status = 'superseded', reason = ? WHERE id = ? AND status = 'open'\").run(`They moved to ${user.job_title}`, t.id);\n", "", T, "TR-04"],
   ["60 a line manager reads their team's news in English", "src/lib/arabic.ts", "  return each.some(Boolean) ? each.map(", "  return !each.length ? each.map(", A, "GEN-16 SL-07"],
   ["61 AEGIS names its news in English to whoever reads Arabic", "src/ui/told.tsx", "item.group === \"notifications\" ? told(lang, item.title)", "false ? null", A, "GEN-16 SL-07"],
   ["62 a passkey is taken for the password of Phoenix", PE, "|| t.by !== \"password\")", "|| !t.by)", F, "AC-17 only a ticket Phoenix signed"],

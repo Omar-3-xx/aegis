@@ -5,6 +5,8 @@ import { backup, backupAnchors, restoreTest } from "./backup.ts";
 import { checkOffHostCopy } from "./backup-copy.ts";
 import { readFileTexts } from "./doc-search.ts";
 import { runEffectiveSwitch } from "./effect-day.ts";
+import { lookForGaps } from "./gaps.ts";
+import { settleMonths } from "./month.ts";
 import { filesDir } from "./files.ts";
 import { readNight, writeNight, type NightState } from "./night-state.ts";
 import { alertAdmins, alertTamper } from "./notices.ts";
@@ -18,7 +20,7 @@ import { paperOf } from "../paper/paper.ts";
 import { printPdf } from "../paper/print.ts";
 import { releaseActions } from "./sop-requests.ts";
 import { makeMissingCopies } from "./sop-text.ts";
-import { cairoDay, nowIso, showDate } from "./time.ts";
+import { cairoDay, momentOf, nowIso, showDate } from "./time.ts";
 import { prepareOverdueNotices } from "./late-training.ts";
 import { runRefresher } from "./training.ts";
 import { reportExpiredSetupCodes } from "./users.ts";
@@ -27,7 +29,7 @@ import { countOf } from "./words.ts";
 /**
  * The nightly run (once a day, after midnight Cairo time): the effective-date switch (DC-08), the Effective copy of what it
  * put in use (DC-19), the staff link (SL-03), the
- * annual refresher (TR-05), overdue notices (TR-09), set-up codes that expired unused (AC-03), the words of new files for
+ * annual refresher (TR-05), overdue notices (TR-09), the page of the month (MN-01, MN-04), what is missing (GP-01, GP-02), set-up codes that expired unused (AC-03), the words of new files for
  * the search (NV-06), the words of up to twenty scans read by Claude for the search (NV-11), the backup (BR-01) and the
  * audit chain check (AT-03, run before the backup and reaching the head of every backup kept, B2), the seals of locked
  * records (B4), every stored file against its fingerprint (BR-02, BR-03), the free space on the disk (BR-01), and the
@@ -58,6 +60,8 @@ export function nightSteps(db: Db, dataDir: string, today: string, now = Date.no
     { name: "Staff link", work: async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail },
     { name: "Annual refresher", work: () => `${runRefresher(db, today)} items assigned` },
     { name: "Overdue notices", work: () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)` },
+    { name: "Page of the month", work: () => { const m = settleMonths(db, momentOf(today)); return `${m.made.length ? `${m.made.join(", ")} made` : "none to make"}, ${m.passed.length} passed on unsigned`; } },
+    { name: "What is missing", work: () => { const g = lookForGaps(db, momentOf(today)); return `${g.mended} mended${g.looked ? `, ${g.found} found` : ""}`; } },
     { name: "Expired set-up codes", work: () => `${reportExpiredSetupCodes(db)} reported to the System Administrators` },
     { name: "Words for the search", work: async () => `${await readFileTexts(db, filesDir(dataDir))} files read` },
     { name: "Scans for the search", work: () => readScans(db, filesDir(dataDir), hasClaude() ? askClaude : null) },

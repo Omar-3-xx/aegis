@@ -18,10 +18,10 @@ function pretty(json: string | null): string {
   try {
     const v = JSON.parse(json) as Record<string, unknown>;
     const plain = (x: unknown) => {
-      const s = String(x);
+      const s = typeof x === "object" && x !== null ? JSON.stringify(x) : String(x);
       return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s) ? showTime(s) : datesIn(s);
     };
-    return Object.entries(v).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.map(plain).join(", ") : typeof x === "object" && x !== null ? JSON.stringify(x) : plain(x)}`).join(" · ");
+    return Object.entries(v).map(([k, x]) => `${k}: ${Array.isArray(x) ? x.map(plain).join(", ") : plain(x)}`).join(" · ");
   } catch {
     return json;
   }

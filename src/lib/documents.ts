@@ -608,6 +608,13 @@ export function keptFor(db: Db, formId: number): { code: string; title: string }
   return (db.prepare("SELECT d.code, d.title FROM forms_kept k JOIN documents d ON d.id = k.for_id WHERE k.form_id = ? ORDER BY k.id DESC LIMIT 1").get(formId) as { code: string; title: string } | undefined) ?? null;
 }
 
+/** The SOP, policy or manual a form or an appendix is read with: the one it was made under, or the one it stays in use for since. */
+export function homeOf(db: Db, form: DocumentRow): DocumentRow | null {
+  const kept = db.prepare("SELECT for_id FROM forms_kept WHERE form_id = ? ORDER BY id DESC LIMIT 1").get(form.id) as { for_id: number } | undefined;
+  const id = kept?.for_id ?? form.parent_id;
+  return id ? getDocumentById(db, id) : null;
+}
+
 /** DC-49: the forms that were kept when this document was cancelled, and the document each stays in use for. */
 export const keptAt = (db: Db, cancelledId: number) =>
   db.prepare("SELECT f.code, d.code AS home FROM forms_kept k JOIN documents f ON f.id = k.form_id JOIN documents d ON d.id = k.for_id WHERE k.cancelled_id = ? ORDER BY f.code").all(cancelledId) as { code: string; home: string }[];

@@ -17,6 +17,7 @@ import { PV_ROLES, REPORTS, userRolesTable } from "./report-schema.ts";
 import { NOTES } from "./note-schema.ts";
 import { TEST_WRITERS, WRITERS_SO_FAR } from "./writer-schema.ts";
 import { PASSES } from "./pass-schema.ts";
+import { MONTHS_AND_FILES } from "./month-schema.ts";
 import { REQUESTS } from "./request-schema.ts";
 import { SMALL_PATH } from "./small-path-schema.ts";
 import { WRITING } from "./writing-schema.ts";
@@ -26,7 +27,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 32;
+export const SCHEMA_VERSION = 33;
 
 export const ROLES = [
   "system_admin",
@@ -649,6 +650,8 @@ ${SMALL_PATH}
 ${TEST_WRITERS}
 
 ${REQUESTS}
+
+${MONTHS_AND_FILES}
 `;
 
 /**
@@ -824,4 +827,8 @@ ${replaceTriggers(ACCESS_REVIEWS, ["ar_lines_answer_by"])}
   // wait of a CAPA's check; and one rule more on verifying an action. No record is touched: a code written by hand in an
   // earlier action stays written.
   32: REQUESTS,
+  // 33: MN-01 to MN-05, GP-01 to GP-03, IN-01 to IN-04, the month, the gaps and the inspection file. Six new tables: the page
+  // of each month and how it reached the Chief Executive Officer, what was found missing and what was said of it, and each file
+  // made for an inspection and when it was given. No record is touched.
+  33: MONTHS_AND_FILES,
 };

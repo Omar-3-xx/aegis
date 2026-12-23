@@ -1,4 +1,5 @@
 import { mayWrite } from "./issue-manager.ts";
+import { readAgainBy } from "./month-days.ts";
 import { APPROVER, getRecord, isEnded, isQuality, listRecords, QUALITY, runs, setState, STATES, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import type { Duty } from "./quality-steps.ts";
 import type { Db } from "./store/db.ts";
@@ -487,14 +488,14 @@ export const listFindings = (db: Db, user: User, now = nowIso()) => listAudits(d
 
 export function lastReview(db: Db): { on: string; by: string; due: string } | null {
   const row = db.prepare("SELECT at, actor_name FROM audit_events WHERE entity = 'audit-log' AND action = 'Audit Log reviewed' ORDER BY seq DESC LIMIT 1").get() as { at: string; actor_name: string } | undefined;
-  return row ? { on: cairoDay(row.at), by: row.actor_name, due: addMonths(cairoDay(row.at), 1) } : null;
+  return row ? { on: cairoDay(row.at), by: row.actor_name, due: readAgainBy(db, cairoDay(row.at)) } : null;
 }
-/** When the log is read next: a month after the last review, or after the first report in it. */
+/** When the log is read next: with the page of the month its last review is in, or its first report (MN-03). */
 export function reviewDue(db: Db): string | null {
   const last = lastReview(db);
   if (last) return last.due;
   const { first } = db.prepare("SELECT MIN(at) AS first FROM au_events WHERE kind = 'approved'").get() as { first: string | null };
-  return first ? addMonths(cairoDay(first), 1) : null;
+  return first ? readAgainBy(db, cairoDay(first)) : null;
 }
 /** What the review reads: the findings that are open, and what is late on them and on their CAPAs. */
 export function reviewOf(db: Db, rows: AuditLine[], today: string): { open: number; findings: number; late: string[]; overdueActions: string[] } {
