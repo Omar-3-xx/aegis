@@ -192,4 +192,26 @@ say([...document.querySelectorAll(".page")].map((pg) => { const b = pg.querySele
     expect([...pages.map((x) => x.text).join(" ").matchAll(/Row (\d+)\./g)].map((m) => Number(m[1]))).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
     for (const x of pages.slice(1)) expect(x.text).toMatch(/^Fridge Reading Morning Evening Row \d+\./i);
   });
+
+  it("DC-43 a form of one page stays on one page: fifteen rows on their side with the signatures under them; and words over lines to write on stay with them", async () => {
+    const w = await makeWorld(), N = richSchema.nodes;
+    const { forms } = createWithForms(w.db, w.controller, { type: "SOP", department: "QA", title: "Cold storage", processOwner: "Quality Manager", retention: "standard", authorId: w.author.id, requestRef: requestSigned(TODAY, TODAY) }, ["Fridge log"]);
+    const facts = sopFacts(w.db, openIssue(w.db, forms[0].id)!.id), words = (s: string) => N.paragraph.create(null, s ? richSchema.text(s) : null);
+    const row = (cells: string[], type = N.table_cell) => N.table_row.create(null, cells.map((s) => type.create(null, words(s))));
+    const pagesOf = (blocks: Parameters<typeof formOf>[0], wide: boolean) => inBrowser<string[]>(sopPaperHtml(facts, normaliseSopText({ rich: asRich(formOf(blocks, wide)) }), "now", process.cwd(), "").replace("</body>", () => `<script type="module">${SAY}
+await document.fonts.ready;
+await new Promise((r) => setTimeout(r, 1500));
+say([...document.querySelectorAll(".page .body")].map((b) => b.innerText.replace(/\\s+/g, " ").trim()));
+</script></body>`));
+    const log = N.table.create({ high: 6.4 }, [row(["Fridge", "Morning", "Evening"], N.table_header), ...Array.from({ length: 15 }, () => row(["", "", ""]))]);
+    const signed = N.table.create({ bare: true }, [row(["", "Prepared by:", "Approved by:"]), row(["Signature/Date:", "", ""])]);
+    const one = pagesOf([words("Fridges of the stores"), log, signed], true);
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatch(/Signature\/Date:$/);
+    // Thirty lines fill most of a page, so the ten after them begin the next, and take the words over them along.
+    const two = pagesOf([N.lines.create({ n: 30 }), words("What was done:"), N.lines.create({ n: 10 })], false);
+    expect(two).toHaveLength(2);
+    expect(two[0]).not.toContain("What was done:");
+    expect(two[1]).toMatch(/^What was done:/);
+  });
 });

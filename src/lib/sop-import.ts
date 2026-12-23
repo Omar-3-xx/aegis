@@ -605,10 +605,11 @@ export function openWord(bytes: Uint8Array): Word {
   const doc = parts.get("word/document.xml");
   if (!doc) throw new AegisError("That file is not a Word (.docx) file. In Word, choose File, Save As, Word Document (.docx), and read that file.");
   const tree = parseXml(doc), rels = parts.has(RELS) ? kids(kid(parseXml(parts.get(RELS)!), "Relationships"), "Relationship") : [];
-  // The head and the foot most pages wear: Word names them in the settings of its last part.
+  // The head and the foot of its pages: Word names them in the settings of its last part, those of the first page apart.
   const around = (name: string) => {
-    const id = kids(kids(find(tree, "w:body"), "w:sectPr").at(-1), name).find((e) => e.attrs["w:type"] === "default")?.attrs["r:id"];
-    const xml = id && parts.get(`word/${rels.find((e) => e.attrs.Id === id)?.attrs.Target}`);
+    const last = kids(find(tree, "w:body"), "w:sectPr").at(-1), of = (type: string) => kids(last, name).find((e) => e.attrs["w:type"] === type)?.attrs["r:id"];
+    const id = (on(kid(last, "w:titlePg")) && of("first")) || of("default");
+    const xml = id && parts.get(`word/${rels.find((e) => e.attrs.Id === id)?.attrs.Target?.replace(/^\/word\//, "")}`);
     return xml ? parseXml(xml).kids.find(isEl) : undefined;
   };
   return { doc: tree, styles: readStyles(parts.get("word/styles.xml")), numbering: readNumbering(parts.get("word/numbering.xml")), head: around("w:headerReference"), foot: around("w:footerReference") };

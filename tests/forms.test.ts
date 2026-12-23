@@ -60,11 +60,19 @@ const bold = (text: string) => wp(r(text, { b: true }));
 const SIDEWAYS = '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr>';
 const UPRIGHT = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:left="1134" w:right="1134"/></w:sectPr>';
 const lvl = (format: string, text: string) => `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/></w:lvl>`;
-function word(...body: string[]): Buffer {
+type Around = { head?: string; foot?: string; firstHead?: string; rtl?: boolean };
+/** What stands at the head and at the foot of its pages, a file each, named in the settings of the page. */
+const named = (o: Around) => Object.entries({ header1: o.head, header2: o.firstHead, footer1: o.foot }).filter((x): x is [string, string] => !!x[1]);
+const settings = (o: Around, page: string) =>
+  page.replace("<w:pgSz", () => `${named(o).map(([k]) => `<w:${k.slice(0, 6)}Reference w:type="${k === "header2" ? "first" : "default"}" r:id="${k}"/>`).join("")}<w:pgSz`).replace("</w:sectPr>", () => `${o.firstHead ? "<w:titlePg/>" : ""}</w:sectPr>`);
+const word = (...body: string[]) => wordWith({}, ...body);
+function wordWith(o: Around, ...body: string[]): Buffer {
   return zipWrite([
+    ...named(o).map(([k, xml]) => ({ name: `word/${k}.xml`, data: Buffer.from(`<w:${k.startsWith("h") ? "hdr" : "ftr"} ${NS}>${xml}</w:${k.startsWith("h") ? "hdr" : "ftr"}>`) })),
+    { name: "word/_rels/document.xml.rels", data: Buffer.from(`<Relationships xmlns="x">${named(o).map(([k]) => `<Relationship Id="${k}" Target="${k}.xml"/>`).join("")}</Relationships>`) },
     { name: "[Content_Types].xml", data: Buffer.from('<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>') },
     { name: "word/document.xml", data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><w:document ${NS}><w:body>${body.join("")}</w:body></w:document>`) },
-    { name: "word/styles.xml", data: Buffer.from(`<w:styles ${NS}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>`) },
+    { name: "word/styles.xml", data: Buffer.from(`<w:styles ${NS}>${o.rtl ? '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:pPr><w:bidi/></w:pPr></w:style>' : ""}<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>`) },
     { name: "word/numbering.xml", data: Buffer.from(`<w:numbering ${NS}><w:abstractNum w:abstractNumId="1">${lvl("decimal", "%1.")}</w:abstractNum><w:abstractNum w:abstractNumId="2">${lvl("bullet", "•")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num></w:numbering>`) },
   ]);
 }
@@ -175,6 +183,33 @@ describe("a form of Word is read as it stands on its paper (DC-43)", () => {
     expect(back.child(0).content.content.map((c) => c.textContent)).toEqual(["Second", "First"]);
   });
 
+  it("DC-43 what Word keeps at the head and the foot of its pages for the pen comes with the form, and the rest of it is told", () => {
+    const o = { head: wp(r("Fridge book of the stores")) + wp(r(`Fridge no. ${DOTS(20)}`)), foot: wp(r(`Checked by ${DOTS(30)}`)) + wp(r("QAS001-F03/V01 Page 1/ 1")) };
+    const got = formFromWord(wordWith(o, wp(r("Reading")), settings(o, UPRIGHT)), "form.docx", "Fridge log");
+    expect(short(docOf(got.text)!)).toEqual(["paragraph: Fridge no. ______", "paragraph: Reading", "paragraph: Checked by ______"]);
+    // A code and the number of a page are not worth telling: AEGIS prints its own.
+    expect(got.checks).toEqual(["AEGIS prints its own head and foot, so this was left out: “Fridge book of the stores”."]);
+    // Its own title is not told, and a first page with a head of its own is the one that is read.
+    const first = { head: wp(r("Another head")), firstHead: wp(r("Fridge log:")) };
+    expect(formFromWord(wordWith(first, wp(r("Reading")), settings(first, UPRIGHT)), "form.docx", "Fridge log").checks).toBeUndefined();
+  });
+
+  it("DC-43 names with a space after each turn over where Word turns them, and larger dots leave more room", () => {
+    const line = `Name: ${DOTS(50)} Department: ${DOTS(50)} Signature: ${DOTS(50)} Date: ${DOTS(20)}`;
+    expect(short(treeOf(wp(r(line)), UPRIGHT))).toEqual(["paragraph: Name: ______ Department: ______", "paragraph: Signature: ______ Date: ______"]);
+    // On a sheet on its side there is room for more, and a line that fits is left whole.
+    expect(short(treeOf(wp(r(`Name: ${DOTS(50)} Date: ${DOTS(20)}`)), SIDEWAYS))).toEqual(["paragraph: Name: ______ Date: ______"]);
+    const wide = (size: number) => handOn(treeOf(wp(`<w:r><w:rPr><w:sz w:val="${size}"/></w:rPr><w:t>List for ${DOTS(30)} department</w:t></w:r>`), UPRIGHT)).all("blank")[0].node.attrs.w as number;
+    expect(wide(36)).toBeGreaterThan(wide(22) * 1.4);
+  });
+
+  it("DC-43 a file made for Arabic runs from right to left by itself, and its lines still stand on the side they stood on", () => {
+    const side = (rtl: boolean, jc: string, own = "") => docOf(formFromWord(wordWith({ rtl }, wp(r("Reading"), `${own}<w:jc w:val="${jc}"/>`)), "form.docx", "Fridge log").text)!.child(1).firstChild!.attrs.align;
+    expect([side(false, "right"), side(false, "left"), side(true, "right"), side(true, "left"), side(true, "center")]).toEqual(["right", null, null, "right", "center"]);
+    // A paragraph that says otherwise is taken at its word.
+    expect(side(true, "right", '<w:bidi w:val="0"/>')).toBe("right");
+  });
+
   it("DC-43 what it cannot read is told, never passed over: a picture or a drawn box, and a file with no words", () => {
     expect(readWord(wp(r("Sign here")), wp(DRAWING)).checks).toEqual([expect.stringMatching(/a picture or a drawn shape\. AEGIS reads words and tables only/)]);
     expect(readWord(wp(r("Sign here"))).checks).toBeUndefined();
@@ -199,7 +234,7 @@ describe("the paper of a form (DC-43)", () => {
     expect(html).toContain('<div class="wr form wide" id="rich">');
     expect(html).toContain("@page { size: A4 landscape; }");
     expect(html).not.toContain('class="cover');
-    expect(flow).toContain(`Form of <b>${document.code}</b> Cold storage of samples`);
+    expect(flow).toContain(`Form of <b>${document.code}</b><span class="of"> Cold storage of samples</span>`);
     expect(flow).toContain("Draft, not for use");
     expect(flow).toContain(form.code);
     expect(flow).toContain('<p class="pp"><span class="bx"></span> Morning</p>');
@@ -207,6 +242,9 @@ describe("the paper of a form (DC-43)", () => {
     expect(flow).toContain('<div class="wls"><i></i></div>');
     expect(flow).toContain('style="--rh:10mm"');
     expect(flow).toMatch(/<th rowspan="2">.*?No\..*?<th colspan="2">.*?Reading/);
+    // A long title is set smaller, so the head takes no more of the page.
+    expect(flow).toContain('<h2 class="s fh"');
+    expect(sopPaperHtml({ ...f, title: "Request to issue, change or cancel a procedure" }, text, "now", process.cwd(), "")).toContain('<h2 class="s fh long"');
     // One that stands has no sideways page; the writing page is given neither a cover nor a control page for it.
     expect(sopPaperHtml(f, readWord(wp(r("Name"))).text, "now")).not.toContain("landscape");
     expect(paperPieces(f, [], "")).toMatchObject({ cover: "", control: "" });
