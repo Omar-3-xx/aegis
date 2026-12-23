@@ -321,7 +321,10 @@ export function putOffCheck(db: Db, user: User, id: number, reason: string, toda
   if (once) throw new AegisError(`It was already put off once, on ${showDate(once.from_on)}. It is checked now, on what there is.`);
   const why = requireReason(reason);
   const from = p.check_on as string, later = from > today ? from : today;
-  const to = c.priority === "minor" ? quarterEnd(addDays(quarterEnd(later), 1)) : addMonths(later, 3);
+  // One quarter, however late it is put off: the next quarter's end that is still to come.
+  let quarter = quarterEnd(addDays(from, 1));
+  while (quarter <= today) quarter = quarterEnd(addDays(quarter, 1));
+  const to = c.priority === "minor" ? quarter : addMonths(later, 3);
   tx(db, () => {
     const at = nowIso();
     db.prepare("INSERT INTO capa_waits (record_id, rev, from_on, to_on, reason, by_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, c.rev, from, to, why, user.id, at);
@@ -343,7 +346,7 @@ export function recordCheck(db: Db, user: User, id: number, input: { effective: 
     const at = nowIso();
     db.prepare("UPDATE ca_plans SET checked_on = ?, checked_by = ?, effective = ?, result = ? WHERE record_id = ? AND rev = ?").run(today, user.id, input.effective ? 1 : 0, result, id, rev);
     if (count) keepCount(db, id, rev, count, at);
-    const counts = count ? { counted: count.counted, before: count.before.numbers, after: count.after.numbers, days: count.days } : {};
+    const counts = count ? { counted: count.counted, before: count.before.numbers, after: count.after.numbers, days: count.days, notYetKnown: [...count.before.open, ...count.after.open] } : {};
     const entry = tell(db, actorOf(user), id, input.effective ? "Checked: it worked" : "Checked: it did not work", `${result}${count ? ` AEGIS counted: ${countSaid(count)}` : ""}`, { after: { effective: input.effective, revision: rev, ...counts } }, at);
     if (doc) keepEvidence(db, user, id, null, doc, entry, at);
     if (input.effective) return setState(db, id, "close");

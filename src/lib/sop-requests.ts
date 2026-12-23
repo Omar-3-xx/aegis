@@ -1,7 +1,7 @@
 import { inside, type Lang } from "./arabic.ts";
-import { AegisError, audit, requireReason } from "./audit.ts";
+import { AegisError, audit, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import {
-  cancelDocument, documentTitle, effectiveIssue, getDocument, getDocumentById, getIssue, issueLabel, issuesOf, openIssue, openRevision, pad, type DocType, type DocumentRow, type FormsAfter, type IssueRow, type IssueStatus,
+  cancelDocument, deleteDraft, documentTitle, dueForReview, effectiveIssue, getDocument, getDocumentById, getIssue, issueLabel, issuesOf, openIssue, openRevision, pad, recordPeriodicReview, type DocType, type DocumentRow, type FormsAfter, type IssueRow, type IssueStatus,
   type Retention,
 } from "./documents.ts";
 import { headOf } from "./heads.ts";
@@ -11,6 +11,7 @@ import { nearTitles } from "./near-titles.ts";
 import { visibleDocuments } from "./navigator.ts";
 import { createWithForms, usualRetention } from "./pack.ts";
 import { getRecord, isQuality, seenRecord, tell, type Kind } from "./quality-record.ts";
+import { sopOfAction } from "./request-links.ts";
 import { departments, num } from "./settings.ts";
 import { signature } from "./signature.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -41,11 +42,12 @@ export type SopRequest = {
   asked_by: number; asker: string; asked_at: string; due_on: string;
   decision: "yes" | "no" | null; reason: string; decided_by: number | null; decider: string | null; decided_at: string | null; recorded_by: number | null; recorder: string | null; signed_on: string | null; scan_sha256: string | null;
   started_at: string | null; started_by: number | null; starter: string | null; issue_id: number | null; issue_no: number | null; issue_status: IssueStatus | null; issue_code: string | null; author_id: number | null; author: string | null;
-  withdrawn_at: string | null; withdrawer: string | null; withdrawn_why: string;
+  issue_opened_at: string | null;
+  withdrawn_at: string | null; withdrawn_by: number | null; withdrawer: string | null; withdrawn_why: string;
 };
 
 const SELECT = `SELECT q.*, COALESCE(d.type, 'SOP') AS type, d.code, r.kind AS record_kind, r.number AS record_number, a.no AS action_no, a.status AS action_status, u.name AS asker, k.name AS decider, c.name AS recorder, s.name AS starter,
-  i.issue_no, i.status AS issue_status, x.code AS issue_code, i.author_id, w.name AS author, t.name AS withdrawer
+  i.issue_no, i.status AS issue_status, i.created_at AS issue_opened_at, x.code AS issue_code, i.author_id, w.name AS author, t.name AS withdrawer
   FROM sop_requests q JOIN users u ON u.id = q.asked_by LEFT JOIN documents d ON d.id = q.document_id LEFT JOIN qa_records r ON r.id = q.record_id LEFT JOIN qa_actions a ON a.id = q.action_id
   LEFT JOIN users k ON k.id = q.decided_by LEFT JOIN users c ON c.id = q.recorded_by LEFT JOIN users s ON s.id = q.started_by LEFT JOIN issues i ON i.id = q.issue_id LEFT JOIN documents x ON x.id = i.document_id
   LEFT JOIN users w ON w.id = i.author_id LEFT JOIN users t ON t.id = q.withdrawn_by`;
@@ -75,7 +77,7 @@ export const REQUEST_STATES: Record<RequestState, { en: string; ar: string }> = 
   agreed: { en: "Agreed, to be started", ar: "تمت الموافقة، ولم تبدأ الكتابة" },
   begun: { en: "On its way", ar: "قيد الإعداد" },
   done: { en: "Done", ar: "تم" },
-  dropped: { en: "Its draft was deleted", ar: "حُذفت مسودتها" },
+  dropped: { en: "Ended before it was in use", ar: "انتهت قبل أن تصبح سارية" },
   withdrawn: { en: "Withdrawn", ar: "تم سحبها" },
 };
 export function stateOf(r: Pick<SopRequest, "withdrawn_at" | "decision" | "started_at" | "kind" | "issue_status">): RequestState {
@@ -86,6 +88,12 @@ export function stateOf(r: Pick<SopRequest, "withdrawn_at" | "decision" | "start
   return r.issue_status === "cancelled" ? "dropped" : "begun";
 }
 export const isWaiting = (r: SopRequest) => stateOf(r) === "asked" || stateOf(r) === "agreed";
+/** DC-47: it was added to an issue that was already on its way. */
+export const addedLater = (r: SopRequest) => !!r.started_at && !!r.issue_opened_at && r.issue_opened_at < r.started_at;
+/** Who ended the document of a request before its issue was in use, when, and why. */
+export function endOf(db: Db, r: SopRequest): { by: string; at: string; why: string } | null {
+  return (db.prepare("SELECT actor_name AS by, at, reason AS why FROM audit_events WHERE entity_ref = ? AND action IN ('Draft deleted', 'Document cancelled') ORDER BY seq DESC LIMIT 1").get(r.issue_code) as { by: string; at: string; why: string } | undefined) ?? null;
+}
 
 /** Who reads a request: whoever asked, Quality, the author it is written by, and whoever reads the record it came from. */
 export function seesRequest(db: Db, user: User, r: SopRequest): boolean {
@@ -112,6 +120,12 @@ export const requestIn = (lang: Lang, r: Pick<SopRequest, "kind" | "title" | "co
   lang === "en" ? requestLabel(r) : r.kind === "new" ? `طلب SOP جديد: ${inside(r.title)}` : `${r.kind === "change" ? "طلب تعديل" : "طلب إلغاء"} ${inside(`${r.code} ${r.title}`)}`;
 /** The CAPA or the change it came from, with the action, as both SOPs write it. */
 export const cameFromRecord = (r: Pick<SopRequest, "record_number" | "action_no">) => (r.record_number ? `${r.record_number}${r.action_no ? `/C${r.action_no}` : ""}` : "");
+/** The same on a screen: the number is for whoever may open that record. Anybody else reads what it was, and no more. */
+export function cameFromFor(db: Db, user: User, r: SopRequest, lang: Lang = "en"): string {
+  const number = cameFromRecord(r);
+  if (!number || seenRecord(db, user, r.record_kind!, r.record_id!)) return number;
+  return r.record_kind === "capa" ? (lang === "ar" ? "CAPA" : "a CAPA") : lang === "ar" ? "تغيير" : "a change";
+}
 
 // ── Asking (DC-44) ──
 
@@ -200,6 +214,7 @@ export function ask(db: Db, user: User, input: AskInput, today = cairoDay()): So
 
 export function withdrawRequest(db: Db, user: User, id: number, reason: string) {
   const r = requestFor(db, user, id);
+  if (!mayWrite(user)) throw new AegisError("The Inspector role reads only.");
   if (r.asked_by !== user.id && !isQuality(user)) throw new AegisError("Only whoever asked, or Quality, withdraws a request.");
   if (r.source === "action" && r.action_status !== "withdrawn") throw new AegisError(`It belongs to ${cameFromRecord(r)}. Withdraw that action, and the request goes with it.`);
   if (!isWaiting(r)) throw new AegisError(`${r.number} is ${REQUEST_STATES[stateOf(r)].en.toLowerCase()}, so it is not withdrawn.`);
@@ -257,11 +272,14 @@ export function decideRequest(db: Db, user: User, id: number, input: RequestDeci
       summary: `${r.number}, ${requestLabel(r)}: ${input.yes ? "agreed" : "not needed"} by ${approver.name}${paper ? `, on the form signed on ${showDate(paper.signedOn)}` : ""}.`,
       after: { decision: input.yes ? "yes" : "no", approver: approver.name, ...(paper ? { signedOn: paper.signedOn, scan: paper.scan } : {}) }, reason: reason || undefined,
     }, at);
-    if (r.record_id && r.source === "change") tellRecord(db, user, r, input.yes ? "Its request was agreed" : "Its request was refused", reason, at);
+    tellRecord(db, user, r, input.yes ? "Its request was agreed" : "Its request was refused", `${r.number}${r.action_no ? `, for C${r.action_no}` : ""}.${reason ? ` ${reason}` : ""}`, at);
     if (input.yes && r.kind === "cancel") {
-      cancelDocument(db, user, r.code!, requestRef(getRequest(db, r.id)!), r.why, today, input.forms);
+      const { gone } = cancelDocument(db, user, r.code!, requestRef(getRequest(db, r.id)!), r.why, today, input.forms);
       db.prepare("UPDATE sop_requests SET started_at = ?, started_by = ? WHERE id = ?").run(at, user.id, r.id);
+      // Whatever still waited to change what is cancelled ends with it, and whoever asked is told.
+      for (const x of where(db, "q.document_id IS NOT NULL AND q.id <> ? ORDER BY q.id", r.id)) if (isWaiting(x) && gone.includes(x.code!)) endRequest(db, user, x, `${x.code} was cancelled with ${r.number}.`);
     }
+    releaseActions(db, actorOf(user));
     sign?.("request", r.number, `decision on the request ${r.number}`);
     return getRequest(db, r.id)!;
   });
@@ -280,6 +298,21 @@ function tellRecord(db: Db, user: User, r: SopRequest, comment: string, detail: 
 
 export type StartInput = { title: string; department: string; owner: string; retention: string; authorId: number; forms: readonly string[]; line: string; paper: Paper | null };
 
+/** The line of a request in the change history: what was asked for, and where it came from, as both SOPs write it. */
+const lineOf = (r: SopRequest) => `${r.why.replace(/\s+/g, " ").trim()}${r.record_number ? ` (${cameFromRecord(r)})` : ""}`.slice(0, 500);
+
+/** DC-47: the issue of its document that takes no reason now, and why: its reviewers are reading it, or it is signed and waits for its day. */
+export function heldBy(db: Db, r: SopRequest): { issue: IssueRow; says: string } | null {
+  const doc = r.document_id ? getDocumentById(db, r.document_id) : null;
+  const open = doc ? openIssue(db, doc.id) : null;
+  if (!open || open.status === "draft") return null;
+  const label = issueLabel(doc!, open);
+  return {
+    issue: open,
+    says: open.status === "approved" ? `${label} is signed and waits for its day. Start this once it is in use.` : `${label} is under review, and nothing is added to what its reviewers read. Start this once it is a draft again, or in use.`,
+  };
+}
+
 /** What the form of Document Control starts with. Nothing is asked that AEGIS already knows. */
 export function startWith(db: Db, controller: User, r: SopRequest): { title: string; department: string; owner: string; retention: Retention; authorId: number; line: string; open: IssueRow | null } {
   const doc = r.document_id ? getDocumentById(db, r.document_id) : null;
@@ -289,22 +322,24 @@ export function startWith(db: Db, controller: User, r: SopRequest): { title: str
   const writes = (u: User | null): u is User => !!u && mayWrite(u) && !decides(u);
   const author = [last, asker, controller].find(writes) ?? controller;
   const department = doc?.department ?? r.department ?? "";
-  const from = cameFromRecord(r);
   return {
     title: r.title, department, owner: doc?.process_owner ?? asker.job_title, retention: doc?.retention_class ?? usualRetention(department), authorId: author.id, open: doc ? openIssue(db, doc.id) : null,
-    line: doc ? `${r.why.replace(/\s+/g, " ").trim()}${from ? ` (${from})` : ""}`.slice(0, 500) : "First issue.",
+    line: doc ? lineOf(r) : "First issue.",
   };
 }
 
 /**
  * DC-46: Document Control starts what was agreed, with one button. A new SOP gets its code and its first issue; a change opens
- * the next issue. DC-47: when an issue of it is already on its way, the reason is added to that one: one issue at a time.
+ * the next issue. DC-47: when a draft of it is already on its way, the reason is added to that one, and to its line in the
+ * change history while there is room: one issue at a time. Nothing is added to what reviewers are reading.
  */
-export function startRequest(db: Db, controller: User, id: number, input: StartInput, today = cairoDay()): { request: SopRequest; issue: IssueRow; added: boolean } {
+export function startRequest(db: Db, controller: User, id: number, input: StartInput, today = cairoDay()): { request: SopRequest; issue: IssueRow; added: boolean; /** Its reason is in the change history of the issue. */ lined: boolean } {
   assertCan(controller, "manageDocuments");
   const r = requestFor(db, controller, id);
   if (stateOf(r) !== "agreed") throw new AegisError(`${r.number} is ${REQUEST_STATES[stateOf(r)].en.toLowerCase()}, so nothing is started from it.`);
   if (r.source === "action" && r.action_status === "withdrawn") throw new AegisError(`${cameFromRecord(r)} was withdrawn, so its SOP is not changed.`);
+  const held = heldBy(db, r);
+  if (held) throw new AegisError(held.says);
   const paper = wantsPaper(db, r) ? checkPaper(db, r, input.paper, today) : null;
   return tx(db, () => {
     const at = nowIso();
@@ -312,7 +347,6 @@ export function startRequest(db: Db, controller: User, id: number, input: StartI
     const now = getRequest(db, r.id)!;
     const doc = r.document_id ? getDocumentById(db, r.document_id)! : null;
     const open = doc ? openIssue(db, doc.id) : null;
-    if (open?.status === "approved") throw new AegisError(`${issueLabel(doc!, open)} is signed and waits for its day. Start this once it is in use.`);
     const issue = doc
       ? open ?? openRevision(db, controller, doc.code, input.authorId, input.line)
       : createWithForms(db, controller, {
@@ -327,9 +361,18 @@ export function startRequest(db: Db, controller: User, id: number, input: StartI
       after: { issue: label, author: getUser(db, issue.author_id)!.name, ...(paper ? { signedOn: paper.signedOn, scan: paper.scan } : {}) },
     }, at);
     // The document's own history says so too, when its open issue gets one more reason.
-    if (open) audit(db, actorOf(controller), { action: "Reason added", entity: "document", ref: is.code, summary: `${label} is also written for ${requestRef(now)}${cameFromRecord(r) ? `, from ${cameFromRecord(r)}` : ""}: ${r.why}` }, at);
+    const longer = open ? `${open.change_summary.replace(/[\s.]+$/, "")}. ${lineOf(r)}` : "";
+    const lined = !open || longer.length <= 500;
+    if (open) {
+      if (lined) db.prepare("UPDATE issues SET change_summary = ? WHERE id = ?").run(longer, open.id);
+      audit(db, actorOf(controller), {
+        action: "Reason added", entity: "document", ref: is.code,
+        summary: `${label} is also written for ${requestRef(now)}${cameFromRecord(r) ? `, from ${cameFromRecord(r)}` : ""}: ${r.why}${lined ? "" : " Its line in the change history has no room for it, and is corrected there."}`,
+        ...(lined ? { before: { changeSummary: open.change_summary }, after: { changeSummary: longer } } : {}),
+      }, at);
+    }
     tellRecord(db, controller, r, `${label} ${open ? "is on its way, and takes this in" : "opened"}`, `For ${r.action_no ? `C${r.action_no}` : r.number}. Its author is ${getUser(db, issue.author_id)!.name}.`, at);
-    return { request: getRequest(db, r.id)!, issue: getIssue(db, issue.id)!, added: !!open };
+    return { request: getRequest(db, r.id)!, issue: getIssue(db, issue.id)!, added: !!open, lined };
   });
 }
 
@@ -346,20 +389,54 @@ export function linkOf(db: Db, actionId: number): ActionLink | null {
   return row && (row.document_id || row.new_title) ? row : null;
 }
 
-/** An action that is agreed and changes an SOP makes its request by itself: whoever approved the plan approved this too. */
-export function requestsFromActions(db: Db, approver: User, recordId: number, today = cairoDay()) {
+/**
+ * An action that is agreed and changes an SOP makes its request by itself: whoever approved the plan approved this too.
+ * `agreed` is false for an action added later, once decisions are signed in AEGIS: nobody signed for that one, so it is asked for.
+ */
+export function requestsFromActions(db: Db, approver: User, recordId: number, today = cairoDay(), agreed = true) {
   const rows = db.prepare(
-    `SELECT a.id, a.text, a.owner_id, l.document_id, l.new_title FROM qa_actions a JOIN action_documents l ON l.action_id = a.id
+    `SELECT a.id, a.no, a.text, a.owner_id, l.document_id, l.new_title FROM qa_actions a JOIN action_documents l ON l.action_id = a.id
      WHERE a.record_id = ? AND a.status = 'open' AND (l.document_id IS NOT NULL OR l.new_title IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM sop_requests q WHERE q.action_id = a.id) ORDER BY a.no`,
-  ).all(recordId) as { id: number; text: string; owner_id: number; document_id: number | null; new_title: string | null }[];
+  ).all(recordId) as { id: number; no: number; text: string; owner_id: number; document_id: number | null; new_title: string | null }[];
   for (const a of rows) {
     const owner = getUser(db, a.owner_id)!;
     const doc = a.document_id ? getDocumentById(db, a.document_id)! : null;
+    if (doc && !effectiveIssue(db, doc.id)) throw new AegisError(`C${a.no} changes ${doc.code}, which is no longer in use. Its action needs another SOP first.`);
     const made = addRequest(db, owner, {
-      kind: doc ? "change" : "new", title: doc?.title ?? a.new_title!, documentId: doc?.id ?? null, department: doc?.department ?? departmentOf(db, owner), why: a.text, who: [], soon: "normal", source: "action", recordId, actionId: a.id, agreedBy: approver,
+      kind: doc ? "change" : "new", title: doc?.title ?? a.new_title!, documentId: doc?.id ?? null, department: doc?.department ?? departmentOf(db, owner), why: a.text, who: [], soon: "normal", source: "action", recordId, actionId: a.id, agreedBy: agreed ? approver : undefined,
     }, today);
-    tell(db, actorOf(approver), recordId, `${requestLabel(made)} asked for`, `${made.number}, for C${made.action_no}. Document Control starts it.`);
+    tell(db, actorOf(approver), recordId, `${requestLabel(made)} asked for`, `${made.number}, for C${made.action_no}. ${agreed ? "Document Control starts it." : "A Quality Approver signs the decision."}`);
   }
+}
+
+/**
+ * CA-10: the SOP of an action may never come: its draft is deleted, its document is cancelled, its request is refused, or a
+ * newer issue takes its place before everyone signed. The action is then its owner's to report by hand, with the evidence,
+ * and the record says so, once. Safe to run any number of times.
+ */
+export function releaseActions(db: Db, by: Actor = SYSTEM): number {
+  const rows = db.prepare(
+    `SELECT a.id, a.no, a.record_id, q.number, q.withdrawn_why, q.withdrawn_at FROM qa_actions a JOIN action_documents l ON l.action_id = a.id JOIN sop_requests q ON q.action_id = a.id LEFT JOIN issues i ON i.id = q.issue_id
+     WHERE a.status = 'open' AND l.proof_at IS NULL AND l.ended_at IS NULL AND (q.withdrawn_at IS NOT NULL OR q.decision = 'no' OR i.status IN ('cancelled', 'obsolete')) ORDER BY a.id`,
+  ).all() as { id: number; no: number; record_id: number; number: string; withdrawn_why: string; withdrawn_at: string | null }[];
+  for (const a of rows) {
+    const why = a.withdrawn_at ? `${a.number}: ${a.withdrawn_why}` : sopOfAction(db, a.id)!.over!;
+    tx(db, () => {
+      const at = nowIso();
+      db.prepare("UPDATE action_documents SET ended_at = ? WHERE action_id = ?").run(at, a.id);
+      tell(db, by, a.record_id, `C${a.no} is reported by hand`, `${why} Its owner says what was done, with the evidence.`, {}, at);
+    });
+  }
+  return rows.length;
+}
+
+/** DC-24: a draft that is deleted takes nothing with it in silence: the action it was written for goes back to its owner. */
+export function dropDraft(db: Db, user: User, code: string, reason: string): DocumentRow[] {
+  return tx(db, () => {
+    const gone = deleteDraft(db, user, code, reason);
+    releaseActions(db, actorOf(user));
+    return gone;
+  });
 }
 
 /** CC-12: what was proposed as a change is a document only. It goes on as a request, with nothing written twice. */
@@ -410,6 +487,9 @@ export function answerPeriodic(db: Db, user: User, issueId: number, still: boole
   if (!issue || !doc || issue.status !== "effective") throw new AegisError("Only a document in use is reviewed.");
   if (ownerOf(db, doc)?.id !== user.id) throw new AegisError(`${doc.process_owner} answers for ${doc.code}.`);
   if (periodicAnswer(db, issue)) throw new AegisError("Your answer is already recorded.");
+  if (!dueForReview(db, today).some((d) => d.issue_id === issue.id)) throw new AegisError(`${doc.code} is reviewed by ${showDate(issue.next_review_date)}. You are asked sixty days before. When something changes sooner, ask for a change.`);
+  const waiting = requestOfReview(db, issue.id);
+  if (waiting) throw new AegisError(`${waiting.number} already asks for its new issue.`);
   const said = lines(note, still ? "what you looked at to say so" : "what should change, and why", 5, 2000);
   return tx(db, () => {
     const at = nowIso();
@@ -423,6 +503,18 @@ export function answerPeriodic(db: Db, user: User, issueId: number, still: boole
 
 const reviewAsks = (db: Db, asker: User, doc: DocumentRow, issue: IssueRow, why: string, today: string) =>
   addRequest(db, asker, { kind: "change", title: doc.title, documentId: doc.id, department: doc.department, why, who: [], soon: "normal", source: "periodic", fromIssueId: issue.id }, today);
+
+/** DC-48: "Reviewed, no change" is not signed over an owner who still has time to answer, nor beside a request for the new issue. */
+export function noChangeAtReview(db: Db, approver: User, issueId: number, note: string, today = cairoDay()) {
+  const issue = getIssue(db, issueId);
+  const doc = issue ? getDocumentById(db, issue.document_id) : null;
+  if (issue && doc) {
+    const { owner, request, ownerUntil } = reviewStands(db, doc, issue, today);
+    if (request) throw new AegisError(`${request.number} asks for its new issue, and that answers its review.`);
+    if (ownerUntil) throw new AegisError(`${owner!.name} owns the work, and has until ${showDate(ownerUntil)} to say whether it is still done this way.`);
+  }
+  recordPeriodicReview(db, approver, issueId, note, today);
+}
 
 /** The Quality Approver asks for the new issue at the review: when it needs a change, or at the second review without one. */
 export function askAtReview(db: Db, approver: User, issueId: number, why: string, today = cairoDay()): SopRequest {

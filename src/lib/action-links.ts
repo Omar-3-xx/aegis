@@ -2,7 +2,7 @@ import { AegisError, SYSTEM } from "./audit.ts";
 import { documentTitle, effectiveIssue, getDocument, getDocumentById, needsParent } from "./documents.ts";
 import { actionsOfRecord, saveAction, tell, type ActionInput, type Kind } from "./quality-record.ts";
 import { sopOfAction } from "./request-links.ts";
-import { linkOf, requestsFromActions } from "./sop-requests.ts";
+import { linkOf, requestsFromActions, signedHere } from "./sop-requests.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
 import { actorOf, type User } from "./users.ts";
@@ -14,7 +14,8 @@ export type SopChoice = { code: string; newTitle: string };
 /**
  * CA-10, CC-06: an action of a CAPA or a change that changes an SOP names it, chosen from the documents in use. Nobody writes a
  * code by hand, and once the plan is approved its request makes itself (DC-47). An action added after the approval is open at
- * once, so its request is made at once too.
+ * once, so its request is made at once too: agreed by the approver who adds it, or, once decisions are signed in AEGIS
+ * (P-11), still to be decided, because nobody signed for it.
  */
 export function saveSopAction(db: Db, user: User, kind: Kind, recordId: number, actionId: number | null, input: ActionInput, reason: string, sop: SopChoice, today = cairoDay()): number {
   const code = sop.code.trim().toUpperCase();
@@ -29,7 +30,7 @@ export function saveSopAction(db: Db, user: User, kind: Kind, recordId: number, 
       const a = actionsOfRecord(db, recordId).find((x) => x.id === id)!;
       tell(db, actorOf(user), recordId, `C${a.no} ${doc ? `changes ${doc.code}` : title ? "needs a new SOP" : "changes no SOP"}`, doc ? doc.title : title ?? "", { after: { action: `C${a.no}`, document: doc?.code ?? null, newSop: title } });
     }
-    requestsFromActions(db, user, recordId, today);
+    requestsFromActions(db, user, recordId, today, !signedHere(db));
     return id;
   });
 }
@@ -50,9 +51,11 @@ export function proveActions(db: Db, today = cairoDay()): number {
     if (sop.left || !sop.signed) continue;
     const at = nowIso();
     const doc = getDocumentById(db, a.document_id)!;
-    const says = `${sop.label} is in use since ${showDate(sop.effective_on)}. ${countOf(sop.signed, "person", "people")} signed that they read it, the last on ${showDate(sop.last_on)}. Nobody has still to sign.`;
+    const says = `${sop.label} is in use since ${showDate(sop.effective_on)}. ${countOf(sop.signed, "person", "people")} signed that they read it, the last on ${showDate(sop.last_on)}. ${
+      sop.joining ? `${countOf(sop.joining, "person in their first weeks has", "people in their first weeks have")} that time to sign. Nobody else has still to.` : "Nobody has still to sign."
+    }`;
     tx(db, () => {
-      const entry = tell(db, SYSTEM, a.record_id, `C${a.no} is ready to be looked at`, says, { after: { evidence: sop.label, inUseSince: sop.effective_on, signed: sop.signed } }, at);
+      const entry = tell(db, SYSTEM, a.record_id, `C${a.no} is ready to be looked at`, says, { after: { evidence: sop.label, inUseSince: sop.effective_on, signed: sop.signed, inTheirFirstWeeks: sop.joining } }, at);
       // Every file of evidence names a person: the owner, whose action it is. The journal entry it hangs on says that AEGIS put it there.
       db.prepare("INSERT INTO qa_documents (record_id, action_id, journal_id, title, document_id, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .run(a.record_id, a.id, entry, `${sop.label}, ${doc.title}: in use, and signed by ${countOf(sop.signed, "person", "people")}`.slice(0, 200), doc.id, a.owner_id, at);

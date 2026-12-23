@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { sayIn, type Lang } from "@/lib/arabic";
-import { formsAndAppendicesOf, getDocumentById, RETENTION_LABELS, worksWith } from "@/lib/documents";
+import { effectiveIssue, endingWith, getDocument, getDocumentById, notRead, RETENTION_LABELS, worksWith } from "@/lib/documents";
 import { visibleDocuments } from "@/lib/navigator";
 import { nearTitles } from "@/lib/near-titles";
 import { departments } from "@/lib/settings";
@@ -69,11 +69,16 @@ export function DecideForm({ store, user, r }: { store: Db; user: User; r: SopRe
   );
 }
 
-/** DC-49: its forms end with it. One that another document names is asked about, and nobody finds that out at an inspection. */
+/**
+ * DC-49: its forms end with it. One that another document names is asked about, and nobody finds that out at an inspection. It
+ * stays only for a document that is in use, and what AEGIS could not read is said before the decision.
+ */
 function FormsAfterwards({ store, r }: { store: Db; r: SopRequest }) {
   const doc = getDocumentById(store, r.document_id!)!;
-  const forms = formsAndAppendicesOf(store, doc.id).map((f) => ({ f, others: worksWith(store, f) }));
+  const forms = endingWith(store, doc).map((f) => ({ f, others: worksWith(store, f, doc.id) }));
   if (!forms.length) return null;
+  const unread = notRead(store, doc.id);
+  const inUse = (code: string) => !!effectiveIssue(store, getDocument(store, code)!.id);
   const alone = forms.filter((x) => !x.others.length), shared = forms.filter((x) => x.others.length);
   const titleOf = (code: string) => (store.prepare("SELECT title FROM documents WHERE code = ?").get(code) as { title: string }).title;
   return (
@@ -85,10 +90,15 @@ function FormsAfterwards({ store, r }: { store: Db; r: SopRequest }) {
       ) : null}
       {shared.map(({ f, others }) => (
         <Pick
-          key={f.id} name={`form:${f.code}`} label={`${f.code} ${f.title}`} hint={`${others.join(", ")} also ${others.length === 1 ? "names" : "name"} it.`} value={others[0]}
-          options={[...others.map((code) => ({ value: code, label: `It stays in use, for ${code} ${titleOf(code)}` })), { value: "goes", label: `It ends with ${doc.code}` }]} required
+          key={f.id} name={`form:${f.code}`} label={`${f.code} ${f.title}`} hint={`${others.join(", ")} also ${others.length === 1 ? "names" : "name"} it.${others.every(inUse) ? "" : " It stays only for a document that is in use."}`} value={others.find(inUse) ?? null}
+          options={[...others.filter(inUse).map((code) => ({ value: code, label: `It stays in use, for ${code} ${titleOf(code)}` })), { value: "goes", label: `It ends with ${doc.code}` }]}
         />
       ))}
+      {unread.length ? (
+        <p className="note">
+          <b>AEGIS could not read the words of {unread.map((d) => `${d.code} ${d.title}`).join("; ")}.</b> Look there yourself for the forms of {doc.code}, before you decide.
+        </p>
+      ) : null}
     </div>
   );
 }

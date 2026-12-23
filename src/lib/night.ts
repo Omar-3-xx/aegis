@@ -16,6 +16,7 @@ import { checkDiskSpace, checkFileStore } from "./store-health.ts";
 import type { Db } from "./store/db.ts";
 import { paperOf } from "../paper/paper.ts";
 import { printPdf } from "../paper/print.ts";
+import { releaseActions } from "./sop-requests.ts";
 import { makeMissingCopies } from "./sop-text.ts";
 import { cairoDay, nowIso, showDate } from "./time.ts";
 import { prepareOverdueNotices } from "./late-training.ts";
@@ -53,7 +54,7 @@ export function nightSteps(db: Db, dataDir: string, today: string, now = Date.no
   const steps: NightStep[] = [
     { name: "Effective-date switch", work: () => `${runEffectiveSwitch(db, today)} issues became Effective` },
     { name: "Effective copies", work: async () => `${await makeMissingCopies(db, dataDir, paperOf, printPdf)} made` },
-    { name: "Proof of actions", work: () => `${proveActions(db, today)} ready to be looked at` },
+    { name: "Proof of actions", work: () => `${proveActions(db, today)} ready to be looked at, ${releaseActions(db)} to report by hand` },
     { name: "Staff link", work: async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail },
     { name: "Annual refresher", work: () => `${runRefresher(db, today)} items assigned` },
     { name: "Overdue notices", work: () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)` },

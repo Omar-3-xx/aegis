@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { dateIn, inside, timeIn } from "@/lib/arabic";
-import { codeWithVersion, effectiveIssue, formsAndAppendicesOf, getDocumentById, keptFor, openIssue } from "@/lib/documents";
+import { codeWithVersion, effectiveIssue, getDocumentById, keptAt, openIssue } from "@/lib/documents";
 import { recordHref, seenRecord } from "@/lib/quality-record";
-import { cameFromRecord, decides, EVERYONE, isWaiting, REQUEST_STATES, requestByNumber, requestIn, seesRequest, SOON, stateOf, titlesOfWho, wantsPaper } from "@/lib/sop-requests";
+import { cameFromFor, decides, endOf, EVERYONE, heldBy, isWaiting, REQUEST_STATES, requestByNumber, requestIn, seesRequest, signedHere, SOON, stateOf, titlesOfWho, wantsPaper } from "@/lib/sop-requests";
 import { cairoDay } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf, namesOf } from "@/lib/words";
@@ -36,19 +36,18 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   if (!r || !seesRequest(store, user, r)) notFound();
   const state = stateOf(r), mine = r.asked_by === user.id;
   const controller = can(user, "manageDocuments");
-  const decidesIt = state === "asked" && (decides(user) || (controller && r.kind !== "cancel"));
+  const decidesIt = state === "asked" && (decides(user) || (controller && r.kind !== "cancel" && !signedHere(store)));
   // Whoever decides it reads the request itself: nobody thanks them for asking themselves.
   const thanks = mine && !decidesIt && (await searchParams).sent === "1" && state === "asked";
   const record = r.record_id && r.record_kind ? seenRecord(store, user, r.record_kind, r.record_id) : null;
   const doc = r.document_id ? getDocumentById(store, r.document_id) : null;
   const inUse = doc ? effectiveIssue(store, doc.id) : null;
   const onItsWay = doc && r.kind === "change" ? openIssue(store, doc.id) : null;
-  const from = cameFromRecord(r);
+  const held = state === "agreed" ? heldBy(store, r) : null;
+  const from = cameFromFor(store, user, r, lang);
   const titles = titlesOfWho(store, r.who);
-  const kept = doc && r.kind === "cancel" ? formsAndAppendicesOf(store, doc.id).flatMap((f) => {
-    const by = keptFor(store, f.id);
-    return by ? [say(`${f.code} stays in use, for ${by.code}.`, `تبقى ${inside(f.code)} سارية من أجل ${inside(by.code)}.`)] : [];
-  }).join(" ") : "";
+  const kept = doc && r.kind === "cancel" ? keptAt(store, doc.id).map((f) => say(`${f.code} stays in use, for ${f.home}.`, `تبقى ${inside(f.code)} سارية من أجل ${inside(f.home)}.`)).join(" ") : "";
+  const end = state === "dropped" ? endOf(store, r) : null;
   const issue = r.issue_code ? `${r.issue_code} ${say("issue", "إصدار")} ${String(r.issue_no).padStart(2, "0")}` : "";
 
   const story: { at: string; what: string; by: string; more?: ReactNode }[] = [
@@ -56,6 +55,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
     // A cancellation is decided and done in one: one line says both.
     ...(r.decided_at && !(r.kind === "cancel" && r.started_at) ? [{ at: r.decided_at, what: r.decision === "yes" ? (r.source === "action" ? say(`Agreed with ${from}`, `تمت الموافقة عليه مع ${inside(from)}`) : say("Agreed", "تمت الموافقة")) : say("Not needed", "لا حاجة إليه"), by: r.decider!, more: r.reason || undefined }] : []),
     ...(r.started_at ? [{ at: r.started_at, what: r.kind === "cancel" ? say(`${r.code} was cancelled`, `أُلغيت ${inside(r.code!)}`) : say(`${issue} was opened for ${r.author} to write`, `فُتح ${inside(issue)} ليكتبه ${inside(r.author!)}`), by: r.starter!, more: kept || undefined }] : []),
+    ...(end ? [{ at: end.at, what: say(`${issue} ended before it was in use`, `انتهى ${inside(issue)} قبل أن يصبح ساريًا`), by: end.by, more: end.why }] : []),
     ...(r.withdrawn_at ? [{ at: r.withdrawn_at, what: say("Withdrawn", "تم سحبه"), by: r.withdrawer!, more: r.withdrawn_why }] : []),
   ];
 
@@ -95,6 +95,8 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <h2>{decides(user) ? "Your decision" : "Record what was decided on the paper"}</h2>
               <DecideForm store={store} user={user} r={r} />
             </section>
+          ) : held && controller ? (
+            <p className="note" lang="en" dir="ltr">{held.says}</p>
           ) : state === "agreed" && controller ? (
             <section className="first turn" id="start" lang="en" dir="ltr">
               <h2>{!doc ? "Start it" : onItsWay ? `Add it to issue ${String(onItsWay.issue_no).padStart(2, "0")} of ${doc.code}` : `Open the next issue of ${doc.code}`}</h2>
@@ -103,7 +105,11 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
           ) : state === "asked" ? (
             <p className="note">{say(`With the Quality Approver, by ${dateIn(lang, r.due_on)}. Nothing is asked of you now.`, `عند مسؤول الاعتماد في الجودة، قبل ${dateIn(lang, r.due_on)}. لا شيء مطلوب منك الآن.`)}</p>
           ) : state === "agreed" ? (
-            <p className="note">{say("With Document Control, to start it. Nothing is asked of you now.", "عند ضبط الوثائق للبدء. لا شيء مطلوب منك الآن.")}</p>
+            <p className="note">
+              {held
+                ? say("With Document Control. Another issue is on its way, and this starts after it. Nothing is asked of you now.", "عند ضبط الوثائق. هناك إصدار آخر قيد المراجعة، ويبدأ هذا بعده. لا شيء مطلوب منك الآن.")
+                : say("With Document Control, to start it. Nothing is asked of you now.", "عند ضبط الوثائق للبدء. لا شيء مطلوب منك الآن.")}
+            </p>
           ) : null}
           {r.issue_code ? (
             <p className="acts">

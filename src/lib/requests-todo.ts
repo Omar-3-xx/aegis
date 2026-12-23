@@ -2,7 +2,7 @@ import { codeWithVersion, dueForReview, getDocument, getIssue } from "./document
 import type { Hands } from "./one-owner.ts";
 import { sopOfAction } from "./request-links.ts";
 import {
-  cameFromRecord, decides, listRequests, requestLabel, reviewStands, stateOf, wantsPaper, type SopRequest,
+  addedLater, cameFromFor, decides, endOf, heldBy, listRequests, requestLabel, reviewStands, stateOf, wantsPaper, type SopRequest,
 } from "./sop-requests.ts";
 import type { Db } from "./store/db.ts";
 import { addDays, cairoDay, showDate } from "./time.ts";
@@ -31,9 +31,15 @@ export function requestLines(db: Db, user: User, today: string): Line[] {
     }
     if (state === "agreed") {
       const hands: Hands = { right: "manageDocuments", first: [r.asked_by], on: base.on }, key = `req-start:${r.id}`;
-      const from = cameFromRecord(r);
-      if (controller) out.push({ ...base, key, group: "incoming", detail: `Agreed${from ? ` with ${from}` : ""}. ${wantsPaper(db, r) ? "Attach its signed form and start it" : "Start it"}: the rest is filled in`, due: null, since: r.decided_at!, hands });
+      const from = cameFromFor(db, user, r), held = heldBy(db, r);
+      // DC-47: nothing is added to an issue under review, so until it is a draft again, or in use, this only waits.
+      if (controller && held) out.push({ ...base, key: `req-held:${r.id}`, group: "outgoing", detail: held.says, due: null, since: r.decided_at! });
+      else if (controller) out.push({ ...base, key, group: "incoming", detail: `Agreed${from ? ` with ${from}` : ""}. ${wantsPaper(db, r) ? "Attach its signed form and start it" : "Start it"}: the rest is filled in`, due: null, since: r.decided_at!, hands });
       else if (mine) out.push({ ...base, key: `req-await:${r.id}`, group: "outgoing", detail: "Agreed. With Document Control, to start it", due: null, since: r.decided_at!, hands, asks: { key, says: (who) => `Agreed. With ${who}, to start it` } });
+    }
+    // DC-47: whoever writes the issue hears of one more reason for it.
+    if (state === "begun" && r.author_id === user.id && addedLater(r) && cairoDay(r.started_at!) >= since) {
+      out.push({ ...base, key: `req-added:${r.id}`, group: "notifications", title: `${r.issue_code} ${r.title}`, detail: `One more reason for the issue you write, from ${r.number}: ${r.why}`, href: `/documents/${r.issue_code}`, due: null, since: r.started_at!, clearable: true });
     }
     if (!mine) continue;
     const news = (detail: string, at: string) => { if (cairoDay(at) >= since) out.push({ ...base, key: `req-${state}:${r.id}`, group: "notifications", detail, due: null, since: at, clearable: true }); };
@@ -41,6 +47,10 @@ export function requestLines(db: Db, user: User, today: string): Line[] {
     // Whoever writes it has the draft itself in the list.
     if (state === "begun" && r.author_id !== user.id && r.source === "person") news(`Agreed. ${r.author} writes it as ${r.issue_code}`, r.started_at!);
     if (state === "done" && r.kind === "cancel") news(`${r.code} is cancelled, as you asked`, r.started_at!);
+    // What ended without the person who asked is told to them, with why. An action that is withdrawn tells its owner itself.
+    if (state === "withdrawn" && r.withdrawn_by !== user.id && r.action_status !== "withdrawn") news(`Withdrawn by ${r.withdrawer}: ${r.withdrawn_why}`, r.withdrawn_at!);
+    const end = state === "dropped" ? endOf(db, r) : null;
+    if (end) news(`${r.issue_code} ended before this issue was in use. ${end.by}: ${end.why}`, end.at);
   }
   return out;
 }
@@ -74,7 +84,7 @@ export function periodicLines(db: Db, user: User, today: string): Line[] {
 /** CA-10: what an owner reads of an action done through an SOP: it is not theirs to report while the SOP is on its way. */
 export function throughSop(db: Db, actionId: number, today: string): string | null {
   const sop = sopOfAction(db, actionId, today);
-  if (!sop) return null;
+  if (!sop || sop.over) return null;
   if (sop.status === "effective" && !sop.left) return null;
   return sop.status === "effective" ? `${sop.label} is in use. ${sop.left} still to sign that they read it` : `Waits for ${sop.label}. AEGIS reports it once that is in use and signed`;
 }

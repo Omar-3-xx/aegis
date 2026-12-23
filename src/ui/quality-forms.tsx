@@ -7,6 +7,7 @@ import { visibleDocuments } from "@/lib/navigator";
 import {
   ACTION_KINDS, ACTION_STATES, ceoHearsOfExtension, evidenceOf, extensionsOf, isEnded, isOpenAction, isQuality, journalOfRecord, mayDeputise, KINDS_OF, QUALITY_OWNS, recordHref, runs, stateName, weightOf, type Evidence, type Next, type QaAction, type QaRecord,
 } from "@/lib/quality-record";
+import { sopOfAction } from "@/lib/request-links";
 import { departments } from "@/lib/settings";
 import type { Db } from "@/lib/store/db";
 import { showDate, showTime } from "@/lib/time";
@@ -291,7 +292,7 @@ export function ActionsPart({ store, user, r, actions, today, dueHint }: { store
   const weight = weightOf(store, r);
   const askers = new Map(extensionsOf(store, r.id).filter((e) => e.granted === null).map((e) => [e.action_id, e.asker]));
   const mine = live ? actions.filter((a) => a.status === "open" && a.owner_id === user.id) : [];
-  const toVerify = live && isQuality(user) ? actions.filter((a) => a.status === "reported" && a.owner_id !== user.id) : [];
+  const toVerify = live && isQuality(user) ? actions.filter((a) => a.status === "reported" && a.owner_id !== user.id && sopOfAction(store, a.id, today)?.author_id !== user.id) : [];
   const toAnswer = live && approver ? actions.filter((a) => a.asked_id && a.asked_by !== user.id) : [];
   const counted = actions.filter((a) => a.status !== "withdrawn");
   const done = counted.filter((a) => a.status === "verified").length;

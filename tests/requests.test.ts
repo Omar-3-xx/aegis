@@ -2,24 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { proveActions, saveSopAction, type SopChoice } from "../src/lib/action-links.ts";
 import { verifyChain } from "../src/lib/audit.ts";
 import { approvePlan, capaLine, capaOf, countOfCapa, openCapa, plansOf, putOffCheck, recordCheck, savePlan, submitPlan, waitOf, whyNotCheck, type PlanInput } from "../src/lib/capa.ts";
-import { keptCount } from "../src/lib/capa-count.ts";
+import { countProblem, keptCount } from "../src/lib/capa-count.ts";
 import { suggestedAssessors, sopsTouched, touchedSaid } from "../src/lib/change-names.ts";
 import { proposeChange, screenChange, type ChangeInput } from "../src/lib/change-control.ts";
+import { classify as classifyComplaint, openComplaint } from "../src/lib/complaint-work.ts";
 import { issueCopy, recordCopyPrint } from "../src/lib/copy-work.ts";
 import { getCopy } from "../src/lib/copies.ts";
 import { classify, openDeviation } from "../src/lib/deviation-work.ts";
 import {
-  attachDraftFile, effectiveIssue, getDocument, getDocumentById, getIssue, issuesOf, openIssue, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview, worksWith, type DocumentRow,
+  attachDraftFile, effectiveIssue, getDocument, getDocumentById, getIssue, issuesOf, keptAt, keptFor, notRead, openIssue, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview, worksWith, type DocumentRow,
 } from "../src/lib/documents.ts";
 import { nearTitles } from "../src/lib/near-titles.ts";
 import { nightSteps } from "../src/lib/night.ts";
-import { actionsOfRecord, evidenceOf, getRecord, journalOfRecord, reportAction, verifyAction, withdrawAction } from "../src/lib/quality-record.ts";
+import { actionsOfRecord, evidenceOf, getRecord, isQuality, journalOfRecord, reportAction, verifyAction, withdrawAction } from "../src/lib/quality-record.ts";
 import { sopOfAction } from "../src/lib/request-links.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { setParam } from "../src/lib/settings.ts";
 import { sendMinor } from "../src/lib/small-path.ts";
 import {
-  answerPeriodic, ask, askAtReview, decideRequest, decides, getRequest, listRequests, ownerOf, periodicAnswer, requestLabel, requestOfAction, requestsOfIssue, reviewStands, startRequest, startWith, stateOf, titlesAskedFor, withdrawRequest,
+  answerPeriodic, ask, askAtReview, decideRequest, decides, dropDraft, getRequest, listRequests, noChangeAtReview, ownerOf, periodicAnswer, releaseActions, requestLabel, requestOfAction, requestsOfIssue, reviewStands, startRequest, startWith, stateOf, titlesAskedFor, withdrawRequest,
   type AskInput, type SopRequest, type StartInput,
 } from "../src/lib/sop-requests.ts";
 import { addDays, addMonths, addWorkingDays, cairoDay, cairoMinute } from "../src/lib/time.ts";
@@ -118,6 +119,7 @@ describe("DC-44 asking for an SOP", () => {
     expect(() => w.db.prepare("DELETE FROM sop_requests WHERE id = ?").run(r.id)).toThrow(/never deleted/);
     expect(() => withdrawRequest(w.db, w.rep, r.id, "Not needed any more.")).toThrow(/not in your list/);
     expect(() => withdrawRequest(w.db, w.dm, r.id, "")).toThrow(/reason/);
+    expect(() => withdrawRequest(w.db, { ...w.dm, roles: ["inspector"] }, r.id, "Not needed any more.")).toThrow(/reads only/);
     withdrawRequest(w.db, w.dm, r.id, "Not needed any more.");
     expect(stateOf(getRequest(w.db, r.id)!)).toBe("withdrawn");
     expect(() => agree(w, r.id)).toThrow(/withdrawn/);
@@ -258,6 +260,44 @@ describe("DC-47 a change to a document in use", () => {
     expect(lastAudit(w.db)).toMatchObject({ action: "Reason added", entity_ref: document.code });
   });
 
+  it("DC-47 a second reason goes into the line of the change history while there is room, and whoever writes the issue is told", async () => {
+    const w = await staffed();
+    const { document } = inUse(w, "Keeping of samples");
+    const [one, two, three] = ["The fridge has a new number.", "Step 4 names a form we no longer have.", `The room is another one: ${"it moved again. ".repeat(30)}`].map((why) => {
+      const r = ask(w.db, w.dm, input({ kind: "change", code: document.code, why }));
+      agree(w, r.id);
+      return getRequest(w.db, r.id)!;
+    });
+    const first = start(w, one, { authorId: w.author.id });
+    expect(first.lined).toBe(true);
+    clock(TODAY, "11:00");
+    expect(start(w, two)).toMatchObject({ added: true, lined: true });
+    expect(getIssue(w.db, first.issue.id)!.change_summary).toBe("The fridge has a new number. Step 4 names a form we no longer have.");
+    expect(says(w, w.author, "req-added")).toMatchObject({ group: "notifications", detail: `One more reason for the issue you write, from ${two.number}: Step 4 names a form we no longer have.` });
+    // No room for the third: the line stays as it is, and the audit trail says where it is corrected.
+    expect(start(w, three)).toMatchObject({ added: true, lined: false });
+    expect(getIssue(w.db, first.issue.id)!.change_summary).toBe("The fridge has a new number. Step 4 names a form we no longer have.");
+    expect((lastAuditOf(w.db, "Reason added") as { summary: string }).summary).toMatch(/has no room for it/);
+    // The one it was opened for is no news to its author.
+    expect(allWorkOf(w.db, w.fresh(w.author), TODAY).filter((i) => i.key.startsWith("req-added:")).map((i) => i.key).sort()).toEqual([`req-added:${two.id}`, `req-added:${three.id}`]);
+  });
+
+  it("DC-47 nothing is added to an issue its reviewers are reading, and Document Control waits until it is a draft again", async () => {
+    const w = await staffed();
+    const { document } = inUse(w, "Keeping of samples");
+    const issue = openRevision(w.db, w.controller, document.code, w.author.id, "The fridge has a new number.");
+    const r = ask(w.db, w.dm, input({ kind: "change", code: document.code, why: "Step 4 names a form we no longer have." }));
+    agree(w, r.id);
+    stripProtection(w.db);
+    w.db.prepare("UPDATE issues SET status = 'in_review' WHERE id = ?").run(issue.id);
+    expect(() => start(w, getRequest(w.db, r.id)!)).toThrow(/under review, and nothing is added/);
+    expect(says(w, w.controller, "req-held")).toMatchObject({ group: "outgoing" });
+    expect(says(w, w.controller, "req-start")).toBeUndefined();
+    w.db.prepare("UPDATE issues SET status = 'draft' WHERE id = ?").run(issue.id);
+    expect(says(w, w.controller, "req-start")).toMatchObject({ group: "incoming" });
+    expect(start(w, getRequest(w.db, r.id)!).added).toBe(true);
+  });
+
   it("DC-47 an issue that is signed and waits for its day takes no more reasons", async () => {
     const w = await staffed();
     const { document } = inUse(w, "Keeping of samples");
@@ -332,6 +372,21 @@ describe("DC-48 the periodic review", () => {
     expect(says(w, w.approver, "periodic")).toBeUndefined();
   });
 
+  it("DC-48 no change is not signed over an owner who still has time to answer, nor beside the request for the new issue; and nobody answers before they are asked", async () => {
+    const { w, issue, due } = await owned();
+    clock(addDays(due, -61));
+    expect(() => answerPeriodic(w.db, w.dm, issue.id, true, "Read it with the team.")).toThrow(/asked sixty days before/);
+    clock(addDays(due, -50));
+    expect(() => noChangeAtReview(w.db, w.approver, issue.id, "Nothing changed.")).toThrow(/Laila Mansour owns the work, and has until/);
+    const r = askAtReview(w.db, w.approver, issue.id, "The fridge has a new number.");
+    expect(() => answerPeriodic(w.db, w.dm, issue.id, true, "Read it with the team.")).toThrow(/already asks for its new issue/);
+    clock(addDays(due, -20));
+    expect(() => noChangeAtReview(w.db, w.approver, issue.id, "Nothing changed.")).toThrow(new RegExp(`${r.number} asks for its new issue`));
+    decideRequest(w.db, w.approver, r.id, { yes: false, reason: "It has the same number.", paper: paper(w) });
+    noChangeAtReview(w.db, w.approver, issue.id, "Nothing changed.");
+    expect(getIssue(w.db, issue.id)!.last_reviewed_on).toBe(addDays(due, -20));
+  });
+
   it("DC-48 the owner is the person or the job title the document names, else whoever leads its department; nobody is guessed", async () => {
     const w = await staffed();
     const of = (process_owner: string, department = "SA") => ownerOf(w.db, { process_owner, department } as DocumentRow)?.name ?? null;
@@ -369,6 +424,58 @@ describe("DC-49 the end of a document", () => {
     expect(stateOf(getRequest(w.db, r.id)!)).toBe("done");
     expect(says(w, w.dm, "req-done")!.detail).toBe(`${document.code} is cancelled, as you asked`);
     expect(() => w.db.prepare("DELETE FROM forms_kept").run()).toThrow(/never deleted/);
+  });
+
+  const ends = (w: World, code: string, forms?: Record<string, string>) => {
+    const r = ask(w.db, w.dm, input({ kind: "cancel", code, why: "The samples are kept by the supplier now." }));
+    return decideRequest(w.db, w.approver, r.id, { yes: true, reason: "", paper: paper(w), forms });
+  };
+
+  it("DC-49 a form stays only for a document in use, and ends with that one unless it is kept again", async () => {
+    const { w, document, f1, other } = await withForms();
+    const { document: draft } = documentInReview(w, { title: "Samples on the road" });
+    const r = ask(w.db, w.dm, input({ kind: "cancel", code: document.code, why: "The samples are kept by the supplier now." }));
+    const decide = (home: string) => decideRequest(w.db, w.approver, r.id, { yes: true, reason: "", paper: paper(w), forms: { [f1.code]: home } });
+    expect(() => decide(draft.code)).toThrow(/in use that .* stays in use for/);
+    const keep = (forId: number, by = w.approver.id) => () => w.db.prepare("INSERT INTO forms_kept (form_id, cancelled_id, for_id, by_id, at) VALUES (?, ?, ?, ?, '2026-12-14')").run(f1.id, document.id, forId, by);
+    expect(keep(draft.id)).toThrow(/another SOP in use/);
+    decide(other.code);
+    expect([keptFor(w.db, f1.id)!.code, keptAt(w.db, document.id)]).toEqual([other.code, [{ code: f1.code, home: other.code }]]);
+    // A third one names it, so it is asked about again, and it stays for that one.
+    const third = inUse(w, "Samples of the hospitals");
+    w.db.prepare("INSERT OR REPLACE INTO file_texts (sha256, content, made_at) VALUES (?, ?, '2026-12-14')").run(third.issue.file_sha256, `Write it on ${f1.code}.`);
+    expect(() => ends(w, other.code)).toThrow(new RegExp(`${f1.code} is also named in ${third.document.code}`));
+    w.db.prepare("DELETE FROM file_texts WHERE sha256 = ?").run(third.issue.file_sha256);
+    withdrawRequest(w.db, w.dm, listRequests(w.db, w.dm)[0].id, "Asked again below.");
+    ends(w, other.code, { [f1.code]: third.document.code });
+    expect([keptFor(w.db, f1.id)!.code, getDocument(w.db, f1.code)!.cancelled]).toEqual([third.document.code, 0]);
+    // Nobody names it any more: it ends with the last document it was kept for.
+    ends(w, third.document.code);
+    expect(getDocument(w.db, f1.code)!.cancelled).toBe(1);
+  });
+
+  it("DC-49 a code is found with any hyphen, and a document whose words nobody read is named before the decision and kept with it", async () => {
+    const { w, document, f1, f2, other } = await withForms();
+    const scan = inUse(w, "Samples of the hospitals");
+    expect(notRead(w.db, document.id).map((d) => d.code)).toEqual([scan.document.code]);
+    w.db.prepare("INSERT OR REPLACE INTO file_texts (sha256, content, made_at) VALUES (?, ?, '2026-12-14')").run(scan.issue.file_sha256, `The list is ${f2.code.replaceAll("-", "\u2011")}.`);
+    expect([worksWith(w.db, f2), notRead(w.db, document.id)]).toEqual([[scan.document.code], []]);
+    w.db.prepare("UPDATE file_texts SET content = ' ' WHERE sha256 = ?").run(scan.issue.file_sha256);
+    ends(w, document.code, { [f1.code]: other.code });
+    const kept = w.db.prepare("SELECT after_json FROM audit_events WHERE action = 'Document cancelled' AND entity_ref = ?").get(document.code) as { after_json: string };
+    expect(JSON.parse(kept.after_json).notRead).toEqual([scan.document.code]);
+  });
+
+  it("DC-49 what still waited to change a document ends with it, and whoever asked is told why", async () => {
+    const { w, document, f1 } = await withForms();
+    const change = ask(w.db, w.rep, input({ kind: "change", code: document.code, why: "The fridge has a new number." }));
+    const begun = ask(w.db, w.rep2, input({ kind: "change", code: document.code, why: "Step 4 names a form we no longer have." }));
+    agree(w, begun.id);
+    start(w, getRequest(w.db, begun.id)!);
+    ends(w, document.code, { [f1.code]: "" });
+    expect([stateOf(getRequest(w.db, change.id)!), stateOf(getRequest(w.db, begun.id)!)]).toEqual(["withdrawn", "dropped"]);
+    expect(says(w, w.rep, "req-withdrawn")!.detail).toMatch(new RegExp(`Withdrawn by Youssef Kamal: ${document.code} was cancelled with REQ-2026-003`));
+    expect(says(w, w.rep2, "req-dropped")!.detail).toMatch(/ended before this issue was in use. Youssef Kamal: The samples are kept by the supplier now/);
   });
 
   it("DC-49 the training still open on the forms ends, and their printed copies are asked back", async () => {
@@ -454,11 +561,11 @@ describe("CA-10 an action that changes an SOP", () => {
     // DC-35: somebody still inside their first weeks holds nobody up.
     const joined = (day: string | null) => w.db.prepare("UPDATE users SET joined_on = ? WHERE id = ?").run(day, w.rep2.id);
     joined(TODAY);
-    expect(sopOfAction(w.db, a, TODAY)!.left).toBe(0);
+    expect(sopOfAction(w.db, a, TODAY)).toMatchObject({ left: 0, joining: 1 });
     joined(null);
     sign(w.rep2);
     // The night brings it, when nobody signed since the evening.
-    expect(await nightSteps(w.db, w.dataDir, TODAY).find((s) => s.name === "Proof of actions")!.work()).toBe("1 ready to be looked at");
+    expect(await nightSteps(w.db, w.dataDir, TODAY).find((s) => s.name === "Proof of actions")!.work()).toBe("1 ready to be looked at, 0 to report by hand");
     expect(proveActions(w.db)).toBe(0);
     const done = actionsOfRecord(w.db, id).find((x) => x.id === a)!;
     expect(done).toMatchObject({ status: "reported", evidence: 1 });
@@ -466,8 +573,82 @@ describe("CA-10 an action that changes an SOP", () => {
     expect(evidenceOf(w.db, id)[0]).toMatchObject({ added_by: "AEGIS (automatic)" });
     expect(() => verifyAction(w.db, w.rep, a, true, "", TODAY)).toThrow();
     expect(() => verifyAction(w.db, w.controller, a, true, "", TODAY)).toThrow(/You wrote/);
+    // The writer is of Quality, and it is put to somebody else of Quality all the same.
+    expect(isQuality(w.controller)).toBe(true);
+    expect([says(w, w.controller, "qa-verify"), says(w, w.approver, "qa-verify")!.detail]).toEqual([undefined, "Verify the evidence of C1"]);
     verifyAction(w.db, w.approver, a, true, "", TODAY);
     expect(actionsOfRecord(w.db, id).find((x) => x.id === a)!.status).toBe("verified");
+  });
+
+  it("CA-10 the proof says how many are still in their first weeks", async () => {
+    const w = await staffed();
+    const { document } = inUse(w, "Keeping of samples");
+    const { id, a } = planned(w, { code: document.code, newTitle: "" });
+    approvePlanOf(w, id);
+    const { issue } = start(w, requestOfAction(w.db, a)!, { paper: paper(w) });
+    w.db.prepare("UPDATE users SET joined_on = ? WHERE id = ?").run(TODAY, w.rep2.id);
+    for (const [u, status] of [[w.dm, "done"], [w.rep2, "open"]] as const) {
+      w.db.prepare("INSERT INTO training (user_id, document_id, issue_id, kind, title, assigned_at, due_on, status, done_at) VALUES (?, ?, ?, 'issue', 'Keeping of samples', '2026-12-14', '2026-12-20', ?, ?)").run(u.id, document.id, issue.id, status, status === "done" ? "2026-12-14T09:00:00.000Z" : null);
+    }
+    stripProtection(w.db);
+    w.db.prepare("UPDATE issues SET status = 'obsolete' WHERE document_id = ? AND status = 'effective'").run(document.id);
+    w.db.prepare("UPDATE issues SET status = 'effective', effective_date = ? WHERE id = ?").run(TODAY, issue.id);
+    expect(proveActions(w.db)).toBe(1);
+    expect(actionsOfRecord(w.db, id).find((x) => x.id === a)!.report).toMatch(/1 person signed .* 1 person in their first weeks has that time to sign\. Nobody else has still to\.$/);
+  });
+
+  it("CA-10 an action whose SOP will not come any more goes back to its owner, who reports it by hand; the CAPA and whoever asked are told", async () => {
+    const w = await staffed();
+    const { id, a } = planned(w, { code: "", newTitle: "Samples in summer" });
+    approvePlanOf(w, id);
+    const { request } = start(w, requestOfAction(w.db, a)!, { authorId: w.controller.id, department: "SA", paper: paper(w) });
+    expect(releaseActions(w.db)).toBe(0);
+    dropDraft(w.db, w.controller, request.issue_code!, "The supplier keeps them now.");
+    expect(sopOfAction(w.db, a)!.over).toMatch(/ended before it was in use/);
+    expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "C1 is reported by hand" });
+    expect([says(w, w.rep, "qa-through"), says(w, w.rep, "qa-action")!.group]).toEqual([undefined, "incoming"]);
+    expect(says(w, w.rep, "req-dropped")!.detail).toMatch(/Mona Adel: The supplier keeps them now/);
+    // Told once, however often the night looks.
+    expect(releaseActions(w.db)).toBe(0);
+    expect(() => w.db.prepare("UPDATE action_documents SET ended_at = NULL WHERE action_id = ?").run(a)).toThrow(/never changed/);
+    reportAction(w.db, w.rep, a, { report: "The supplier signed for it.", document: { title: "The letter", sha256: storePdf(w, "the letter") } }, cairoDay());
+    expect(actionsOfRecord(w.db, id).find((x) => x.id === a)!.status).toBe("reported");
+  });
+
+  it("CA-10 an SOP cancelled before the writing starts, or replaced before everyone signed, holds no action up; and no plan is approved on one that ended", async () => {
+    const w = await staffed();
+    const [one, two, three] = ["Keeping of samples", "Handling of complaints", "Cleaning of the vans"].map((t) => inUse(w, t).document);
+    const first = planned(w, { code: one.code, newTitle: "" }), second = planned(w, { code: two.code, newTitle: "" }), third = planned(w, { code: three.code, newTitle: "" });
+    for (const p of [first, second]) approvePlanOf(w, p.id);
+    const end = (code: string) => {
+      const r = ask(w.db, w.dm, input({ kind: "cancel", code, why: "The samples are kept by the supplier now." }));
+      decideRequest(w.db, w.approver, r.id, { yes: true, reason: "", paper: paper(w) });
+    };
+    end(one.code);
+    expect(stateOf(requestOfAction(w.db, first.a)!)).toBe("withdrawn");
+    expect(journalOfRecord(w.db, first.id)[0]).toMatchObject({ comment: "C1 is reported by hand" });
+    expect(says(w, w.rep, "req-withdrawn")!.detail).toMatch(/was cancelled with/);
+    end(three.code);
+    expect(() => approvePlanOf(w, third.id)).toThrow(/C1 changes .*, which is no longer in use/);
+    // Its new issue came into use, and a newer one took its place before anybody signed: the night gives the action back.
+    const { issue } = start(w, requestOfAction(w.db, second.a)!, { paper: paper(w) });
+    stripProtection(w.db);
+    w.db.prepare("UPDATE issues SET status = 'obsolete' WHERE id = ?").run(issue.id);
+    expect(await nightSteps(w.db, w.dataDir, TODAY).find((s) => s.name === "Proof of actions")!.work()).toBe("0 ready to be looked at, 1 to report by hand");
+    expect(journalOfRecord(w.db, second.id)[0].detail).toMatch(/is no longer in use\. Its owner says what was done/);
+  });
+
+  it("CA-10 AC-12 once decisions are signed in AEGIS, an action added after the approval asks for its SOP, and a no gives it back to its owner", async () => {
+    const w = await staffed();
+    const { id } = planned(w, { code: "", newTitle: "" });
+    approvePlanOf(w, id);
+    setParam(w.db, w.approver, "P-11", "1", "Quality chose to sign the decision in AEGIS.");
+    const a = saveSopAction(w.db, w.approver, "capa", id, null, act(w, { text: "Say who reads the van log" }), "It was forgotten.", { code: "", newTitle: "Reading of the van log" });
+    const r = requestOfAction(w.db, a)!;
+    expect([stateOf(r), r.decided_by]).toEqual(["asked", null]);
+    decideRequest(w.db, w.approver, r.id, { yes: false, reason: "Step 6 of the van SOP says it.", paper: null });
+    expect(sopOfAction(w.db, a)!.over).toMatch(/was not agreed: Step 6 of the van SOP says it\./);
+    expect(says(w, w.rep, "qa-action")!.group).toBe("incoming");
   });
 
   it("CA-10 the database takes no proof of another issue, and no verification by whoever wrote the SOP", async () => {
@@ -513,6 +694,20 @@ describe("CA-11 did it work", () => {
     sendMinor(w.db, w.rep2, id, { cause: "The timer was reset.", category, why: category === "people" ? "The switch has no cover, and stands beside the light." : "", correction: "It was set again.", at: typed(at(10)), document: null, checked: false }, at(10));
     return getRecord(w.db, id)!.number;
   }
+  /** One nobody has classified, or a planned one: neither has a cause. */
+  function openOne(w: World, day: string, planned = false) {
+    clock(day);
+    const at = `${day}T08:00:00.000Z`;
+    const id = openDeviation(w.db, w.rep, {
+      ...RECORD, department: "PU", planned: false, title: `Warm store on ${day}`, details: "The logger read 29 °C.", ownerId: w.controller.id, origin: "internal", type: "procedure", foundAt: typed(at), happenedOn: "", finder: "Ahmed Samir", against: "QAS015, Storage", immediate: "The cooler was restarted.",
+      registered: "no", maker: "", extRef: "", lasted: "", highest: "", lowest: "", condition: "", reason: "", startsAt: "", lasts: "", controls: "", batches: [],
+    }, at);
+    if (planned) {
+      stripProtection(w.db);
+      w.db.prepare("UPDATE dv_deviations SET planned = 1, starts_at = found_at, reason = 'The cooler is serviced', lasts = 'Two days', controls = 'Read twice a day' WHERE record_id = ?").run(id);
+    }
+    return getRecord(w.db, id)!.number;
+  }
   /** A CAPA from the deviation of 10 March, its one action verified on 10 April, waiting for its check on 10 July. */
   async function done(category = "equipment") {
     const w = await staffed();
@@ -549,6 +744,38 @@ describe("CA-11 did it work", () => {
     expect(() => w.db.prepare("UPDATE capa_counts SET days = 1").run()).toThrow(/never changed/);
   });
 
+  it("CA-11 one whose cause or class is not written yet is named beside the count, and a planned one is none of them", async () => {
+    const { w, id, source, before } = await done();
+    const early = openOne(w, "2027-02-20"), later = openOne(w, "2027-05-20");
+    openOne(w, "2027-05-21", true);
+    const check = plansOf(w.db, id)[0].check_on!;
+    clock(check);
+    const c = countOfCapa(w.db, getRecord(w.db, id)!, check)!;
+    expect([c.before.numbers, c.before.open, c.after.numbers, c.after.open]).toEqual([[before[0], before[1], source], [early], [], [later]]);
+    recordCheck(w.db, w.reviewer, id, { effective: true, result: "None in three months, and one still open.", document: null }, check);
+    expect(keptCount(w.db, id, 1)).toEqual(c);
+    expect(journalOfRecord(w.db, id)[0].detail).toMatch(/No cause yet: 1 more before it was found, 1 more after its last action\. The count may still rise\./);
+  });
+
+  it("CA-11 complaints are counted by the product and the defect", async () => {
+    const w = await staffed();
+    const complaint = (day: string, defect: string | null, product = "Satocal") => {
+      clock(day);
+      const at = (hour: number) => `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`;
+      const id = openComplaint(w.db, w.controller, {
+        title: "Tablets broken in the blister", details: "Six of the thirty tablets were in pieces.", ownRef: "", ownerId: w.dm.id, issueId: null, channel: "phone", fromKind: "pharmacy", fromName: "El Nour Pharmacy", fromContact: "", product, strength: "500 mg",
+        batch: "2611A", expiry: "06/2028", maker: "Delta Pharma", found: "On opening the pack", safety: "none", safetyDetail: "", sample: "none", urgent: false, receivedAt: typed(at(8)), receiverId: 0, passedAt: "", number: "",
+      }, at(8));
+      if (defect) classifyComplaint(w.db, w.approver, id, { defect, class: "moderate", reason: "Wrong dose is possible, not serious.", hold: "no", authority: "no", authorityWhy: "One pack, and its batch meets its tests.", at: typed(at(9)) }, at(9));
+      return getRecord(w.db, id)!.number;
+    };
+    const [a, , source] = [complaint("2027-02-01", "broken"), complaint("2027-02-02", "contents"), complaint("2027-03-10", "broken")];
+    const waits = complaint("2027-05-01", null);
+    complaint("2027-05-02", "broken", "Another product");
+    const c = countProblem(w.db, { source_ref: source, found_on: "2027-03-10" }, "2027-04-10", "2027-07-10")!;
+    expect([c.lacking, c.before.numbers, c.after.numbers, c.after.open]).toEqual(["No class yet", [a, source], [], [waits]]);
+  });
+
   it("CA-11 where there is nothing to count, AEGIS says nothing", async () => {
     const w = await staffed();
     const { id } = planned(w, { code: "", newTitle: "" });
@@ -570,6 +797,26 @@ describe("CA-11 did it work", () => {
     expect(() => w.db.prepare("INSERT INTO capa_waits (record_id, rev, from_on, to_on, reason, by_id, at) VALUES (?, 1, '2027-10-10', '2028-01-10', 'Again and again', ?, '2027-10-10')").run(id, w.reviewer.id)).toThrow(/put off once/);
     recordCheck(w.db, w.reviewer, id, { effective: true, result: "None since.", document: null }, "2027-10-10");
     expect(capaLine(w.db, getRecord(w.db, id) as Parameters<typeof capaLine>[1], "2027-10-10").state).toBe("close");
+  });
+});
+
+describe("CA-06 CA-11 the check of a minor CAPA", () => {
+  it("CA-11 it is put off to the next quarter's end that is still to come, however late that is said", async () => {
+    const w = await staffed();
+    for (const [said, until] of [["2027-04-08", "2027-06-30"], ["2027-07-05", "2027-09-30"]]) {
+      clock(TODAY);
+      const id = capa(w, { priority: "minor" });
+      savePlan(w.db, w.dm, id, { ...PLAN, checkerId: w.reviewer.id });
+      const a = saveSopAction(w.db, w.dm, "capa", id, null, act(w), "", { code: "", newTitle: "" });
+      submitPlan(w.db, w.dm, id, cairoDay());
+      approvePlanOf(w, id, "minor");
+      clock("2027-01-10");
+      reportAction(w.db, w.rep, a, { report: "The timer is locked.", document: { title: "The photograph", sha256: storePdf(w, "photograph") } }, cairoDay());
+      verifyAction(w.db, w.controller, a, true, "", cairoDay());
+      expect(plansOf(w.db, id)[0].check_on).toBe("2027-03-31");
+      clock(said);
+      expect(putOffCheck(w.db, w.reviewer, id, "Only four deliveries came since.", said)).toBe(until);
+    }
   });
 });
 

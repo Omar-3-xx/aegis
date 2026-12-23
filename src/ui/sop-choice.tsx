@@ -49,7 +49,8 @@ export function ThroughSop({ store, actionId, today }: { store: Db; actionId: nu
       ) : (
         ". Its request is made when this is approved"
       )}
-      {sop?.issue_id ? <>. <Link href={`/documents/${r!.issue_code}`}>{sop.label}</Link>: {countOf(sop.signed, "person has", "people have")} signed{sop.left ? `, ${sop.left} still to sign` : ""}</> : null}.
+      {sop?.issue_id ? <>. <Link href={`/documents/${r!.issue_code}`}>{sop.label}</Link>: {countOf(sop.signed, "person has", "people have")} signed{sop.left ? `, ${sop.left} still to sign` : ""}{sop.joining ? `, ${sop.joining} in their first weeks` : ""}</> : null}.
+      {sop?.over ? ` ${sop.over} The action is reported by hand.` : ""}
     </div>
   );
 }

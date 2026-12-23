@@ -304,15 +304,15 @@
     },
     "DC-47": {
       "method": "test",
-      "meets": "startRequest adds the reason to the issue on its way; requestsOfIssue is shown on the page of the document (src/ui/periodic-review.tsx)."
+      "meets": "startRequest adds the reason to the draft on its way and to its line, and heldBy says why an issue takes none; requestsOfIssue is shown on the page of the document (src/ui/periodic-review.tsx)."
     },
     "DC-48": {
       "method": "test",
-      "meets": "ownerOf, reviewStands, answerPeriodic and askAtReview in src/lib/sop-requests.ts; recordPeriodicReview in src/lib/documents.ts refuses a second review with no change."
+      "meets": "ownerOf, reviewStands, answerPeriodic, noChangeAtReview and askAtReview in src/lib/sop-requests.ts; recordPeriodicReview in src/lib/documents.ts refuses a second review with no change."
     },
     "DC-49": {
       "method": "test",
-      "meets": "cancelDocument and worksWith in src/lib/documents.ts; which SOP a form was kept for is in forms_kept, which the database never changes."
+      "meets": "cancelDocument, endingWith, worksWith and notRead in src/lib/documents.ts; decideRequest ends what still waited; which SOP a form was kept for is in forms_kept, which the database never changes."
     },
     "TR-01": {
       "method": "test",
@@ -697,11 +697,11 @@
     },
     "CA-10": {
       "method": "test",
-      "meets": "saveSopAction and proveActions in src/lib/action-links.ts, sopInUse and notItsWriter in src/lib/request-links.ts; the night runs the proof again (src/lib/night.ts), and the database takes no proof but the issue the action asked for, in use."
+      "meets": "saveSopAction and proveActions in src/lib/action-links.ts, sopInUse and notItsWriter in src/lib/request-links.ts, releaseActions in src/lib/sop-requests.ts; the night runs both again (src/lib/night.ts), and the database takes no proof but the issue the action asked for, in use."
     },
     "CA-11": {
       "method": "test",
-      "meets": "countProblem in src/lib/capa-count.ts, putOffCheck in src/lib/capa.ts; capa_counts and capa_waits are never changed."
+      "meets": "countProblem and openSaid in src/lib/capa-count.ts, putOffCheck in src/lib/capa.ts; capa_counts and capa_waits are never changed."
     },
     "CC-01": {
       "method": "test",

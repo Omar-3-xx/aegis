@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { openIssue, effectiveIssue, getDocumentById, pad } from "@/lib/documents";
+import { openIssue, effectiveIssue, getDocumentById, issuesOf, pad } from "@/lib/documents";
 import { headOf } from "@/lib/heads";
 import { departments } from "@/lib/settings";
-import { cameFromRecord, EVERYONE, requestByNumber, seesRequest, SOON } from "@/lib/sop-requests";
+import { cameFromFor, EVERYONE, requestByNumber, seesRequest, SOON } from "@/lib/sop-requests";
 import { cairoDay, showDate, showTime } from "@/lib/time";
 import { getUser, listUsers } from "@/lib/users";
 import { namesOf } from "@/lib/words";
@@ -39,10 +39,12 @@ export default async function RequestPaper({ params }: { params: Promise<{ numbe
   if (!r || !seesRequest(store, user, r)) notFound();
   const asker = getUser(store, r.asked_by)!;
   const doc = r.document_id ? getDocumentById(store, r.document_id) : null;
-  const issue = doc ? (r.kind === "change" ? openIssue(store, doc.id)?.issue_no ?? (effectiveIssue(store, doc.id)?.issue_no ?? 0) + 1 : effectiveIssue(store, doc.id)?.issue_no) : null;
+  // Once it is started, the issue that was opened from it; for a cancellation, the last issue that was in use.
+  const last = doc ? issuesOf(store, doc.id).find((i) => i.status === "effective" || i.status === "obsolete") : null;
+  const issue = r.issue_no ?? (doc && r.kind === "change" ? openIssue(store, doc.id)?.issue_no ?? (effectiveIssue(store, doc.id)?.issue_no ?? 0) + 1 : last?.issue_no);
   const head = headOf(listUsers(store), asker.department ?? "");
   const code = r.department && departments(store).find((d) => d.code === r.department)?.name;
-  const from = cameFromRecord(r);
+  const from = cameFromFor(store, user, r);
   const decided = r.decision === "yes" ? "Approved" : r.decision === "no" ? "Rejected" : "";
   return (
     <div className="f01">

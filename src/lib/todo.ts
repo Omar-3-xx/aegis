@@ -6,6 +6,7 @@ import { beforeTheDay, decidesEffect, signerGone } from "./effect-day.ts";
 import { askedFor, stageOf, travelsWith } from "./pack.ts";
 import { commentsTogether, unsentNotes } from "./review-notes.ts";
 import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
+import { sopOfAction } from "./request-links.ts";
 import { periodicLines, requestLines, throughSop } from "./requests-todo.ts";
 import { isBegun } from "./sop-writing.ts";
 import { QUIET_DAYS, requestsOfIssue } from "./sop-requests.ts";
@@ -737,7 +738,9 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
     const work = { ...base, href: recordHref(r, "actions") };
     for (const a of line.actions.filter(isOpenAction)) {
       if (a.status === "reported") {
-        if (quality && a.owner_id !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since, hands: { ...runsIt, when: (u) => u.id !== a.owner_id } });
+        // CA-10: whoever wrote the SOP of an action does not verify it, so it is never put to them.
+        const writer = sopOfAction(db, a.id, today)?.author_id;
+        if (quality && a.owner_id !== user.id && writer !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since, hands: { ...runsIt, when: (u) => u.id !== a.owner_id && u.id !== writer } });
         continue;
       }
       // CA-10: an action done through an SOP is reported by AEGIS once that is in use, so until then its owner only follows it.

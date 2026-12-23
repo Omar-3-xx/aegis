@@ -426,7 +426,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 ["Status", <Tag key="s" kind={open.status}>{STATUS_LABELS[open.status]}</Tag>],
                 ["Author", nameOf(open.author_id)],
                 ["What changes", open.change_summary],
-                ...(asked.some((q) => q.issue_id === open.id) ? ([["Asked for by", <AskedFor key="q" of={asked.filter((q) => q.issue_id === open.id)} />]] as [string, ReactNode][]) : []),
+                ...(asked.some((q) => q.issue_id === open.id) ? ([["Asked for by", <AskedFor key="q" store={store} user={user} of={asked.filter((q) => q.issue_id === open.id)} />]] as [string, ReactNode][]) : []),
                 ["Draft file", open.file_sha256 ? fileLink(open, "file", fileInfo(store, open.file_sha256)?.name ?? "Open the draft") : ""],
                 [
                   "Word source",
@@ -620,7 +620,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               columns={[
                 { label: "Issue", width: "5rem", cell: (i) => <span className="id">{pad(i.issue_no, 2)}</span> },
                 { label: "Status", width: "9rem", cell: (i) => <Tag kind={i.status}>{STATUS_LABELS[i.status]}</Tag> },
-                { label: "What changed", cell: (i) => (<>{i.change_summary}<AskedFor of={asked.filter((q) => q.issue_id === i.id)} /></>) },
+                { label: "What changed", cell: (i) => (<>{i.change_summary}<AskedFor store={store} user={user} of={asked.filter((q) => q.issue_id === i.id)} /></>) },
                 { label: "Effective", width: "8rem", cell: (i) => showDate(i.effective_date) },
                 { label: "Obsolete", width: "8rem", cell: (i) => showDate(i.obsolete_on) },
                 {

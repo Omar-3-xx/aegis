@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { dateIn, inside, sayIn, type Lang } from "@/lib/arabic";
 import { dueForReview, issueLabel, reviewedOnce, type DocumentRow, type IssueRow } from "@/lib/documents";
-import { cameFromRecord, reviewStands, type SopRequest } from "@/lib/sop-requests";
+import { cameFromFor, reviewStands, type SopRequest } from "@/lib/sop-requests";
 import type { Db } from "@/lib/store/db";
 import { cairoDay, showDate } from "@/lib/time";
 import { can, type User } from "@/lib/users";
@@ -113,7 +113,7 @@ export function MyAnswer({ store, user, doc, issue, lang }: { store: Db; user: U
 }
 
 /** DC-47: why an issue was opened: every request behind it, with the CAPA or the change it came from. */
-export const AskedFor = ({ of }: { of: SopRequest[] }) =>
+export const AskedFor = ({ store, user, of }: { store: Db; user: User; of: SopRequest[] }) =>
   of.length ? (
     <span className="small muted" style={{ display: "block" }}>
       Asked for in{" "}
@@ -121,7 +121,7 @@ export const AskedFor = ({ of }: { of: SopRequest[] }) =>
         <span key={r.id}>
           {i ? ", " : ""}
           <Link href={`/documents/requests/${r.number}`}>{r.number}</Link> by {r.asker}
-          {cameFromRecord(r) ? `, for ${cameFromRecord(r)}` : r.source === "periodic" ? ", at its review" : ""}
+          {r.record_number ? `, for ${cameFromFor(store, user, r)}` : r.source === "periodic" ? ", at its review" : ""}
         </span>
       ))}
     </span>

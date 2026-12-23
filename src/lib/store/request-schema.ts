@@ -5,7 +5,8 @@
  * CAPA or a change; what the Quality Approver decided, on the signed paper or in AEGIS; and the issue that was opened from it.
  *
  * action_documents ties an action to the SOP it changes, or to the new one it asks for, and keeps the proof AEGIS put on the
- * action when that issue was in use and everyone had signed that they read it.
+ * action when that issue was in use and everyone had signed that they read it. When that issue will not come any more, it
+ * keeps the day, and the owner of the action reports it by hand.
  *
  * periodic_answers is what the owner of the work said when the review of a document came near. forms_kept is a form that
  * stays in use when its SOP is cancelled, because another SOP works with it. capa_counts is how often the problem of a CAPA
@@ -102,13 +103,14 @@ CREATE TABLE action_documents (
   proof_issue_id INTEGER REFERENCES issues(id),
   proof_signed INTEGER,
   proof_at TEXT,
+  ended_at TEXT,
   CHECK (document_id IS NULL OR new_title IS NULL),
   CHECK ((proof_issue_id IS NULL) = (proof_at IS NULL) AND (proof_issue_id IS NULL) = (proof_signed IS NULL)),
   CHECK (proof_signed IS NULL OR proof_signed > 0)
 );
 CREATE INDEX action_documents_by_document ON action_documents(document_id);
 CREATE TRIGGER action_documents_locked BEFORE UPDATE ON action_documents
-WHEN NEW.action_id IS NOT OLD.action_id OR OLD.proof_at IS NOT NULL
+WHEN NEW.action_id IS NOT OLD.action_id OR OLD.proof_at IS NOT NULL OR OLD.ended_at IS NOT NULL
   OR ((NEW.document_id IS NOT OLD.document_id OR NEW.new_title IS NOT OLD.new_title) AND (SELECT status FROM qa_actions WHERE id = OLD.action_id) <> 'draft')
 BEGIN SELECT RAISE(ABORT, 'The SOP of an approved action is never changed. Withdraw the action, with a reason, and add another.'); END;
 -- CA-10: the proof is an issue in use, opened from the request of this very action, that nobody has still to sign for.
@@ -139,15 +141,19 @@ BEGIN SELECT RAISE(ABORT, 'The owner answers for the issue in use, once for each
 ${kept("periodic_answers", "What the owner of a document said at its review")}
 
 CREATE TABLE forms_kept (
-  form_id INTEGER PRIMARY KEY REFERENCES documents(id),
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  form_id INTEGER NOT NULL REFERENCES documents(id),
   cancelled_id INTEGER NOT NULL REFERENCES documents(id),
   for_id INTEGER NOT NULL REFERENCES documents(id),
   by_id INTEGER NOT NULL REFERENCES users(id),
   at TEXT NOT NULL,
+  UNIQUE (form_id, cancelled_id),
   CHECK (for_id <> cancelled_id AND for_id <> form_id)
 );
+CREATE INDEX forms_kept_by_home ON forms_kept(for_id);
 CREATE TRIGGER forms_kept_of_the_sop BEFORE INSERT ON forms_kept
-WHEN (SELECT parent_id FROM documents WHERE id = NEW.form_id) IS NOT NEW.cancelled_id OR (SELECT cancelled FROM documents WHERE id = NEW.for_id) <> 0 OR NOT ${approver("NEW.by_id")}
+WHEN ((SELECT parent_id FROM documents WHERE id = NEW.form_id) IS NOT NEW.cancelled_id AND NOT EXISTS (SELECT 1 FROM forms_kept k WHERE k.form_id = NEW.form_id AND k.for_id = NEW.cancelled_id))
+  OR (SELECT cancelled FROM documents WHERE id = NEW.for_id) <> 0 OR NOT EXISTS (SELECT 1 FROM issues i WHERE i.document_id = NEW.for_id AND i.status = 'effective') OR NOT ${approver("NEW.by_id")}
 BEGIN SELECT RAISE(ABORT, 'A form is kept for another SOP in use, by a Quality Approver, when its own SOP is cancelled.'); END;
 ${kept("forms_kept", "Which SOP a form was kept for")}
 
@@ -158,10 +164,13 @@ CREATE TABLE capa_counts (
   before_from TEXT NOT NULL,
   before_to TEXT NOT NULL,
   before_numbers TEXT NOT NULL CHECK (json_valid(before_numbers)),
+  before_open TEXT NOT NULL CHECK (json_valid(before_open)),
   after_from TEXT NOT NULL,
   after_to TEXT NOT NULL,
   after_numbers TEXT NOT NULL CHECK (json_valid(after_numbers)),
+  after_open TEXT NOT NULL CHECK (json_valid(after_open)),
   counted TEXT NOT NULL,
+  lacking TEXT NOT NULL,
   at TEXT NOT NULL,
   PRIMARY KEY (record_id, rev)
 );

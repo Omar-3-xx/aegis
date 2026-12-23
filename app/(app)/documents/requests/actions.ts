@@ -42,7 +42,8 @@ const need = (store: Db, number: string) => requestByNumber(store, number)?.id ?
 
 export async function decideRequestAction(number: string, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    const forms = Object.fromEntries([...form].filter(([name]) => name.startsWith("form:")).map(([name, value]) => [name.slice(5), value === "goes" ? "" : String(value)]));
+    // A form nobody answered for is left out, so the rule asks about it: it never goes in silence.
+    const forms = Object.fromEntries([...form].filter(([name, value]) => name.startsWith("form:") && value !== "").map(([name, value]) => [name.slice(5), value === "goes" ? "" : String(value)]));
     const input = { yes: text(form, "yes") === "yes", reason: text(form, "reason"), paper: await paperOf(store, form), approverId: id(form, "approver") || undefined, forms };
     const work = () => decideRequest(store, user, need(store, number), input);
     const r = signedHere(store) ? await signed(store, user, text(form, "password"), work) : work();
@@ -57,7 +58,7 @@ export async function startRequestAction(number: string, _: ActState, form: Form
       paper: await paperOf(store, form),
     });
     const issue = `${made.request.issue_code} issue ${String(made.issue.issue_no).padStart(2, "0")}`;
-    return made.added ? `It is one more reason for ${issue}, which ${made.request.author} is writing.` : `${issue} is open. ${made.request.author} has it to write.`;
+    return made.added ? `It is one more reason for ${issue}, which ${made.request.author} is writing.${made.lined ? "" : " Its line in the change history has no room for it: shorten that line there."}` : `${issue} is open. ${made.request.author} has it to write.`;
   });
 }
 

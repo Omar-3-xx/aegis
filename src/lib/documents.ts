@@ -579,22 +579,46 @@ export function dueForReview(db: Db, today = cairoDay(), withinDays = 60) {
   ).all(addDays(today, withinDays)) as { code: string; title: string; type: DocType; issue_id: number; issue_no: number; next_review_date: string }[];
 }
 
-/** DC-49: the other SOPs, policies and manuals, in use or on their way, whose words name this form or appendix. */
-export function worksWith(db: Db, form: Pick<DocumentRow, "code" | "parent_id">): string[] {
-  const like = `%${form.code}%`;
-  const rows = db.prepare(
-    `SELECT DISTINCT d.code, (SELECT t.content FROM sop_texts t WHERE t.issue_id = i.id ORDER BY t.id DESC LIMIT 1) AS written, f.content AS printed
+/** The words of every SOP, policy and manual, in use or on its way: as they were written here, or as they were read from its file. */
+const WORDS_OF_SOPS = `SELECT d.id, d.code, d.title, (SELECT t.content FROM sop_texts t WHERE t.issue_id = i.id ORDER BY t.id DESC LIMIT 1) AS written, f.content AS printed, COALESCE(i.effective_sha256, i.file_sha256) AS file
      FROM documents d JOIN issues i ON i.document_id = d.id AND i.status IN ('effective', 'approved', 'in_review', 'draft')
      LEFT JOIN file_texts f ON f.sha256 = COALESCE(i.effective_sha256, i.file_sha256)
-     WHERE d.cancelled = 0 AND d.parent_id IS NULL AND d.id IS NOT ? AND (written LIKE ? OR printed LIKE ?) ORDER BY d.code`,
-  ).all(form.parent_id, like, like) as { code: string; written: string | null; printed: string | null }[];
-  const named = new RegExp(`${form.code}(?!\\d)`, "i"); // QAM001-A1 is not QAM001-A10
+     WHERE d.cancelled = 0 AND d.parent_id IS NULL AND d.id IS NOT ?`;
+type SopWords = { id: number; code: string; title: string; written: string | null; printed: string | null; file: string | null };
+
+/** DC-49: those with a file AEGIS has not read, or a scan with no words in it: it cannot say whether they name a form. */
+export function notRead(db: Db, except: number): { code: string; title: string }[] {
+  const rows = (db.prepare(`${WORDS_OF_SOPS} ORDER BY d.code`).all(except) as SopWords[]).filter((r) => r.file && !r.written?.trim() && !r.printed?.trim());
+  return [...new Map(rows.map((r) => [r.code, { code: r.code, title: r.title }])).values()];
+}
+
+/** DC-49: the other SOPs, policies and manuals, in use or on their way, whose words name this form or appendix. */
+export function worksWith(db: Db, form: Pick<DocumentRow, "code" | "parent_id">, ending = form.parent_id): string[] {
+  // A PDF may write the hyphen of a code with a sign of its own, so any of them is taken.
+  const like = `%${form.code.replaceAll("-", "%")}%`;
+  const rows = db.prepare(
+    `${WORDS_OF_SOPS} AND (written LIKE ? OR printed LIKE ?) ORDER BY d.code`,
+  ).all(ending, like, like) as SopWords[];
+  const named = new RegExp(`${form.code.replaceAll("-", "\\s?[-\u2010-\u2015\u2212]\\s?")}(?!\\d)`, "i"); // QAM001-A1 is not QAM001-A10
   return [...new Set(rows.filter((r) => named.test(r.written ?? "") || named.test(r.printed ?? "")).map((r) => r.code))];
 }
 
 /** DC-49: which SOP a form stays in use for, after its own was cancelled. */
 export function keptFor(db: Db, formId: number): { code: string; title: string } | null {
-  return (db.prepare("SELECT d.code, d.title FROM forms_kept k JOIN documents d ON d.id = k.for_id WHERE k.form_id = ?").get(formId) as { code: string; title: string } | undefined) ?? null;
+  return (db.prepare("SELECT d.code, d.title FROM forms_kept k JOIN documents d ON d.id = k.for_id WHERE k.form_id = ? ORDER BY k.id DESC LIMIT 1").get(formId) as { code: string; title: string } | undefined) ?? null;
+}
+
+/** DC-49: the forms that were kept when this document was cancelled, and the document each stays in use for. */
+export const keptAt = (db: Db, cancelledId: number) =>
+  db.prepare("SELECT f.code, d.code AS home FROM forms_kept k JOIN documents f ON f.id = k.form_id JOIN documents d ON d.id = k.for_id WHERE k.cancelled_id = ? ORDER BY f.code").all(cancelledId) as { code: string; home: string }[];
+
+/** DC-49: what is asked about when a document is cancelled: its own forms and appendices, and those that stayed in use for it when their SOP was cancelled. */
+export function endingWith(db: Db, doc: DocumentRow): DocumentRow[] {
+  if (needsParent(doc.type)) return [];
+  const kept = db.prepare(
+    "SELECT d.* FROM documents d JOIN forms_kept k ON k.form_id = d.id WHERE d.cancelled = 0 AND k.for_id = ? AND k.id = (SELECT MAX(x.id) FROM forms_kept x WHERE x.form_id = d.id) ORDER BY d.code",
+  ).all(doc.id) as DocumentRow[];
+  return [...formsAndAppendicesOf(db, doc.id), ...kept];
 }
 
 /** DC-49: what becomes of each form of a cancelled SOP: "" goes with it, or the code of the SOP it stays in use for. */
@@ -603,7 +627,8 @@ export type FormsAfter = Readonly<Record<string, string>>;
 /**
  * DC-14, DC-49: cancellation needs a QAS001-F01 request, a justification and Quality's approval. The open issue is
  * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03). Its forms and appendices go with it, with
- * the training still open on them and their printed copies asked back; one that another SOP names is asked about first.
+ * the training still open on them and their printed copies asked back; one that another SOP names is asked about first, and
+ * stays only for a document that is in use.
  */
 export function cancelDocument(db: Db, approver: User, code: string, requestRef: string, justification: string, today = cairoDay(), after: FormsAfter = {}) {
   assertCan(approver, "approveQuality");
@@ -612,21 +637,22 @@ export function cancelDocument(db: Db, approver: User, code: string, requestRef:
   const doc = getDocument(db, code);
   if (!doc) throw new AegisError("Unknown document.");
   if (doc.cancelled) throw new AegisError("This document is already cancelled.");
-  const own = needsParent(doc.type) ? [] : formsAndAppendicesOf(db, doc.id);
+  const own = endingWith(db, doc);
   const stays = new Map<number, DocumentRow>();
   for (const form of own) {
     const said = after[form.code]?.trim().toUpperCase();
     if (said) {
       const home = getDocument(db, said);
-      if (!home || home.cancelled || home.id === doc.id || needsParent(home.type)) throw new AegisError(`Choose the SOP, policy or manual that ${form.code} stays in use for.`);
+      if (!home || home.cancelled || home.id === doc.id || needsParent(home.type) || !effectiveIssue(db, home.id)) throw new AegisError(`Choose the SOP, policy or manual in use that ${form.code} stays in use for.`);
       if (!effectiveIssue(db, form.id)) throw new AegisError(`${form.code} is not in use yet, so it goes with ${doc.code}.`);
       stays.set(form.id, home);
     } else if (said === undefined) {
-      const others = worksWith(db, form);
+      const others = worksWith(db, form, doc.id);
       if (others.length) throw new AegisError(`${form.code} is also named in ${others.join(", ")}. Say whether it goes with ${doc.code}, or stays in use for another SOP.`);
     }
   }
   const gone = [doc, ...own.filter((f) => !stays.has(f.id))];
+  const unread = own.length ? notRead(db, doc.id).map((d) => d.code) : [];
   const at = nowIso();
   // DC-31: a form cancelled while its SOP is under review changes what is reviewed: its reviewers are asked again.
   const parent = doc.parent_id ? openIssue(db, doc.parent_id) : null;
@@ -646,7 +672,7 @@ export function cancelDocument(db: Db, approver: User, code: string, requestRef:
       audit(db, actorOf(approver), {
         action: "Document cancelled", entity: "document", ref: d.code,
         summary: `${d.code} ${d.title} cancelled${d.id === doc.id ? "" : ` with ${doc.code}`} (request ${requestRef.trim()}). The code is retired.`,
-        after: { cancelled: true, request: requestRef.trim() }, reason: why,
+        after: { cancelled: true, request: requestRef.trim(), ...(d.id === doc.id && unread.length ? { notRead: unread } : {}) }, reason: why,
       }, at);
     }
     for (const [formId, home] of stays) {

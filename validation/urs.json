@@ -991,7 +991,7 @@
     {
       "id": "DC-47",
       "group": "Document control",
-      "text": "A request for a change shall open the next issue of its document. When an issue is already on its way, the request shall be added to that issue as one more reason, and a document shall have one issue at a time; an issue that is signed and waits for its day shall take no more. Every issue shall say which requests it was opened for, with the CAPA, the change or the review each one came from.",
+      "text": "A request for a change shall open the next issue of its document. When a draft is already on its way, the request shall be added to it as one more reason, and to its line in the change history while there is room; its author shall be told, and a document shall have one issue at a time. Nothing shall be added to an issue its reviewers are reading, or to one that is signed and waits for its day. Every issue shall say which requests it was opened for, with the CAPA, the change or the review each one came from; the number of a record shall be shown to whoever may open it.",
       "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (modification)",
       "criticality": "Medium",
       "depth": "Full",
@@ -1003,7 +1003,7 @@
     {
       "id": "DC-48",
       "group": "Document control",
-      "text": "From sixty days before the periodic review of a document, the owner of its work shall be asked whether it is still done that way; when there is no answer thirty days before, or no owner in AEGIS, the review shall go to a Quality Approver as it is. An owner who says that something changed shall ask for the new issue by it, and that answers the review. \"Reviewed, no change\" shall be recorded once for an issue: at the review after it, a new issue shall be asked for, with a new number and date.",
+      "text": "From sixty days before the periodic review of a document, the owner of its work shall be asked whether it is still done that way; when there is no answer thirty days before, or no owner in AEGIS, the review shall go to a Quality Approver as it is. An owner who says that something changed shall ask for the new issue by it, and that answers the review. \"Reviewed, no change\" shall not be recorded while the owner still has time to answer, or while a new issue is asked for, and shall be recorded once for an issue: at the review after it, a new issue shall be asked for, with a new number and date.",
       "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (periodic review)",
       "criticality": "Medium",
       "depth": "Full",
@@ -1014,7 +1014,7 @@
     {
       "id": "DC-49",
       "group": "Document control",
-      "text": "The forms and appendices of a document shall be cancelled with it, their open training shall end and their printed copies shall be asked back. A form or appendix that another document names shall be asked about first: it goes too, or it stays in use for a document in use that a Quality Approver names, and AEGIS shall say on its page which one. Nothing shall be cancelled while an approved issue of any of them waits for its day.",
+      "text": "The forms and appendices of a document shall be cancelled with it, their open training shall end and their printed copies shall be asked back. A form or appendix that another document names shall be asked about first: it goes too, or it stays in use for a document in use that a Quality Approver names, and AEGIS shall say on its page which one; it shall be asked about again when that one is cancelled. The documents whose words AEGIS could not read shall be named before the decision and kept with it. A request that still waits to change what is cancelled shall end with it, and whoever asked shall be told. Nothing shall be cancelled while an approved issue of any of them waits for its day.",
       "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (cancellation)",
       "criticality": "High",
       "depth": "Full",
@@ -1588,7 +1588,7 @@
     {
       "id": "CA-10",
       "group": "CAPA",
-      "text": "An action of a CAPA or a change shall name the SOP it changes, chosen from the documents in use, or the new one it needs. When the plan or the change is approved, and at once for an action added later, AEGIS shall make its request, agreed with it (DC-46). Its owner shall not report it by hand before that issue is in use; once it is, and nobody has still to sign that they read it, AEGIS shall put the issue, its day and the number who signed on the action and report it done. Neither the owner of the action nor the author of the issue shall verify it. The request of an action that is withdrawn before the writing starts shall be withdrawn with it.",
+      "text": "An action of a CAPA or a change shall name the SOP it changes, chosen from the documents in use, or the new one it needs. When the plan or the change is approved, and at once for an action added later, AEGIS shall make its request, agreed with it (DC-46). Its owner shall not report it by hand before that issue is in use; once it is, and nobody has still to sign that they read it, AEGIS shall put the issue, its day, the number who signed and the number still in their first weeks on the action and report it done. When that SOP will not come any more, the action shall go back to its owner, who reports it by hand with the evidence, and the record shall say so. Once decisions are signed in AEGIS (P-11), the request of an action added after the approval shall wait for its own decision. Neither the owner of the action nor the author of the issue shall verify it, or be asked to. The request of an action that is withdrawn before the writing starts shall be withdrawn with it.",
       "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS007, QAS008",
       "criticality": "High",
       "depth": "Full",
@@ -1600,7 +1600,7 @@
     {
       "id": "CA-11",
       "group": "CAPA",
-      "text": "At the check of a CAPA that came from a deviation, a complaint or a non-conformance, AEGIS shall count the records of the same problem over the same number of days before it was found and after its last action was done, show both with their numbers, and keep them with the check; where there is nothing it can count, it shall say so. The person who checks says whether it worked. When too little was done since to judge it, they shall be able to put the check off once, by one quarter, with the reason.",
+      "text": "At the check of a CAPA that came from a deviation, a complaint or a non-conformance, AEGIS shall count the records of the same problem over the same number of days before it was found and after its last action was done, show both with their numbers, and keep them with the check; a record that has no cause or no class yet shall be named beside the count. Where there is nothing it can count, it shall say so. The person who checks says whether it worked. When too little was done since to judge it, they shall be able to put the check off once, by one quarter, with the reason; the check of a minor CAPA moves to the next quarter's end still to come.",
       "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS007 (effectiveness check)",
       "criticality": "Medium",
       "depth": "Full",
