@@ -49,7 +49,7 @@ const B = [
   ["43 the count of the changes counts each row of the table", "src/lib/compare.ts", "changed: saidOnce(rows).filter(", "changed: rows.filter(", C, "DC-28"],
   ["44 a changed row of a table is said to be nowhere on the page", LI, "return said === want;", "return false;", T, "DC-42"],
   ["45 a reviewer who reads Arabic is told in English where the document stands", "src/ui/next-step.tsx", "if (lang === \"ar\" && !controller && !mine && ", "if (false && ", A, "GEN-16 DC-40"],
-  ["46 the changes are named in English to a reviewer who reads Arabic", "src/ui/changes.tsx", "{say(...KIND_WORD[r.kind])}", "{KIND_WORD[r.kind][0]}", A, "GEN-16 DC-40"],
+  ["46 the changes are named in English to a reviewer who reads Arabic", "src/ui/changes.tsx", "{say(en, ar)}", "{en}", A, "GEN-16 DC-40"],
   ["47 what changed beside the lines has no Arabic", "src/lib/arabic.ts", "\"It is new: it was not there when you answered.\": ", "\"It is new.\": ", A, "GEN-16 DC-42"],
   ["48 a review that was given back sends Quality to the reviewer's own page", "src/lib/todo.ts", "work.href.replace(/\\/review$/, \"\")", "work.href", "tests/one-owner.test.ts", "GEN-15"],
 ];

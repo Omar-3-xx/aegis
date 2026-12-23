@@ -34,9 +34,10 @@ export function Changes({ rows, all, show, say = (en) => en }: { rows: Row[]; al
     const where = section;
     if (para.heading && r.kind !== "removed") section = `${para.no ? `${para.no} ` : ""}${para.text}`;
     if (!all && r.kind === "same") return;
+    const [en, ar] = KIND_WORD[r.kind];
     items.push(
       <li key={n} className={r.kind}>
-        <span className="k" lang={lang}>{say(...KIND_WORD[r.kind])}</span>
+        <span className="k" lang={lang}>{say(en, ar)}</span>
         <div>
           {!all && where && !para.heading ? <span className="where">{where}</span> : null}
           {r.kind === "changed" && r.cells && r.table ? (
