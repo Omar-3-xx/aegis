@@ -28,8 +28,8 @@ function filled(cols: [string, number?][], rows: string[][]): string {
  */
 function formHead(f: SopFacts): string {
   const cells: [string, string][] = [["Form code", f.code], ["Issue", f.issueNo], ["Status", f.statusLabel], ["Department", f.department], ["Issue date", f.issueDate], ["Effective date", f.effective]];
-  return `<h2 class="s fh" data-sec="00" data-name="Form"><span class="no">F</span><span>${esc(f.title)}</span></h2><div class="in">` +
-    `<p class="pp fof"><span>Form of ${f.parent ? `<b>${esc(f.parent.code)}</b> ${esc(f.parent.title)}` : "its SOP"}</span><span class="fst${f.copy === "effective" ? "" : " no"}">${f.copy === "effective" ? "Effective copy" : "Draft, not for use"}</span></p>` +
+  return `<h2 class="s fh${f.title.length > 44 ? " long" : ""}" data-sec="00" data-name="Form"><span class="no">F</span><span>${esc(f.title)}</span></h2><div class="in">` +
+    `<p class="pp fof"><span>Form of ${f.parent ? `<b>${esc(f.parent.code)}</b><span class="of"> ${esc(f.parent.title)}</span>` : "its SOP"}</span><span class="fst${f.copy === "effective" ? "" : " no"}">${f.copy === "effective" ? "Effective copy" : "Draft, not for use"}</span></p>` +
     `<div class="ctl">${cells.map(([k, v]) => `<div><span class="k tech">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("")}</div></div>`;
 }
 /** What AEGIS fills in from the record: the head of a form, the forms of a document with their codes, one line for each issue. */
@@ -197,19 +197,29 @@ export const RICH_CSS = `
   .wr .bk { display: inline-block; height: .9em; border-bottom: .6pt dotted #30353A; vertical-align: baseline; }
   .wr .bk.mid, .wr:not(.form) .bk.end { width: 30%; }
   .wr.form .bk.end { width: 100%; margin-right: -100%; }
+  .wr.form .pp:has(.bk.end) { text-align: left !important; }
   .wr .wls { margin-top: 1mm; line-height: 0; }
   .wr .wls i { display: block; height: 6.4mm; border-bottom: .6pt dotted #30353A; }
   .wr .ru { height: 0; margin: 4.2mm 0 1.4mm; border: 0; border-top: .7pt solid #15181B; }
   .wr .s.fh, .wr .s.fh .no { font-size: 19pt; }
+  .wr .s.fh.long, .wr .s.fh.long .no { font-size: 15pt; }
   .wr .s.fh span:last-child { white-space: normal; }
   .wr .fof { display: flex; justify-content: space-between; gap: 6mm; margin-top: 1.6mm; white-space: normal; font-size: 9pt; color: #61676D; }
   .wr .fof b { font-weight: 600; color: #15181B; }
   .wr .fst { flex: none; width: 46mm; text-align: right; font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif; font-weight: 600; font-size: 9pt; color: #15181B; }
   .wr .fst.no { color: #C23A1E; }
-  .wr .ctl { grid-template-columns: repeat(6, 1fr); white-space: normal; }
+  /* On its side a page is short, so what is above the form takes two lines in place of three. */
+  .wr.wide .sec.auto { position: relative; }
+  .wr.wide .s.fh { padding: 0 82mm .8mm 0; }
+  .wr.wide .fof { position: absolute; right: 0; top: 1.6mm; margin: 0 !important; }
+  .wr.wide .fof .of { display: none; }
+  .wr.wide .ctl { margin-top: 0; border-top: 0; }
+  .wr.wide .ctl div { padding-top: 1.1mm; padding-bottom: 1.1mm; }
+  .wr .ctl { grid-template-columns: 27fr 14fr 27fr 40fr 28fr 28fr; white-space: normal; }
   .wr .ctl div:nth-child(3n+1) { padding-left: 3mm; border-left: .4pt solid #C3C8CD; }
   .wr .ctl div:first-child { padding-left: 0; border-left: 0; }
-  .wr .ctl .v { min-height: 2.2em; font-size: 10pt; }
+  .wr .ctl .v { font-size: 10pt; }
+  .wr .ctl .k { white-space: nowrap; }
   .wr.form .pp { overflow-x: clip; }
   .wr.form .in > .pp, .wr.form .in li > .pp { line-height: 1.6; }
   .wr.form .in > .pp { margin-top: 2mm; }
@@ -219,9 +229,15 @@ export const RICH_CSS = `
   .wr.form .st::after { top: 1.9mm; width: 1.6mm; height: 1.6mm; left: -6.8mm; }
   .wr.form .tw { margin-top: 2.8mm; }
   .wr.form .wt { margin-top: 0; border-top: 0; }
-  .wr.form .wt td, .wr.form .wt th { padding: 1.1mm 1.8mm; border: .5pt solid #61676D; vertical-align: middle; }
+  .wr.form .wt td, .wr.form .wt th { padding: .85mm 1.8mm; border: .5pt solid #61676D; vertical-align: middle; }
   .wr.form .wt td { height: var(--rh, 8.5mm); }
   .wr.form .wt th .pp { font-size: 7.4pt; line-height: 1.35; letter-spacing: .7pt; color: #30353A; }
+  .wr.form .tw:has(> .bare) { margin-top: 1.8mm; }
+  .wr.form .wt.bare { --rh: 7.1mm; }
+  .wr.form.wide .in > .pp { margin-top: 1.4mm; line-height: 1.45; }
+  .wr.form.wide .tw { margin-top: 2mm; }
+  .wr.form.wide .tw:has(> .bare) { margin-top: 1.4mm; }
+  .wr.form.wide .wt.bare { --rh: 5.8mm; }
   .wr.form .wt.bare td, .wr.form .wt.bare th { border-color: transparent; }
   .wr.form .wt.bare td:first-child, .wr.form .wt.bare th:first-child { padding-left: 0; }
 `;

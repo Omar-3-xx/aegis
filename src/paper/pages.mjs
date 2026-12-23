@@ -11,7 +11,7 @@ export const GAP_MM = 8;
  * A sheet, and the text on it (.body in paper.ts), in millimetres: an A4 that stands, or one that lies on its side, as a form
  * with many columns may (DC-43). What lies on its side wears the class `wide`.
  */
-export const sheetOf = (wide) => (wide ? { w: 297, h: 210, text: 251, body: 145 } : { w: 210, h: 297, text: 164, body: 232 });
+export const sheetOf = (wide) => (wide ? { w: 297, h: 210, text: 251, body: 150 } : { w: 210, h: 297, text: 164, body: 232 });
 const isWide = (el) => el.classList.contains("wide");
 
 // ── The sheet around the text ──
@@ -112,6 +112,7 @@ export function flowPages(items, blank) {
 /** What stands in the text only while it is being written. */
 const ASIDE = ".gap,.noprint,.ProseMirror-widget,.ProseMirror-separator,.ProseMirror-gapcursor,br";
 const kids = (el) => Array.from(el.children).filter((c) => !c.matches(ASIDE));
+const after = (el) => { let e = el.nextElementSibling; while (e?.matches(ASIDE)) e = e.nextElementSibling; return e; };
 
 /**
  * Measures the text as the browser has laid it out and says where each page ends. A space already put at a page end is
@@ -156,7 +157,8 @@ export function measure(root, zoom = 1) {
     }
     if (el.classList.contains("st")) return add(el, { before, keep: true });
     if (el.classList.contains("pb")) return add(el, { before, force: true });
-    add(el, { before, para: el.tagName === "P" });
+    // The words over lines to write on stay with them.
+    add(el, { before, para: el.tagName === "P", keep: !!after(el)?.matches(".wls") });
   };
   for (const sec of kids(root)) {
     const title = sec.querySelector(":scope > .s");

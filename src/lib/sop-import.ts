@@ -100,9 +100,11 @@ export function find(el: El, name: string): El | undefined {
 
 // ── Styles and numbering ──
 
-type Style = { name: string; outline: number | null; basedOn?: string; bold: boolean; num?: { numId: string; ilvl: number } };
+type Style = { name: string; outline: number | null; basedOn?: string; bold: boolean; num?: { numId: string; ilvl: number }; rtl?: boolean };
 type Level = { format: string; text: string; start: number };
 
+/** What a paragraph that names no style wears. */
+const DEFAULT_STYLE = " default";
 function readStyles(xml: string | undefined): Map<string, Style> {
   const map = new Map<string, Style>();
   if (!xml) return map;
@@ -112,13 +114,17 @@ function readStyles(xml: string | undefined): Map<string, Style> {
     const outline = val(kid(pPr, "w:outlineLvl"));
     const numPr = kid(pPr, "w:numPr");
     const numId = val(kid(numPr, "w:numId"));
-    map.set(s.attrs["w:styleId"] ?? "", {
+    const bidi = kid(pPr, "w:bidi");
+    const style: Style = {
       name: (val(kid(s, "w:name")) ?? "").toLowerCase(),
       outline: outline !== undefined && Number(outline) < 9 ? Number(outline) : null,
       basedOn: val(kid(s, "w:basedOn")),
       bold: on(kid(kid(s, "w:rPr"), "w:b")),
       num: numId && numId !== "0" ? { numId, ilvl: Number(val(kid(numPr, "w:ilvl")) ?? 0) } : undefined,
-    });
+      rtl: bidi && on(bidi),
+    };
+    map.set(s.attrs["w:styleId"] ?? "", style);
+    if (/^(1|true|on)$/.test(s.attrs["w:default"] ?? "")) map.set(DEFAULT_STYLE, style);
   }
   return map;
 }
@@ -141,6 +147,12 @@ export function styleNum(styles: Map<string, Style>, id: string | undefined): St
 
 export function styleBold(styles: Map<string, Style>, id: string | undefined): boolean {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.bold) return true;
+  return false;
+}
+
+/** Whether the paragraphs of a style run from right to left. Word made for Arabic has it on its default style, so most of its files do unless a paragraph says otherwise. */
+export function styleRtl(styles: Map<string, Style>, id: string | undefined): boolean {
+  for (let hop = 0, s = styles.get(id ?? DEFAULT_STYLE); s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.rtl !== undefined) return s.rtl;
   return false;
 }
 
@@ -576,13 +588,14 @@ export function wordAsText(bytes: Uint8Array): string {
   return written(readWord(bytes), "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null));
 }
 
-/** A Word file, opened: its text, its styles and its numbering. */
-export type Word = { doc: El; styles: Map<string, Style>; numbering: ReturnType<typeof readNumbering> };
+/** A Word file, opened: its text, its styles and its numbering, and what stands at the head and at the foot of its pages. */
+export type Word = { doc: El; styles: Map<string, Style>; numbering: ReturnType<typeof readNumbering>; head?: El; foot?: El };
+const RELS = "word/_rels/document.xml.rels";
 export function openWord(bytes: Uint8Array): Word {
   if (bytes.length > MAX_FILE) throw new AegisError("That Word file is larger than 15 MB. Save it without its pictures and read it again.");
   let entries: ReturnType<typeof zipRead>;
   try {
-    entries = zipRead(bytes, { only: (n) => ["word/document.xml", "word/styles.xml", "word/numbering.xml"].includes(n), maxBytes: MAX_PART });
+    entries = zipRead(bytes, { only: (n) => ["word/document.xml", "word/styles.xml", "word/numbering.xml", RELS].includes(n) || /^word\/(header|footer)\d*\.xml$/.test(n), maxBytes: MAX_PART });
   } catch (error) {
     // A cut or crafted file can point past its own end; that is a damaged file, said in plain words.
     if (error instanceof AegisError) throw error;
@@ -591,7 +604,14 @@ export function openWord(bytes: Uint8Array): Word {
   const parts = new Map(entries.map((e) => [e.name, e.data.toString("utf8")]));
   const doc = parts.get("word/document.xml");
   if (!doc) throw new AegisError("That file is not a Word (.docx) file. In Word, choose File, Save As, Word Document (.docx), and read that file.");
-  return { doc: parseXml(doc), styles: readStyles(parts.get("word/styles.xml")), numbering: readNumbering(parts.get("word/numbering.xml")) };
+  const tree = parseXml(doc), rels = parts.has(RELS) ? kids(kid(parseXml(parts.get(RELS)!), "Relationships"), "Relationship") : [];
+  // The head and the foot most pages wear: Word names them in the settings of its last part.
+  const around = (name: string) => {
+    const id = kids(kids(find(tree, "w:body"), "w:sectPr").at(-1), name).find((e) => e.attrs["w:type"] === "default")?.attrs["r:id"];
+    const xml = id && parts.get(`word/${rels.find((e) => e.attrs.Id === id)?.attrs.Target}`);
+    return xml ? parseXml(xml).kids.find(isEl) : undefined;
+  };
+  return { doc: tree, styles: readStyles(parts.get("word/styles.xml")), numbering: readNumbering(parts.get("word/numbering.xml")), head: around("w:headerReference"), foot: around("w:footerReference") };
 }
 function readWord(bytes: Uint8Array): Block[] {
   const { doc, styles, numbering } = openWord(bytes);

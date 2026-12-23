@@ -308,7 +308,7 @@ const CSS = `
   .rail i { display: block; width: 6mm; margin: 2.6mm 0 4mm; border-top: 1.2pt solid ${K.sig}; }
   .rail .ct { display: block; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 6.8pt; color: ${K.ink2}; letter-spacing: 1.7pt; white-space: nowrap; }
   .body { position: absolute; left: 34mm; right: 12mm; top: 33mm; height: 232mm; overflow: hidden; }
-  .wide > .body { height: 145mm; }
+  .wide > .body { height: 150mm; }
   .s { position: relative; display: flex; align-items: baseline; gap: 3.2mm; margin: 7mm 0 0; padding-bottom: 2.4mm; border-bottom: .7pt solid ${K.ink};
     font-family: ${SERIF}; font-weight: 400; font-size: 17pt; line-height: 1.1; color: ${K.ink}; break-inside: avoid; }
   .s .no { font-family: ${TECH}; font-weight: 300; font-size: 17pt; color: ${K.sig}; }

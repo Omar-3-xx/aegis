@@ -3,25 +3,42 @@ import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
 import { asForm, asRich, BOX, formOf, richSchema, roman, ROW_MM, ticks } from "./rich.ts";
 import { dotUnits, LINE_UNITS } from "./sop-format.ts";
-import { find, headingLevel, kid, kids, on, openWord, styleBold, styleNum, val, type El, type Imported, type Word } from "./sop-import.ts";
+import { find, headingLevel, kid, kids, on, openWord, styleBold, styleNum, styleRtl, val, type El, type Imported, type Word } from "./sop-import.ts";
 import { normaliseSopText } from "./sop-text.ts";
 
 /**
  * DC-43: a form written in Word is read onto its pages the way it stands on its paper, so the form in AEGIS is the form
  * people already fill in: the side its paper lies on, its tables with their merged cells, their widths and the height of
- * their rows, its boxes to tick, its dots as spaces to write in. AEGIS prints its own head, so what stands in Word's header
- * and footer is left out. Nothing is saved by reading a file (DC-23).
+ * their rows, its boxes to tick, its dots as spaces to write in. AEGIS prints its own head and foot, so of Word's header and
+ * footer only what is there for the pen is brought in, a line for the signatures above all, and the rest is told. Nothing is
+ * saved by reading a file (DC-23).
  */
 export function formFromWord(bytes: Uint8Array, fileName: string, title: string): Imported {
-  const word = openWord(bytes), body = find(word.doc, "w:body");
-  const blocks = body ? new Reader(word).blocks(body, title) : [];
-  if (!blocks.length) throw new AegisError("That Word file has no text AEGIS can read.");
+  const word = openWord(bytes), body = find(word.doc, "w:body"), full = body ? dotsAcross(body) : LINE_UNITS;
+  const read = (el: El | undefined) => (el ? asForm(new Reader(word, full).blocks(el, title), true, full) : []);
+  const blocks = read(body), head = read(word.head), foot = read(word.foot);
+  if (!blocks.some(says) && ![...head, ...foot].some(forPen)) throw new AegisError("That Word file has no text AEGIS can read.");
   const wide = pages(body!, "w:pgSz").some((s) => Number(s.attrs["w:w"]) > Number(s.attrs["w:h"]));
-  const text = normaliseSopText({ rich: asRich(formOf(asForm(blocks, true, dotsAcross(body!)), wide)) });
+  const text = normaliseSopText({ rich: asRich(formOf([...head.filter(forPen), ...blocks, ...foot.filter(forPen)], wide)) });
+  const checks: string[] = [];
   // A picture, or a box drawn as a shape, is no text: its place is said, never passed over in silence.
   const drawn = count(body!, DRAWN);
-  const checks = drawn ? [`The file has ${drawn === 1 ? "a picture or a drawn shape" : `${drawn} pictures or drawn shapes`}. AEGIS reads words and tables only: put back what is missing.`] : undefined;
-  return { text, found: ["the form"], notFound: [], forms: [], file: { file: fileName, sha256: sha256(bytes) }, ...(checks ? { checks } : {}) };
+  if (drawn) checks.push(`The file has ${drawn === 1 ? "a picture or a drawn shape" : `${drawn} pictures or drawn shapes`}. AEGIS reads words and tables only: put back what is missing.`);
+  // Neither is a title that is not the one it has in AEGIS, nor a line at the foot.
+  const left = [...head, ...foot].filter((b) => !forPen(b)).map((b) => wordsIn(b).replace(/\s+/g, " ").trim()).filter((s) => s && same(s) !== same(title) && !OWN.test(s));
+  if (left.length) checks.push(`AEGIS prints its own head and foot, so this was left out: ${left.map((s) => `“${s}”`).join(", ")}.`);
+  return { text, found: ["the form"], notFound: [], forms: [], file: { file: fileName, sha256: sha256(bytes) }, ...(checks.length ? { checks } : {}) };
+}
+const same = (s: string) => s.replace(/[\s:.]+/g, " ").trim().toLowerCase();
+/** A code of a form, and the number of a page: AEGIS prints its own. */
+const OWN = /^([A-Z]{2,5}\d{3}([-/ ]*[A-Z]\d{1,2})*)?\s*(page\s*\d*\s*(\/|of)?\s*\d*)?$/i;
+const wordsIn = (b: Node) => b.textBetween(0, b.content.size, " ", " ");
+const says = (b: Node) => !!wordsIn(b).trim() || forPen(b) || b.type === N.table;
+/** Something to tick or to write in. */
+function forPen(b: Node): boolean {
+  let pen = b.type === N.lines;
+  b.descendants((c) => void (pen ||= c.type === N.blank || c.type === N.box || c.type === N.lines));
+  return pen;
 }
 
 const N = richSchema.nodes, M = richSchema.marks;
@@ -41,7 +58,9 @@ const TICK_MM = 14;
 
 /** What Word says of its pages: their size, or their margins. */
 const pages = (el: El, name: string): El[] => el.kids.flatMap((k) => (typeof k === "string" || k.name === "w:tbl" ? [] : k.name === name ? [k] : pages(k, name)));
-/** How many dots fill a line of the page: at 11 points, Word's usual size, a dot is close to one millimetre wide. */
+/** Word's usual size, in points. */
+const DOT_PT = 11;
+/** How many dots fill a line of the page: at that size a dot is close to one millimetre wide. */
 function dotsAcross(body: El): number {
   const size = pages(body, "w:pgSz").at(-1)?.attrs ?? {}, margin = pages(body, "w:pgMar").at(-1)?.attrs ?? {};
   const across = (Number(size["w:w"]) - Number(margin["w:left"]) - Number(margin["w:right"])) / MM;
@@ -77,8 +96,12 @@ class Reader {
   /** How far each of Word's lists has counted, by level. */
   private readonly counts = new Map<string, number[]>();
 
-  constructor(word: Word) {
+  /** How many dots fill a line of its page. */
+  private readonly full: number;
+
+  constructor(word: Word, full: number) {
     this.word = word;
+    this.full = full;
   }
 
   // ── The body ──
@@ -90,7 +113,6 @@ class Reader {
       out.push(...this.together(run));
       run = [];
     };
-    const same = (s: string) => s.replace(/[\s:.]+/g, " ").trim().toLowerCase();
     const walk = (el: El) => {
       for (const k of el.kids) {
         if (typeof k === "string") continue;
@@ -98,7 +120,7 @@ class Reader {
           const p = this.par(k);
           // The title of the form is printed once, at its head.
           if (!out.length && !run.length && !p.list && title && same(p.line.textContent) === same(title)) continue;
-          run.push(p);
+          run.push(...linesOf(p, this.full));
         } else if (k.name === "w:tbl") {
           shut();
           const t = this.table(k);
@@ -155,17 +177,25 @@ class Reader {
     const pPr = kid(p, "w:pPr"), styleId = val(kid(pPr, "w:pStyle")), { styles, numbering } = this.word;
     const inline: Node[] = [];
     let newPage = on(kid(pPr, "w:pageBreakBefore"));
+    let large = 1;
     const put = (s: string, marks: readonly Mark[]) => {
-      // Dots wear no marks, so a run of them that Word cut in pieces is one space again.
-      for (const piece of s.split(/([.…_·]{2,})/)) if (piece) inline.push(richSchema.text(piece, dotUnits(piece) > 1 && /^[.…_·]+$/.test(piece) ? [] : marks));
+      for (const piece of s.split(/([.…_·]{2,})/)) {
+        if (!piece) continue;
+        // Dots wear no marks, so a run of them that Word cut in pieces is one space again. Larger ones leave more room.
+        if (/^[.…_·]+$/.test(piece) && dotUnits(piece) > 1) inline.push(richSchema.text(large > 1 ? "_".repeat(Math.round(dotUnits(piece) * large)) : piece));
+        else inline.push(richSchema.text(piece, marks));
+      }
     };
     // Spaces and tabs with a line under them are a space to write in.
     const lined = (marks: readonly Mark[]) => marks.some((m) => m.type === M.underline);
     const walk = (el: El, marks: readonly Mark[]) => {
       for (const k of el.kids) {
         if (typeof k === "string" || NOT_WORDS.has(k.name)) continue;
-        if (k.name === "w:r") walk(k, this.marks(kid(k, "w:rPr"), styleBold(styles, styleId)));
-        else if (k.name === "w:t") {
+        if (k.name === "w:r") {
+          const points = Number(val(kid(kid(k, "w:rPr"), "w:sz")) ?? 0) / 2;
+          large = points > DOT_PT + 1 ? points / DOT_PT : 1;
+          walk(k, this.marks(kid(k, "w:rPr"), styleBold(styles, styleId)));
+        } else if (k.name === "w:t") {
           const s = k.kids.filter((x): x is string => typeof x === "string").join("");
           put(!s.trim() && s.length > 4 && lined(marks) ? "_".repeat(s.length) : s, marks);
         } else if (k.name === "w:tab" || k.name === "w:ptab") put(lined(marks) ? "_".repeat(12) : "\t", marks);
@@ -195,7 +225,7 @@ class Reader {
       list = { type: level.format === "bullet" ? "bullet_list" : "ordered_list", level: num!.ilvl, no: level.format === "bullet" ? "" : no };
     }
     // In a paragraph that runs from right to left, "left" is its end.
-    const jc = val(kid(pPr, "w:jc")) ?? "", rtl = on(kid(pPr, "w:bidi"));
+    const jc = val(kid(pPr, "w:jc")) ?? "", bidi = kid(pPr, "w:bidi"), rtl = bidi ? on(bidi) : styleRtl(styles, styleId);
     const align = jc === "center" ? "center" : (rtl ? !/^(right|end)$/.test(jc) : /^(right|end)$/.test(jc)) ? "right" : null;
     const line = N.paragraph.create({ align }, inline), words = line.textContent.trim();
     return { line, list, heading: !!words && !list && headingLevel(styles, styleId) !== null, rule: !words && !!kid(kid(pPr, "w:pBdr"), "w:bottom"), newPage };
@@ -336,6 +366,25 @@ function usual(heights: number[]): number {
 }
 
 // ── Lines ──
+
+/** A space to write in, and the name of the one after it on the same line. */
+const NEXT_NAME = /[.…_·]{2,}[\s\u00a0]*(?=[^\s.…_·][^.…_·:]{0,40}:)/gu;
+/**
+ * Names with a space after each, typed one after another in one paragraph, as Word sets them: a new line begins before the
+ * name that has no room on the line. A letter takes the room of about two dots.
+ */
+function linesOf(p: Par, full: number): Par[] {
+  if (p.list) return [p];
+  const text = p.line.textBetween(0, p.line.content.size, "", " "), names = [...text.matchAll(NEXT_NAME)].map((m) => m.index + m[0].length);
+  const room = (s: string) => [...s.matchAll(/[.…_·]+|\s+|[^\s.…_·]+/gu)].reduce((n, [x]) => n + (/^[.…_·]/.test(x) ? dotUnits(x) : /^\s/.test(x) ? x.length : x.length * 1.9), 0);
+  const cuts: number[] = [];
+  let from = 0;
+  names.forEach((at, i) => {
+    const next = text.slice(at, names[i + 1]);
+    if (room(text.slice(from, at)) + room(next) * 0.75 > full) cuts.push((from = at));
+  });
+  return cuts.length ? [0, ...cuts].map((at, i) => ({ ...p, newPage: p.newPage && !i, line: p.line.cut(at, cuts[i] ?? p.line.content.size) })) : [p];
+}
 
 /** The parts of a line that tabs or long spaces keep apart. A space to write in stays with the words before it. */
 function partsOf(line: Node): Node[] {
