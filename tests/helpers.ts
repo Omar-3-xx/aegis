@@ -8,6 +8,7 @@ import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { NOTES } from "../src/lib/store/note-schema.ts";
+import { TEST_WRITERS } from "../src/lib/store/writer-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
@@ -32,9 +33,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 30: only the last person to save a question of a training test was kept (TR-14, TR-15). */
+export function beforeSchema30(sql: string): string {
+  const out = sql.replace(TEST_WRITERS, "");
+  if (out.includes("tt_writers")) throw new Error("beforeSchema30 left part of schema 30 behind.");
+  return out;
+}
+
 /** The schema as it was before 29: a comment was on the whole document, never on a line of it (DC-40 to DC-43). */
 export function beforeSchema29(sql: string): string {
-  const out = sql.replace(NOTES, "");
+  const out = beforeSchema30(sql).replace(NOTES, "");
   if (out.includes("review_note")) throw new Error("beforeSchema29 left part of schema 29 behind.");
   return out;
 }
@@ -276,11 +284,18 @@ export function documentInReview(w: World, opts: DocOptions = {}, today = TODAY)
 /** A job title nobody holds: a document is for somebody (DC-34), and a test about something else assigns nobody. */
 export const NOBODYS_JOB = "Archivist";
 
+/** Four days before the effective date, or the day of the last review when the clock of the test puts it after that (DC-07). */
+function signedOn(w: World, issueId: number, effectiveDate: string, today: string): string {
+  const reviewed = reviewsOf(w.db, issueId).flatMap((r) => (r.responded_at ? [cairoDay(r.responded_at)] : [])).filter((d) => d <= today);
+  return [addDays(effectiveDate, -4), ...reviewed].sort().at(-1)!;
+}
+
 /**
  * Records the wet-ink approval; with the default dates the issue becomes Effective on TODAY. Whoever has not signed yet
  * does not hold it: the Quality Approver lets it take effect (DC-35), and confirms a signature its author recorded (AC-08).
  */
-export function approve(w: World, issueId: number, effectiveDate = TODAY, approvedOn = addDays(effectiveDate, -4), today = TODAY) {
+export function approve(w: World, issueId: number, effectiveDate = TODAY, signed?: string, today = TODAY) {
+  const approvedOn = signed ?? signedOn(w, issueId, effectiveDate, today);
   const scan = storePdf(w, `signed original ${issueId} ${Math.random()}`);
   recordApproval(w.db, w.controller, issueId, { approverId: w.approver.id, approvedOn, scanHash: scan, effectiveDate, jobTitles: jobTitlesOf(w.db, getIssue(w.db, issueId)!.document_id).length ? [] : [NOBODYS_JOB] }, today);
   if (signatureToConfirm(w.db, issueId)) confirmSignature(w.db, w.approver, issueId, today);

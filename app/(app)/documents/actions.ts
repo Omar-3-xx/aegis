@@ -172,11 +172,12 @@ export async function effectAction(code: string, issueId: number, _: ActState, f
 }
 
 /** AC-08: the author recorded the scan, so the person who signed says the signature is theirs. */
-export async function signatureAction(code: string, issueId: number, _: ActState, _form: FormData): Promise<ActState> {
+export async function signatureAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), async (store, user) => {
-    confirmSignature(store, user, issueId);
+    const reason = text(form, "reason");
+    confirmSignature(store, user, issueId, undefined, reason);
     await copiesNow(store);
-    return "Recorded: the signature is yours.";
+    return reason ? "Recorded: the signature is confirmed, with your reason." : "Recorded: the signature is yours.";
   });
 }
 

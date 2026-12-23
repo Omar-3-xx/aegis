@@ -6,7 +6,7 @@ import { approvedPaperText } from "./sop-text.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, cairoDay, isDay, nowIso, showDate, workingDaysBefore } from "./time.ts";
 import { assignForIssue, supersedeOpenTraining } from "./training.ts";
-import { actorOf, assertCan, getUser, has, type User } from "./users.ts";
+import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -114,18 +114,33 @@ export function decideEffect(db: Db, approver: User, issueId: number, choice: "g
   runEffectiveSwitch(db, today);
 }
 
-/** AC-08, DC-34: whoever signed the original confirms that the signature on the scan its author recorded is theirs. */
-export function confirmSignature(db: Db, approver: User, issueId: number, today = cairoDay()) {
+/** Whoever signed the original can no longer confirm it: their account is closed, or they are no longer a Quality Approver. */
+export function signerGone(db: Db, issue: Pick<IssueRow, "approver_id">): boolean {
+  const signer = getUser(db, issue.approver_id!)!;
+  return signer.status !== "active" || !can(signer, "approveQuality");
+}
+
+/**
+ * AC-08, DC-34: whoever signed the original confirms that the signature on the scan its author recorded is theirs. Once
+ * they no longer can, another Quality Approver settles it, and writes how they know the signature.
+ */
+export function confirmSignature(db: Db, approver: User, issueId: number, today = cairoDay(), reason = "") {
   const items = needApproved(db, approver, issueId);
-  if (items.some((p) => p.issue.approver_id !== approver.id)) throw new AegisError(`Only ${getUser(db, items[0].issue.approver_id!)!.name}, who signed the original, confirms the signature.`);
+  const signer = getUser(db, items[0].issue.approver_id!)!;
+  const other = items.some((p) => p.issue.approver_id !== approver.id);
+  if (other && !items.every((p) => signerGone(db, p.issue))) throw new AegisError(`Only ${signer.name}, who signed the original, confirms the signature.`);
   if (!signatureToConfirm(db, issueId)) throw new AegisError("The signature is already confirmed.");
+  const why = other ? requireReason(reason) : "";
   const at = nowIso();
   tx(db, () => {
     for (const p of items) {
-      writeDecision(db, p.issue.id, "signature", actorOf(approver), "", { scan: p.issue.scan_sha256 }, null, at);
+      writeDecision(db, p.issue.id, "signature", actorOf(approver), why, { scan: p.issue.scan_sha256 }, null, at);
       audit(db, actorOf(approver), {
         action: "Signature confirmed", entity: "document", ref: p.doc.code,
-        summary: `${approver.name} confirmed that the signature on the scanned original of ${issueLabel(p.doc, p.issue)} is their own. Its author recorded the scan.`, after: { scan: p.issue.scan_sha256 },
+        summary: other
+          ? `${approver.name} confirmed the signature of ${signer.name} on the scanned original of ${issueLabel(p.doc, p.issue)}, because ${signer.name} no longer can. Its author recorded the scan.`
+          : `${approver.name} confirmed that the signature on the scanned original of ${issueLabel(p.doc, p.issue)} is their own. Its author recorded the scan.`,
+        after: { scan: p.issue.scan_sha256 }, reason: why || undefined,
       }, at);
     }
   });
@@ -204,7 +219,7 @@ function takeEffect(db: Db, { doc, issue }: Waiting, today: string) {
 /** One line for the lists: what an approved issue waits for. */
 export function waitsFor(db: Db, issue: IssueRow, today = cairoDay()): string {
   const held = whatHolds(db, issue.id, today);
-  if (held?.signature) return `${getUser(db, issue.approver_id!)!.name}, to confirm the signature`;
+  if (held?.signature) return `${signerGone(db, issue) ? "Another Quality Approver" : getUser(db, issue.approver_id!)!.name}, to confirm the signature`;
   if (held?.people.length && issue.effective_date! < today) return `${countOf(held.people.length, "person", "people")} to sign, or the Quality Approver's word`;
   return `Its effective date, ${showDate(issue.effective_date)}`;
 }

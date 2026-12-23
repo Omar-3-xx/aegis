@@ -1,6 +1,7 @@
 import { AegisError } from "./audit.ts";
 import { aegis, askJson, clip, fromClaude, noteAsked, withClaude, type Advice, type Point } from "./claude-advice.ts";
 import { capaOf, CATEGORIES, plansOf } from "./capa.ts";
+import { knownNames, maskPeople } from "./name-match.ts";
 import { actionName, actionsOfRecord, ACTION_KINDS, isQuality, recordFor, recordHref, runs } from "./quality-record.ts";
 import type { Ask } from "./sop-reader.ts";
 import type { Db } from "./store/db.ts";
@@ -53,7 +54,7 @@ export async function checkCapaPlan(db: Db, user: User, recordId: number, ask: A
   if (p.effective_when.trim() && !COUNTED.test(p.effective_when)) own.push(aegis("It worked when", "It has no number, period or date, so nobody could tell when it worked."));
   return withClaude(ask, own, async (a) => {
     noteAsked(db, user, "capa", r.number, `the plan of ${r.number}${c.rev > 1 ? `, revision ${c.rev}` : ""}`);
-    const plan = [
+    const plan = maskPeople([
       `The problem: ${r.title}\n${r.details}`,
       r.touches ? `What it touches: ${r.touches}` : "",
       `The root cause: ${p.cause}`,
@@ -63,7 +64,7 @@ export async function checkCapaPlan(db: Db, user: User, recordId: number, ask: A
       `What will be measured: ${p.measure}`,
       `It worked when: ${p.effective_when}`,
       `The actions:\n${actions.length ? actions.map((x) => `C${x.no} (${ACTION_KINDS[x.kind]}): ${x.text}${x.proof ? ` Proof that it is done: ${x.proof}` : ""}`).join("\n") : "(none yet)"}`,
-    ].filter(Boolean).join("\n\n");
+    ].filter(Boolean).join("\n\n"), knownNames(db));
     const answer = await askJson<{ points?: { action?: number; text?: string }[] }>(a, { system: RULES, schema: SCHEMA, content: [{ type: "text", text: `<plan>\n${plan}\n</plan>` }] });
     const points: Point[] = [];
     for (const x of answer.points ?? []) {

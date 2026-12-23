@@ -25,13 +25,13 @@ export type AccessReview = {
 
 export type AccessLine = {
   id: number; review_id: number; user_id: number; name: string; job_title: string; department: string | null; roles: string;
-  last_sign_in_at: string | null; confirmer_id: number | null; confirmer: string | null; answer: "right" | "change" | null;
+  last_sign_in_at: string | null; confirmer_id: number | null; confirmer: string | null; confirmer_active: 0 | 1 | null; answer: "right" | "change" | null;
   change_asked: string | null; answered_by: number | null; answerer: string | null; answered_at: string | null;
   done_note: string | null; done_by: number | null; doer: string | null; done_at: string | null;
 };
 
 const REVIEW = `SELECT r.*, s.name AS starter, c.name AS closer FROM ar_reviews r JOIN users s ON s.id = r.started_by LEFT JOIN users c ON c.id = r.closed_by`;
-const LINE = `SELECT l.*, m.name AS confirmer, a.name AS answerer, d.name AS doer FROM ar_lines l
+const LINE = `SELECT l.*, m.name AS confirmer, m.status = 'active' AS confirmer_active, a.name AS answerer, d.name AS doer FROM ar_lines l
   LEFT JOIN users m ON m.id = l.confirmer_id LEFT JOIN users a ON a.id = l.answered_by LEFT JOIN users d ON d.id = l.done_by`;
 
 export function listAccessReviews(db: Db): AccessReview[] {
@@ -113,11 +113,14 @@ export function canSeeReview(db: Db, user: User, reviewId: number): boolean {
   return readsEveryLine(user) || visibleLines(db, user, reviewId).length > 0;
 }
 
+/** AC-14: Quality confirms a person with no line manager in AEGIS, and one whose line manager's account was closed since. */
+export const forQuality = (l: AccessLine) => l.confirmer_id === null || !l.confirmer_active;
+
 /** The lines of a review that wait for this person to confirm them. */
 export function waitingOn(db: Db, user: User, reviewId: number): AccessLine[] {
   const r = accessReview(db, reviewId);
   if (!r || r.closed_at || user.status !== "active") return [];
-  return linesOf(db, reviewId).filter((l) => !l.answer && l.user_id !== user.id && (l.confirmer_id === user.id || (l.confirmer_id === null && confirmsForQuality(user))));
+  return linesOf(db, reviewId).filter((l) => !l.answer && l.user_id !== user.id && (l.confirmer_id === user.id || (forQuality(l) && confirmsForQuality(user))));
 }
 
 /** The changes asked that still wait for a System Administrator. */
@@ -130,7 +133,10 @@ export function whyNotClose(db: Db, reviewId: number): string[] {
   const unanswered = lines.filter((l) => !l.answer);
   if (unanswered.length) {
     const by = new Map<string, number>();
-    for (const l of unanswered) by.set(l.confirmer ?? "Quality", (by.get(l.confirmer ?? "Quality") ?? 0) + 1);
+    for (const l of unanswered) {
+      const who = forQuality(l) ? "Quality" : (l.confirmer as string);
+      by.set(who, (by.get(who) ?? 0) + 1);
+    }
     out.push(...[...by].map(([who, n]) => `${who} has ${countOf(n, "person", "people")} still to confirm.`));
   }
   const changes = changesToMake(lines);
@@ -192,7 +198,7 @@ export function startAccessReview(db: Db, user: User, today = cairoDay()): Acces
 export type Answer = { lineId: number; answer: string; change: string };
 
 /**
- * A line manager, or Quality for the people with no line manager in AEGIS, confirms every person waiting on them at
+ * A line manager, or Quality for the people with no active line manager in AEGIS, confirms every person waiting on them at
  * once, signing with their own password: the access is right, or what must change.
  */
 export function confirmAccess(db: Db, user: User, reviewId: number, answers: Answer[]) {

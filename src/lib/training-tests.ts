@@ -87,6 +87,8 @@ export function writeTest(db: Db, quality: User, issueId: number | null): number
     const id = Number(db.prepare("INSERT INTO tt_tests (document_id, issue_id, version, status, ask, written_by, written_at) VALUES (?, ?, ?, 'draft', ?, ?, ?)")
       .run(issue?.document_id ?? null, issue?.id ?? null, (before[0]?.version ?? 0) + 1, source?.ask ?? 0, quality.id, at).lastInsertRowid);
     copied.forEach((q, i) => db.prepare("INSERT INTO tt_questions (test_id, no, text, place, many, answers, saved_by) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, i + 1, q.text, q.place, q.many, JSON.stringify(q.answers), quality.id));
+    // TR-14: whoever wrote these questions before knows their answers in this version too.
+    if (source) db.prepare("INSERT INTO tt_writers (test_id, user_id) SELECT ?, user_id FROM tt_writers WHERE test_id = ? AND user_id NOT IN (SELECT user_id FROM tt_writers WHERE test_id = ?)").run(id, source.id, id);
     const test = getTest(db, id)!;
     audit(db, actorOf(quality), {
       action: "Training test started", entity: "training test", ref: refOf(test),
@@ -171,9 +173,9 @@ export function sendTest(db: Db, quality: User, testId: number, ask: number, not
   });
 }
 
-/** Everyone who wrote a part of a test: they know its answers, so they neither approve it nor take it. */
+/** Everyone who ever wrote a part of a test, or of the version it began with: they know its answers, so they neither approve it nor take it. */
 export function writersOf(db: Db, test: Pick<Test, "id" | "written_by">): number[] {
-  return [test.written_by, ...(db.prepare("SELECT DISTINCT saved_by AS id FROM tt_questions WHERE test_id = ?").all(test.id) as { id: number }[]).map((r) => r.id)];
+  return [test.written_by, ...(db.prepare("SELECT user_id AS id FROM tt_writers WHERE test_id = ?").all(test.id) as { id: number }[]).map((r) => r.id)];
 }
 
 export function whyNotApprove(db: Db, user: User, test: Test): string | null {

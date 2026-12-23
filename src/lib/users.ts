@@ -384,6 +384,35 @@ export function spendPasses(db: Db, userId: number, at: string) {
   db.prepare("UPDATE phoenix_entries SET used_at = ? WHERE user_id = ? AND used_at IS NULL").run(at, userId);
 }
 
+/**
+ * AC-04: a person whose authenticator is lost sets up a new one. Another System Administrator ends the old one, with a
+ * reason; the password and any waiting set-up code end with it, so the next set-up code asks for a new password and a
+ * new authenticator together. The person is told.
+ */
+export function resetSecondFactor(db: Db, admin: User, userId: number, reason: string) {
+  assertCan(admin, "manageUsers");
+  const why = requireReason(reason);
+  const target = getUser(db, userId);
+  if (!target || target.status !== "active") throw new AegisError("An authenticator is ended only for an active account.");
+  if (target.id === admin.id) throw new AegisError("Another System Administrator ends your authenticator.");
+  if (!target.has_second_factor) throw new AegisError(`${target.name} has no authenticator set up.`);
+  const at = nowIso();
+  tx(db, () => {
+    db.prepare("UPDATE users SET totp_secret = NULL, totp_last_step = NULL, password_hash = NULL WHERE id = ?").run(userId);
+    db.prepare("DELETE FROM setup_codes WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    spendPasses(db, userId, at);
+    audit(db, actorOf(admin), {
+      action: "Second factor ended", entity: "user", ref: target.name, reason: why,
+      summary: `The authenticator and the password of ${target.name} were ended: they set both again with a new set-up code.`,
+    }, at);
+    db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(
+      userId, "Your AEGIS authenticator was ended",
+      `${admin.name} ended your AEGIS authenticator and password on ${showTime(at)}. You set both again with a set-up code handed to you in person. If you did not ask for this, tell Quality at once.`, at,
+    );
+  });
+}
+
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -543,6 +572,8 @@ export async function setPasswordWithCode(
   tx(db, () => {
     // Checked again inside the write: two requests carrying one set-up code or one authenticator code cannot both pass.
     if (!db.prepare("SELECT 1 FROM setup_codes WHERE user_id = ? AND code_hash = ?").get(user.id, codeHash)) throw new AegisError(SETUP_REFUSAL);
+    // AC-04: and so is what the person's roles ask for, as they are now.
+    if (secondFactorNeed(getUser(db, user.id)!) !== need) throw new AegisError("Your roles were changed while you set your password, so nothing was saved. Enter your set-up code again.");
     if (need === "enrol") {
       db.prepare("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?").run(secondFactor!.secret!, step, user.id);
       audit(db, actorOf(user), { action: "Second factor set up", entity: "user", ref: user.name, summary: `${user.name} set up an authenticator application.` }, nowIso(now));
@@ -581,7 +612,7 @@ function codeIssuer(db: Db, user: User): { by: string; at: string } | null {
 
 /** C4: what Quality checks at every review of the audit trail: who was given a way in, and who used it. */
 export const ACCESS_ACTIONS = [
-  "Set-up code issued", "Password set", "Password changed", "Second factor set up", "Role granted", "Role removed", "Account locked", "Account unlocked",
+  "Set-up code issued", "Password set", "Password changed", "Second factor set up", "Second factor ended", "Role granted", "Role removed", "Account locked", "Account unlocked",
   "Account enabled", "Account created",
 ] as const;
 

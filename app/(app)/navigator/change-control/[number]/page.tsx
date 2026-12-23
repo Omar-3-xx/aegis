@@ -279,7 +279,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   // ── CC-05 to CC-08 ──
 
   function Decision() {
-    const waiting = c.emergency_on && !c.in_effect_on;
+    const waiting = c.emergency_on && !c.in_effect_on && !c.decided_on;
     return (
       <>
         <Section title="Decision and Effect" tools={<RefreshButton />}>

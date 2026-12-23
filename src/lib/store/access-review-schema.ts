@@ -79,13 +79,14 @@ WHEN ${moved("review_id", "user_id", "name", "job_title", "department", "roles",
   OR (SELECT closed_at FROM ar_reviews WHERE id = OLD.review_id) IS NOT NULL
 BEGIN SELECT RAISE(ABORT, 'What an access review kept is never changed, and nothing changes once it is closed.'); END;
 -- AC-14: a confirmation is never changed, and is given only by the line manager named, or by a Quality Approver for a
--- person with no line manager in AEGIS.
+-- person with no line manager in AEGIS, or whose line manager's account was closed since.
 CREATE TRIGGER ar_lines_answer_locked BEFORE UPDATE ON ar_lines
 WHEN OLD.answer IS NOT NULL AND (${moved("answer", "change_asked", "answered_by", "answered_at")})
 BEGIN SELECT RAISE(ABORT, 'A confirmation in an access review is never changed.'); END;
 CREATE TRIGGER ar_lines_answer_by BEFORE UPDATE OF answered_by ON ar_lines
-WHEN NEW.answered_by IS NOT NULL AND ((OLD.confirmer_id IS NOT NULL AND NEW.answered_by IS NOT OLD.confirmer_id) OR (OLD.confirmer_id IS NULL AND NOT ${quality("NEW.answered_by")}))
-BEGIN SELECT RAISE(ABORT, 'Only the line manager named in the review, or Quality for a person with none, confirms this access.'); END;
+WHEN NEW.answered_by IS NOT NULL AND NEW.answered_by IS NOT OLD.confirmer_id
+  AND (EXISTS (SELECT 1 FROM users m WHERE m.id = OLD.confirmer_id AND m.status = 'active') OR NOT ${quality("NEW.answered_by")})
+BEGIN SELECT RAISE(ABORT, 'Only the line manager named in the review, or Quality for a person with none who is active, confirms this access.'); END;
 -- AC-15: what was done for a change is never changed.
 CREATE TRIGGER ar_lines_done_locked BEFORE UPDATE ON ar_lines
 WHEN OLD.done_at IS NOT NULL AND (${moved("done_note", "done_by", "done_at")})

@@ -118,6 +118,7 @@ export function editReport(db: Db, user: User, id: number, input: FactsInput & {
   const why = requireReason(reason);
   const row = checkRecord(db, user, { title: input.title, details: input.failed, touches: "", department: "QA", site: "", ownRef: input.ownRef, ownerId: r.owner_id, issueId: r.issue_id }, LABELS, r);
   const f = checkFacts(db, input);
+  if (f.releaseId !== line.report.release_id && db.prepare("SELECT 1 FROM br_holds WHERE ncr_id = ?").get(id)) throw new AegisError(`It took over the hold on ${line.report.release}, so it stays the report of that batch.`);
   const foundAt = moment(input.foundAt, "when it was found", now);
   const before = { title: r.title, ...factsSaid(oldFacts(line.report)), foundAt: line.report.found_at };
   const after = { title: row.title, ...factsSaid(f), foundAt };

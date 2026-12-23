@@ -15,6 +15,7 @@ import { TRAINING_TESTS } from "./test-schema.ts";
 import { MESSAGES } from "./message-schema.ts";
 import { PV_ROLES, REPORTS, userRolesTable } from "./report-schema.ts";
 import { NOTES } from "./note-schema.ts";
+import { TEST_WRITERS, WRITERS_SO_FAR } from "./writer-schema.ts";
 import { PASSES } from "./pass-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
@@ -23,7 +24,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 export const ROLES = [
   "system_admin",
@@ -640,6 +641,8 @@ ${MESSAGES}
 ${REPORTS}
 
 ${NOTES}
+
+${TEST_WRITERS}
 `;
 
 /**
@@ -799,4 +802,12 @@ ${REPORTS}
   // 29: DC-40 to DC-43, comments on the line itself. Two new tables: the comments of a review, each beside the words it is on,
   // and what the author did about each; and one rule more on sending for review: every comment was answered. No record is touched.
   29: NOTES,
+  // 30: TR-14, TR-15, everyone who wrote a part of a training test, in a new table filled from the questions and the audit
+  // trail; and AC-14, Quality confirms the access of a person whose line manager's account was closed since the review
+  // started. No record is touched.
+  30: `
+${TEST_WRITERS}
+${WRITERS_SO_FAR}
+${replaceTriggers(ACCESS_REVIEWS, ["ar_lines_answer_by"])}
+`,
 };

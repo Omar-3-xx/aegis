@@ -219,12 +219,15 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
       } else {
         const p = c.person;
         const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(p.hrId) as { id: number };
+        // One e-mail belongs to one account: a person keeps the one they have while another account holds the new one.
+        const holder = p.workEmail ? (db.prepare("SELECT name FROM users WHERE email = ? AND id <> ?").get(p.workEmail, user.id) as { name: string } | undefined) : undefined;
+        if (holder) alertAdmins(db, `The e-mail of ${p.fullName} was not changed`, `The staff list gives ${p.fullName} the work e-mail that the account of ${holder.name} already has. ${p.fullName} keeps the e-mail they had. Correct the staff list, or the account that should not have it.`);
         db.prepare("UPDATE users SET name = ?, email = COALESCE(?, email), job_title = ?, department = ?, manager_hr_id = ? WHERE id = ?")
-          .run(p.fullName, p.workEmail, p.jobTitle, p.department, p.managerHrId, user.id);
+          .run(p.fullName, holder ? null : p.workEmail, p.jobTitle, p.department, p.managerHrId, user.id);
         const action = c.kind === "mover" ? "Mover from the staff list" : c.kind === "rename" ? "Name changed from the staff list" : "Details changed from the staff list";
         audit(db, SYSTEM, {
           action, entity: "user", ref: p.fullName,
-          summary: c.kind === "mover" ? `${p.fullName} moved: ${c.before.jobTitle} to ${p.jobTitle}.` : c.kind === "rename" ? `${c.before.fullName} is now named ${p.fullName}.` : `Contact details of ${p.fullName} updated.`,
+          summary: (c.kind === "mover" ? `${p.fullName} moved: ${c.before.jobTitle} to ${p.jobTitle}.` : c.kind === "rename" ? `${c.before.fullName} is now named ${p.fullName}.` : `Contact details of ${p.fullName} updated.`) + (holder ? ` The work e-mail in the list belongs to the account of ${holder.name}, so it was not taken.` : ""),
           before: { name: c.before.fullName, jobTitle: c.before.jobTitle, department: c.before.department, manager: c.before.managerHrId },
           after: { name: p.fullName, jobTitle: p.jobTitle, department: p.department, manager: p.managerHrId },
         }, at);
@@ -255,6 +258,10 @@ export function decideHeldRead(db: Db, admin: User, readId: number, release: boo
   if (!row || row.result !== "held" || !row.payload) throw new AegisError("That read is not waiting for a decision.");
   const payload = JSON.parse(row.payload) as AdminHold | Feed;
   if ("hold" in payload && payload.hold === "last-admin") return decideAdminHold(db, admin, readId, payload, release);
+  // SL-05: a list is applied only while it is the newest: whoever joined since is not in it.
+  if (release && db.prepare("SELECT 1 FROM staff_reads WHERE id > ? AND result IN ('applied', 'no_change')").get(readId)) {
+    throw new AegisError(`A newer staff list was applied after read ${readId}. Discard this one, then read the staff list again.`);
+  }
   const feed = parseFeed(payload);
   return tx(db, () => {
     db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);

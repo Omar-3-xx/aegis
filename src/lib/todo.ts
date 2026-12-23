@@ -2,7 +2,7 @@ import { AegisError } from "./audit.ts";
 import { changesToMake, linesOf, nextReviewDue, openAccessReview, startDetail, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
 import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, waits, type DocType } from "./documents.ts";
 import { copyTasks } from "./copies.ts";
-import { beforeTheDay, decidesEffect } from "./effect-day.ts";
+import { beforeTheDay, decidesEffect, signerGone } from "./effect-day.ts";
 import { askedFor, stageOf, travelsWith } from "./pack.ts";
 import { commentsTogether, unsentNotes } from "./review-notes.ts";
 import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
@@ -203,6 +203,7 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
     const base = { module: "Documents" as const, title: `${codeWithVersion(w.doc, w.issue.issue_no)} ${w.doc.title}`, href: `/documents/${w.doc.code}`, due: w.issue.effective_date, since: `${w.issue.approved_on}T10:00:00.000Z` };
     const waitsForThem = `${countOf(w.people.length, "person has", "people have")} not signed that they read it`;
     if (w.signature && user.id === w.issue.approver_id) add({ ...base, key: `signature:${w.issue.id}`, group: "incoming", detail: "Its author recorded your signed original. Confirm that the signature is yours" });
+    else if (w.signature && signerGone(db, w.issue) && decidesEffect(db, user, w.issue.id)) add({ ...base, key: `signature:${w.issue.id}`, group: "incoming", detail: "Its author recorded the signed original, and whoever signed it can no longer confirm the signature. Confirm it", hands: { right: "approveQuality", when: (u) => decidesEffect(db, u, w.issue.id), on: ["document", w.doc.code] } });
     else if (w.people.length && decidesEffect(db, user, w.issue.id) && !w.decided) add({ ...base, key: `effect:${w.issue.id}`, group: "incoming", detail: `${waitsForThem}. Let it take effect, or wait for them`, hands: { right: "approveQuality", when: (u) => decidesEffect(db, u, w.issue.id), first: [w.issue.approver_id], on: ["document", w.doc.code] } });
     else if (w.people.length || w.signature) add({ ...base, key: `await-effect:${w.issue.id}`, group: "outgoing", detail: w.people.length ? `${waitsForThem}. It waits for them${w.decided ? "" : ", or for the Quality Approver's word"}` : "With the person who signed it, to confirm the signature" });
   }
@@ -330,14 +331,14 @@ function accessToDo(db: Db, user: User, today: string, add: Add) {
     return;
   }
   const href = `/people/access-review/${r.id}`;
-  // AC-14: their own staff, and apart from them the people with no line manager, whom one Quality Approver confirms (GEN-14).
+  // AC-14: their own staff, and apart from them the people with no line manager, or whose line manager has left, whom one Quality Approver confirms (GEN-14).
   const confirm = (key: string, n: number, more: Partial<TodoItem>) => {
     if (n) add({ key: `${key}:${r.id}`, group: "incoming", module: "Access", title: `${r.number} The access review`, detail: `Confirm the access of ${countOf(n, "person", "people")}`, href, due: r.due_on, since: r.started_at, on: ["access review", r.number], ...more });
   };
   const mine = waitingOn(db, user, r.id);
-  const alone = mine.filter((l) => l.confirmer_id === null).length;
+  const alone = mine.filter((l) => l.confirmer_id !== user.id).length;
   confirm("access-confirm", mine.length - alone, { sender: { right: "manageUsers", when: (u) => u.id !== user.id } });
-  confirm("access-quality", alone, { hands: { right: "approveQuality", when: (u) => waitingOn(db, u, r.id).some((l) => l.confirmer_id === null), on: ["access review", r.number] } });
+  confirm("access-quality", alone, { hands: { right: "approveQuality", when: (u) => waitingOn(db, u, r.id).some((l) => l.confirmer_id !== u.id), on: ["access review", r.number] } });
   const asked = changesToMake(linesOf(db, r.id));
   const changes = asked.filter((l) => l.user_id !== user.id);
   if (admin && changes.length) {

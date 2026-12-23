@@ -7,7 +7,7 @@ import { getUser, inStaffList, listUsers, PRIVILEGED, ROLE_LABELS } from "@/lib/
 import { db, requireCan } from "@/server/context";
 import { ActionForm } from "@/ui/client";
 import { Facts, PageHead, Section, Table, Tag } from "@/ui/ui";
-import { disableAction, enableAction, grantAction, jobTitleAction, lineManagerAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
+import { disableAction, enableAction, grantAction, jobTitleAction, lineManagerAction, resetSecondFactorAction, revokeAction, setupCodeAction, unlockAction } from "../actions";
 
 export const metadata = { title: "Person" };
 
@@ -149,6 +149,13 @@ export default async function Person({ params }: { params: Promise<{ id: string 
               </button>
             </ActionForm>
           </>
+        ) : null}
+        {person.status === "active" && person.has_second_factor && person.id !== admin.id ? (
+          <details className="fold">
+            <summary>The authenticator is lost</summary>
+            <p className="small">The old authenticator and the password of {person.name} end now. Then give them a set-up code in person, and they set both again.</p>
+            <Reasoned action={resetSecondFactorAction.bind(null, person.id)} label="End the authenticator" warn confirm={`End the authenticator and the password of ${person.name}?`} />
+          </details>
         ) : null}
         {person.locked ? (
           <>

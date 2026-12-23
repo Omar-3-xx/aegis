@@ -1,5 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { askJson, clip, fromClaude, noteAsked, withClaude, type Advice } from "./claude-advice.ts";
+import { knownNames, maskPeople } from "./name-match.ts";
 import { getRecord, isEnded, KIND, recordHref, runs, seenBy, seenRecord, type Kind } from "./quality-record.ts";
 import type { Ask } from "./sop-reader.ts";
 import type { Db } from "./store/db.ts";
@@ -28,6 +29,12 @@ type Row = { id: number; kind: Kind; number: string; title: string; details: str
 const COLUMNS = `r.id, r.kind, r.number, r.title, CASE WHEN r.kind = 'complaint' THEN '' ELSE r.details END AS details, r.touches,
   COALESCE((SELECT x.product FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.product FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.product FROM dv_batches x WHERE x.record_id = r.id ORDER BY x.id LIMIT 1)) AS product,
   NULLIF(COALESCE((SELECT x.maker FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.maker FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.maker FROM dv_deviations x WHERE x.record_id = r.id)), '') AS maker`;
+
+/** Every free text of a record, with the people AEGIS knows, e-mail addresses and telephone numbers taken out. */
+function masked(r: Row, names: readonly string[]): Row {
+  const m = (t: string) => maskPeople(t, names);
+  return { ...r, title: m(r.title), details: m(r.details), touches: m(r.touches), product: r.product && m(r.product), maker: r.maker && m(r.maker) };
+}
 
 const line = (r: Row, details: number) =>
   [`${r.number} (${KIND[r.kind].one})`, `Title: ${clip(r.title, 200)}`, r.product ? `Product: ${clip(r.product, 120)}` : "", r.maker ? `Maker: ${clip(r.maker, 120)}` : "", r.touches ? `Touches: ${clip(r.touches, 200)}` : "", r.details ? `Description: ${clip(r.details, details)}` : ""]
@@ -58,13 +65,14 @@ export async function similarRecords(db: Db, user: User, recordId: number, ask: 
   ).all(...SIMILAR_KINDS, r.id, addMonths(today, -MONTHS), ...seen.args) as Row[];
   if (!rows.length) return { points: [], note: `No other record you can see was opened in the last ${MONTHS} months.` };
   return withClaude(ask, [], async (a) => {
+    const names = knownNames(db);
     noteAsked(db, user, r.kind, r.number, `which records are like ${r.number}`);
     const answer = await askJson<{ similar?: { number?: string; why?: string }[] }>(a, {
       system: RULES,
       schema: SCHEMA,
       content: [
-        { type: "text", text: `The record:\n<record>\n${line(me, 2000)}\n</record>` },
-        { type: "text", text: `The earlier records:\n<records>\n${rows.map((x) => line(x, 400)).join("\n\n")}\n</records>` },
+        { type: "text", text: `The record:\n<record>\n${line(masked(me, names), 2000)}\n</record>` },
+        { type: "text", text: `The earlier records:\n<records>\n${rows.map((x) => line(masked(x, names), 400)).join("\n\n")}\n</records>` },
       ],
     });
     const byNumber = new Map(rows.map((x) => [x.number, x]));

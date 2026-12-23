@@ -5,7 +5,7 @@ import { dateIn, inside, STATUS_AR, type Lang } from "@/lib/arabic";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canDeleteDraft, canSeeIssue, codeWithVersion, formsOf, wasDeleted, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
+  appendicesOf, canDeleteDraft, canSeeIssue, codeWithVersion, formsOf, wasDeleted, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS, stillUnder,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
@@ -74,6 +74,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
   const seen = issuesSeenBy(store, user, doc.id);
   if (!opensDocument(store, user, doc.id)) notFound();
+  const under = stillUnder(store, doc.id);
   // DC-22: a document never approved is still a draft as a whole: its title can be corrected, and cancelling it cancels a draft.
   const neverApproved = issuesOf(store, doc.id).every((i) => i.status === "draft" || i.status === "in_review" || i.status === "cancelled");
 
@@ -188,21 +189,34 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       {quality && !neverApproved ? (
         <details className="panel">
           <summary>Cancel this document</summary>
-          <ActionForm action={cancelAction.bind(null, doc.code)} confirm={`Cancel ${doc.code}? Its code is retired for ever.`}>
-            <div className="row">
+          {under.length ? (
+            <>
+              <p className="small">Its forms and appendices are cancelled first, each on its own page:</p>
+              <ul className="small">
+                {under.map((d) => (
+                  <li key={d.id}>
+                    <Link className="id" href={`/documents/${d.code}`}>{d.code}</Link> {d.title}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <ActionForm action={cancelAction.bind(null, doc.code)} confirm={`Cancel ${doc.code}? Its code is retired for ever.`}>
+              <div className="row">
+                <label className="fld">
+                  <span>QAS001-F01 request reference</span>
+                  <input name="request" required />
+                </label>
+              </div>
               <label className="fld">
-                <span>QAS001-F01 request reference</span>
-                <input name="request" required />
+                <span>Justification</span>
+                <textarea name="justification" required />
               </label>
-            </div>
-            <label className="fld">
-              <span>Justification</span>
-              <textarea name="justification" required />
-            </label>
-            <button className="btn warn" type="submit">
-              Cancel the document
-            </button>
-          </ActionForm>
+              <button className="btn warn" type="submit">
+                Cancel the document
+              </button>
+            </ActionForm>
+          )}
         </details>
       ) : null}
       {deletion}

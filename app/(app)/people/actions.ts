@@ -2,7 +2,7 @@
 
 import { AegisError, requireReason, recordEvent } from "@/lib/audit";
 import {
-  actorOf, assertCan, changeJobTitle, changeLineManager, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, revokeRole, unlockUser,
+  actorOf, assertCan, changeJobTitle, changeLineManager, createUser, disableUser, enableUser, getUser, grantRole, issueSetupCode, resetSecondFactor, revokeRole, unlockUser,
   type Role,
 } from "@/lib/users";
 import { act, text, type ActState } from "@/server/act";
@@ -58,6 +58,13 @@ export async function setupCodeAction(userId: number, _: ActState): Promise<ActS
     const code = issueSetupCode(store, user, userId);
     const person = getUser(store, userId)!;
     return `Set-up code for ${person.name}: ${code}. Give it to them in person. It works once, within 72 hours, and is not shown again.`;
+  });
+}
+
+export async function resetSecondFactorAction(userId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(pages(userId), (store, user) => {
+    resetSecondFactor(store, user, userId, text(form, "reason"));
+    return "Ended. Give them a set-up code in person: they set a new password and a new authenticator with it.";
   });
 }
 
