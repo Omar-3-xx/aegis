@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import {
-  AREAS, ASKED_FOR, assessmentsOf, AUTHORITY, changeLine, changeMissing, CHANGE_TYPES, CLASSES, DECISIONS, MAJOR_AREAS, myAssessments, readyMissing, ROUTES, type Area,
+  WHAT_MAJOR, AREAS, ASKED_FOR, assessmentsOf, AUTHORITY, changeLine, changeMissing, CHANGE_TYPES, CLASSES, DECISIONS, MAJOR_AREAS, myAssessments, readyMissing, ROUTES, type Area,
 } from "@/lib/change-control";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isOpenAction, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
@@ -13,15 +13,17 @@ import { can } from "@/lib/users";
 import { checkChangeReachAction } from "@/server/claude-advice";
 import { db, requireUser } from "@/server/context";
 import { ClaudeCheck } from "@/ui/claude-advice";
-import { Road, Section, type Step } from "@/ui/bar";
+import { Section, type Step } from "@/ui/bar";
 import { ChangeFields } from "@/ui/change-fields";
 import { ActionForm } from "@/ui/client";
 import { Pick, Reason } from "@/ui/issue-forms";
-import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, RecordHead, Send, Short, Tick } from "@/ui/quality-forms";
+import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, Send, Short, Tick } from "@/ui/quality-forms";
+import { RecordPage, turnOf, nextWaits } from "@/ui/record-page";
+import { ChangeEnd, ChangeSort } from "@/ui/small-path-parts";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table, Tag } from "@/ui/ui";
 import {
-  askAction, assessAction, authorityAction, ceoAction, classifyAction, closeChangeAction, decideAction, editChangeAction, effectAction, emergencyAction, readyAction, reclassifyAction, reviewAction, riskAction, screenAction, sendChangeAction,
+  askAction, assessAction, authorityAction, ceoAction, closeChangeAction, decideAction, editChangeAction, effectAction, emergencyAction, readyAction, reclassifyAction, reviewAction, riskAction, screenAction, sendChangeAction,
   withdrawChangeAction,
 } from "../../quality-actions";
 
@@ -37,7 +39,6 @@ const TABS = [
   { id: "documents", label: "Documents" },
   { id: "journal", label: "Journal" },
 ] as const;
-const WHAT_MAJOR = "Major: it could affect product quality, the patient, a registered detail, the integrity of data, a validated or qualified state, or the law. Minor: it can affect none of these. When in doubt, it is major.";
 
 /** CC-01 to CC-08: one change. Each form is shown only to the people it works for; the domain checks again. */
 export default async function ChangePage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ tab?: string; edit?: string; add?: string }> }) {
@@ -52,7 +53,6 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   const r = changeLine(store, found, today);
   const c = r.change;
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "request";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
   const quality = isQuality(user) && !ended;
@@ -60,16 +60,20 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
   const before = r.state === "screen" || r.state === "classify" || r.state === "assess" || r.state === "approval";
   const mayEdit = (r.state === "screen" || r.state === "classify" || r.state === "assess") && (work || (r.state === "screen" && r.opened_by === user.id && runs(user, { owner_id: user.id })));
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    request: () => (asked.edit === "1" && mayEdit ? Edit() : Request()),
+    impact: () => Impact(),
+    actions: () => (<ActionsPart store={store} user={user} r={r} actions={r.actions} today={today} />),
+    decision: () => Decision(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={r.actions} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  const turn = turnOf(ended ? [] : nextWaits(user, r, r.next), (w) => r.state === "screen" && approver ? body.impact() : body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "request" ? asked.edit === "1" && mayEdit ? <Edit /> : <Request /> : null}
-      {tab === "impact" ? <Impact /> : null}
-      {tab === "actions" ? <ActionsPart store={store} user={user} r={r} actions={r.actions} today={today} /> : null}
-      {tab === "decision" ? <Decision /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={r.actions} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      store={store} user={user} r={r} kind={c.class ? CLASSES[c.class] : "Not classified yet"} road={r.state === "rejected" || r.state === "withdrawn" ? [] : steps()} next={r.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "request" : undefined)}
+    />
   );
 
   function steps(): Step[] {
@@ -91,7 +95,6 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     return (
       <>
         <Section title="The Request" tools={<RefreshButton />}>
-          {r.state === "rejected" || r.state === "withdrawn" ? null : <Road steps={steps()} />}
           <Facts
             items={[
               ["Kind of change", CHANGE_TYPES[c.type]],
@@ -163,7 +166,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     if (!c.class) {
       return (
         <Section title="Classify It, and Choose Who Assesses It">
-          {r.state === "screen" ? <p className="muted">Quality screens the request first.</p> : approver ? <Classify /> : <p className="muted">A Quality Approver who does not own it classifies it, and chooses who assesses what it would do.</p>}
+          {approver ? <ChangeSort store={store} id={r.id} type={c.type} /> : r.state === "screen" ? <p className="muted">Quality screens the request first.</p> : <p className="muted">A Quality Approver who does not own it classifies it, and chooses who assesses what it would do.</p>}
         </Section>
       );
     }
@@ -254,25 +257,6 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
           </div>
         ) : null}
       </>
-    );
-  }
-
-  function Classify() {
-    const always = ASKED_FOR[c.type];
-    const who = people(store);
-    const pick = (a: Area) => <Pick key={a} name={`ask_${a}`} label={AREAS[a]} value={null} empty={always.includes(a) ? "Choose" : "Not touched"} options={who} required={always.includes(a)} />;
-    const rest = (Object.keys(AREAS) as Area[]).filter((a) => !always.includes(a));
-    return (
-      <ActionForm action={classifyAction.bind(null, r.id)}>
-        <Pick name="class" label="Class" hint={WHAT_MAJOR} value={null} options={options(CLASSES)} required />
-        <Short name="reason" label="Why it has that class" max={2000} required />
-        <p>
-          <b>Who assesses its effect on each of these.</b> For this kind of change the first {always.length} are always assessed. Choose a person for any other it touches.
-        </p>
-        <div className="row">{always.map(pick)}</div>
-        <div className="row">{rest.map(pick)}</div>
-        <Send>Classify it, and ask these people</Send>
-      </ActionForm>
     );
   }
 
@@ -412,6 +396,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     return (
       <Section title="Review Its Effect">
         <Missing title="Its actions come first" items={open} />
+        {!open.length && !early && c.class === "minor" && approver ? <><p>It is minor, so its effect is reviewed and it is closed with one signature.</p><ChangeEnd id={r.id} number={r.number} late={lateSop} /><p className="small muted">When it did not work, or somebody else closes it, use the form below.</p></> : null}
         {open.length ? null : early ? (
           <p className="muted">A major change is reviewed after three months or its first three batches, whichever comes later. Not before {showDate(c.review_on)}.</p>
         ) : quality && !own ? (

@@ -537,7 +537,8 @@ describe("AU-08 the answers", () => {
     const id = sent(w, ["major", "recommendation"]);
     const [major] = findingIds(w, id);
     expect(duty(w, id, "answer:F01", 58)).toMatchObject({ due: "2027-01-15T21:59:00.000Z", who: "Rania Fathy" });
-    expect(keys(w, id, 58)).toEqual(["answer:F01", "capa:F01", "answer:F02"]);
+    // AU-15: a CAPA is not asked for before the answer it comes from.
+    expect(keys(w, id, 58)).toEqual(["answer:F01", "answer:F02"]);
     expect(() => answerFinding(w.db, w.rep, id, major, { cause: "Nobody looked.", impact: "Every weekend.", at: typed(60) }, "", h(60))).toThrow();
     expect(() => answerFinding(w.db, w.rep2, id, major, { cause: "Nobody looked.", impact: "", at: typed(60) }, "", h(60))).toThrow("what else it may affect");
     answered(w, id);
@@ -733,9 +734,13 @@ describe("AU-10 the logs, the review and the year", () => {
     const id = sent(w, ["major"]);
     const titles = (u: User) => todoFor(w.db, u, cairoDay(h(60))).filter((t) => t.module === "Audits").map((t) => [t.group, t.detail]);
     expect(titles(w.rep2)).toEqual([["incoming", "Answer F01: its cause, and what else it may affect"]]);
-    expect(titles(w.controller)).toEqual([["incoming", `Open a CAPA for F01, with ${numberOf(w, id)}/F01 as its reference`]]);
-    expect(titles(w.dm).map(([g]) => g)).toEqual(["outgoing", "outgoing"]);
+    expect(titles(w.controller)).toEqual([]);
+    expect(titles(w.dm).map(([g]) => g)).toEqual(["outgoing"]);
     expect(isMine(w.rep2, line(w, id, 60), duty(w, id, "answer:F01", 60)!)).toBe(true);
+    // An answer that came without what is done has its CAPA opened by Quality (AU-15).
+    answered(w, id);
+    expect(titles(w.rep2)).toEqual([]);
+    expect(titles(w.controller)).toEqual([["incoming", `Open a CAPA for F01, with ${numberOf(w, id)}/F01 as its reference`]]);
     expect(titles(w.rep)).toEqual([]);
   });
 });
@@ -1073,8 +1078,11 @@ describe("AU-04 and AU-05 what opening and preparing refuse", () => {
     expect(() => step(w, id, "notice", 2)).toThrow("First choose the auditee's head and its dates.");
     expect(duty(w, id, "prepare")?.what).toBe("Choose the auditee's head and its dates");
     prepare(w, id, { auditeeId: w.rep2.id, startsOn: "2026-12-16" });
-    expect(duty(w, id, "write")?.what).toBe("Write Laila Mansour's word that they are independent");
+    // AU-14: the lead auditor says that they are independent as they send the notice, so nothing else is left to write.
+    expect(duty(w, id, "write")).toBeUndefined();
     step(w, id, "notice", 2);
+    // Sent another way, their word is still asked for.
+    expect(duty(w, id, "write")?.what).toBe("Write Laila Mansour's word that they are independent");
     expect(() => step(w, id, "notice", 3)).toThrow("already written");
     expect(() => prepare(w, id, { auditeeId: 0 }, 3, w.controller, "Nobody heads it now.")).toThrow("stay filled in");
     expect(() => prepare(w, id, { startsOn: "", endsOn: "" }, 3, w.controller, "No day is set now.")).toThrow("stay filled in");
@@ -1337,7 +1345,7 @@ describe("AU-10 and AU-11 the clocks, the lists and the reports", () => {
     const done = sent(w, ["minor"], { areaId: area(w, "Delta Pharma") });
     for (const key of ["report", "approve", "sent", "maker_report"]) expect(duty(w, done, key, 58), key).toMatchObject({ due: end("2026-12-30") });
     expect(duty(w, done, "approve", 58)).toMatchObject({ done: h(57), late: false, who: "Quality Approver", part: "approver" });
-    expect(duty(w, done, "capa:F01", 58)?.due).toBe(end("2027-01-15"));
+    expect(duty(w, done, "answer:F01", 58)?.due).toBe(end("2027-01-15"));
     expect(line(w, done, 58).next?.what).toContain("Send the report to the third party");
     step(w, done, "maker_report", 59);
     expect(stageOf(line(w, done, 59))).toBe("answer");
@@ -1364,6 +1372,7 @@ describe("AU-10 and AU-11 the clocks, the lists and the reports", () => {
     expect(numbers(w.rep2, { view: "mine" }), "the auditee owes nothing yet").toEqual([]);
     const told = sent(w, ["minor"]);
     expect(listAudits(w.db, w.rep2, { view: "mine" }, h(59)).map((r) => r.id)).toEqual([told]);
+    answered(w, told, 59);
     expect(listAudits(w.db, w.approver, { view: "mine" }, h(59)).map((r) => r.id)).toEqual([told]);
     expect(aboutAudit(line(w, told))).toBe("For-cause audit, 16 Dec 2026");
     startPlan(w.db, w.controller, 2027, T0);
@@ -1455,7 +1464,9 @@ describe("AU-10 and AU-11 the clocks, the lists and the reports", () => {
     expect(titles(w.author, "2027-02-14")).toEqual([]);
     expect(titles(w.author, "2027-02-15")).toEqual([`au-word:${line(w, id).team[1].id}`]);
     expect(titles(w.dm, "2027-02-14")).toEqual([]);
-    expect(titles(w.dm, "2027-02-15")).toContain(`au-word:${line(w, id).team[0].id}`);
+    // The lead auditor says it as they send the notice (AU-14), so has the preparation before them and no word of its own.
+    expect(titles(w.dm, "2027-02-15").some((k) => k.startsWith("au:"))).toBe(true);
+    expect(titles(w.dm, "2027-02-15").some((k) => k.startsWith("au-word:"))).toBe(false);
     confirmIndependent(w.db, w.author, id, line(w, id).team[1].id, "", null, h(2));
     expect(titles(w.author, "2027-02-15")).toEqual([]);
     expect(titles(w.inspector, "2027-02-15")).toEqual([]);
@@ -1533,7 +1544,7 @@ describe("AU-12 what an inspection asks", () => {
     approveReport(w.db, w.approver, id, { ceo: "" }, h(21));
     step(w, id, "sent", 22);
     expect(line(w, id, 22).duties.filter((d) => !d.done).map((d) => [d.key, d.due])).toEqual([
-      ["qppv_report", null], ["answer:F01", "2026-12-15T21:59:00.000Z"], ["capa:F01", "2026-12-15T21:59:00.000Z"], ["qppv_plan", null], ["authority_answer", "2026-12-15T21:59:00.000Z"],
+      ["qppv_report", null], ["answer:F01", "2026-12-15T21:59:00.000Z"], ["qppv_plan", null], ["authority_answer", "2026-12-15T21:59:00.000Z"],
     ]);
     const clean = start(w, { type: "inspection", leadId: 0, ownerId: w.controller.id, cause: "", contact: "", auditeeId: w.rep2.id });
     step(w, clean, "opening", 2);

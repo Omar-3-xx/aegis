@@ -136,9 +136,8 @@ export function roadOf(line: RecallLine): Step[] {
     { label: "Opened", at: line.opened_at, line: "" },
     { label: "Decided", at: line.decisions[0]?.recall ? line.decisions[0].at : null, line: "With the Chief Executive Officer" },
     { label: "Customers told", at: done("told"), line: line.decision?.tell_hours ? `Within ${line.decision.tell_hours} hours` : "By its class" },
-    { label: "Reconciled", at: step("reconciled")?.at ?? null, line: line.decision?.done_days ? `Within ${line.decision.done_days} days` : "Every pack" },
-    { label: "Destroyed", at: step("destroyed")?.at ?? (step("reconciled") && !line.toDestroy ? (step("reconciled")?.at ?? null) : null), line: "With the Authority's answer" },
-    closed,
+    { label: "Every pack counted", at: step("reconciled")?.at ?? null, line: line.decision?.done_days ? `Within ${line.decision.done_days} days` : "Sent out, against recovered" },
+    { ...closed, line: step("destroyed") ? `Destroyed ${day(step("destroyed")?.at)}` : line.toDestroy ? "Once its stock is destroyed" : closed.line },
   ];
   const now = points.findIndex((p) => !p.at);
   return points.map((p, n) => ({ label: p.label, line: p.at ? day(p.at) : p.line, state: p.at ? "done" : n === now ? "now" : "next" }));

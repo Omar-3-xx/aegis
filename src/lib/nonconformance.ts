@@ -92,7 +92,11 @@ export type Report = {
   found_at: string; finder_id: number; finder: string; stage: Stage; product: string; strength: string; maker: string; failed: string; against: string; placed: Place; release_id: number | null; release: string | null; links: string;
   risk: string; others: string; others_held: 0 | 1 | null; told: string; assessed_at: string | null; assessor: string | null; investigation: Investigation;
 };
-export type StockLine = { id: number; batch: string; quantity: number; unit: string; expiry: string; added_at: string; by: string };
+export type StockLine = {
+  id: number; batch: string; quantity: number; unit: string; expiry: string; added_at: string; by: string;
+  /** RL-13: how many were really returned, destroyed or released; null until that is written. */
+  carried: number | null;
+};
 export type DispositionLine = { no: number; disposition: Disposition; reason: string; at: string; by: string };
 export type NcEvent = { id: number; kind: EventKind; at: string; ref: string; detail: string; by: string; struck_at: string | null; struck_by: string | null; struck_reason: string | null };
 
@@ -103,7 +107,7 @@ export function reportOf(db: Db, id: number): Report {
   return { ...row, investigation: JSON.parse(row.investigation) as Investigation };
 }
 export const linesOf = (db: Db, id: number) => db.prepare(
-  "SELECT l.id, l.batch, l.quantity, l.unit, l.expiry, l.added_at, u.name AS by FROM nc_lines l JOIN users u ON u.id = l.added_by WHERE l.record_id = ? ORDER BY l.id",
+  "SELECT l.id, l.batch, l.quantity, l.unit, l.expiry, l.added_at, u.name AS by, (SELECT c.quantity FROM nc_carried c JOIN nc_events e ON e.id = c.event_id WHERE c.line_id = l.id AND e.struck_at IS NULL) AS carried FROM nc_lines l JOIN users u ON u.id = l.added_by WHERE l.record_id = ? ORDER BY l.id",
 ).all(id) as StockLine[];
 export const dispositionsOf = (db: Db, id: number) => db.prepare(
   "SELECT d.no, d.disposition, d.reason, d.at, u.name AS by FROM nc_dispositions d JOIN users u ON u.id = d.by_id WHERE d.record_id = ? ORDER BY d.no",
@@ -169,6 +173,7 @@ export function stepOpen(line: NcLine, kind: StepKind): boolean {
   if (kind === "applied") return d === "destroy";
   if (kind === "done") return !(d === "destroy" && !line.step("applied"));
   if (kind === "no_capa") return !line.capas.length && !line.step("covered");
+  if (kind === "reconciled") return !quantitiesAgree(line);
   return true;
 }
 
@@ -201,15 +206,28 @@ export function isMine(user: User, line: Parameters<typeof dutyWith>[0], d: Pick
   return ids.length ? ids.includes(user.id) : isQuality(user);
 }
 
+/** The stock is decided on what the investigation found: until it is finished, the decision has its day and is nobody's turn. */
+export const canNow = (line: Pick<NcLine, "step">, d: Pick<Duty, "key">) => d.key !== "dispose" || !!line.step("report");
+
 function nextOf(line: NcLine): Next | null {
-  const d = line.duties.filter((x) => !x.done).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"))[0];
+  const left = line.duties.filter((x) => !x.done);
+  const d = left.filter((x) => canNow(line, x)).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"))[0];
   if (!d) return null;
   const { who, ids } = dutyWith(line, d);
-  return { what: d.what, who, whoId: ids[0] ?? null, due: d.due ? cairoDay(d.due) : null, late: d.late, tab: d.tab };
+  // The investigation has no day of its own: the day of the decision is the last one it can have.
+  const by = d.key === "report" ? left.find((x) => x.key === "dispose") ?? d : d;
+  return { what: d.what, who, whoId: ids[0] ?? null, due: by.due ? cairoDay(by.due) : null, late: by.late, tab: d.tab };
 }
 
 const dayEnd = (at: string) => endOfCairoDay(cairoDay(at));
 export const disposeDue = (r: Pick<Report, "found_at">) => endOfCairoDay(addDays(cairoDay(r.found_at), DAYS.dispose));
+
+/** RL-13: every batch was carried out in the quantity that was set apart. */
+export const quantitiesAgree = (line: Pick<NcLine, "stock">) => line.stock.length > 0 && line.stock.every((l) => l.carried === l.quantity);
+const differs = (line: Pick<NcLine, "stock">) => {
+  const off = line.stock.filter((l) => l.carried !== null && l.carried !== l.quantity);
+  return off.length ? `: ${off.map((l) => `batch ${l.batch}, ${l.quantity.toLocaleString("en")} set apart and ${(l.carried as number).toLocaleString("en")} carried out`).join("; ")}` : "";
+};
 
 function dutiesOf(line: NcLine, now: string, capaAt?: string): Duty[] {
   const { report: n, step, disposition: d } = line;
@@ -240,7 +258,9 @@ function dutiesOf(line: NcLine, now: string, capaAt?: string): Duty[] {
   // Damaged or expired stock is kept no more than a year from the day the damage was noted (QAS012, step 9).
   const kept = d.disposition === "destroy" ? endOfCairoDay(addMonths(cairoDay(n.found_at), KEPT_MONTHS)) : null;
   once("done", "Carry out the disposition, with its evidence", kept);
-  if (step("done")) once("reconciled", "Reconcile the quantities", null, "approver", "disposition");
+  // RL-13: equal quantities agree by themselves; a difference waits for a Quality Approver to say why.
+  const done = step("done");
+  if (done) add("reconciled", quantitiesAgree(line) ? "The quantities agree" : `Reconcile the quantities${differs(line)}`, "approver", null, step("reconciled")?.at ?? (quantitiesAgree(line) ? done.at : null), "disposition");
   return out;
 }
 

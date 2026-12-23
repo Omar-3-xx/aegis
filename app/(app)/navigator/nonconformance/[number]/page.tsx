@@ -1,15 +1,17 @@
 import { SignField } from "@/ui/sign-field";
+import { isSmallStock } from "@/lib/small-path";
 import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  closeMissing, DAYS, disposeDue, DISPOSITIONS, dutyWith, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, keptUntil, mayInvestigate, mayStock, mayWriteStep, ncLine, NONCONFORMANCE_PARTS, PAPER, PLACES, repeatsOf,
+  canNow, isMine, closeMissing, DAYS, disposeDue, DISPOSITIONS, dutyWith, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, keptUntil, mayInvestigate, mayStock, mayWriteStep, ncLine, NONCONFORMANCE_PARTS, PAPER, PLACES, repeatsOf,
   STAGES, stepLabel, stepOpen, STEPS, stockOpen, type NcEvent, type StepKind,
 } from "@/lib/nonconformance";
 import { withdrawStops } from "@/lib/nonconformance-work";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord, stateName } from "@/lib/quality-record";
+import { closingSummary } from "@/lib/record-summary";
 import { levelOf } from "@/lib/report-sort";
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -18,15 +20,18 @@ import { draftConclusionAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, NONCONFORMANCE, RELEASES } from "@/server/modules";
-import { Road, Section } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, Send, Short } from "@/ui/quality-forms";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
+import { FilledNotice } from "@/ui/record-summary";
+import { Carried, StockDecision } from "@/ui/small-path-parts";
 import { RefreshButton } from "@/ui/refresh";
 import { cameFrom, SortedAs } from "@/ui/report-parts";
 import { DispositionTable, quantityOf, ReportFields, reportRoad, StockFields } from "@/ui/release-parts";
-import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
+import { StepBox, Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
   assessAction, closeReportAction, coverAction, disposeAction, editReportAction, finishInvestigationAction, investigationAction, reportStepAction, stockAction, strikeReportAction, withdrawReportAction,
@@ -62,7 +67,6 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   const r = ncLine(store, found, nowIso());
   const n = r.report;
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
   const approver = isApprover(user, r) && !ended;
@@ -70,18 +74,24 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   /** What stands between a Quality Approver and the report they own. */
   const other = (does: string) => <p className="muted">{can(user, "approveQuality") ? `You own it, so another Quality Approver ${does} it.` : `A Quality Approver who does not own it ${does} it.`}</p>;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    report: () => (asked.edit === "1" && mayEdit ? Edit() : TheReport()),
+    assessment: () => Assessment(),
+    steps: () => Steps(),
+    investigation: () => Investigation(),
+    disposition: () => Disposition(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={[]} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  const turn = turnOf(ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, r, x) && canNow(r, x)), (w) => w.tab === "steps" ? Steps({ only: [w.key] }) : body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "report" ? asked.edit === "1" && mayEdit ? <Edit /> : <TheReport /> : null}
-      {tab === "assessment" ? <Assessment /> : null}
-      {tab === "steps" ? <Steps /> : null}
-      {tab === "investigation" ? <Investigation /> : null}
-      {tab === "disposition" ? <Disposition /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      summary={r.state === "close" ? closingSummary(r) : undefined}
+      store={store} user={user} r={r} kind={STAGES[n.stage]} road={r.state === "withdrawn" ? [] : reportRoad(r)} next={r.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "report" : undefined)}
+      about={[{ product: n.product, batch: "" }, ...r.stock.map((l) => ({ product: n.product, batch: l.batch }))]} paper={PAPER.name}
+    />
   );
 
   // ── Where it stands ──
@@ -91,13 +101,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
     return (
       <>
         <Section title={`${STAGES[n.stage]}: ${stateName(r).toLowerCase()}`} tools={<RefreshButton />}>
-          {r.state === "withdrawn" ? null : <Road steps={reportRoad(r)} />}
           <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
-          <div className="acts noprint" style={{ marginTop: 14 }}>
-            <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
-              {PAPER.name}
-            </Link>
-          </div>
         </Section>
         {work || approver ? (
           <div className="noprint" style={{ marginTop: 22 }}>
@@ -225,6 +229,19 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         </Section>
       );
     }
+    // RL-13: a small quantity is assessed, explained and decided on at once.
+    if (approver && isSmallStock(r)) {
+      return (
+        <>
+          <Section title="Decide It"><SortedAs db={store} recordId={r.id} /><StockDecision r={r} late={lateSop} /></Section>
+          <details className="panel noprint"><summary>It may touch other stock, or somebody outside: assess it in its own parts</summary><Assess /></details>
+        </>
+      );
+    }
+    return <Assess />;
+  }
+
+  function Assess() {
     return (
       <Section title="Assess It" tools={<RefreshButton />}>
         <p>How serious it is for patients, and whether other stock may fail the same way. A suspected falsified product, or a defect that may need a recall, is raised under the recall guideline at once.</p>
@@ -244,20 +261,23 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
 
   // ── The steps ──
 
-  function Steps() {
+  /** All that is open here, or only the step that is the turn of whoever reads the page, with its form open. */
+  function Steps({ only }: { only?: string[] } = {}) {
     const due = new Set(r.duties.filter((d) => !d.done).map((d) => d.key));
     const writes = (k: StepKind) => mayWriteStep(user, r, k) || (STEPS[k].part === "store" && mayStock(user, r));
     const open = (Object.keys(STEPS) as StepKind[]).filter((k) => stepOpen(r, k) && writes(k) && k !== "no_capa");
-    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const offered = only ? open.filter((k) => only.includes(k)) : [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
     const strike = (e: NcEvent) => {
       const approverStep = e.kind === "covered" || (e.kind !== "report" && STEPS[e.kind].part === "approver");
       return (approverStep ? can(user, "approveQuality") : work) && !(e.kind === "report" && r.disposition) ? <StrikeForm action={strikeReportAction.bind(null, r.id, e.id)} /> : null;
     };
+    const forms = offered.map((k) => <StepForm key={k} kind={k} due={due.has(k)} open={!!only} />);
+    if (only) return forms.length ? <>{forms}</> : null;
     return (
       <>
         <Section title="Record a Step" tools={<RefreshButton />}>
           {offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : "Nothing is open here for you now."}</p>}
-          {offered.map((k) => <StepForm key={k} kind={k} due={due.has(k)} />)}
+          {forms}
         </Section>
         {r.events.length ? (
           <Section title="Steps Written" count={r.events.filter((e) => !e.struck_at).length}>
@@ -268,24 +288,22 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
     );
   }
 
-  function StepForm({ kind, due }: { kind: StepKind; due: boolean }) {
+  function StepForm({ kind, due, open }: { kind: StepKind; due: boolean; open?: boolean }) {
     const s = STEPS[kind];
     return (
-      <details className="panel noprint">
-        <summary>
-          {s.label}
-          {due ? null : <span className="muted">&nbsp;(when it applies)</span>}
-        </summary>
+      <StepBox label={s.label} due={due} open={open}>
+        {kind === "authority" ? <FilledNotice line={r} /> : null}
         <ActionForm action={reportStepAction.bind(null, r.id, kind)}>
           <div className="row">
             <When label="When" />
             {s.ref ? <Short name="ref" label={s.ref} required /> : null}
           </div>
+          {kind === "done" ? <Carried r={r} /> : null}
           <Long name="detail" label={s.detail} rows={3} required={s.asks} />
           <AttachFields folded={s.evidence ? undefined : "Attach a file, a link or a document"} />
           <Send>Record the step</Send>
         </ActionForm>
-      </details>
+      </StepBox>
     );
   }
 

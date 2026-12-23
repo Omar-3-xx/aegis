@@ -24,7 +24,7 @@ import { addDays, addHours, cairoMinute } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
 import { getTest, needFor, requirePassed, saveQuestion, sendTest, stopTest, whyNotApprove, writersOf, writeTest } from "../src/lib/training-tests.ts";
 import { changeOwnPassword, checkSetupCode, disableUser, getUser, grantRole, issueSetupCode, listUsers, resetSecondFactor, setPasswordWithCode, userByHrId, type User } from "../src/lib/users.ts";
-import { beforeSchema30, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, NOBODYS_JOB, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
+import { beforeSchema31, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, NOBODYS_JOB, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** Rules made clearer in December 2026, each on the record it protects. */
 beforeEach(() => {
@@ -384,16 +384,16 @@ describe("the writers of a training test", () => {
     expect([says(null), says(1)]).toEqual([" I wrote its test, so I was not tested with it.", ""]);
   });
 
-  it("TR-14 AC-14 a store of schema 29 gains every writer its audit trail names, and is then the same as a new one", async () => {
+  it("TR-14 AC-14 a store of schema 30 gains every writer its audit trail names, and is then the same as a new one", async () => {
     const { w, issue, id } = await written();
     stopTest(w.db, w.controller, id, "Started again.");
     const next = writeTest(w.db, w.controller, issue.id);
     w.db.exec("DROP TABLE tt_writers; DROP TRIGGER tt_questions_writer_new; DROP TRIGGER tt_questions_writer_changed; DROP TRIGGER tt_tests_approval_writers;");
-    w.db.exec(MIGRATIONS[30]);
+    w.db.exec(MIGRATIONS[31]);
     for (const t of [id, next]) expect(new Set(writersOf(w.db, getTest(w.db, t)!))).toEqual(new Set([w.controller.id, w.approver.id]));
     const sqlite = process.getBuiltinModule("node:sqlite"), old = new sqlite.DatabaseSync(":memory:");
-    old.exec(beforeSchema30(SCHEMA));
-    for (let v = 30; v <= SCHEMA_VERSION; v += 1) old.exec(MIGRATIONS[v]);
+    old.exec(beforeSchema31(SCHEMA));
+    for (let v = 31; v <= SCHEMA_VERSION; v += 1) old.exec(MIGRATIONS[v]);
     expect(shapeOf(old)).toEqual(shapeOf(openDb(":memory:")));
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Schema 30: everyone who wrote a part of a training test (TR-14, TR-15), kept for good. A question holds only who saved it
+ * Schema 31: everyone who wrote a part of a training test (TR-14, TR-15), kept for good. A question holds only who saved it
  * last; this holds each person who ever saved one, and the next version of the test takes them with it, since it starts with
  * the same questions. None of them approves the test or takes it.
  */

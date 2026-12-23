@@ -11,6 +11,7 @@ import { NOTES } from "../src/lib/store/note-schema.ts";
 import { TEST_WRITERS } from "../src/lib/store/writer-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
+import { SMALL_PATH } from "../src/lib/store/small-path-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
@@ -33,10 +34,17 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
-/** The schema as it was before 30: only the last person to save a question of a training test was kept (TR-14, TR-15). */
-export function beforeSchema30(sql: string): string {
+/** The schema as it was before 31: only the last person to save a question of a training test was kept (TR-14, TR-15). */
+export function beforeSchema31(sql: string): string {
   const out = sql.replace(TEST_WRITERS, "");
-  if (out.includes("tt_writers")) throw new Error("beforeSchema30 left part of schema 30 behind.");
+  if (out.includes("tt_writers")) throw new Error("beforeSchema31 left part of schema 31 behind.");
+  return out;
+}
+
+/** The schema as it was before 30: nobody answered whether a deviation repeats another, and no quantity was kept with a disposition (DV-14, RL-13). */
+export function beforeSchema30(sql: string): string {
+  const out = beforeSchema31(sql).replace(SMALL_PATH, "");
+  if (out.includes("dv_repeats") || out.includes("nc_carried")) throw new Error("beforeSchema30 left part of schema 30 behind.");
   return out;
 }
 

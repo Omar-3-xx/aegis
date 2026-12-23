@@ -5,8 +5,9 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
+import { closingSummary } from "@/lib/record-summary";
 import {
-  CLASSES, closeMissing, countsOf, CUSTOMERS, decisionMissing, dutyWith, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, PAPERS, papersOf, recallLine, reconcileMissing, SOURCES, stepLabel, STEPS, stepsOf, type Batch, type Customer,
+  isMine, CLASSES, closeMissing, countsOf, CUSTOMERS, decisionMissing, dutyWith, gapsOf, HAZARD, HAZARD_KEYS, keptUntil, LEVELS, PAPERS, papersOf, recallLine, reconcileMissing, SOURCES, stepLabel, STEPS, stepsOf, type Batch, type Customer,
   type RecallEvent, type StepKind,
 } from "@/lib/recall";
 import { mayRecord, PARTS, type Part } from "@/lib/quality-steps";
@@ -17,13 +18,15 @@ import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { CAPA, RECALLS } from "@/server/modules";
-import { Road, Section } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, Send, Short } from "@/ui/quality-forms";
 import { BalanceTable, ClassTable, customerOptions, LimitFields, number, productOf, RecallFields, roadOf, typeAndClass } from "@/ui/recall-parts";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
+import { FilledNotice } from "@/ui/record-summary";
 import { RefreshButton } from "@/ui/refresh";
-import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
+import { StepBox, Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
   batchAction, cancelRecallAction, closeRecallAction, countAction, customersAction, decideRecallAction, editRecallAction, hazardAction, letterAction, reconcileAction, stepAction, strikeAction,
@@ -59,7 +62,6 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
   const r = recallLine(store, found, nowIso());
   const c = r.recall;
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
   const approver = isApprover(user, r) && !ended;
@@ -68,18 +70,24 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
   const real = c.type === "voluntary" || c.type === "statutory";
   const mayEdit = work && !r.decisions.length;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    decision: () => (asked.edit === "1" && mayEdit ? Edit() : Decision()),
+    customers: () => Customers(),
+    quantities: () => Quantities(),
+    steps: () => Steps(),
+    closure: () => Closure(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={[]} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  const turn = turnOf(ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, r, x)), (w) => w.tab === "steps" ? Steps({ only: [w.key === "trace" ? "mock_done" : w.key] }) : body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "decision" ? asked.edit === "1" && mayEdit ? <Edit /> : <Decision /> : null}
-      {tab === "customers" ? <Customers /> : null}
-      {tab === "quantities" ? <Quantities /> : null}
-      {tab === "steps" ? <Steps /> : null}
-      {tab === "closure" ? <Closure /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      summary={r.state === "close" ? closingSummary(r) : undefined}
+      store={store} user={user} r={r} kind={typeAndClass(r)} road={ended && r.state !== "closed" ? [] : roadOf(r)} next={r.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "decision" : undefined)}
+      about={[{ product: c.product, batch: "" }, ...r.batches.map((b) => ({ product: c.product, batch: b.batch }))]}
+    />
   );
 
   // ── RC-03: where it stands ──
@@ -89,7 +97,6 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
     return (
       <>
         <Section title={typeAndClass(r)} tools={<RefreshButton />}>
-          {stopped ? null : <Road steps={roadOf(r)} />}
           {r.duties.length ? <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} /> : <p className="muted">{stopped ? "It ended before anything was due." : "Nothing is due yet."}</p>}
           <div className="acts noprint" style={{ marginTop: 14 }}>
             {papersOf(r).map((p) => (
@@ -513,7 +520,8 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
 
   // ── RC-03, RC-06: the steps taken once ──
 
-  function Steps() {
+  /** All that is open here, or only the step that is the turn of whoever reads the page, with its form open. */
+  function Steps({ only }: { only?: string[] } = {}) {
     const due = new Set(r.duties.filter((d) => !d.done).map((d) => (d.key === "trace" ? "mock_done" : d.key)));
     // A step that cannot be taken yet is not offered: the domain says the same when it is tried.
     const open = stepsOf(c.type).filter((k) => {
@@ -524,33 +532,32 @@ export default async function RecallPage({ params, searchParams }: { params: Pro
       if (k === "destroyed" && r.appealOpen) return false;
       return k !== "mock_done" || r.customers.length > 0;
     });
-    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const offered = only ? open.filter((k) => only.includes(k)) : [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const forms = offered.map((k) => {
+        const s = STEPS[k];
+        return (
+          <StepBox key={k} label={s.label} due={due.has(k)} open={!!only}>
+            {k === "authority" ? <FilledNotice line={r} /> : null}
+            <ActionForm action={stepAction.bind(null, r.id, k)}>
+              <div className="row">
+                <When label="When" />
+                {s.ref ? <Short name="ref" label={s.ref} required /> : null}
+                {s.until ? <Short name="until" type="date" label="To be destroyed by" hint="Only when the Authority agreed to a later day than three months." /> : null}
+              </div>
+              {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
+              {s.proof ? <p><b>Attach its certificate:</b></p> : null}
+              <AttachFields folded={s.proof ? undefined : "Attach a file, a link or a document"} />
+              <Send>Record the step</Send>
+            </ActionForm>
+          </StepBox>
+        );
+      });
+    if (only) return forms.length ? <>{forms}</> : null;
     return (
       <>
         <Section title="Record a Step" tools={<RefreshButton />}>
           {offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : r.start ? "Nothing is open here for you now." : "The recall is not decided yet."}</p>}
-          {offered.map((k) => {
-            const s = STEPS[k];
-            return (
-              <details key={k} className="panel noprint">
-                <summary>
-                  {s.label}
-                  {due.has(k) ? null : <span className="muted">&nbsp;(when it applies)</span>}
-                </summary>
-                <ActionForm action={stepAction.bind(null, r.id, k)}>
-                  <div className="row">
-                    <When label="When" />
-                    {s.ref ? <Short name="ref" label={s.ref} required /> : null}
-                    {s.until ? <Short name="until" type="date" label="To be destroyed by" hint="Only when the Authority agreed to a later day than three months." /> : null}
-                  </div>
-                  {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
-                  {s.proof ? <p><b>Attach its certificate:</b></p> : null}
-                  <AttachFields folded={s.proof ? undefined : "Attach a file, a link or a document"} />
-                  <Send>Record the step</Send>
-                </ActionForm>
-              </details>
-            );
-          })}
+          {forms}
           {r.appealOpen ? <p>An appeal waits for its answer, so the stock stays held until then.</p> : null}
         </Section>
         <History events={r.events.filter((e) => !e.customer_id)} />

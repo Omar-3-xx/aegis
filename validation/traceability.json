@@ -641,7 +641,7 @@
     },
     "CA-02": {
       "method": "test",
-      "meets": "The words of the title and of what it touches are compared with the log, and an unanswered likeness is refused."
+      "meets": "The words of the title and of what it touches are compared with the log, and an unanswered likeness is refused. Where a decision opens the CAPA (DV-14, CP-10, AU-15), those that look like it are shown before it is signed, only what was shown is recorded as a different problem, and one that an auditor may not open is not named to them."
     },
     "CA-03": {
       "method": "test",
@@ -710,6 +710,10 @@
     "CC-10": {
       "method": "test",
       "meets": "What else a change could touch (checkChangeReach in src/lib/change-check.ts; checkChangeReachAction; ClaudeCheck on the change's assessment): only its owner or Quality, only while it is assessed; a part its type asks for that nobody assesses named by AEGIS; a point of Claude's kept only for a part nobody was asked about; nothing asked or changed."
+    },
+    "CC-11": {
+      "method": "test",
+      "meets": "sortChange and endChange in src/lib/small-path.ts, through the functions of the long path, in one transaction: when the class is refused the request is not screened either."
     },
     "RC-01": {
       "method": "test",
@@ -791,6 +795,10 @@
       "method": "test",
       "meets": "One rule decides who sees it, for the log, the page, the files, To Do and the reports. A limit that passed without the step counts as missed."
     },
+    "CP-10": {
+      "method": "test",
+      "meets": "classifyAndRead, sendFindings, decideWithCapa, replyAndShare and handNumber in src/lib/complaint-path.ts, each through the functions of the long way, in one change or not at all. The number given is kept once and never changed (report_handed, src/lib/store/small-path-schema.ts), and only by whoever sent the report. makerLetter in src/lib/record-summary.ts names nobody."
+    },
     "AU-01": {
       "method": "test",
       "meets": "One screen keeps the auditors and what trained them (src/lib/audit-plan.ts). Only an approved auditor can be chosen for an audit, and the database refuses any other."
@@ -843,6 +851,14 @@
       "method": "test",
       "meets": "An audit report checked, and its checklist drafted (checkAuditReport and draftChecklist in src/lib/audit-check.ts; checkAuditReportAction and draftChecklistAction; savePreparation in src/lib/audit-work.ts with the model drafted): a requirement cited by no number and a missing conclusion named by AEGIS; a point of Claude's kept only for the report's own findings; the checklist drafted only by its auditors and Quality, before the audit begins, from what the preparation saves; the journal says Claude drafted it, and a later save with the same checklist says nothing of Claude; an inspection never checked."
     },
+    "AU-14": {
+      "method": "test",
+      "meets": "src/lib/audit-path.ts (sendNotice, recordDay, sendReport, approveAndGive, openGiven) calls the functions of AU-04 to AU-07, each act in one transaction. au_given keeps who was given what; the database refuses a report given before its approval, a line changed after it was opened, and any deletion. readsFindings opens the findings to whoever was given the report, and not to whoever was told of the audit only."
+    },
+    "AU-15": {
+      "method": "test",
+      "meets": "answerWithPlan, returnAnswer and acceptAnswer in src/lib/audit-path.ts; openAnsweredCapa in src/lib/capa.ts marks the writer of the answer as a hand in the plan (AC-08). What was offered and what was said of it are kept and never changed (au_offers, au_replies), and the database refuses an acceptance by whoever wrote the answer or heads the area, or of an answer that says nothing of what is done."
+    },
     "RL-01": {
       "method": "test",
       "meets": "Entering a batch numbers it and puts it in quarantine; a second entry of the same batch is refused. The database refuses a change to what the batch is once its checklist is finished, and a withdrawal by anyone but a Quality Approver or after the decision."
@@ -890,6 +906,10 @@
     "RL-12": {
       "method": "test",
       "meets": "The database closes a report only on a carried-out disposition with evidence, a reconciliation by a Quality Approver and a settled CAPA, and refuses any change after. The register, the statement and the monthly figures read the same records as the screens (src/lib/release.ts, src/lib/nonconformance.ts), and To Do names each person's next step."
+    },
+    "RL-13": {
+      "method": "test",
+      "meets": "One decision (decideStock in src/lib/small-path.ts) through the functions of the long path, in one transaction. The count of each batch is kept with the step that carried the disposition out (nc_carried), which the database never changes, and closeReport writes the reconciliation only when every count is equal."
     },
     "DV-01": {
       "method": "test",
@@ -942,6 +962,14 @@
     "DV-13": {
       "method": "test",
       "meets": "The structure of a root-cause analysis (draftRootCause in src/lib/record-draft.ts; draftRootCauseAction; saveInvestigation in src/lib/deviation-work.ts with the model drafted): only its lead, its owner, Quality, Toll Manufacturing and pharmacovigilance, once it is classified and until its investigation is finished, never a planned deviation; the questions of a five-whys and a cause-and-effect diagram under AEGIS's categories, never a cause; no one's name sent; the journal says Claude drafted the method."
+    },
+    "DV-14": {
+      "method": "test",
+      "meets": "The small path of a deviation (sendMinor, decideMinor, answerRepeat and sendBack in src/lib/small-path.ts) calls the same functions as the long one, in one transaction, so who may do each step and in what order is unchanged; a refused form keeps nothing. The database accepts the answer about a repeat only from a Quality Approver who does not own the deviation, and never changes it (dv_repeats)."
+    },
+    "QR-01": {
+      "method": "test",
+      "meets": "One page for the eight kinds (src/ui/record-page.tsx); who may do what stays in the domain. recordsLike in src/lib/record-knows.ts reads through the one rule of who sees a record (seenBy). authorityNotice and closingSummary in src/lib/record-summary.ts only read. The Quality Approver's line is in src/lib/todo.ts, and the message of the day is that of MS-03."
     },
     "PC-01": {
       "method": "test",

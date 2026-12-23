@@ -23,6 +23,7 @@ export const CHANGE_TYPES = {
 export type ChangeType = keyof typeof CHANGE_TYPES;
 export const CLASSES = { major: "Major", minor: "Minor" } as const;
 export type ChangeClass = keyof typeof CLASSES;
+export const WHAT_MAJOR = "Major: it could affect product quality, the patient, a registered detail, the integrity of data, a validated or qualified state, or the law. Minor: it can affect none of these. When in doubt, it is major.";
 
 /** The nine parts of the impact assessment (QAS008, step 4). */
 export const AREAS = {

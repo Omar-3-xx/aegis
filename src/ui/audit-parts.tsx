@@ -20,8 +20,7 @@ export function roadOf(line: AuditLine): Step[] {
   const inspection = isInspection(line);
   const answered = standing.length ? (standing.every((f) => f.answered_at) ? standing.map((f) => f.answered_at as string).sort().at(-1) : null) : step("sent")?.at;
   const points: { label: string; at: string | null | undefined; line: string }[] = [
-    ...(line.audit.plan_id ? [{ label: "Planned", at: line.audit.plan_approved, line: `For ${monthName(line.audit.month)}` }] : [{ label: inspection ? "Announced" : "Opened", at: line.opened_at, line: "" }]),
-    ...(inspection ? [] : [{ label: "Notice sent", at: step("notice")?.at, line: "10 working days before" }]),
+    inspection ? { label: "Announced", at: line.opened_at, line: "" } : { label: "Notice sent", at: step("notice")?.at, line: line.audit.plan_id ? `Planned for ${monthName(line.audit.month)}` : "10 working days before" },
     { label: inspection ? "Inspected" : "Audited", at: step("closing")?.at, line: "To the closing meeting" },
     { label: inspection ? "Report confirmed" : "Report approved", at: step("approved")?.at, line: inspection ? "As the Authority wrote it" : "Within 10 working days" },
     { label: "Answered", at: answered, line: inspection ? "By the day it set" : "Within 30 days" },
@@ -89,14 +88,16 @@ export function ScopeFields({ store, now, inspection }: { store: Db; now?: Audit
 }
 
 /** What one finding says (AU-06). */
-export function FindingFields({ now, inspection }: { now?: Finding; inspection: boolean }) {
+export function FindingFields({ now, inspection, n }: { now?: Finding; inspection: boolean; /** Its place, when several are written on one page: an empty one is not read, so nothing in it is asked for here. */ n?: number }) {
+  const one = n === undefined;
+  const at = (name: string) => (one ? name : `${name}_${n}`);
   return (
     <>
-      <Pick name="grade" label="Grade" value={now?.grade ?? null} options={options(GRADES)} hint={inspection ? "As the Authority graded it." : "What each one means is in the table above."} required />
-      <Long name="text" label="What was found" hint="The facts, so that somebody who was not there understands them." value={now?.text} rows={2} required />
-      <Long name="evidence" label="The evidence" hint="The record, the person or the place, and what was seen." value={now?.evidence} rows={2} required />
-      <Long name="requirement" label="The requirement it breaks" hint="The procedure and its part, the agreement or the law. A recommendation breaks none." value={now?.requirement} rows={2} max={1000} />
-      <Long name="disagreed" label="What the auditee does not agree with" hint="Only when they said so. It stands in the report." value={now?.disagreed} rows={2} max={2000} />
+      <Pick name={at("grade")} label="Grade" value={now?.grade ?? null} options={options(GRADES)} hint={inspection ? "As the Authority graded it." : one ? "What each one means is in the table above." : "What each one means is under Findings."} required={one} />
+      <Long name={at("text")} label="What was found" hint="The facts, so that somebody who was not there understands them." value={now?.text} rows={2} required={one} />
+      <Long name={at("evidence")} label="The evidence" hint="The record, the person or the place, and what was seen." value={now?.evidence} rows={2} required={one} />
+      <Long name={at("requirement")} label="The requirement it breaks" hint="The procedure and its part, the agreement or the law. A recommendation breaks none." value={now?.requirement} rows={2} max={1000} />
+      <Long name={at("disagreed")} label="What the auditee does not agree with" hint="Only when they said so. It stands in the report." value={now?.disagreed} rows={2} max={2000} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { AegisError, audit } from "./audit.ts";
 import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { complaintOf, type COMPLAINERS, type SAFETY } from "./complaint.ts";
+import { acknowledge } from "./complaint-path.ts";
 import { openComplaint, writePvStep } from "./complaint-work.ts";
 import { holdBatch, openDeviation } from "./deviation-work.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
@@ -170,7 +171,10 @@ export function sortReport(db: Db, user: User, number: string, input: SortInput,
     keepPhotos(db, user, id, p, now);
     for (const r of keptWith(db, p.id)) sayKept(db, user, id, r, now);
     if (level === "critical" || (way === "complaint" && input.safety !== "none")) askSafety(db, { report: p.id }, p.number, "sorting", now);
-    if (way === "complaint") carryPv(db, user, id, p, now);
+    if (way === "complaint") {
+      carryPv(db, user, id, p, now);
+      acknowledge(db, p, id, now);
+    }
     return { record: getRecord(db, id) as QaRecord };
   });
 }
@@ -185,7 +189,7 @@ function openIt(db: Db, user: User, p: Report, way: (typeof RECORD_WAYS)[number]
     if (hurt) throw new AegisError(`${hurt.id === p.id ? "The report" : `${hurt.number}, which is kept with it,`} says somebody was unwell or hurt, so the complaint says what kind of harm.`);
     return openComplaint(db, user, {
       ...base, ownerId: owner.id, details: wordsOf(db, p), channel: "report", fromKind: input.fromKind, fromName: "", fromContact: p.phone, product: input.product, strength: "", batch: input.batch, expiry: "", maker: "",
-      found: [p.place, showDate(p.happened_on)].filter(Boolean).join(", "), safety: input.safety, safetyDetail: input.safety === "none" ? "" : whoSaid(p), sample: input.sample, urgent: level === "critical", receivedAt: "", receiverId: p.by_id, passedAt: "",
+      found: [showDate(p.happened_on), p.place].filter(Boolean).join(", "), safety: input.safety, safetyDetail: input.safety === "none" ? "" : whoSaid(p), sample: input.sample, urgent: level === "critical", receivedAt: "", receiverId: p.by_id, passedAt: "",
     }, now, from);
   }
   if (way === "deviation") {

@@ -79,6 +79,20 @@ export function Written<E extends Event>({ events, label, whom, until, strike }:
   );
 }
 
+/** One step to write: folded in its list, or open when it is the turn of whoever reads the page. */
+export function StepBox({ label, due, open, children }: { label: string; due: boolean; open?: boolean; children: ReactNode }) {
+  if (open) return <div className="noprint"><h2 className="ttl">{label}</h2>{children}</div>;
+  return (
+    <details className="panel noprint">
+      <summary>
+        {label}
+        {due ? null : <span className="muted">&nbsp;(when it applies)</span>}
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export function StrikeForm({ action }: { action: (state: ActState, form: FormData) => Promise<ActState> }) {
   return (
     <details className="panel noprint">

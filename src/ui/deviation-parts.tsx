@@ -146,12 +146,10 @@ export function deviationRoad(line: DvLine): Step[] {
     { label: "Batches decided", at: decided, line: "By a Quality Approver" },
     { label: "Closed", at: line.closed_at, line: line.dueOn ? `By ${day(`${line.dueOn}T10:00:00.000Z`)}` : "" },
   ] : [
-    { label: "Found", at: dev.found_at, line: "" },
     { label: "Reported", at: line.opened_at, line: "The same day" },
     { label: "Classified", at: line.classes[0]?.at, line: "Within 1 working day" },
     { label: "Investigated", at: step("report")?.at, line: "In proportion to its risk" },
-    { label: "Corrected", at: step("corrected")?.at, line: "And its CAPA settled" },
-    { label: "Batches decided", at: decided, line: "By a Quality Approver" },
+    line.batches.length ? { label: "Batches decided", at: decided, line: "By a Quality Approver" } : { label: "Corrected", at: step("corrected")?.at, line: "And its CAPA settled" },
     { label: "Closed", at: line.closed_at, line: line.dueOn ? `By ${day(`${line.dueOn}T10:00:00.000Z`)}` : "Within 15 or 30 days" },
   ];
   const now = points.findIndex((p) => !p.at);

@@ -72,16 +72,13 @@ export function releaseRoad(line: ReleaseLine): Step[] {
   const decided = line.decisions.find((d) => d.decision !== "held");
   const points: { label: string; at: string | null | undefined; line: string }[] = [
     { label: "Received", at: b.arrived_at, line: "" },
-    { label: "Receipt checked", at: b.receipt_at, line: "The same day" },
-    { label: "Batch file", at: step("file_complete")?.at, line: "From the manufacturer" },
+    { label: "File complete", at: step("file_complete")?.at, line: "From the manufacturer" },
     { label: "Checklist", at: b.checked_at ?? (decided ? decided.at : null), line: "Within 3 working days" },
     { label: line.state === "rejected" ? "Rejected" : "Released", at: decided?.at, line: "Within 2 working days" },
-    { label: "In stock", at: b.stocked_at, line: "On the signed certificate" },
-    { label: "Closed", at: line.closed_at, line: "" },
+    line.state === "rejected" ? { label: "Closed", at: line.closed_at, line: "" } : { label: "In stock", at: b.stocked_at, line: "On the signed certificate" },
   ];
-  const shown = line.state === "rejected" ? points.filter((p) => p.label !== "In stock") : points;
-  const now = shown.findIndex((p) => !p.at);
-  return shown.map((p, n) => ({ label: p.label, line: p.at ? day(p.at) : p.line, state: p.at ? "done" : n === now ? "now" : "next" }));
+  const now = points.findIndex((p) => !p.at);
+  return points.map((p, n) => ({ label: p.label, line: p.at ? day(p.at) : p.line, state: p.at ? "done" : n === now ? "now" : "next" }));
 }
 
 export const batchTitle = (line: Pick<ReleaseLine, "batch">) => `${batchName(line.batch)}, ${quantityOf(line.batch.quantity, line.batch.unit)}`;
@@ -165,13 +162,11 @@ export function DispositionTable() {
 export function reportRoad(line: NcLine): Step[] {
   const { report: n, step } = line;
   const points: { label: string; at: string | null | undefined; line: string }[] = [
-    { label: "Found", at: n.found_at, line: "" },
     { label: "Reported", at: line.opened_at, line: "The same working day" },
     { label: "Assessed", at: n.assessed_at, line: "By a Quality Approver" },
     { label: "Investigated", at: step("report")?.at, line: "In proportion to its risk" },
     { label: "Decided", at: line.dispositions[0]?.at, line: "Within 30 days" },
-    { label: "Carried out", at: step("done")?.at, line: "With its evidence" },
-    { label: "Closed", at: line.closed_at, line: "By a Quality Approver" },
+    { label: "Closed", at: line.closed_at, line: step("done") ? `Carried out ${day(step("done")?.at)}` : "Once the decision is carried out" },
   ];
   const now = points.findIndex((p) => !p.at);
   return points.map((p, k) => ({ label: p.label, line: p.at ? day(p.at) : p.line, state: p.at ? "done" : k === now ? "now" : "next" }));
