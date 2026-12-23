@@ -6,7 +6,7 @@ import { AegisError, recordEvent } from "@/lib/audit";
 import { addAuditor, addProcesses, approvePlan, moveAudit, planOf, rateArea, removeAuditor, retireArea, saveArea, savePlanText, saveTraining, startPlan, writeSummary } from "@/lib/audit-plan";
 import { PAPER, PLAN_PAPER, readsProgramme } from "@/lib/audit-record";
 import {
-  addFinding, answerFinding, approveReport, closeAudit, closeFinding, confirmIndependent, coverByCapa, editFinding, finishReport, joinAudit, leaveAudit, openAudit, recordStep, returnReport, reviewLog, savePreparation, saveReport, strikeFinding, strikeStep, withdrawAudit,
+  addFinding, closeAudit, closeFinding, confirmIndependent, coverByCapa, editFinding, joinAudit, leaveAudit, openAudit, recordStep, returnReport, reviewLog, savePreparation, saveReport, strikeFinding, strikeStep, withdrawAudit,
 } from "@/lib/audit-work";
 import { recordFor } from "@/lib/quality-record";
 import { actorOf } from "@/lib/users";
@@ -99,31 +99,10 @@ export async function reportAction(record: number, _: ActState, form: FormData):
   });
 }
 
-export async function finishAuditReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, async (store, user) => {
-    finishReport(store, user, record, { at: text(form, "at"), ref: text(form, "ref"), untilOn: text(form, "until"), document: await documentOf(store, form) });
-    return "The report is finished and locked. A Quality Approver now reads it.";
-  });
-}
-
 export async function returnReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
     returnReport(store, user, record, text(form, "reason"));
     return "The report is returned. Its auditors can correct it.";
-  });
-}
-
-export async function approveReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, async (store, user) => {
-    await signed(store, user, text(form, "password"), () => approveReport(store, user, record, { ceo: text(form, "ceo") }));
-    return "It is approved. It is now sent to those who answer it.";
-  });
-}
-
-export async function answerAction(record: number, finding: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    answerFinding(store, user, record, finding, { cause: text(form, "cause"), impact: text(form, "impact"), at: text(form, "at") }, text(form, "reason"));
-    return "The answer is sent.";
   });
 }
 

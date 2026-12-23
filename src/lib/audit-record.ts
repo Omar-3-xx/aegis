@@ -86,7 +86,15 @@ export type Finding = {
   id: number; no: number; grade: Grade; text: string; evidence: string; requirement: string; disagreed: string; found_at: string; by: string; struck_at: string | null; struck_by: string | null; struck_reason: string | null;
   cause: string; impact: string; answered_at: string | null; answered_id: number | null; answered_by: string | null; covered_by: string | null; covered_why: string; closed_at: string | null; closed_by: string | null; closed_note: string;
   capas: FindingCapa[];
+  /** What the head of the area offers to do about it, as it stands now; and what the auditor said of it (AU-15). */
+  offers: Offer[]; accepted: Reply | null; sentBack: Reply | null;
 };
+export type Offer = { id: number; finding_id: number; round: number; text: string; proof: string; owner_id: number; owner: string; due_on: string };
+export type Reply = { finding_id: number; accepted: 0 | 1; reason: string; capa: string | null; at: string; by: string };
+/** To whom AEGIS gave the papers of an audit, in what part, and when that person opened them (AU-14). */
+export const GIVEN = { notice: "The notice", report: "The report", plans: "The CAPA plans" } as const;
+export const PART_OF = { head: "Head of what was audited", management: "The management responsible", ceo: "Chief Executive Officer", qppv: "QPPV" } as const;
+export type Given = { id: number; what: keyof typeof GIVEN; user_id: number | null; name: string; part: keyof typeof PART_OF; at: string; opened_at: string | null; /** How it was given by hand. */ note: string };
 export type AuditEvent = { id: number; kind: EventKind; finding_id: number | null; at: string; ref: string; detail: string; until_on: string | null; by: string; struck_at: string | null; struck_by: string | null; struck_reason: string | null };
 
 export function auditOf(db: Db, id: number): Audit {
@@ -119,9 +127,23 @@ export function findingsOf(db: Db, id: number, number: string): Finding[] {
     `SELECT f.id, f.no, f.grade, f.text, f.evidence, f.requirement, f.disagreed, f.found_at, b.name AS by, f.struck_at, s.name AS struck_by, f.struck_reason, f.cause, f.impact, f.answered_at, f.answered_by AS answered_id, w.name AS answered_by,
        f.covered_by, f.covered_why, f.closed_at, c.name AS closed_by, f.closed_note
      FROM au_findings f JOIN users b ON b.id = f.by_id LEFT JOIN users s ON s.id = f.struck_by LEFT JOIN users w ON w.id = f.answered_by LEFT JOIN users c ON c.id = f.closed_by WHERE f.record_id = ? ORDER BY f.no`,
-  ).all(id) as Omit<Finding, "capas">[];
-  return rows.map((f) => ({ ...f, capas: f.struck_at || f.grade === "recommendation" ? [] : capasOf(db, number, f) }));
+  ).all(id) as Omit<Finding, "capas" | "offers" | "accepted" | "sentBack">[];
+  if (!rows.length) return [];
+  const offers = db.prepare("SELECT o.id, o.finding_id, o.round, o.text, o.proof, o.owner_id, u.name AS owner, o.due_on FROM au_offers o JOIN au_findings f ON f.id = o.finding_id JOIN users u ON u.id = o.owner_id WHERE f.record_id = ? ORDER BY o.id").all(id) as Offer[];
+  const replies = db.prepare("SELECT r.finding_id, r.accepted, r.reason, q.number AS capa, r.at, u.name AS by FROM au_replies r JOIN au_findings f ON f.id = r.finding_id JOIN users u ON u.id = r.by_id LEFT JOIN qa_records q ON q.id = r.capa_id WHERE f.record_id = ? ORDER BY r.id").all(id) as Reply[];
+  return rows.map((f) => {
+    const offered = offers.filter((o) => o.finding_id === f.id);
+    const said = replies.findLast((r) => r.finding_id === f.id) ?? null;
+    return {
+      ...f, capas: f.struck_at || f.grade === "recommendation" ? [] : capasOf(db, number, f),
+      offers: offered.filter((o) => o.round === offered.at(-1)?.round), accepted: said?.accepted ? said : null, sentBack: said && !said.accepted && !f.answered_at ? said : null,
+    };
+  });
 }
+
+const givenOf = (db: Db, id: number) => db.prepare("SELECT g.id, g.what, g.user_id, COALESCE(u.name, 'The Chief Executive Officer') AS name, g.part, g.at, g.opened_at, g.note FROM au_given g LEFT JOIN users u ON u.id = g.user_id WHERE g.record_id = ? ORDER BY g.id").all(id) as Given[];
+/** The answer says what is done, and its auditor has said nothing of it yet. */
+export const toAccept = (f: Pick<Finding, "answered_at" | "closed_at" | "offers" | "accepted" | "grade" | "capas">) => !!f.answered_at && !f.closed_at && f.grade !== "recommendation" && f.offers.length > 0 && !f.accepted && !capaReady(f);
 
 /** The priorities of a CAPA and the grades of a finding are the same three words, so the CAPA is never the lighter of the two. */
 export const tooLight = (f: Pick<Finding, "grade">, c: Pick<FindingCapa, "priority">) => WEIGHT[c.priority] < WEIGHT[f.grade];
@@ -149,7 +171,7 @@ export type AuditLine = QaRecord & {
   findings: Finding[]; standing: Finding[]; events: AuditEvent[];
   /** The step that stands, the last one of its kind. */
   step: (kind: EventKind, findingId?: number) => AuditEvent | undefined;
-  followUps: FollowUp[]; duties: AuditDuty[]; next: Next | null; overdue: never[]; actions: never[];
+  followUps: FollowUp[]; given: Given[]; duties: AuditDuty[]; next: Next | null; overdue: never[]; actions: never[];
 };
 
 export function auditLine(db: Db, r: QaRecord, now = nowIso()): AuditLine {
@@ -159,7 +181,7 @@ export function auditLine(db: Db, r: QaRecord, now = nowIso()): AuditLine {
   const team = auditTeam(db, r.id);
   const line: AuditLine = {
     ...r, audit: auditOf(db, r.id), team, lead: team.find((t) => t.lead) ?? null, findings, standing: findings.filter((f) => !f.struck_at), events,
-    step: (kind, findingId) => live.findLast((e) => e.kind === kind && (!findingId || e.finding_id === findingId)), followUps: followUpsOf(db, r.id), duties: [], next: null, overdue: [], actions: [],
+    step: (kind, findingId) => live.findLast((e) => e.kind === kind && (!findingId || e.finding_id === findingId)), followUps: followUpsOf(db, r.id), given: givenOf(db, r.id), duties: [], next: null, overdue: [], actions: [],
   };
   line.duties = dutiesOf(line, r.closed_at ?? now);
   // What was not done when it was withdrawn is asked of nobody.
@@ -208,6 +230,8 @@ export function openingMissing(line: Pick<AuditLine, "audit" | "lead" | "team" |
     part(a.risks, "the risks of the area"), part(a.sampling, "what is sampled, and how"), part(a.agenda, "the agenda"), part(a.checklist, "the checklist"), step("notice") ? "" : "the notice",
   ].filter(Boolean);
 }
+/** AU-14: the lead auditor says that they are independent as they send the notice, so until then it is no step of its own. */
+export const wordWithNotice = ({ lead, step }: Pick<AuditLine, "lead" | "step">) => (lead?.user_id && !lead.confirmed_at && !step("notice") ? `${lead.name}'s word that they are independent` : null);
 /** What the report needs (AU-07). */
 export function reportMissing(line: Pick<AuditLine, "audit" | "team" | "standing" | "step">): string[] {
   const { audit: a, team, standing, step } = line;
@@ -281,10 +305,14 @@ export function mayFind(db: Db, user: User, line: Pick<AuditLine, "owner_id" | "
 export const mayApprove = (user: User, line: Pick<AuditLine, "owner_id" | "team">) => has(user, "quality_approver") && line.owner_id !== user.id && !inTeam(user, line);
 /** The head of what was audited answers. While paper is the record, Quality may write the answer that came on paper. */
 export const mayAnswer = (user: User, line: Pick<AuditLine, "audit">) => mayWrite(user) && (line.audit.auditee_id === user.id || isQuality(user));
+type Read = Pick<AuditLine, "owner_id" | "team" | "step" | "audit" | "given">;
 const readsAll = (user: User, line: Pick<AuditLine, "owner_id" | "team">) => can(user, "readEveryIssue") || line.owner_id === user.id || inTeam(user, line);
+/** AU-14: whoever is here only because AEGIS gave them the report reads it once it was given, and never before its approval. */
+const onlyGiven = (user: User, line: Read) => line.audit.auditee_id !== user.id && line.given.some((g) => g.user_id === user.id);
+const reportGiven = (user: User, line: Read) => line.given.some((g) => g.user_id === user.id && g.what !== "notice");
 /** The auditee reads what is sampled and asked once the audit has opened, and what was found once it was said at the closing meeting. */
-export const readsPrepared = (user: User, line: Pick<AuditLine, "owner_id" | "team" | "step">) => readsAll(user, line) || !!line.step("opening");
-export const readsFindings = (user: User, line: Pick<AuditLine, "owner_id" | "team" | "step">) => readsAll(user, line) || !!line.step("closing");
+export const readsPrepared = (user: User, line: Read) => readsAll(user, line) || (onlyGiven(user, line) ? reportGiven(user, line) : !!line.step("opening"));
+export const readsFindings = (user: User, line: Read) => readsAll(user, line) || (onlyGiven(user, line) ? reportGiven(user, line) : !!line.step("closing"));
 /** The programme: the auditors, the areas and the plan of the year. */
 export const readsProgramme = (user: User) => can(user, "readEveryIssue");
 
@@ -309,6 +337,12 @@ export function stepOpen(line: AuditLine, kind: StepKind, findingId?: number): b
     default: return true;
   }
 }
+
+/** AEGIS gave the report to those it knows, and the Chief Executive Officer has no account in it. */
+export const ceoLeft = (line: Pick<AuditLine, "given">) => {
+  const report = line.given.filter((g) => g.what === "report");
+  return report.length > 0 && !report.some((g) => g.part === "ceo");
+};
 
 // ── The clocks (AU-03 to AU-09) ──
 
@@ -359,7 +393,7 @@ function dutiesOf(line: AuditLine, now: string): AuditDuty[] {
   const firstDay = a.starts_on ? endOfCairoDay(a.starts_on) : null;
   if (!opening) {
     const before = noticeMissing(line);
-    const missing = openingMissing(line).filter((m) => m !== "the notice" && !before.includes(m));
+    const missing = openingMissing(line).filter((m) => m !== "the notice" && m !== wordWithNotice(line) && !before.includes(m));
     if (before.length) add("prepare", `Choose ${listed(before)}${a.month && !a.starts_on ? `. It is planned for ${monthName(a.month)}` : ""}`, "lead", noticeEnd, null, "prepare");
     else if (missing.length) add("write", `Write ${listed(missing)}`, "lead", firstDay, null, "prepare");
     if (inspection && !a.agenda.trim()) add("host", "Write who hosts it, who takes notes, and the room", "lead", firstDay, null, "prepare");
@@ -382,6 +416,9 @@ function dutiesOf(line: AuditLine, now: string): AuditDuty[] {
   add("approve", inspection ? "Confirm that the findings are those of the Authority's report" : "Read the report and approve it", "approver", reportBy, approved?.at, "report");
   if (!approved) return out;
   once("sent", inspection ? "Give the report to the head of the area and the Chief Executive Officer" : "Send the report to the auditee's head, the management responsible and the Chief Executive Officer", reportBy);
+  // AU-14: AEGIS gave it at the approval to everyone who has an account. Nobody holds this office in AEGIS, so somebody gives it by hand.
+  const byHand = line.given.find((g) => g.what === "report" && g.user_id === null);
+  if (step("sent") && (byHand || ceoLeft(line))) add("ceo_report", "Give the report to the Chief Executive Officer, who has no account in AEGIS", "lead", reportBy, byHand?.at, "report");
   if (a.pv) once("qppv_report", "Send the report to the QPPV", reportBy);
   if (a.area_kind === "third") once("maker_report", "Send the report to the third party and to Toll Manufacturing", reportBy);
   if (!step("sent") || !standing.length) return out;
@@ -392,6 +429,12 @@ function dutiesOf(line: AuditLine, now: string): AuditDuty[] {
     const name = shortName(f);
     add(`answer:${name}`, `Answer ${name}: its cause, and what else it may affect`, "auditee", due, f.answered_at, "findings");
     if (f.grade === "recommendation") continue;
+    // AU-15: an answer that says what is done waits for its auditor, whose word opens the CAPA. Quality opens one by hand only for an answer that came without it.
+    if (toAccept(f)) {
+      add(`accept:${name}`, `Read the answer to ${name}: accept it, or send it back`, f.answered_id === line.owner_id ? "quality" : "lead", due, null, "findings");
+      continue;
+    }
+    if (!f.answered_at && !f.capas.length) continue;
     const light = !capaReady(f) ? f.capas[0] : undefined;
     const first = f.capas.filter((c) => !tooLight(f, c)).map((c) => c.opened_at).sort()[0];
     add(`capa:${name}`, light ? `Raise the priority of ${light.number} to that of ${name}, which is ${GRADES[f.grade].toLowerCase()}` : `Open a CAPA for ${name}, with ${findingName(line.number, f)} as its reference`, "quality", due, first, "findings");

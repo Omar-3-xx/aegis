@@ -304,7 +304,7 @@ describe("the nine roads, from the first step to the last", () => {
       [at(3), "it is rejected", () => decideRelease(w.db, w.approver, id, { decision: "rejected", reason: "Dissolution is below its limit.", waitingFor: "", at: typed(3) }, at(3))],
     ]);
     nc = (w.db.prepare("SELECT id FROM qa_records WHERE kind = 'nonconformance'").get() as { id: number }).id;
-    const step = (kind: string, when: [number, number?], by: User, document: { title: string; sha256: string } | null = null) => ncStep(w.db, by, nc, { kind, at: typed(...when), ref: "Letter 9", detail: "Labelled Not for sale, 2400 packs.", document }, at(...when));
+    const step = (kind: string, when: [number, number?], by: User, document: { title: string; sha256: string } | null = null) => ncStep(w.db, by, nc, { kind, at: typed(...when), ref: "Letter 9", detail: "Labelled Not for sale, 2400 packs.", document, ...(kind === "done" ? { quantities: Object.fromEntries((w.db.prepare("SELECT id, quantity FROM nc_lines WHERE record_id = ?").all(nc) as { id: number; quantity: number }[]).map((l) => [l.id, String(l.quantity)])) } : {}) }, at(...when));
     expect(withWhom(w, numberOf(w, nc)())).not.toEqual([]);
     await walk(w, numberOf(w, nc), [
       [at(3, 1), "its report is assessed", () => assessReport(w.db, w.approver, nc, { risk: "None: it never left quarantine.", others: "None on that line.", othersHeld: "no", told: "The manufacturer." }, at(3, 1))],
@@ -317,7 +317,6 @@ describe("the nine roads, from the first step to the last", () => {
       [at(9, 1), "no CAPA is needed", () => step("no_capa", [9, 1], w.approver)],
       [at(10), "its stock is decided on", () => dispose(w.db, w.approver, nc, { disposition: "return", reason: "The manufacturer takes it back.", at: typed(10) }, at(10))],
       [at(12), "it is carried out", () => step("done", [12], w.controller, { title: "The receipt", sha256: storePdf(w, "returned") })],
-      [at(13), "its quantities agree", () => step("reconciled", [13], w.approver)],
       [at(14), "it is closed", () => closeReport(w.db, w.approver, nc, "Returned, and the quantities agree.", at(14))],
     ]);
   });

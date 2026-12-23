@@ -4,12 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  CHANNELS, CLASSES, closeMissing, COMPLAINERS, COMPLAINT_PARTS, complaintLine, DEFECTS, dutyWith, FINDING_KEYS, FINDINGS, findingsMissing, keptUntil, KINDS, mayInvestigate, mayWriteStep, PAPER, readsPerson, RECALLING, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
+  isMine, CHANNELS, CLASSES, closeMissing, COMPLAINERS, COMPLAINT_PARTS, complaintLine, DEFECTS, dutyWith, FINDING_KEYS, FINDINGS, findingsMissing, keptUntil, KINDS, mayInvestigate, mayWriteStep, PAPER, readsPerson, RECALLING, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
   type ComplaintEvent, type StepKind,
 } from "@/lib/complaint";
 import { pvStays, withdrawStops } from "@/lib/complaint-work";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
+import { closingSummary } from "@/lib/record-summary";
 import { CLASS_OF, levelOf } from "@/lib/report-sort";
 import { ANSWERS, answerSaid, readsSafety, waits } from "@/lib/safety";
 import { nowIso, showDate, showTime } from "@/lib/time";
@@ -19,18 +20,22 @@ import { draftConclusionAction, draftReplyAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, COMPLAINTS, RECALLS } from "@/server/modules";
-import { Road, Section } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
 import { ActionForm } from "@/ui/client";
 import { ClassTable, ComplaintFields, DefectField, kindAndClass, productOf, roadOf } from "@/ui/complaint-parts";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, Send, Short, Tick } from "@/ui/quality-forms";
+import { CapaChoice, MakerLetter } from "@/ui/complaint-path-parts";
+import { earlierFound, historyFound } from "@/lib/complaint-path";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
+import { FilledNotice } from "@/ui/record-summary";
 import { RefreshButton } from "@/ui/refresh";
 import { cameFrom, SortedAs } from "@/ui/report-parts";
-import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
+import { StepBox, Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
-  classifyComplaintAction, closeComplaintAction, complaintStepAction, coverAction, decideComplaintAction, editComplaintAction, findingsAction, finishReportAction, logComplaintAction, strikeComplaintAction, withdrawComplaintAction,
+  classifyComplaintAction, closeComplaintAction, complaintStepAction, coverAction, decideComplaintAction, editComplaintAction, findingsAction, logComplaintAction, strikeComplaintAction, withdrawComplaintAction,
 } from "../actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
@@ -63,7 +68,6 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
   const r = complaintLine(store, found, nowIso());
   const c = r.complaint;
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const logged = !!c.logged_at;
   const work = logged && runs(user, r) && !ended;
@@ -74,18 +78,30 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
   /** What stands between a Quality Approver and the record they own. */
   const other = (does: string) => <p className="muted">{can(user, "approveQuality") ? `You own it, so another Quality Approver ${does} it.` : `A Quality Approver who does not own it ${does} it.`}</p>;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    facts: () => (mayLog ? <Log /> : asked.edit === "1" && mayEdit ? <Edit /> : <TheComplaint />),
+    class: () => Classification(),
+    steps: () => Steps(),
+    investigation: () => Investigation(),
+    decision: () => Decision(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={[]} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  // The answer to whoever complained carries the result for the others, so nobody is told that it comes after it.
+  const mine = ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, r, x) && !(x.key === "shared" && !r.step("replied")));
+  const turn = turnOf(mine, (w) => w.tab === "steps" ? Steps({ only: w.key === "sample" ? ["sample_received", "sample_none"] : [w.key.split(":")[0]] }) : body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "facts" ? mayLog ? <Log /> : asked.edit === "1" && mayEdit ? <Edit /> : <TheComplaint /> : null}
-      {tab === "class" ? <Classification /> : null}
-      {tab === "steps" ? <Steps /> : null}
-      {tab === "investigation" ? <Investigation /> : null}
-      {tab === "decision" ? <Decision /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      summary={r.state === "close" ? closingSummary(r) : undefined}
+      store={store} user={user} r={r} kind={kindAndClass(r)} road={r.state === "withdrawn" ? [] : roadOf(r)} next={r.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "facts" : undefined)}
+      about={[{ product: c.product, batch: c.batch }]} paper={PAPER.name}
+      knows={[
+        ...(r.capas.length ? [<>Its CAPA: <Records key="c" numbers={r.capas} kind="capa" path={CAPA} /></>] : r.step("covered") ? [<>Covered by <Records key="c" numbers={[r.step("covered")!.ref]} kind="capa" path={CAPA} /></>] : []),
+        ...(r.recalls.length ? [<>Its recall: <Records key="r" numbers={r.recalls} kind="recall" path={RECALLS} /></>] : []),
+      ]}
+    />
   );
 
   // ── CP-02: where it stands ──
@@ -97,7 +113,6 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
     return (
       <>
         <Section title={kindAndClass(r)} tools={<RefreshButton />}>
-          {r.state === "withdrawn" ? null : <Road steps={roadOf(r)} />}
           {q ? (
             <p>
               <b>Pharmacovigilance.</b> {q.answer_id && !waits(q) && !q.by_hand ? `${answerSaid(q)}: ${q.answerer}, ${clock(q.answered_at!)}.` : waits(q) ? `${q.again_id ? "Asked again: the report tells more of harm since their answer." : q.opened_at ? `${q.opener} opened it, ${clock(q.opened_at)}, and has not answered yet.` : `Asked, ${clock(q.asked_at)}, and not opened yet.`} Go on with the complaint meanwhile.` : `${q.by_hand_said || "Answered"}. They said it outside AEGIS, and the answer is a step here.`}{" "}
@@ -105,11 +120,6 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
             </p>
           ) : null}
           <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
-          <div className="acts noprint" style={{ marginTop: 14 }}>
-            <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
-              {PAPER.name}
-            </Link>
-          </div>
         </Section>
         {owns || (!ended && can(user, "approveQuality")) ? (
           <div className="noprint" style={{ marginTop: 22 }}>
@@ -212,6 +222,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <Choose name="authority" label="Is the Authority told?" value={k ? (k.authority ? "yes" : "no") : undefined} options={YES_NO} required />
         </div>
         <Long name="authorityWhy" label="Why the Authority is not told" hint="Only when the answer is no. A critical complaint, or a defect that could lead to a recall, is always told." value={k?.authority_why} rows={2} max={1000} />
+        {r.step("history") || !approver ? null : <Long name="history" label="The history of the batch" hint="AEGIS wrote what it found. Read it, add what you know of its release and its stock, and it is recorded with the class." value={historyFound(store, user, r)} rows={4} max={4000} />}
         <When label="The time of the classification" />
         <Send>{k ? "Classify it again" : "Record the classification"}</Send>
       </ActionForm>
@@ -251,38 +262,40 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
 
   // ── CP-04: the steps ──
 
-  function Steps() {
+  /** All that is open here, or only the step that is the turn of whoever reads the page, with its form open. */
+  function Steps({ only }: { only?: string[] } = {}) {
     const due = new Set(r.duties.filter((d) => !d.done).flatMap((d) => (d.key === "sample" ? ["sample_received", "sample_none"] : [d.key])));
     const open = (Object.keys(STEPS) as StepKind[]).filter((k) => stepOpen(r, k) && mayWriteStep(user, r, k));
-    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const offered = only ? open.filter((k) => only.includes(k)) : [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
     const strike = (e: ComplaintEvent) => ((e.kind === "covered" ? approver : work) && !(e.kind === "report" && r.decision) && !pvStays(store, r, e) ? <StrikeForm action={strikeComplaintAction.bind(null, r.id, e.id)} /> : null);
+    const forms = offered.map((k) => {
+        const s = STEPS[k];
+        return (
+          <StepBox key={k} label={s.label} due={due.has(k)} open={!!only}>
+            {k === "authority" ? <FilledNotice line={r} /> : null}
+            {k === "maker_told" ? <MakerLetter line={r} /> : null}
+            <ActionForm action={complaintStepAction.bind(null, r.id, k)}>
+              <div className="row">
+                <When label="When" />
+                {s.ref ? <Short name="ref" label={s.ref} required /> : null}
+                {s.until ? <Short name="until" type="date" label="The new date" required /> : null}
+              </div>
+              {k === "pv_answer" && r.asked ? <Choose name="answer" label="Their answer" options={(["no", "case", "serious"] as const).map((value) => ({ value, label: ANSWERS[value] }))} required /> : null}
+              {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
+              {k === "replied" && !r.step("shared") ? <Long name="shared" label="Who else was told of the result" hint="The manufacturer, the distributor and the Authority, as far as they took part, and how. It is recorded with the answer. Leave it empty when they are told later." rows={2} max={4000} /> : null}
+              {k === "replied" ? <ClaudeDraft action={draftReplyAction.bind(null, r.id)} label="Draft the answer with Claude" intro="Claude drafts what the answer says from the decision and the findings. The complainant's name, contact and own words are never sent." /> : null}
+              <AttachFields folded="Attach a file, a link or a document" />
+              <Send>Record the step</Send>
+            </ActionForm>
+          </StepBox>
+        );
+      });
+    if (only) return forms.length ? <>{forms}</> : null;
     return (
       <>
         <Section title="Record a Step" tools={<RefreshButton />}>
           {offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : "Nothing is open here for you now."}</p>}
-          {offered.map((k) => {
-            const s = STEPS[k];
-            return (
-              <details key={k} className="panel noprint">
-                <summary>
-                  {s.label}
-                  {due.has(k) ? null : <span className="muted">&nbsp;(when it applies)</span>}
-                </summary>
-                <ActionForm action={complaintStepAction.bind(null, r.id, k)}>
-                  <div className="row">
-                    <When label="When" />
-                    {s.ref ? <Short name="ref" label={s.ref} required /> : null}
-                    {s.until ? <Short name="until" type="date" label="The new date" required /> : null}
-                  </div>
-                  {k === "pv_answer" && r.asked ? <Choose name="answer" label="Their answer" options={(["no", "case", "serious"] as const).map((value) => ({ value, label: ANSWERS[value] }))} required /> : null}
-                  {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
-                  {k === "replied" ? <ClaudeDraft action={draftReplyAction.bind(null, r.id)} label="Draft the answer with Claude" intro="Claude drafts what the answer says from the decision and the findings. The complainant's name, contact and own words are never sent." /> : null}
-                  <AttachFields folded="Attach a file, a link or a document" />
-                  <Send>Record the step</Send>
-                </ActionForm>
-              </details>
-            );
-          })}
+          {forms}
         </Section>
         {r.events.length ? (
           <Section title="Steps Written" count={r.events.filter((e) => !e.struck_at).length}>
@@ -299,6 +312,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
     const done = r.step("report");
     const missing = findingsMissing(c);
     const writes = !!r.class && !done && !ended && mayInvestigate(user, r);
+    const earlier = writes ? earlierFound(store, user, r) : "";
     const answers = FINDING_KEYS.map((k) => [FINDINGS[k], c.findings[k] ? <Lines key={k}>{c.findings[k]}</Lines> : ""] as [string, ReactNode]);
     return (
       <>
@@ -312,24 +326,19 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           {writes ? (
             <ActionForm key={JSON.stringify(c.findings)} action={findingsAction.bind(null, r.id)}>
               {FINDING_KEYS.map((k) => (
-                <Long key={k} name={`finding_${k}`} label={FINDINGS[k]} value={c.findings[k]} rows={2} />
+                <Long key={k} name={`finding_${k}`} label={FINDINGS[k]} hint={k === "earlier" && !c.findings[k] && earlier ? "AEGIS wrote what it found. Read it, and add what you know." : undefined} value={c.findings[k] || (k === "earlier" ? earlier : "")} rows={2} />
               ))}
-              <Send>Save what is written</Send>
+              <div className="if-finished">
+                <Tick name="finished">It is finished: send it to a Quality Approver. What it says is locked after it.</Tick>
+                <div className="then">
+                  <When label="The time it was finished" hint="In Cairo time. The days to decide count from it." />
+                  <AttachFields folded="Attach the report of the manufacturer or the distributor" />
+                </div>
+              </div>
+              <Send><span className="to-save">Save it</span><span className="to-send">Send it to a Quality Approver</span></Send>
             </ActionForm>
           ) : r.class ? <Facts items={answers} /> : null}
         </Section>
-        {writes ? (
-          <Section title="Finish It">
-            <Missing title="Still to write" items={missing} />
-            {missing.length ? null : (
-              <ActionForm action={finishReportAction.bind(null, r.id)} confirm="Finish the investigation? What it says is locked after it.">
-                <When label="The time the report was finished" hint="In Cairo time. The days to decide count from it." />
-                <AttachFields folded="Attach the report of the manufacturer or the distributor" />
-                <Send>Finish the investigation</Send>
-              </ActionForm>
-            )}
-          </Section>
-        ) : null}
         {work ? <SimilarRecords recordId={r.id} /> : null}
       </>
     );
@@ -353,6 +362,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
           <Short name="ceo" label="Decided with, as Chief Executive Officer" hint="Only when a recall is considered or decided." value={d?.ceo} max={100} />
           <When label="The time of the decision" hint="In Cairo time. The days to answer count from it." />
         </div>
+        {r.capas.length || r.step("covered") ? null : <CapaChoice store={store} user={user} r={r} />}
         <SignField late={lateSop} />
         <Send>{d ? "Decide it again" : "Record the decision"}</Send>
       </ActionForm>
@@ -377,7 +387,14 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
         {ended ? null : waits ? (
           <Section title="The Decision"><p className="muted">It is decided when its investigation is finished.</p></Section>
         ) : d ? (again && approver ? <details className="panel noprint" style={{ marginTop: 22 }}><summary>Decide it again</summary>{form}</details> : null) : (
-          <Section title="Decide It">{approver ? form : other("decides")}</Section>
+          <Section title="Decide It">
+            {approver ? (
+              <>
+                <Facts items={[...FINDING_KEYS.map((k) => [FINDINGS[k], <Lines key={k}>{c.findings[k]}</Lines>] as [string, ReactNode])]} />
+                {form}
+              </>
+            ) : other("decides")}
+          </Section>
         )}
         {d || ended ? <Closure /> : null}
       </>

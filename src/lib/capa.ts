@@ -4,12 +4,13 @@ import { draftedAfter, withDrafted } from "./claude-draft.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, worker } from "./issue-setup.ts";
 import {
-  actionsOfRecord, addHand, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, setState, tell,
+  actionsOfRecord, addHand, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, seenRecord, setState, tell,
   tellIssue, waitsFor, withdrawAll, APPROVER, QUALITY, type Next, type QaAction, type QaRecord, type RecordFilter, type RecordInput,
 } from "./quality-record.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
+import { withStop } from "./words.ts";
 
 /**
  * CAPA (CA-01 to CA-08), as QAS007 describes it: one log for the company. A source opens a CAPA; its owner finds the
@@ -69,7 +70,10 @@ export function similarCapas(db: Db, input: { title: string; touches: string; is
 
 // ── Opening it (CA-01) ──
 
-export type CapaInput = RecordInput & { source: string; sourceRef: string; foundOn: string; priority: string; priorityReason: string; number: string; psmfNote: boolean; different: boolean };
+export type CapaInput = RecordInput & { source: string; sourceRef: string; foundOn: string; priority: string; priorityReason: string; number: string; psmfNote: boolean;
+  /** Whether it is a different problem from those that look like it: said by hand, or the numbers of those the person was shown before they opened it. */
+  different: boolean | readonly string[];
+};
 const DEVIATION = /^DEV-\d{4}-\d{3}$/;
 
 function checkSource(input: CapaInput, today: string) {
@@ -81,11 +85,40 @@ function checkSource(input: CapaInput, today: string) {
 
 export function openCapa(db: Db, user: User, input: CapaInput, today: string): number {
   assertCan(user, "manageIssues");
+  return addCapa(db, user, input, today);
+}
+
+export type Answered = { cause: string; by: { id: number; name: string }; ref: string; actions: { text: string; proof: string; owner_id: number; owner: string; due_on: string }[] };
+/**
+ * AU-15: the auditor accepts the answer to a finding, and it becomes a CAPA: its cause and its actions are what the head of
+ * the area wrote, so nobody writes them twice. Whoever wrote the answer wrote the plan, so never approves it (AC-08, CA-04).
+ * Who may accept is asked in audit-path.ts. A Quality Approver still approves the plan.
+ */
+export function openAnsweredCapa(db: Db, user: User, input: CapaInput, answer: Answered, today: string): number {
+  return tx(db, () => {
+    const id = addCapa(db, user, input, today);
+    const at = nowIso();
+    addHand(db, id, answer.by.id, "plan", at);
+    db.prepare("UPDATE ca_plans SET cause = ? WHERE record_id = ? AND rev = 1").run(answer.cause, id);
+    answer.actions.forEach((a, n) => db.prepare("INSERT INTO qa_actions (record_id, rev, no, kind, area, text, proof, change_ref, owner_id, due_on, first_due_on, status) VALUES (?, 1, ?, 'corrective', NULL, ?, ?, '', ?, ?, ?, 'draft')").run(id, n + 1, a.text, a.proof, a.owner_id, a.due_on, a.due_on));
+    tell(db, actorOf(user), id, `Its cause and its actions are the answer of ${answer.by.name} to ${answer.ref}`, answer.actions.map((a, n) => `C${n + 1}: ${a.text} Owner: ${a.owner}. Due ${showDate(a.due_on)}.`).join(" "), {
+      after: { cause: answer.cause, writtenBy: answer.by.name, actions: answer.actions.map((a) => ({ action: a.text, evidence: a.proof, owner: a.owner, due: a.due_on })) },
+    }, at);
+    return id;
+  });
+}
+
+function addCapa(db: Db, user: User, input: CapaInput, today: string): number {
   const row = checkRecord(db, user, input, { details: "what the problem is", owner: "the plan owner" });
   const s = checkSource(input, today);
   const alike = similarCapas(db, { title: row.title, touches: row.touches, issueId: row.issueId }, today);
-  if (alike.length && !input.different) {
-    throw new AegisError(`This looks like ${alike.slice(0, 3).map((a) => `${a.number}, ${a.title}${a.closed_on ? ` (closed ${showDate(a.closed_on)})` : ""}`).join("; ")}. Open that one, or say that this is a different problem.`);
+  // A person says it only of what they were shown. What they may not open is not named to them: that there is one is written for whoever approves the plan, who reads which.
+  const { different } = input;
+  const hidden = typeof different === "boolean" ? [] : alike.filter((a) => !seenRecord(db, user, "capa", a.id));
+  const unread = different === true ? [] : alike.filter((a) => !hidden.includes(a) && !(different && different.includes(a.number)));
+  const read = alike.filter((a) => !hidden.includes(a));
+  if (unread.length) {
+    throw new AegisError(`This looks like ${unread.slice(0, 3).map((a) => `${a.number}, ${a.title}${a.closed_on ? ` (closed ${showDate(a.closed_on)})` : ""}`).join("; ").replace(/\.$/, "")}. Open that one, or say that this is a different problem.`);
   }
   // A deviation on paper keeps its own number, so it is never written twice (QAS007, step 1). A deviation in AEGIS already
   // holds that number, so its CAPA takes the next of its own and names the deviation as its source.
@@ -98,7 +131,7 @@ export function openCapa(db: Db, user: User, input: CapaInput, today: string): n
     const id = addRecord(db, user, "capa", number, "plan", row, today, at);
     db.prepare("INSERT INTO ca_capas (record_id, source, source_ref, found_on, priority, priority_reason, psmf_note) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, s.source, s.sourceRef, s.foundOn, s.priority, s.priorityReason, input.psmfNote ? "open" : "none");
     db.prepare("INSERT INTO ca_plans (record_id, rev, due_on) VALUES (?, 1, ?)").run(id, due);
-    tell(db, actorOf(user), id, "CAPA opened", `${row.title}. Its plan is due on ${showDate(due)}.${alike.length ? ` Opened as a different problem from ${alike.map((a) => a.number).join(", ")}.` : ""}`, {
+    tell(db, actorOf(user), id, "CAPA opened", `${withStop(row.title)} Its plan is due on ${showDate(due)}.${read.length ? ` Opened as a different problem from ${read.map((a) => a.number).join(", ")}.` : ""}${hidden.length ? ` It also looks like ${hidden.length === 1 ? "a CAPA" : `${hidden.length} CAPAs`} that ${user.name} may not open: whoever approves its plan reads them side by side.` : ""}`, {
       after: { title: row.title, details: row.details, touches: row.touches, department: row.department, source: SOURCES[s.source], reference: s.sourceRef, found: s.foundOn, priority: CAPA_PRIORITIES[s.priority], owner: row.owner.name, planDue: due },
     }, at);
     tellIssue(db, user, row.issueId, `${number} opened for this issue`, at);

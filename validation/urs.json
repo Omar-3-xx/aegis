@@ -1627,6 +1627,18 @@
       ]
     },
     {
+      "id": "CC-11",
+      "group": "Change control",
+      "text": "A Quality Approver shall say in one act that a request is a change, its class with the reason, and who assesses each part it touches. A minor change that did what it was meant to do shall be reviewed and closed by a Quality Approver in one act, with one signature; one that did not work shall take the long path.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS008 (screening, classification and review)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-45",
+        "R-46"
+      ]
+    },
+    {
       "id": "RC-01",
       "group": "Recall",
       "text": "Quality shall open a recall, a falsified product alert or a mock recall, with its product, its batches and its coordinator. AEGIS shall give it the next number of its month, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
@@ -1857,6 +1869,18 @@
       ]
     },
     {
+      "id": "CP-10",
+      "group": "Complaints",
+      "text": "A complaint shall be carried through with nothing written twice. Whoever sent the report it was opened from may record that they gave its number to the person who told them, and that shall stand as the acknowledgement of the complaint opened from that report, and of no other. AEGIS shall write what other records say of the same batch and medicine, for whoever classifies the complaint to read, correct and record with the class. The findings and the end of the investigation shall be one act, which leaves nothing half done. One decision with one signature shall settle the complaint and what becomes of its CAPA: opened with the problem and the root cause of the complaint, covered by an open one, or opened afterwards by Quality; a complaint that needs a CAPA shall not be decided without saying which. The answer to the complainant may carry the result for the others who took part. The letter to the manufacturer shall be filled from the complaint, and shall leave out who complained, their contact and what was told of harm. Who may do each step, what must come before it and what is signed shall stay as they are.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS009",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-76",
+        "R-78"
+      ]
+    },
+    {
       "id": "AU-01",
       "group": "Internal audit",
       "text": "Quality shall keep the list of approved auditors, our own by their account and others with their firm, each with the training that approves them. One who no longer audits shall leave the list with a reason, never in the middle of an audit, and shall stay in sight.",
@@ -1925,7 +1949,7 @@
     {
       "id": "AU-07",
       "group": "Internal audit",
-      "text": "The report shall be finished within ten working days of the closing meeting, with what was sampled and the conclusion. A Quality Approver who did not audit shall approve it, or return it with the reason, and an audit of Quality shall also be accepted by the Chief Executive Officer. It shall then be sent to everybody who must have it: the QPPV for pharmacovigilance, and the third party with Toll Manufacturing. An approved report shall never be rewritten.",
+      "text": "The report shall be finished within ten working days of the closing meeting, with what was sampled and the conclusion. A Quality Approver who did not audit shall approve it, or return it with the reason, and an audit of Quality shall also be accepted by the Chief Executive Officer. It shall then be given to everybody who must have it (AU-14): the QPPV for pharmacovigilance, and the third party with Toll Manufacturing. An approved report shall never be rewritten.",
       "source": "Owner's request, 17/12/2026; QAS011 (report); QAS011-F02",
       "criticality": "High",
       "depth": "Full",
@@ -1936,7 +1960,7 @@
     {
       "id": "AU-08",
       "group": "Internal audit",
-      "text": "The head of what was audited shall answer each finding within 30 days of the report, with its root cause and what else it may affect. Each finding but a recommendation shall need a CAPA of at least its weight that names it, or the word of a Quality Approver that an open CAPA of that weight covers it. An answer shall be written again only with a reason. The QPPV shall have a copy of the CAPA plans of an audit of pharmacovigilance.",
+      "text": "The head of what was audited shall answer each finding within 30 days of the report, with its root cause and what else it may affect. Each finding but a recommendation shall need a CAPA of at least its weight that names it, opened from the accepted answer (AU-15) or by Quality, or the word of a Quality Approver that an open CAPA of that weight covers it. An answer shall be written again only with a reason. The QPPV shall have a copy of the CAPA plans of an audit of pharmacovigilance.",
       "source": "Owner's request, 17/12/2026; QAS011 (answer and act); QAS007",
       "criticality": "High",
       "depth": "Full",
@@ -2001,6 +2025,29 @@
         "R-76",
         "R-77",
         "R-78"
+      ]
+    },
+    {
+      "id": "AU-14",
+      "group": "Internal audit",
+      "text": "The notice of an audit shall be ready from its preparation, with the records asked for, drafted from the procedures in force, the open CAPAs and the last audit of the area, and the last day to send it. Sending it shall record the auditor's word that they are independent, give the notice to the head of what is audited in AEGIS and, for pharmacovigilance, tell the QPPV. What was found in a day shall be written on one page, with its opening and closing meetings, all of it or none. The report shall be put together from what was recorded, and sent once with its conclusion. At its approval AEGIS shall give the report to the head of what was audited, the management that person answers to, the Chief Executive Officer and, for pharmacovigilance, the QPPV, and shall keep who was given it, when, and when each one opened it, never changed. It shall never say that somebody without an account was given it: that is written by hand. Nobody shall read the findings through it before the approval.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS011 (notice, report and distribution)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-76",
+        "R-78"
+      ]
+    },
+    {
+      "id": "AU-15",
+      "group": "Internal audit",
+      "text": "The head of what was audited shall answer a finding with its cause, what else it may affect and, for any finding but a recommendation, at least one action with its owner, its day and its proof. An auditor, or a person of Quality with no part in the work, who did not write the answer shall accept it or send it back with what is missing; sent back, it shall wait for its answer again and its day shall not move. An accepted answer shall open the CAPA of the finding, of its weight and naming it, with the cause and the actions of the answer, and shall then be changed only in the CAPA. Whoever wrote the answer shall never approve that plan. The QPPV shall be given the plans of an audit of pharmacovigilance once every answer is accepted.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS011 (answers and CAPA); QAS007 (plan)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-79"
       ]
     },
     {
@@ -2127,7 +2174,7 @@
     {
       "id": "RL-12",
       "group": "Batch release",
-      "text": "A report shall close only when its disposition is carried out with evidence, the quantities reconcile, and its CAPA is raised, an open CAPA covers it, or a Quality Approver records why none is needed; it shall then never be changed. A report made twice may be withdrawn by a Quality Approver before its stock is decided, and a report on a rejected batch never. Each month the register, the statement of non-conforming stock and the figures of releases, rejections, holds, their times and the reports by source and product shall be in Reports, with the review kept. What waits on each person shall be in their To Do.",
+      "text": "A report shall close only when its disposition is carried out with evidence, the quantities reconcile (RL-13), and its CAPA is raised, an open CAPA covers it, or a Quality Approver records why none is needed; it shall then never be changed. A report made twice may be withdrawn by a Quality Approver before its stock is decided, and a report on a rejected batch never. Each month the register, the statement of non-conforming stock and the figures of releases, rejections, holds, their times and the reports by source and product shall be in Reports, with the review kept. What waits on each person shall be in their To Do.",
       "source": "Owner's request, 17/12/2026; QAS012 (investigate and decide; trends and management review)",
       "criticality": "High",
       "depth": "Full",
@@ -2136,6 +2183,18 @@
         "R-43",
         "R-92",
         "R-93"
+      ]
+    },
+    {
+      "id": "RL-13",
+      "group": "Release and non-conformance",
+      "text": "Stock found in receipt, in the store or on return, and not assessed yet, may be decided by a Quality Approver in one act, with one signature: the risk, the cause, what happens to the stock, and whether it needs a CAPA. A suspected falsified product, a recall and a batch that failed at release shall take the long path. When a disposition is carried out, how many of each batch shall be written as whole numbers, and AEGIS shall set them against what was set apart: equal quantities shall be reconciled with the closure, and a difference shall be named and shall stop the closure until a Quality Approver says why.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS012 (non-conformance)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-91",
+        "R-92"
       ]
     },
     {
@@ -2284,6 +2343,30 @@
       "risks": [
         "R-98",
         "R-99"
+      ]
+    },
+    {
+      "id": "DV-14",
+      "group": "Deviations",
+      "text": "A minor deviation shall be written on one form: whoever leads it writes the cause, its kind, the correction and any paper, and sends it once; when the sender is a person of Quality who says that they checked it, the check of a second person goes with it. A Quality Approver who neither owns it nor checked it shall then decide in one act, with one signature: no CAPA is needed and why, an open CAPA covers it and why, or a CAPA is opened with the problem and the cause of the deviation; or it shall go back with a question, with nothing that was written lost. AEGIS shall find by itself the earlier deviations of the same department and kind of cause within twelve months, and a Quality Approver shall say, with the reason, whether the cause is the same: a minor one that repeats another shall be raised to major and never closed on the short path. A critical, a major or a planned deviation shall take the long path.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS006 (steps 3, 8 and 9)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-98",
+        "R-103"
+      ]
+    },
+    {
+      "id": "QR-01",
+      "group": "Records",
+      "text": "Every quality record shall be one page, whatever its kind: what it is about, how far it has come, what waits for the person reading it with its form open, what happened so far, and what AEGIS knows of it. When nothing waits for them, it shall say who has it and by when. Other records of the same batch, and of the same medicine within twelve months, shall be shown, only to people who may open them, and the plan of a CAPA shall start from the cause its source found. The notice to the Authority shall be filled from the record from the first day it is owed, naming nobody who complained, and AEGIS shall send nothing outside the company. What is owed to the Authority shall come before a Quality Approver too from the day before its last day, and both shall be told on the day itself. Whoever closes a deviation, a complaint, a non-conformance report, a recall or an audit shall read a summary put together from the record, with how long it took and what was late.",
+      "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; rules E and G of its automation",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-94"
       ]
     },
     {

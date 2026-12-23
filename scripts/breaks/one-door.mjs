@@ -89,7 +89,7 @@ const B = [
   ["74 whoever reads it opens it", SW, "  if (!isPv(user) || q.opened_at || !waits(q)) return false;", "  if (q.opened_at || !waits(q)) return false;", S, "RP-06 opening it"],
   ["75 a question opens for anybody", SW, "  if (!q || !readsSafety(user)) throw", "  if (!q) throw", S, "RP-06 opening it"],
   ["76 what they answered is not on the complaint", SW, "    if (c && !isEnded(c)) writePvStep(db, user, c.id, \"pv_answer\", now, words_, now);\n    else {", "    if (!c) {", S, "RP-06 what they did"],
-  ["77 what they did before it was sorted is lost", SO, "    if (way === \"complaint\") carryPv(db, user, id, p, now);\n", "", S, "RP-06 what they did"],
+  ["77 what they did before it was sorted is lost", SO, "      carryPv(db, user, id, p, now);\n", "", S, "RP-06 what they did"],
   ["78 the earlier answer stands beside the later one", CW, "  if (kind === \"pv_answer\") strikeAnswer(db, user, id, now);\n", "", S, "RP-06 what they did"],
   ["79 Quality writes the answer while they can sign in", CW, "  if (kind === \"pv_answer\" && line.asked && pvSignsIn(pvPeople(db))) throw", "  if (false) throw", S, "RP-06 what they did"],
   ["80 nobody is asked to tell the Chief Executive Officer", TD, "    if (tellsCeo(q) && !told && can(user, \"approveQuality\")) add(", "    if (false && !told) add(", S, "RP-06 a serious case"],

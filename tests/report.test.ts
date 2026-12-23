@@ -380,7 +380,7 @@ describe("Quality sorts it, and nothing is typed a second time (RP-04)", () => {
     expect(r).toMatchObject({ kind: "complaint", number: "CMP-2026-001", state: "classify", title: "Open foil of a blister", opened_by: w.rep.id, opened_on: TODAY, owner_id: w.controller.id, own_ref: p.number });
     expect(r.details).toBe(`${SAID}\n\nAdded by Ahmed Samir, 14 Dec 2026, 11:00 Cairo time: It was two blisters.`);
     // The clocks of the complaint run from the moment it was sent, however long it waited to be sorted.
-    expect(complaintOf(w.db, r.id)).toMatchObject({ received_at: h(0), passed_at: h(0), receiver: "Ahmed Samir", channel: "report", from_kind: "pharmacy", product: "Satocal", batch: "2611A", found: "A pharmacy in Giza, 13 Dec 2026", safety: "none", sample: "coming", urgent: 0, logged_at: h(30) });
+    expect(complaintOf(w.db, r.id)).toMatchObject({ received_at: h(0), passed_at: h(0), receiver: "Ahmed Samir", channel: "report", from_kind: "pharmacy", product: "Satocal", batch: "2611A", found: "13 Dec 2026, A pharmacy in Giza", safety: "none", sample: "coming", urgent: 0, logged_at: h(30) });
     // The photos are evidence of the record, each once, and the journal says who sorted it, and why.
     expect(evidenceOf(w.db, r.id).map((e) => e.title).sort()).toEqual([`${p.number}, photo 1`, `${p.number}, photo 2`]);
     expect(journalOfRecord(w.db, r.id).find((e) => e.comment === `Sorted from ${p.number}`)).toMatchObject({ by_name: "Mona Adel", detail: "Ahmed Samir reported it, 14 Dec 2026, 10:00 Cairo time. Major: An open foil can let damp in." });

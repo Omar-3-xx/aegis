@@ -395,8 +395,9 @@ describe("DV-09 the close", () => {
   it("DV-09 closes once its batches are decided, its CAPA is settled and a second person of Quality checked it", async () => {
     const w = await makeWorld();
     const id = corrected(w);
-    expect(keys(w, id, 5)).toEqual(["capa", `decide:${dv(w, id).batches[0].id}`]);
-    expect(() => closeDeviation(w.db, w.approver, id, "All done.", h(5))).toThrow(/Still missing: Open a CAPA naming DEV-2026-001, or say why none is needed/);
+    // DV-14: whether a minor one needs a CAPA is part of its one decision, once it was checked, so nobody is asked for it before.
+    expect(keys(w, id, 5)).toEqual([`decide:${dv(w, id).batches[0].id}`]);
+    expect(() => closeDeviation(w.db, w.approver, id, "All done.", h(5))).toThrow(/Still missing: Decide on batch/);
     expect(() => w.db.prepare("UPDATE qa_records SET state = 'closed', closed_by = ? WHERE id = ?").run(w.approver.id, id)).toThrow(/second person of Quality checked it/);
     // A CAPA that names the deviation settles it, and takes its own number.
     const capa = openCapa(w.db, w.controller, {
@@ -488,7 +489,8 @@ describe("DV-12 the Deviation Log, its trends and its review", () => {
     const items = (u: User) => todoFor(w.db, u, TODAY).filter((t) => t.module === "Deviations").map((t) => `${t.group} ${t.title.split(" ")[0]} ${t.detail}`);
     // While nobody of the store is named, the lead holds the batch.
     expect(items(w.rep2)).toEqual(expect.arrayContaining(["incoming DEV-2026-002 Hold batch 2612A of Satocal, or say where it is", "incoming DEV-2026-002 Finish the investigation"]));
-    expect(items(w.controller)).toEqual(expect.arrayContaining(["outgoing DEV-2026-002 With Rania Fathy: finish the investigation", "incoming DEV-2026-001 Open a CAPA naming DEV-2026-001, or say why none is needed"]));
+    expect(items(w.controller)).toEqual(expect.arrayContaining(["outgoing DEV-2026-002 With Rania Fathy: finish the investigation"]));
+    expect(items(w.controller).some((x) => x.startsWith("incoming DEV-2026-001"))).toBe(false);
     expect(items(w.approver)).toEqual(expect.arrayContaining(["incoming DEV-2026-001 Decide on batch 2612A of Satocal"]));
     // Once a month the log is to be read, by those who manage the issues.
     expect(todoFor(w.db, w.controller, "2027-01-14").some((t) => t.key === "dv-review:2027-01-14")).toBe(true);
@@ -765,7 +767,7 @@ describe("DV-11 the step from schema 15 to 16", () => {
     expect(rows(db)).toEqual(was);
     expect(shapeOf(db)).toEqual(shapeOf(openDb(":memory:")));
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'dv_*' ORDER BY name").all() as { name: string }[]).map((t) => t.name);
-    expect(tables).toEqual(["dv_batches", "dv_classes", "dv_decisions", "dv_deviations", "dv_events", "dv_extensions"]);
+    expect(tables).toEqual(["dv_batches", "dv_classes", "dv_decisions", "dv_deviations", "dv_events", "dv_extensions", "dv_repeats"]);
     expect(() => db.prepare("UPDATE qa_records SET number = 'NCR-2026-009' WHERE id = 8").run()).toThrow(/never change/);
     db.close();
   });

@@ -2,13 +2,14 @@
 
 import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
-import { recordEvent } from "@/lib/audit";
+import { AegisError, recordEvent } from "@/lib/audit";
 import { BATCH_ROWS, INVESTIGATION_KEYS, PAPER } from "@/lib/deviation";
 import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
   withdrawDeviation,
 } from "@/lib/deviation-work";
 import { keepReportedFrom, recordFor } from "@/lib/quality-record";
+import { answerRepeat } from "@/lib/small-path";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
@@ -120,6 +121,16 @@ export async function coverAction(record: number, _: ActState, form: FormData): 
   return act(HERE, (store, user) => {
     coverByCapa(store, user, record, text(form, "capa"), text(form, "reason"));
     return "Recorded, in the deviation and in the CAPA.";
+  });
+}
+
+/** DV-14: whether it repeats an earlier one, on a deviation that is not decided and closed at once. */
+export async function repeatAction(record: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(HERE, (store, user) => {
+    const same = text(form, "same");
+    if (same !== "yes" && same !== "no") throw new AegisError("Please say whether it is the same cause.");
+    answerRepeat(store, user, record, same === "yes", text(form, "reason"));
+    return "Your answer is recorded.";
   });
 }
 

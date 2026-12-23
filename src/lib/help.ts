@@ -89,8 +89,8 @@ export const HELP: HelpPart[] = [
       { term: "When you find one", text: "Make it safe first: stop the work, and hold and label any batch it touches. Press «Report it» the same working day; one found on a Friday or a Saturday by the end of Sunday." },
       { term: "Its class", text: "A Quality Approver classifies it by its risk within one working day: minor, major or critical. The Chief Executive Officer is told of a critical one within 24 hours." },
       { term: "The batches", text: "Every batch it touches is held at once, and stays held until it is decided on: released, kept on hold until more data come, returned or destroyed." },
-      { term: "How it ends", text: "It is investigated to its root cause in proportion to its risk, corrected, its CAPA settled and every batch decided on. It closes within 15 calendar days if it is minor, 30 if it is major or critical." },
-      { term: "A planned deviation", text: "Ask for it first: «Report it», then «Ask to do it differently once». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
+      { term: "How it ends", text: "It is investigated to its root cause in proportion to its risk, corrected, its CAPA settled and every batch decided on. A minor one is written on one form and decided once. It closes within 15 calendar days if it is minor, 30 if it is major or critical." },
+      { term: "A planned deviation", text: "Ask for it first: «Report it», then «Ask to do it differently once». A Quality Approver approves it with its class, or refuses it, on its page. Nothing of it is done before it is approved." },
     ],
   },
   {
@@ -100,7 +100,7 @@ export const HELP: HelpPart[] = [
       { term: "When you find one", text: "Set it apart first, labelled Not for sale, in its area. Press «Report it» the same working day." },
       { term: "The risk", text: "A Quality Approver assesses it, and holds any other stock it may touch." },
       { term: "The stock", text: "Within thirty days of the report the QA Manager decides what happens to it. Damaged or expired stock is kept no more than a year." },
-      { term: "How it ends", text: "The decision is carried out, the quantities are reconciled, its CAPA is settled, and it is closed." },
+      { term: "How it ends", text: "The decision is carried out, and how many of each batch is written. AEGIS sets that against what was set apart, and a difference is explained before it is closed. Its CAPA is settled first." },
     ],
   },
   {
@@ -147,8 +147,8 @@ export const HELP: HelpPart[] = [
     lines: [
       { term: "What it is", text: "Somebody with no part in the work checks that a process does what its procedures say. Quality plans the year by risk; nobody audits their own work." },
       { term: "If your work is audited", text: "You are told ten working days before, with the records to have ready. Hear the findings at the closing meeting, and say there what you do not agree with." },
-      { term: "Findings", text: "Critical, major, minor, or a recommendation. Answer each within thirty days of the report: why it happened, and what else it may affect. Quality opens its CAPA." },
-      { term: "If you are an auditor", text: "Say first that you have no part in the work. Then prepare, hold the meetings, and write each finding with its evidence and the requirement it breaks." },
+      { term: "Findings", text: "Critical, major, minor, or a recommendation. Answer each within thirty days of the report: why it happened, what else it may affect, and what is done, by whom and by when. Once its auditor accepts your answer, it is the plan of the CAPA, and you do not write it again." },
+      { term: "If you are an auditor", text: "Say first that you have no part in the work. The notice is ready with the records to ask for. Write the day on one page, each finding with its evidence and the requirement it breaks, then the conclusion of the report. Its approval sends it." },
       { term: "How it ends", text: "A finding closes on evidence, checked by somebody who did not answer it. A critical one is checked by a follow-up audit." },
       { term: "An inspection by the Authority", text: "It is kept here too: what was asked, what was handed over and what is still owed, then its findings, followed like any other." },
     ],

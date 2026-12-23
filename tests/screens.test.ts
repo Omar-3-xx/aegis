@@ -396,7 +396,7 @@ describe("the screens", () => {
     expect(cell(list, "Cartons torn", "No.")).toBe("ISS-2026-002");
   });
 
-  it("DV-04 GEN-06 a planned deviation is approved or refused in one place, its Approval tab, where its Clock sends the approver", async () => {
+  it("DV-04 GEN-06 a planned deviation is approved or refused in one place, which is the turn of the approver on its own page", async () => {
     const w = await makeWorld();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-14T08:00:00.000Z"));
@@ -421,13 +421,14 @@ describe("the screens", () => {
       const refuse = approval.indexOf(">Refuse it</button>");
       expect(approve).toBeGreaterThan(0);
       expect(refuse).toBeGreaterThan(approve);
-      expect(approval).toContain(`href="/navigator/deviations/${number}?tab=class">Approval</a>`);
-      // The Clock no longer holds half of it: it sends the approver to the Approval tab.
-      const clock = await page(w.approver, "clock");
-      expect(clock).not.toContain(">Refuse it</button>");
-      expect(words(clock)).toContain("Approve it or refuse it : both are on its Approval tab.");
+      // It is the approver's turn, open in the middle of the page whatever part was asked for, and it stands there once.
+      expect(words(approval)).toContain("Your turn: Approve it before it happens, or refuse it");
+      expect(words(await page(w.approver, "clock"))).toContain("Your turn: Approve it before it happens, or refuse it");
+      expect(approval.split(">Refuse it</button>")).toHaveLength(2);
       // Its owner reads who decides instead.
-      expect(words(await page(w.controller, "class"))).toContain("approves or refuses it");
+      const owner = await page(w.controller, "class");
+      expect(words(owner)).toContain("approves or refuses it");
+      expect(owner).toContain("<summary>Approval</summary>");
     } finally {
       vi.useRealTimers();
     }

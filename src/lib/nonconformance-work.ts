@@ -180,7 +180,11 @@ export function assessReport(db: Db, user: User, id: number, input: AssessInput,
 
 // ── The steps ──
 
-export type StepInput = { kind: string; at: string; ref: string; detail: string; document: DocumentInput | null };
+export type StepInput = {
+  kind: string; at: string; ref: string; detail: string; document: DocumentInput | null;
+  /** RL-13: how many of each batch the disposition was carried out on, by the number of its line. */
+  quantities?: Record<number, string>;
+};
 
 export function recordStep(db: Db, user: User, id: number, input: StepInput, now = nowIso()) {
   const { line } = open(db, user, id, now);
@@ -198,16 +202,26 @@ export function recordStep(db: Db, user: User, id: number, input: StepInput, now
   const detail = s.asks || input.detail.trim() ? lines(input.detail, s.detail.charAt(0).toLowerCase() + s.detail.slice(1), 2, 4000) : "";
   if (s.evidence && !input.document) throw new AegisError("Please add the evidence that it was done: the Authority's record, the return note or the release.");
   const doc = input.document ? readyDocument(db, user, input.document) : null;
+  const carried = kind === "done" ? line.stock.map((l) => ({ line: l, quantity: whole(input.quantities?.[l.id] ?? "", l.batch) })) : [];
+  const counted = carried.map((c) => `Batch ${c.line.batch}: ${c.quantity.toLocaleString("en")} of ${c.line.quantity.toLocaleString("en")} ${c.line.unit}`).join("; ");
   tx(db, () => {
-    const entry = tell(db, actorOf(user), id, s.label, [showTime(at), ref, detail].filter(Boolean).join(". "), { after: { at, ...(ref ? { reference: ref } : {}), ...(detail ? { detail } : {}), ...(doc ? { document: doc.title } : {}) } }, now);
+    const entry = tell(db, actorOf(user), id, s.label, [showTime(at), ref, detail, counted].filter(Boolean).join(". "), { after: { at, ...(ref ? { reference: ref } : {}), ...(detail ? { detail } : {}), ...(doc ? { document: doc.title } : {}) } }, now);
     if (doc) keepEvidence(db, user, id, null, doc, entry, now);
-    addEvent(db, user, id, { kind, at, ref, detail }, entry, now);
+    const event = addEvent(db, user, id, { kind, at, ref, detail }, entry, now);
+    for (const c of carried) db.prepare("INSERT INTO nc_carried (event_id, line_id, quantity) VALUES (?, ?, ?)").run(event, c.line.id, c.quantity);
     settle(db, id, now);
   });
 }
 
-function addEvent(db: Db, user: User, id: number, e: { kind: string; at: string; ref?: string; detail?: string }, entry: number, now: string) {
-  db.prepare("INSERT INTO nc_events (record_id, kind, at, ref, detail, by_id, recorded_at, journal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, e.kind, e.at, e.ref ?? "", e.detail ?? "", user.id, now, entry);
+/** A quantity as it was counted: a whole number, none among them. */
+function whole(raw: string, batch: string): number {
+  const v = raw.replace(/[,\s]/g, "");
+  if (!/^\d{1,9}$/.test(v)) throw new AegisError(`Please write how many of batch ${batch}, as a whole number.`);
+  return Number(v);
+}
+
+function addEvent(db: Db, user: User, id: number, e: { kind: string; at: string; ref?: string; detail?: string }, entry: number, now: string): number {
+  return Number(db.prepare("INSERT INTO nc_events (record_id, kind, at, ref, detail, by_id, recorded_at, journal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, e.kind, e.at, e.ref ?? "", e.detail ?? "", user.id, now, entry).lastInsertRowid);
 }
 
 /** A step written by mistake is struck out and stays in sight. What stands on it goes first. */
@@ -323,6 +337,11 @@ export function closeReport(db: Db, user: User, id: number, conclusion: string, 
   if (line.state !== "close") throw new AegisError(`Still missing: ${line.duties.filter((d) => !d.done && d.key !== "close").map((d) => d.what).join("; ")}.`);
   const text = lines(conclusion, "its conclusion", 5, 4000);
   tx(db, () => {
+    // RL-13: the quantities agree, so whoever closes it signs that as well, and nobody writes it as a step of its own.
+    if (!line.step("reconciled")) {
+      const equal = `Counted by AEGIS: ${line.stock.map((l) => `batch ${l.batch}, ${l.quantity.toLocaleString("en")} set apart and ${(l.carried as number).toLocaleString("en")} carried out`).join("; ")}.`;
+      addEvent(db, user, id, { kind: "reconciled", at: now, detail: equal }, tell(db, actorOf(user), id, STEPS.reconciled.label, equal, {}, now), now);
+    }
     tell(db, actorOf(user), id, "Report closed", withDrafted(text, drafted, user, "the conclusion"), { state: "closed", after: { conclusion: text, ...draftedAfter(drafted) } }, now);
     endRecord(db, user, r, "closed", text, cairoDay(now), now);
     tellIssue(db, user, r.issue_id, `${r.number} is closed`, now);

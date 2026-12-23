@@ -10,6 +10,7 @@ import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { NOTES } from "../src/lib/store/note-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
+import { SMALL_PATH } from "../src/lib/store/small-path-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
 import { ACCESS_REVIEWS } from "../src/lib/store/access-review-schema.ts";
@@ -32,9 +33,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 30: nobody answered whether a deviation repeats another, and no quantity was kept with a disposition (DV-14, RL-13). */
+export function beforeSchema30(sql: string): string {
+  const out = sql.replace(SMALL_PATH, "");
+  if (out.includes("dv_repeats") || out.includes("nc_carried")) throw new Error("beforeSchema30 left part of schema 30 behind.");
+  return out;
+}
+
 /** The schema as it was before 29: a comment was on the whole document, never on a line of it (DC-40 to DC-43). */
 export function beforeSchema29(sql: string): string {
-  const out = sql.replace(NOTES, "");
+  const out = beforeSchema30(sql).replace(NOTES, "");
   if (out.includes("review_note")) throw new Error("beforeSchema29 left part of schema 29 behind.");
   return out;
 }

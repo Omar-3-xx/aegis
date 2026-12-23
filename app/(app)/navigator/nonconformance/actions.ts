@@ -64,7 +64,10 @@ export async function assessAction(record: number, _: ActState, form: FormData):
 
 export async function reportStepAction(record: number, kind: string, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    recordStep(store, user, record, { kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), document: await documentOf(store, form) });
+    recordStep(store, user, record, {
+      kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), document: await documentOf(store, form),
+      quantities: Object.fromEntries([...form.keys()].filter((k) => k.startsWith("carried_")).map((k) => [Number(k.slice(8)), text(form, k)])),
+    });
     return "The step is recorded, with its time.";
   });
 }
