@@ -8,8 +8,7 @@ import {
   approveEmergency, AREAS, askAssessment, assess, classifyChange, closeChange, confirmReady, decideChange, editChange, proposeChange, reclassify, recordAuthority, recordCeoTold, reviewChange, saveRisk, screenChange, submitChange,
   takeEffect, withdrawChange, type Area,
 } from "@/lib/change-control";
-import { answerExtension, askExtension, changeOwner, keepTitleSuggested, passAction, reportAction, saveAction, verifyAction, withdrawAction, writeNote, type Kind } from "@/lib/quality-record";
-import { tx } from "@/lib/store/db";
+import { answerExtension, askExtension, changeOwner, passAction, reportAction, saveAction, verifyAction, withdrawAction, writeNote, type Kind } from "@/lib/quality-record";
 import { joinTeam, leaveTeam } from "@/lib/quality-steps";
 import { cairoDay } from "@/lib/time";
 import { act, id, text, type ActState } from "@/server/act";
@@ -199,11 +198,7 @@ const changeInput = (form: FormData) => ({ ...recordInput(form), type: text(form
 
 export async function proposeAction(_: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    const made = tx(store, () => {
-      const no = proposeChange(store, user, changeInput(form), cairoDay());
-      keepTitleSuggested(store, user, no, draftedWith(form, "title"));
-      return no;
-    });
+    const made = proposeChange(store, user, changeInput(form), cairoDay());
     redirect(hrefOf(store, made));
   });
 }

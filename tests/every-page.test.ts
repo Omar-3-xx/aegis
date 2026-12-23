@@ -16,7 +16,7 @@ import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { getDb } from "../src/lib/store/db.ts";
 import { addDays, cairoDay } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { createSession, issueSetupCode, listUsers, type User } from "../src/lib/users.ts";
+import { createSession, issueSetupCode, listUsers, revokeRole, type User } from "../src/lib/users.ts";
 import { wrongHands } from "./helpers.ts";
 
 /**
@@ -57,6 +57,7 @@ const RECORDS: Record<string, string> = {
   "navigator/deviations/[number]": recordsOf("deviation"), "navigator/nonconformance/[number]": recordsOf("nonconformance"), "navigator/recall/[number]": recordsOf("recall"), "navigator/release/[number]": recordsOf("release"),
   "navigator/document/[code]": "SELECT code AS v FROM documents",
   "navigator/issues/[id]": "SELECT id AS v FROM im_issues",
+  "report/[number]": "SELECT number AS v FROM reports", "safety/[id]": "SELECT id AS v FROM safety_questions",
   "people/access-review/[id]": "SELECT id AS v FROM ar_reviews",
   "people/[id]": "SELECT id AS v FROM users",
   "training/attempt/[id]": "SELECT id AS v FROM tt_attempts", "training/certificate/[number]": "SELECT number AS v FROM tt_certificates", "training/plan/[id]": "SELECT id AS v FROM training_plans",
@@ -240,10 +241,13 @@ describe("every screen, as every person", () => {
     expect(await open("(app)/documents/[code]", "PVS002")).toBe("nothing there");
     const { default: Home } = (await import("../app/(app)/page.tsx")) as { default: (props: unknown) => Promise<ReactElement> };
     const home = async () => renderToStaticMarkup(await Home({ searchParams: Promise.resolve({ reviewed: "PVS002" }) }));
-    // An employee reads it in Arabic, and in English once they choose it (GEN-16).
+    const inEnglish = "Your review of PVS002 Weekly Search of the Medical Literature is recorded.";
+    // Pharmacovigilance reads English, whatever was chosen; an employee reads it in Arabic, and in English once they choose it (GEN-16).
+    expect((await home()).replace(/<[^>]+>/g, "")).toContain(inEnglish);
+    revokeRole(db, people.find((u) => u.roles.includes("system_admin"))!, own.reviewer_id, "qppv_deputy", "Another person is the deputy now.");
     expect(await home()).toContain("تم تسجيل مراجعتك للوثيقة <bdi>PVS002 Weekly Search of the Medical Literature</bdi>.");
     session.lang = "en";
-    expect((await home()).replace(/<[^>]+>/g, "")).toContain("Your review of PVS002 Weekly Search of the Medical Literature is recorded.");
+    expect((await home()).replace(/<[^>]+>/g, "")).toContain(inEnglish);
     who("Salma Nabil"); // she never reviewed it, so its name is not hers to read
     expect(await home()).not.toContain("PVS002");
   }, 60_000);

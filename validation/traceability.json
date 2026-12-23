@@ -55,7 +55,7 @@
     },
     "AC-07": {
       "method": "test",
-      "meets": "Six roles; every action checks the role in the domain code, not only on screen. The rights of each role: CAN in src/lib/users.ts, where the System Administrator holds every right of Document Control and Quality except approving, the audit-trail review, Quality's settings and printed copies."
+      "meets": "Eight roles; every action checks the role in the domain code, not only on screen. The rights of each role: CAN in src/lib/users.ts, where the System Administrator holds every right of Document Control and Quality except approving, the audit-trail review, Quality's settings and printed copies."
     },
     "AC-08": {
       "method": "test",
@@ -543,6 +543,34 @@
       "method": "test",
       "meets": "The scans made searchable (scansWaiting and readScans in src/lib/scan-reader.ts; the nightly step \"Scans for the search\" in scripts/daily.ts): each night at most twenty scans of documents in use, the words kept for the search alone and the file, the document and its issue unchanged; each try in the audit trail, so a scan is tried once; a scan with no words Claude can read stays a scan and is not sent again."
     },
+    "RP-01": {
+      "method": "test",
+      "meets": "sendReport in src/lib/report.ts; the table reports (src/lib/store/report-schema.ts, schema 28), which refuses a change, a deletion and a second use of a number or of a draft; app/(app)/report and ReportForm in src/ui/report-form.tsx. The browser gives each page its own name before it is sent; the name and the answers together are kept as one fingerprint, so a poor line cannot send a report twice, and an answer that was changed makes another report."
+    },
+    "RP-02": {
+      "method": "test",
+      "meets": "HARM_SAID and the word asked about (harmWord in src/lib/harm-words.ts) in sendReport and addToReport, on the server whatever the screen asked; seenReport, readsContact and photoOf in src/lib/report.ts decide who reads the report, the contact and the photo (app/files/report/[sha]); readsPerson in src/lib/complaint.ts decides it on the complaint and on its printed page. saidThere in src/lib/report.ts keeps the words out of the audit trail."
+    },
+    "RP-03": {
+      "method": "test",
+      "meets": "addToReport in src/lib/report.ts and the table report_notes, which refuses a change and a deletion; the report it stands under is refused any change too. app/(app)/report/[number]/add."
+    },
+    "RP-04": {
+      "method": "test",
+      "meets": "sortReport in src/lib/report-sort.ts, inside one transaction with openComplaint, openDeviation and openReport of the three logs; the table report_sorts refuses a second record while the first stands. notWith says why a report cannot be kept with an earlier one, and pvAwaited which answer is still missing. reportsNear and recordsNear give what stands near it. app/(app)/report/[number]/sort and every report at /reports."
+    },
+    "RP-05": {
+      "method": "test",
+      "meets": "askSafety in src/lib/safety.ts, called inside the change that tells of harm (sendReport, addToReport, sortReport and the steps of a complaint); one question for each report or complaint (safety_questions). whoHasIt, deputyFrom and toCall say who has it by the hour; callPv in src/lib/safety-work.ts; the lists in src/lib/todo.ts (safetyToDo) and the messages in Phoenix (safetyMoved in src/lib/messages.ts)."
+    },
+    "RP-06": {
+      "method": "test",
+      "meets": "answerSafety, tellCeo and saveCaseNumber in src/lib/safety-work.ts, the answer inside signed(); the table safety_answers accepts an answer only from a person who holds QPPV or Deputy QPPV at that moment, and refuses any change but its number, once. writePvStep in src/lib/complaint-work.ts writes both steps on the complaint, where pvStays keeps them. The table safety_steps keeps each opening and each call, and refuses a change. app/(app)/safety."
+    },
+    "RP-07": {
+      "method": "test",
+      "meets": "stateOf and standingOf in src/lib/report.ts; reportedBy in src/lib/home.ts for Home; reportsToDo in src/lib/todo.ts for what they are told; app/(app)/report/[number]."
+    },
     "IM-01": {
       "method": "test",
       "meets": "The type gives the number, handler, dates and workflow (src/lib/issue-workflow.ts); a refused issue leaves nothing behind; Document Control receives it when the usual handler has left."
@@ -713,7 +741,7 @@
     },
     "CP-01": {
       "method": "test",
-      "meets": "One form takes it from anybody, and only Quality logs it (src/lib/complaint-work.ts). Once it is decided, the database refuses any change to the facts."
+      "meets": "sortReport opens it from a report, and Quality opens and logs one itself (openComplaint and logComplaint in src/lib/complaint-work.ts); nobody else opens the form (app/(app)/navigator/complaints/new). Once it is decided, the database refuses any change to the facts."
     },
     "CP-02": {
       "method": "test",
@@ -961,7 +989,7 @@
     },
     "GEN-12": {
       "method": "test",
-      "meets": "What is this? on Report it (whatIsThis in src/lib/what-is-this.ts; harmSaid and HARM_FIRST in src/lib/harm-words.ts; whatIsThisAction; WhatIsThis and CarryIn in src/ui/what-is-this.tsx on Report it and the new deviation, complaint, non-conformance, change and issue forms; keepTitleSuggested in src/lib/quality-record.ts and titleBy in raiseIssue): harm to a patient said by AEGIS itself, in English and Arabic; only the logs the person may start offered, a pick of another dropped; nothing saved; a record opened with Claude's title says so in its journal, one typed by hand says nothing."
+      "meets": "whatIsThis in src/lib/what-is-this.ts and whatIsThisAction, on the page Quality sorts a report on (src/ui/sort-form.tsx): only the ways a report can go, a pick of another dropped; no one's name sent; nothing saved; the title marked as Claude's until it is changed, and the journal of the record says so with the model (sortReport in src/lib/report-sort.ts). Without a key: suggested in src/lib/report-sort.ts."
     },
     "GEN-13": {
       "method": "test",

@@ -11,7 +11,7 @@ import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
 import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, stateName, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
-import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue } from "./complaint.ts";
+import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue, withPv } from "./complaint.ts";
 import { programmeDuties } from "./audit-plan.ts";
 import { dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
 import { dutyWith as dvWith, isMine as dvMine, listDeviations, reviewDue as dvReviewDue } from "./deviation.ts";
@@ -20,14 +20,16 @@ import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
+import { lineOf, notesOf, reportsBy, sortsOf, standingOf, waitingReports } from "./report.ts";
+import { answerSaid, answersOf, callKey, pvPeople, pvSignsIn, questionKey, questionsToFinish, readsSafety, tellsCeo, toCall, waitingQuestions, waitsSince, wantsNumber, whoHasIt } from "./safety.ts";
 import { yearToWrite } from "./holidays.ts";
 import { openDesk, passedTo, type Hands, type Owner } from "./one-owner.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addWorkingDays, cairoDay, endOfCairoDay, isDay, nowIso, showDate } from "./time.ts";
+import { addDays, addWorkingDays, cairoDay, isDay, momentOf, nowIso, sameWorkingDay, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
 import { CERT_WARN_DAYS, expiringCertificates, turnOf, waitingForDay, waitingRetraining } from "./training-attempts.ts";
 import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
-import { can, getUser, has, type User } from "./users.ts";
+import { can, getUser, has, isPv, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -43,13 +45,13 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export const TODO_LABELS_AR: Record<TodoGroup, string> = { incoming: "المطلوب منك", outgoing: "عند غيرك", notifications: "جديد", reminders: "تذكيراتك" };
 /** The part of AEGIS a line comes from, for whoever reads it in Arabic. */
 export const MODULE_AR: Record<TodoItem["module"], string> = {
-  Documents: "الوثائق", Training: "التدريب", "Staff link": "قائمة الموظفين", Access: "الحسابات", Issues: "المشاكل", CAPA: "CAPA", Changes: "التغييرات", Complaints: "الشكاوى", Recalls: "الاسترجاع", Audits: "التدقيق", Releases: "التشغيلات", "Non-conformance": "عدم المطابقة", Deviations: "الانحرافات", System: "النظام", Reminders: "تذكيراتك",
+  Documents: "الوثائق", Training: "التدريب", "Staff link": "قائمة الموظفين", Access: "الحسابات", Issues: "المشاكل", CAPA: "CAPA", Changes: "التغييرات", Complaints: "الشكاوى", Recalls: "الاسترجاع", Audits: "التدقيق", Releases: "التشغيلات", "Non-conformance": "عدم المطابقة", Deviations: "الانحرافات", Reports: "البلاغات", Safety: "اليقظة الدوائية", System: "النظام", Reminders: "تذكيراتك",
 };
 
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "System" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reports" | "Safety" | "System" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -100,13 +102,16 @@ const follower = (user: User, r: { owner_id: number; kind: string; number: strin
 
 /**
  * Everything this person may do or is told, before AEGIS says whose it is (GEN-14). It is what the list was until 1.68, and
- * the tests hold the new list against it line by line: nothing may fall out.
+ * the tests hold the new list against it line by line: nothing may fall out. `now` is the moment it is read at: Pharmacovigilance
+ * is given hours, not days (RP-05).
  */
-export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
+export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf(today)): TodoItem[] {
   const out: TodoItem[] = [];
   const cleared = new Set((db.prepare("SELECT notice FROM cleared_notices WHERE user_id = ?").all(user.id) as { notice: string }[]).map((r) => r.notice));
+  // RP-07: whoever reported something hears of it as their report, not of the record of Quality it became.
+  const fromTheirs = new Set((db.prepare("SELECT 'qa-ended:' || r.id AS key FROM report_sorts s JOIN reports p ON p.id = s.report_id JOIN qa_records r ON r.id = s.record_id WHERE p.by_id = ? AND r.owner_id <> ?").all(user.id, user.id) as { key: string }[]).map((r) => r.key));
   const add: Add = (item) => {
-    if (item.clearable && cleared.has(item.key)) return;
+    if ((item.clearable && cleared.has(item.key)) || fromTheirs.has(item.key)) return;
     out.push({ ...item, urgent: item.urgent ?? (item.due !== null && item.due < today), clearable: item.clearable ?? false, first: item.first ?? 2 });
   };
 
@@ -222,6 +227,8 @@ export function allWorkOf(db: Db, user: User, today = cairoDay()): TodoItem[] {
   testsToDo(db, user, add);
   issuesToDo(db, user, today, add);
   for (const kind of ["capa", "change"] as const) recordsToDo(db, user, kind, today, add);
+  reportsToDo(db, user, today, add);
+  safetyToDo(db, user, now, add);
   complaintsToDo(db, user, today, add);
   recallsToDo(db, user, today, add);
   auditsToDo(db, user, today, add);
@@ -270,11 +277,11 @@ function withWhom(key: string, office: string, to: string, before = ""): Pick<To
  * GEN-14: the person's own list. Of the people who may take a step one has it; the rest read who, and since when. What a
  * person said is not theirs waits with whoever gave it to them (GEN-15), and harm to a patient stays with both.
  */
-export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
+export function todoFor(db: Db, user: User, today = cairoDay(), now = momentOf(today)): TodoItem[] {
   const desk = openDesk(db);
   /** The same line, read by someone who does not have it: the name of whoever has comes first. */
   const goesTo = (i: TodoItem, who: User, note?: string): TodoItem => ({ ...i, group: "outgoing", detail: `With ${who.name}: ${i.detail}`, with: { id: who.id, name: who.name }, ...(note ? { note } : {}) });
-  const list = allWorkOf(db, user, today).map((i): TodoItem => {
+  const list = allWorkOf(db, user, today, now).map((i): TodoItem => {
     if (i.asks && i.hands) {
       const owner = desk.whose(i.asks.key, i.hands).owner;
       return owner ? { ...i, detail: i.asks.says(owner.name), with: { id: owner.id, name: owner.name } } : i;
@@ -299,7 +306,7 @@ export function todoFor(db: Db, user: User, today = cairoDay()): TodoItem[] {
   for (const p of passedTo(db, user.id)) {
     const holder = getUser(db, p.holder_id!);
     if (!holder) continue;
-    const work = allWorkOf(db, holder, today).find((i) => i.key === p.item && i.group === "incoming" && !i.hands);
+    const work = allWorkOf(db, holder, today, now).find((i) => i.key === p.item && i.group === "incoming" && !i.hands);
     if (!work || !desk.takes(work.sender, user.id, holder)) continue;
     list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href, since: p.at, hands: undefined, sender: undefined });
   }
@@ -440,14 +447,114 @@ function issuesToDo(db: Db, user: User, today: string, add: Add) {
   }
 }
 
+/** Harm goes to whoever signs for Quality first; a Document Controller has it when nobody of them can. */
+const qualityFirst = (db: Db) => (db.prepare("SELECT user_id AS id FROM user_roles WHERE role = 'quality_approver' ORDER BY user_id").all() as { id: number }[]).map((r) => r.id);
+
+/** RP-04, RP-07: the reports Quality has to sort, the same working day; and what became of the ones this person sent. */
+function reportsToDo(db: Db, user: User, today: string, add: Add) {
+  if (has(user, "inspector")) return;
+  const waiting = waitingReports(db);
+  const hands = (number: string): Hands => ({ right: "manageIssues", first: qualityFirst(db), on: ["report", number] });
+  const key = (id: number) => `report-sort:${id}:${sortsOf(db, id).length}`;
+  if (can(user, "manageIssues")) {
+    for (const p of waiting) {
+      const last = sortsOf(db, p.id).at(-1);
+      const note = notesOf(db, p.id).at(-1);
+      const gone = last?.state === "withdrawn" || last?.state === "cancelled";
+      const since = !last ? p.sent_at : gone ? (db.prepare("SELECT closed_at FROM qa_records WHERE id = ?").get(last.record_id) as { closed_at: string | null }).closed_at ?? last.at : note?.at ?? last.at;
+      add({
+        key: key(p.id), group: "incoming", module: "Reports", title: lineOf(p), href: `/report/${p.number}/sort`, due: sameWorkingDay(cairoDay(since)), since, on: ["report", p.number], hands: hands(p.number), first: p.harmed === "no" ? 2 : 0,
+        detail: !last ? `From ${p.by}. Say what it is, how serious, and who follows it` : gone ? `${last.record} was withdrawn, so this report waits again` : last.record ? `${last.record} has ended, and ${note?.by ?? p.by} added to it since. Read it again` : `${note?.by ?? p.by} added to it after it was ${last.way === "answer" ? "answered" : "sorted"}. Read it again`,
+      });
+    }
+  }
+  // RP-03: what is added to a report is told to whoever follows its record, while that is open.
+  const added = db.prepare(
+    `SELECT n.id, n.harm, n.at, u.name AS by, p.number, p.words, r.number AS record FROM report_notes n JOIN users u ON u.id = n.by_id JOIN reports p ON p.id = n.report_id JOIN report_sorts s ON s.report_id = p.id JOIN qa_records r ON r.id = s.record_id
+     WHERE r.owner_id = ? AND r.closed_at IS NULL AND n.at > s.at AND n.by_id <> ? AND n.at >= ? ORDER BY n.id`,
+  ).all(user.id, user.id, `${addDays(today, -DAYS_NEW)}T`) as { id: number; harm: 0 | 1; at: string; by: string; number: string; words: string; record: string }[];
+  for (const n of added) add({ key: `report-added:${n.id}`, group: "notifications", module: "Reports", title: lineOf(n), detail: `${n.by} added to it${n.harm ? ", and it tells of harm" : ""}. You follow ${n.record}`, href: `/report/${n.number}`, due: null, since: n.at, clearable: true });
+  const still = new Set(waiting.map((p) => p.id));
+  for (const p of reportsBy(db, user.id)) {
+    const base = { module: "Reports" as const, title: lineOf(p), href: `/report/${p.number}`, on: ["report", p.number] as [string, string] };
+    const s = standingOf(db, p);
+    if (still.has(p.id)) {
+      add({ ...base, key: `report-mine:${p.id}`, group: "outgoing", due: null, since: p.sent_at, hands: hands(p.number), ...withWhom(key(p.id), "Quality", "to read it") });
+      continue;
+    }
+    const at = s.sort?.at ?? p.sent_at;
+    if (s.record && !s.record.closed_at) add({ ...base, key: `report-mine:${p.id}`, group: "outgoing", detail: `With ${s.record.owner}, who follows it to its end`, due: null, since: at });
+    const news = (at_: string, by: number | null, what: string, detail: string) => {
+      if (by !== user.id && cairoDay(at_) >= addDays(today, -DAYS_NEW)) add({ ...base, key: `report-${what}`, group: "notifications", detail, due: null, since: at_, clearable: true });
+    };
+    if (s.record?.closed_at) news(s.record.closed_at, s.record.closed_by, `ended:${p.id}:${s.record.id}`, "Finished. Thank you for telling us");
+    else if (s.sort && !s.waiting) {
+      // One that is kept with an earlier report moves when that one does.
+      const moved = s.with ? sortsOf(db, s.with.id).at(-1)! : s.sort;
+      news([at, moved.at].sort()[1], moved.by_id, `sorted:${s.sort.id}${s.with ? `:${moved.id}` : ""}`, s.record ? `${s.record.owner} is looking into it` : "Quality answered it. Read the answer");
+    }
+  }
+}
+
+/**
+ * RP-05, RP-06: the one question to Pharmacovigilance, with whoever has it now and nobody else; the call Quality makes when
+ * nobody opened it in time; and what the answer still asks for.
+ */
+function safetyToDo(db: Db, user: User, now: string, add: Add) {
+  if (has(user, "inspector")) return;
+  const quality = can(user, "manageIssues");
+  const admin = can(user, "manageUsers");
+  const pv = isPv(user);
+  if (!quality && !admin && !pv) return newsOfSafety(db, user, now, add);
+  const people = pvPeople(db);
+  const waiting = waitingQuestions(db);
+  for (const q of waiting) {
+    const base = { module: "Safety" as const, title: `${q.ref} Is this a safety case?`, href: `/safety/${q.id}`, due: cairoDay(waitsSince(q)), since: waitsSince(q), on: ["safety", q.ref] as [string, string], first: 0 as const, urgent: true };
+    const has_ = whoHasIt(q, people, now);
+    if (pv && has_.some((u) => u.id === user.id)) {
+      add({ ...base, key: questionKey(q), group: "incoming", detail: q.again_id ? "It tells more of harm since your answer. Read it, and answer again" : q.opened_at ? `${q.opened_by === user.id ? "You" : q.opener} opened it. It still needs an answer` : "Somebody may have been hurt. Open it, and answer" });
+    } else if (pv) add({ ...base, key: `safety-with:${q.id}`, group: "outgoing", detail: `With ${has_.map((u) => u.name).join(", ")}, to say whether it is a safety case` });
+    if (quality && toCall(q, people, now)) {
+      const names = [...new Set([...people.qppv, ...people.deputy].map((u) => u.name))];
+      add({ ...base, title: `${q.ref} Call Pharmacovigilance`, key: callKey(q), group: "incoming", detail: names.length ? `${names.join(" and ")} ${names.length > 1 ? "have" : "has"} not opened it. Call them, and write whom you spoke to` : "Nobody has the role of QPPV, so nobody was asked. Call Pharmacovigilance, and write whom you spoke to", hands: { right: "manageIssues", first: qualityFirst(db), on: base.on } });
+    }
+  }
+  if (admin && waiting.length && !pvSignsIn(people)) {
+    add({ key: `safety-nobody:${waiting[0].id}`, group: "incoming", module: "Safety", title: "Nobody of Pharmacovigilance can sign in", detail: `${countOf(waiting.length, "question waits", "questions wait")} for them. Give the QPPV and the deputy their roles, and see that they can sign in`, href: "/people", due: null, since: waitsSince(waiting[0]), urgent: true, hands: { right: "manageUsers" } });
+  }
+  for (const q of questionsToFinish(db)) {
+    const since = (q.by_hand ?? q.answered_at) as string;
+    const base = { module: "Safety" as const, href: `/safety/${q.id}`, since, on: ["safety", q.ref] as [string, string] };
+    const told = q.complaint_id !== null && !!db.prepare("SELECT 1 FROM cp_events WHERE record_id = ? AND kind = 'ceo_told' AND struck_at IS NULL").get(q.complaint_id);
+    if (tellsCeo(q) && !told && can(user, "approveQuality")) add({ ...base, key: `safety-ceo:${q.id}`, group: "incoming", title: `${q.ref} Tell the Chief Executive Officer`, detail: `${q.by_hand ? "Pharmacovigilance" : q.answerer} says it is a safety case, and serious`, due: cairoDay(since), first: 0, urgent: true, hands: { right: "approveQuality", on: base.on } });
+    if (pv && wantsNumber(q)) add({ ...base, key: `safety-case:${q.id}`, group: "incoming", title: `${q.ref} The number of the safety case`, detail: "Write its number in the safety database, when it has one", due: null, hands: { right: "answerSafety", first: [q.answered_by], on: base.on } });
+  }
+  newsOfSafety(db, user, now, add);
+}
+
+/** What Pharmacovigilance answered, told to whoever follows the record and to whoever sorted the report. */
+function newsOfSafety(db: Db, user: User, now: string, add: Add) {
+  const from = `${addDays(cairoDay(now), -DAYS_NEW)}T`;
+  const rows = db.prepare(
+    `SELECT DISTINCT a.question_id AS id FROM safety_answers a JOIN safety_questions q ON q.id = a.question_id LEFT JOIN report_sorts s ON s.report_id = q.report_id
+     LEFT JOIN report_sorts j ON j.report_id = s.joined_id LEFT JOIN qa_records r ON r.id = COALESCE(q.record_id, s.record_id, j.record_id)
+     WHERE a.at >= ? AND (r.owner_id = ? OR s.by_id = ?)`,
+  ).all(from, user.id, user.id) as { id: number }[];
+  for (const { id } of rows) {
+    const a = answersOf(db, id).at(-1)!;
+    if (a.by_id === user.id) continue;
+    const about = db.prepare("SELECT p.number AS report, r.number AS record FROM safety_questions q LEFT JOIN reports p ON p.id = q.report_id LEFT JOIN qa_records r ON r.id = q.record_id WHERE q.id = ?").get(id) as { report: string | null; record: string | null };
+    const ref = (about.report ?? about.record) as string;
+    const href = readsSafety(user) ? `/safety/${id}` : about.report ? `/report/${ref}` : `${KIND.complaint.path}/${ref}`;
+    add({ key: `safety-said:${a.id}`, group: "notifications", module: "Safety", title: `${ref} Pharmacovigilance answered`, detail: `${a.by}: ${answerSaid(a)}`, href, due: null, since: a.at, clearable: true });
+  }
+}
+
 /** What became of a record, told to those who opened it or ran it, unless they ended it themselves. */
 function tellEnded(user: User, r: QaRecord, base: Pick<TodoItem, "module" | "title" | "href">, today: string, add: Add) {
   if ((r.owner_id !== user.id && r.opened_by !== user.id) || r.closed_by === user.id || (r.closed_on as string) < addDays(today, -DAYS_NEW)) return;
   add({ ...base, key: `qa-ended:${r.id}`, group: "notifications", detail: `${stateName(r)} by ${r.closer}. ${r.conclusion ?? ""}`, due: null, since: r.closed_at as string, clearable: true });
 }
-
-/** The moment a list of that day is read at: now, or the end of another day. */
-const momentOf = (today: string) => (today === cairoDay() ? nowIso() : endOfCairoDay(today));
 
 /** What is sent to the Authority, by the names the records give their steps. */
 const TO_AUTHORITY = new Set(["authority", "authority_final", "authority_answer", "final", "disposal_request"]);
@@ -504,6 +611,8 @@ function complaintsToDo(db: Db, user: User, today: string, add: Add) {
     module: "Complaints", key: "cp", owner: "its owner", since: (r) => r.complaint.received_at, mine: complaintMine, who: complaintWith, signs: (d) => d.part === "approver",
     // Someone may have come to harm: until Pharmacovigilance has answered, and as long as it is critical.
     first: (r) => ((r.complaint.safety !== "none" && !r.step("pv_answer")) || r.class?.class === "critical" ? 0 : 2),
+    // RP-05: the question itself stands before Pharmacovigilance, and the call to them before Quality.
+    skip: (d, _, r) => withPv(r, d),
     tells: (d) => (CAN_WAIT.cp.includes(d.key) ? "wait" : undefined),
   }, today, add);
   if (!can(user, "manageIssues")) return;

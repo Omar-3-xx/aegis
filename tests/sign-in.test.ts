@@ -24,6 +24,7 @@ const LINKS: [string, () => Promise<{ GET: unknown }>, Record<string, string>][]
   ["/files/attached/4", () => import("../app/files/attached/[id]/route.ts"), { id: "4" }],
   ["/files/copies/5-6", () => import("../app/files/copies/[ids]/route.ts"), { ids: "5-6" }],
   ["/files/evidence/7", () => import("../app/files/evidence/[id]/route.ts"), { id: "7" }],
+  [`/files/report/${"a".repeat(64)}`, () => import("../app/files/report/[sha]/route.ts"), { sha: "a".repeat(64) }],
   ["/documents/QAS006/paper", () => import("../app/(app)/documents/[code]/paper/route.ts"), { code: "QAS006" }],
   ["/navigator/reports/register/csv?dept=QA&from=2026-12-01", () => import("../app/(app)/navigator/reports/[id]/csv/route.ts"), { id: "register" }],
   ["/word/issue/8", () => import("../app/word/issue/[issueId]/route.ts"), { issueId: "8" }],
@@ -45,12 +46,12 @@ describe("a link opened after the session ended", () => {
 
   it("AC-06 sign-in goes back only to a link of AEGIS that answers with a file, never to an address given from outside", () => {
     for (const path of [
-      "/files/3/file", "/files/3/scan", "/files/3/approved", "/files/attached/4", "/files/evidence/7", "/files/copies/5-6", "/documents/QAS006-F01/paper",
+      "/files/3/file", "/files/3/scan", "/files/3/approved", "/files/attached/4", "/files/evidence/7", `/files/report/${"a1".repeat(32)}`, "/files/copies/5-6", "/documents/QAS006-F01/paper",
       "/navigator/reports/register/csv?dept=QA", "/word/issue/8", "/word/list/master-list", "/audit-export?from=2026-12-01&to=2026-12-19",
     ]) expect(returnPath(path), path).toBe(path);
     for (const path of [
       "", "/", "/navigator", "/documents/QAS006", "//evil.example/files/3/file", "https://evil.example/files/3/file", "/\\evil.example", " /files/3/file",
-      "/files/3/file?then=https://evil.example", "/files/3/../../sign-in", "/files/0/file", "/files/3/file#top", "/word/list/master-list?q=<script>",
+      "/files/3/file?then=https://evil.example", "/files/3/../../sign-in", "/files/0/file", "/files/report/7", "/files/3/file#top", "/word/list/master-list?q=<script>",
     ]) expect(returnPath(path), path).toBeNull();
     expect(returnPath(undefined)).toBeNull();
 

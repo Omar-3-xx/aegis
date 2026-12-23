@@ -1,5 +1,5 @@
 import type { Place } from "./places.ts";
-import { can, has, type User } from "./users.ts";
+import { can, has, isPv, type User } from "./users.ts";
 
 export type ModuleLink = { href: string; label: string };
 
@@ -50,7 +50,7 @@ export function placesFor(user: User): Place[] {
   const run = hasAdministration(user);
   const proof = ["/audit", "/compliance", "/system", "/people"];
   // The logs belong to Records; without that place, to the one they are opened from.
-  const logs = ["/quality", ISSUES, "/navigator/reports", ...LOGS.map((l) => l.href)];
+  const logs = ["/quality", "/report", "/reports", "/safety", ISSUES, "/navigator/reports", ...LOGS.map((l) => l.href)];
   return [
     { id: "home", href: "/", label: "Home", owns: ["/navigator/to-do", ...(quality ? [] : logs)] },
     { id: "documents", href: "/documents", label: "Documents", owns: ["/documents", "/navigator"] },
@@ -106,3 +106,5 @@ export function administrationOf(user: User): { title: string; doors: Door[] }[]
 export const readsOnly = (user: User) => has(user, "inspector");
 /** What the Inspector may read, on their Home. */
 export const readingOf = (user: User): Door[] => screensFor(user).filter((l) => l.href !== "/" && l.href !== "/backup").map(door).concat(reportsDoor(user));
+/** RP-06: Pharmacovigilance has one list of its own, beside their Home: every question that was put to them. */
+export const safetyDoor = (user: User): Door | null => (isPv(user) ? { href: "/safety", label: "Every safety question", about: "What was asked, what was answered and by whom" } : null);

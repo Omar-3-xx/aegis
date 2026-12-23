@@ -13,6 +13,7 @@ import { HELD_THEN_EFFECTIVE, reviewedIsApproved } from "./review-schema.ts";
 import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 import { MESSAGES } from "./message-schema.ts";
+import { PV_ROLES, REPORTS, userRolesTable } from "./report-schema.ts";
 import { PASSES } from "./pass-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
@@ -21,7 +22,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 export const ROLES = [
   "system_admin",
@@ -30,9 +31,14 @@ export const ROLES = [
   "reviewer",
   "employee",
   "inspector",
+  ...PV_ROLES,
 ] as const;
 
-const roleList = ROLES.map((r) => `'${r}'`).join(",");
+/** AC-08(b), said again when the table of roles is rebuilt. */
+const ADMIN_NOT_APPROVER = `CREATE TRIGGER roles_admin_not_approver BEFORE INSERT ON user_roles
+WHEN (NEW.role = 'quality_approver' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'system_admin'))
+  OR (NEW.role = 'system_admin' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'quality_approver'))
+BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Approver.'); END;`;
 
 /**
  * DC-07, DC-18 and DC-19: the approval lock. `withEffectiveCopy` is the lock since schema 6; migration 2 keeps the
@@ -379,12 +385,7 @@ CREATE TABLE users (
 );
 CREATE UNIQUE INDEX users_email ON users(email) WHERE email IS NOT NULL;
 
-CREATE TABLE user_roles (
-  user_id INTEGER NOT NULL REFERENCES users(id),
-  role TEXT NOT NULL CHECK (role IN (${roleList})),
-  granted_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, role)
-);
+${userRolesTable("user_roles", ROLES)}
 
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,
@@ -587,10 +588,7 @@ WHEN NEW.reviewer_id = (SELECT author_id FROM issues WHERE id = NEW.issue_id)
 BEGIN SELECT RAISE(ABORT, 'The author of an issue cannot review it.'); END;
 
 -- AC-08(b): a System Administrator never holds the Quality Approver role.
-CREATE TRIGGER roles_admin_not_approver BEFORE INSERT ON user_roles
-WHEN (NEW.role = 'quality_approver' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'system_admin'))
-  OR (NEW.role = 'system_admin' AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = NEW.user_id AND role = 'quality_approver'))
-BEGIN SELECT RAISE(ABORT, 'A System Administrator cannot also be a Quality Approver.'); END;
+${ADMIN_NOT_APPROVER}
 
 ${TRAINING_DONE_LOCKED}
 
@@ -637,6 +635,8 @@ ${WRITING}
 ${PASSES}
 
 ${MESSAGES}
+
+${REPORTS}
 `;
 
 /**
@@ -780,4 +780,17 @@ ${replaceTriggers(DEVIATION_RULES, ["dv_extensions_before_due"])}
   // day a person on leave is back. New tables only. No record is touched, and nobody is told anything until a System
   // Administrator chooses who.
   27: MESSAGES,
+  // 28: RP-01 to RP-07, the one door for what people report, and the question before Pharmacovigilance. The five tables are
+  // new. The table of roles is rebuilt with every row, to let two more roles be given: the QPPV and the deputy. The rules
+  // that ask it keep its name, and its own rule comes back as it was. No record is touched, and nobody is given a role.
+  28: `
+PRAGMA legacy_alter_table = ON;
+${userRolesTable("user_roles_new", ROLES)}
+INSERT INTO user_roles_new (user_id, role, granted_at) SELECT user_id, role, granted_at FROM user_roles;
+DROP TABLE user_roles;
+ALTER TABLE user_roles_new RENAME TO user_roles;
+PRAGMA legacy_alter_table = OFF;
+${ADMIN_NOT_APPROVER}
+${REPORTS}
+`,
 };

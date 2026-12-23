@@ -88,7 +88,7 @@ export async function draftIssueConclusionAction(issueId: number): Promise<Draft
 
 export type WhatState = ({ ok: true } & WhatItIs & { at: number }) | Failed | null;
 
-/** GEN-12: which log what a person describes belongs in, and a title for it. */
-export async function whatIsThisAction(words: string): Promise<WhatState> {
-  return drafting((store, user, ask) => whatIsThis(store, user, String(words ?? ""), ask));
+/** GEN-12: what a report looks like, and a title for its record. */
+export async function whatIsThisAction(number: string): Promise<WhatState> {
+  return drafting((store, user, ask) => whatIsThis(store, user, number, ask));
 }

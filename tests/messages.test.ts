@@ -207,17 +207,20 @@ describe("what never waits for the morning (MS-03)", () => {
     const night = cairo("23:40");
     await lookOnce(w.db, night);
     told(w, night);
-    expect(await lookOnce(w.db, cairo("23:41"))).toEqual({ now: 1, morning: 0 });
-    // It is with the document controller, who is not one of the team the messages go to.
-    expect(all(w).map((m) => [m.user_id, m.kind, m.title, m.body])).toEqual([[w.controller.id, "harm", "AEGIS: urgent", "A report that may tell of harm to a patient waits for you now."]]);
-    expect(forPhoenix(w.db, cairo("23:42")).messages).toMatchObject([{ hrId: "T-03", urgent: true, path: "/m/1" }]);
+    expect(await lookOnce(w.db, cairo("23:41"))).toEqual({ now: 2, morning: 0 });
+    // It is with the document controller, and Pharmacovigilance is called by the approver, because nobody of theirs signs in (RP-05): neither is one of the team the messages go to.
+    expect(all(w).map((m) => [m.user_id, m.kind, m.title, m.body])).toEqual([w.controller, w.approver].map((u) => [u.id, "harm", "AEGIS: urgent", "A report that may tell of harm to a patient waits for you now."]));
+    expect(forPhoenix(w.db, cairo("23:42")).messages).toMatchObject([{ hrId: "T-03", urgent: true, path: "/m/1" }, { hrId: "T-04", urgent: true, path: "/m/2" }]);
     expect(await lookOnce(w.db, cairo("23:43"))).toEqual({ now: 0, morning: 0 });
     // The morning does not say it again.
     chooseWho(w.db, w.admin, [EVERYONE]);
     openMessage(w.db, w.controller, 1, cairo("23:50"));
+    openMessage(w.db, w.approver, 2, cairo("23:50"));
     await lookOnce(w.db, cairo("09:00", "2026-12-15"));
-    expect(of(w, w.controller).map((m) => m.kind)).toEqual(["harm"]);
-    expect(lastAuditOf(w.db, "Told at once")).toMatchObject({ summary: expect.stringContaining("Mona Adel will read in Phoenix") });
+    expect(of(w, w.approver).map((m) => m.kind)).toEqual(["harm"]);
+    // Whoever may give it to somebody else is told that the call is late, and nothing of their own again.
+    expect(of(w, w.controller).map((m) => [m.kind, m.body]).slice(1)).toEqual([["daily", "One thing to do, due today. 1 piece of work with others is late, and you can give it to someone else."]]);
+    expect(lastAuditOf(w.db, "Told at once")).toMatchObject({ summary: expect.stringContaining("Youssef Kamal will read in Phoenix") });
   });
 
   it("MS-03 a recall is told at once, and an ordinary complaint waits for the morning", async () => {
@@ -323,6 +326,8 @@ describe("what never waits for the morning (MS-03)", () => {
     const at = cairo("16:40");
     const id = told(w, at);
     await lookOnce(w.db, cairo("16:41"));
+    // Whoever calls Pharmacovigilance opened theirs.
+    openMessage(w.db, w.approver, of(w, w.approver)[0].id, cairo("16:43"));
     const chased = (u: User) => of(w, u).filter((m) => m.kind === "admin");
     await lookOnce(w.db, cairo("18:35"));
     expect(chased(w.admin)).toEqual([]);
@@ -336,6 +341,7 @@ describe("what never waits for the morning (MS-03)", () => {
     // Done meanwhile, or in the night: nobody is called for nothing, and nobody at night.
     const second = told(w, cairo("19:00"));
     await lookOnce(w.db, cairo("19:01"));
+    openMessage(w.db, w.approver, of(w, w.approver)[1].id, cairo("19:03"));
     await lookOnce(w.db, cairo("22:00"));
     expect(chased(w.admin)).toHaveLength(1);
     logComplaint(w.db, w.controller, second, logged(w, TODAY, "19:00"), new Date(cairo("22:10")).toISOString());
@@ -443,10 +449,10 @@ describe("whom they go to, and how they are doing (MS-04, MS-05)", () => {
     broken.add(w.rep.id);
     told(w, cairo("02:00"));
     // At night the harm is told, and whose list failed waits for the day; it is tried again every minute.
-    expect((await lookOnce(w.db, cairo("02:01"))).now).toBe(1);
+    expect((await lookOnce(w.db, cairo("02:01"))).now).toBe(2);
     expect((await lookOnce(w.db, cairo("02:02"))).now).toBe(0);
     expect(notes(w, w.admin, "AEGIS could not read")).toEqual([]);
-    openMessage(w.db, w.controller, of(w, w.controller)[0].id, cairo("02:10"));
+    for (const u of [w.controller, w.approver]) openMessage(w.db, u, of(w, u)[0].id, cairo("02:10"));
     await lookOnce(w.db, NINE);
     await lookOnce(w.db, cairo("09:01"));
     expect(of(w, w.rep2).map((m) => m.kind)).toEqual(["daily"]);

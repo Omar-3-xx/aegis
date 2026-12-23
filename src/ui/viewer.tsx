@@ -20,7 +20,9 @@ export function Reader({ title, issueId, closeHref, lang = "en" }: { title: stri
   const [inside, setInside] = useState<boolean | null>(null);
   const file = `/files/${issueId}/file`;
 
-  useEffect(() => setInside(navigator.pdfViewerEnabled !== false), []);
+  useEffect(() => {
+    setInside(navigator.pdfViewerEnabled !== false);
+  }, []);
 
   return (
     <div className="reader">

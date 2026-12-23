@@ -18,6 +18,7 @@ import { SEAL_TABLES } from "./seal-schema.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "./schema.ts";
 import { TEST_TABLES } from "./test-schema.ts";
 import { MESSAGE_TABLES } from "./message-schema.ts";
+import { REPORT_TABLES } from "./report-schema.ts";
 import { PASS_TABLES } from "./pass-schema.ts";
 import { WRITING_TABLES } from "./writing-schema.ts";
 
@@ -110,5 +111,5 @@ export const RECORD_TABLES = [
   "departments", "users", "user_roles", "files", "documents", "issues", "reviews", "matrix", "training",
   "staff_reads", "audit_events", "audit_reviews", "restore_tests", "outbox", "settings", "releases", "sop_texts", "training_plans",
   "plan_items", "nav_folders", "nav_folder_access", "nav_links", "nav_quick_links", "nav_favourites", "saved_searches", "reminders",
-  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES, ...COPY_TABLES, ...AUDIT_TABLES, ...RELEASE_TABLES, ...DEVIATION_TABLES, ...HAND_TABLES, ...SEAL_TABLES, ...ACCESS_REVIEW_TABLES, ...CALENDAR_TABLES, ...REVIEW_TABLES, ...WRITING_TABLES, ...PASS_TABLES, ...MESSAGE_TABLES,
+  "broadcasts", "feedback", ...ISSUE_TABLES, ...QUALITY_TABLES, ...TEST_TABLES, ...RECALL_TABLES, ...COMPLAINT_TABLES, ...COPY_TABLES, ...AUDIT_TABLES, ...RELEASE_TABLES, ...DEVIATION_TABLES, ...HAND_TABLES, ...SEAL_TABLES, ...ACCESS_REVIEW_TABLES, ...CALENDAR_TABLES, ...REVIEW_TABLES, ...WRITING_TABLES, ...PASS_TABLES, ...MESSAGE_TABLES, ...REPORT_TABLES,
 ] as const;

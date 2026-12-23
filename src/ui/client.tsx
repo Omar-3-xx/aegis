@@ -13,8 +13,11 @@ type Action = (state: ActState, form: FormData) => Promise<ActState>;
 export function ActionForm({ action, children, className = "f", confirm }: { action: Action; children: ReactNode; className?: string; confirm?: string }) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef<HTMLFormElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (state?.ok) form.current?.reset();
+    // On a phone a refusal would otherwise be written under the bar at the foot, and the button would seem dead.
+    else if (state) said.current?.scrollIntoView({ block: "nearest" });
   }, [state]);
   return (
     <form
@@ -33,7 +36,7 @@ export function ActionForm({ action, children, className = "f", confirm }: { act
         {children}
       </fieldset>
       {state ? (
-        <p className={state.ok ? "msg" : "msg err"} role={state.ok ? "status" : "alert"} key={state.at}>
+        <p ref={said} className={state.ok ? "msg" : "msg err"} role={state.ok ? "status" : "alert"} key={state.at}>
           {state.message}
         </p>
       ) : null}

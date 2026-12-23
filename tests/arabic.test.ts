@@ -31,10 +31,20 @@ const { issueCopy, recordCopyPrint } = await import("../src/lib/copy-work.ts");
 const { attachDraftFile, createDocument, sendForReview } = await import("../src/lib/documents.ts");
 const { openDeviation } = await import("../src/lib/deviation-work.ts");
 const { cairoMinute } = await import("../src/lib/time.ts");
+const { sendReport } = await import("../src/lib/report.ts");
+const { sortReport } = await import("../src/lib/report-sort.ts");
 const { addReminder, todoFor } = await import("../src/lib/todo.ts");
 const { addToMatrix, confirmRead, trainingOf } = await import("../src/lib/training.ts");
-const { effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, TODAY } = await import("./helpers.ts");
+const { effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, stripProtection, TODAY } = await import("./helpers.ts");
 type World = Awaited<ReturnType<typeof makeWorld>>;
+
+/** What became of the four reports each of them sent, in this order; whoever sent none opens those of the representative. */
+const SENT = ["Unread", "Answered", "Looked into", "Finished"] as const;
+const reportOf = (w: World, u: User, which: (typeof SENT)[number]) => {
+  const all = (id: number) => w.db.prepare("SELECT number FROM reports WHERE by_id = ? ORDER BY id").all(id) as { number: string }[];
+  const own = all(u.id);
+  return { number: (own.length ? own : all(w.rep.id))[SENT.indexOf(which)].number };
+};
 
 type Page = { default: (props: never) => Promise<unknown> };
 /** The pages an employee works on, each opened as its links open it. */
@@ -43,6 +53,12 @@ const PAGES: Record<string, [() => Promise<Page>, (w: World, u: User) => { param
   "To Do": [() => import("../app/(app)/navigator/to-do/page.tsx") as Promise<Page>, () => ({})],
   Reminder: [() => import("../app/(app)/navigator/to-do/reminder/page.tsx") as Promise<Page>, () => ({})],
   Report: [() => import("../app/(app)/report/page.tsx") as Promise<Page>, () => ({})],
+  "A report just sent": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Unread"), searchParams: { sent: "1" } })],
+  "A report nobody read yet": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Unread") })],
+  "A report that was answered": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Answered") })],
+  "A report somebody looks into": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Looked into") })],
+  "A report that is finished": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Finished") })],
+  "Add to a report": [() => import("../app/(app)/report/[number]/add/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Unread") })],
   "Not mine": [() => import("../app/(app)/not-mine/page.tsx") as Promise<Page>, (w, u) => ({ searchParams: { item: todoFor(w.db, u, TODAY).find((i) => i.group === "incoming")?.key ?? "none" } })],
   Training: [() => import("../app/(app)/training/page.tsx") as Promise<Page>, () => ({})],
   Certificates: [() => import("../app/(app)/training/certificates/page.tsx") as Promise<Page>, () => ({})],
@@ -96,6 +112,24 @@ async function busy() {
     happenedOn: "", finder: "Ahmed Samir, Medical Representative", against: "QAS015, Storage", immediate: "The door was closed.", registered: "no", maker: "", extRef: "", lasted: "", highest: "", lowest: "", condition: "", reason: "", startsAt: "", lasts: "", controls: "", batches: [],
   }, `${TODAY}T09:00:00.000Z`);
   addReminder(w.db, w.rep, "Ask about QAS001", "", TODAY, TODAY);
+  // Four reports of each of them: one of harm nobody read yet, one answered, one somebody looks into, and one whose record is closed.
+  for (const u of [w.rep, w.reviewer, w.dm]) {
+    const [, answered, looked, ended] = SENT.map((name, n) => {
+      const sent = sendReport(w.db, u, {
+        draft: `draft-of-${u.hr_id}-${n}`, words: "الشريط وصل مفتوحًا.", harm: n ? "no" : "yes", sure: false, again: true, who: n ? "" : "سيدة في الأربعين", phone: n ? "" : "0100 555 0199", product: "Satocal", batch: n === 1 ? "" : "2611A", noProduct: false, happenedOn: "", place: "الجيزة", photo: null,
+      }, `${TODAY}T0${n + 6}:00:00.000Z`);
+      if (sent.kind !== "sent") throw new Error(`${name}: ${sent.kind}`);
+      return sent.number;
+    });
+    const sort = (number: string, way: string, words: string) => sortReport(w.db, w.controller, number, {
+      way, level: "major", words, joined: "", seen: 0, title: "Open foil of a blister", ownerId: w.controller.id, product: "Satocal", batch: "2611A", fromKind: "pharmacy", sample: "coming", safety: "none", against: "", department: "", registered: "", type: "", hold: "", holdNote: "", lasted: "", highest: "", lowest: "", condition: "", stage: "", placed: "", quantity: "", unit: "",
+    }, `${TODAY}T10:00:00.000Z`).record;
+    sort(answered, "answer", "الموزع يستلمها كل شهر.");
+    sort(looked, "complaint", "An open foil can let damp in.");
+    const closed = sort(ended, "complaint", "An open foil can let damp in.")!;
+    stripProtection(w.db);
+    w.db.prepare("UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'It was one pack.' WHERE id = ?").run(`${TODAY}T11:00:00.000Z`, TODAY, w.approver.id, closed.id);
+  }
   return w;
 }
 
@@ -117,7 +151,8 @@ describe("GEN-16 an employee's own pages are in Arabic", () => {
     const w = await busy();
     for (const [u, lang] of [[w.rep, "en"], [w.controller, "ar"], [w.approver, undefined], [w.admin, "ar"]] as const) {
       const html = await open(w, u, page, lang);
-      expect(html, u.name).not.toMatch(/lang="ar"|dir="rtl"/);
+      // What a person wrote in Arabic stands in Arabic, in its own <bdi>: the page round it is English.
+      expect(html.replaceAll('<bdi lang="ar"', "<bdi"), u.name).not.toMatch(/lang="ar"|dir="rtl"/);
       expect(ARABIC.test(said(html)), `${page}, ${u.name}: ${/[\u0600-\u06ff ]+/.exec(said(html))?.[0]}`).toBe(false);
     }
   });
@@ -210,6 +245,24 @@ describe("GEN-16 the button that turns the language", () => {
       expect(hasArabic(u), u.name).toBe(false);
       expect(await bar(u, "ar"), u.name).not.toMatch(/name="lang"|[\u0600-\u06ff]/);
     }
+  });
+
+  it("RP-04 RP-07 a report that is kept with one nobody sorted yet sends Quality to that one, and never says that it came back", async () => {
+    const w = await busy();
+    const [first, second] = [reportOf(w, w.rep, "Unread").number, reportOf(w, w.dm, "Unread").number];
+    const page = async (u: User) => {
+      Object.assign(signedIn, { store: w.db, user: w.fresh(u), lang: undefined });
+      const { default: Screen } = (await import("../app/(app)/report/[number]/page.tsx")) as Page;
+      return renderToStaticMarkup((await Screen({ params: Promise.resolve({ number: second }), searchParams: Promise.resolve({}) } as never)) as Parameters<typeof renderToStaticMarkup>[0]);
+    };
+    expect(await page(w.controller)).toContain(`href="/report/${second}/sort"`);
+    sortReport(w.db, w.controller, second, { way: "joined", joined: first, words: "", seen: 0 } as Parameters<typeof sortReport>[3], `${TODAY}T10:00:00.000Z`);
+    const html = await page(w.controller);
+    expect(html).toContain(`<h2>It is kept with ${first}</h2>`);
+    expect(html).toContain(`href="/report/${first}/sort">Sort ${first}</a>`);
+    expect(html).not.toMatch(new RegExp(`waits for you again|/report/${second}/sort`));
+    // Whoever reported it reads the same as before: Quality is reading it.
+    expect(await page(w.dm)).not.toContain("/sort");
   });
 
   it("GEN-16 the choice is kept on the device for a year, and nothing but the two languages is ever kept", async () => {

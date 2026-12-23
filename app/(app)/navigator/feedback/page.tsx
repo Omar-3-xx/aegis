@@ -66,7 +66,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
           <label className="fld">
             <span>What should Document Control know?</span>
             <textarea name="message" minLength={3} maxLength={2000} rows={5} required />
-            <small>An unclear step, a mistake, a better way. It goes into the record with your name and cannot be changed afterwards. An adverse event is never reported here: tell Pharmacovigilance at once.</small>
+            <small>An unclear step, a mistake, a better way. It goes into the record with your name and cannot be changed afterwards. Somebody was unwell or hurt? <Link href="/report">Report it</Link>, not here.</small>
           </label>
           <button className="btn" type="submit">
             Send

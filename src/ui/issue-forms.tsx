@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { FillFromFile } from "./fill-from-file";
 import { choicesOf, PRIORITIES, type Company, type Contact, type Field, type IssueType, type ListItem, type Retirable } from "@/lib/issue-setup";
@@ -155,7 +156,7 @@ export function IssueFields({ type, now, fields, values, companies, contacts, li
       <label className="fld">
         <span>What happened</span>
         <textarea name="details" defaultValue={now?.details} minLength={5} maxLength={5000} rows={5} required />
-        <small>Facts only: what, where and when. Never write a patient&apos;s name. An adverse event goes to Pharmacovigilance the same working day, not here.</small>
+        <small>Facts only: what, where and when. Never write a patient&apos;s name. Somebody was unwell or hurt? <Link href="/report">Report it</Link>, not here.</small>
       </label>
       {type.company !== "no" ? (
         <div className="row">

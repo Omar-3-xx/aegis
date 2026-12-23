@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CAUSES, CLASSES, lastReview, listDeviations, LOG_PAPER, reviewDue, trendOf, TYPES } from "@/lib/deviation";
-import { mayWrite } from "@/lib/issue-manager";
+import { isQuality } from "@/lib/quality-record";
 import { addMonths, cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -32,7 +32,7 @@ export default async function Deviations({ searchParams }: { searchParams: Promi
       weightName="Class"
       weightOf={(r) => (r.class ? CLASSES[r.class.class] : r.dev.planned ? "Planned, to be approved" : "Not classified yet")}
       about={(r) => `${r.dev.planned ? "Planned. " : ""}${TYPES[r.dev.type].split(",")[0]}. ${r.department_name}. ${r.dev.planned ? `To start on ${showDate(r.dev.happened_on)}` : `Found on ${showDate(cairoDay(r.dev.found_at))}`}${r.dueOn ? `. To close by ${showDate(r.dueOn)}` : ""}`}
-      add={mayWrite(user) ? "Report a deviation" : null}
+      add={isQuality(user) ? "Report a deviation" : null}
     >
       {can(user, "manageIssues") ? <Review open={p.review === "1"} /> : null}
     </RecordLog>

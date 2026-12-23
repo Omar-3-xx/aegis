@@ -7,7 +7,7 @@ import { FINDING_KEYS, PAPER } from "@/lib/complaint";
 import {
   classify, closeComplaint, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint,
 } from "@/lib/complaint-work";
-import { keepReportedFrom, keepTitleSuggested, recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, recordFor } from "@/lib/quality-record";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
@@ -34,7 +34,6 @@ export async function openComplaintAction(_: ActState, form: FormData): Promise<
         ...factsInput(form), issueId: id(form, "issue") || null, receivedAt: text(form, "receivedAt"), receiverId: id(form, "receiver"), passedAt: text(form, "passedAt"), number: text(form, "number"),
       });
       if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
-      keepTitleSuggested(store, user, made, draftedWith(form, "title"));
       return made;
     });
     redirect(hrefOf(store, record));
@@ -64,7 +63,7 @@ export async function classifyComplaintAction(record: number, _: ActState, form:
 
 export async function complaintStepAction(record: number, kind: string, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    recordStep(store, user, record, { kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), untilOn: text(form, "until"), document: await documentOf(store, form), drafted: draftedWith(form, "detail") });
+    recordStep(store, user, record, { kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), untilOn: text(form, "until"), document: await documentOf(store, form), drafted: draftedWith(form, "detail"), answer: text(form, "answer") });
     return "The step is recorded, with its time.";
   });
 }

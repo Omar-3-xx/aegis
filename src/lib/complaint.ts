@@ -1,9 +1,10 @@
 import { mayWrite } from "./issue-manager.ts";
 import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import { capasNaming, keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
+import { pvPeople, pvSignsIn, questionOnComplaint, questionsKeptWith, waits, type Question } from "./safety.ts";
 import type { Db } from "./store/db.ts";
 import { addAuthorityDays, addDays, addHours, addMonths, addWorkingDays, cairoDay, endOfCairoDay, nowIso, showDate } from "./time.ts";
-import { has, type User } from "./users.ts";
+import { can, has, isPv, type User } from "./users.ts";
 
 /**
  * Complaint handling (CP-01 to CP-09), as QAS009 describes it. Whoever hears a complaint passes it to Quality the same
@@ -145,6 +146,12 @@ export type ComplaintLine = QaRecord & {
   complaint: Complaint; classes: ClassLine[]; class: ClassLine | null; decisions: Decision[]; decision: Decision | null; events: ComplaintEvent[]; team: Member[];
   /** The step that stands, the last one of its kind. */
   step: (kind: EventKind) => ComplaintEvent | undefined;
+  /** RP-05: AEGIS asked Pharmacovigilance itself, so nobody of Quality has to. Null for a complaint from before that, and for one with no harm. */
+  asked: Question | null;
+  /** What Pharmacovigilance still has to answer about the reports that are kept with the one it came from, by their numbers. */
+  askedMore: string[];
+  /** RP-06: somebody of Pharmacovigilance can sign in, so the answer is theirs alone to write. */
+  pvAnswers: boolean;
   /** Whether stock waits for the decision. */
   held: boolean;
   repeats: string[];
@@ -165,8 +172,9 @@ export function complaintLine(db: Db, r: QaRecord, now = nowIso()): ComplaintLin
   const repeats = last ? repeatsOf(db, r.id, complaint, last.defect) : [];
   const capas = capasNaming(db, "complaint", r.number);
   const recalls = recallsNaming(db, r.number);
+  const asked = questionOnComplaint(db, r.id);
   const line: ComplaintLine = {
-    ...r, complaint, classes, class: last, decisions, decision, events, step, team: teamOf(db, r.id), held: !!last?.hold || !!step("held"), repeats,
+    ...r, complaint, classes, class: last, decisions, decision, events, step, team: teamOf(db, r.id), asked, askedMore: asked?.report_id ? questionsKeptWith(db, r.id).filter(waits).map((q) => q.ref) : [], pvAnswers: !!asked && pvSignsIn(pvPeople(db)), held: !!last?.hold || !!step("held"), repeats,
     capaFor: !decision ? null : repeats.length ? `the same defect again, after ${repeats.join(", ")}` : decision.justified ? "what went wrong" : null,
     capas: capas.map((c) => c.number), recalls: recalls.map((c) => c.number), duties: [], next: null, overdue: [], actions: [],
   };
@@ -196,11 +204,23 @@ export const findingsMissing = (c: Pick<Complaint, "findings">) => FINDING_KEYS.
 /** What is still to be done before it closes (CP-07). */
 export const closeMissing = (line: Pick<ComplaintLine, "duties">) => line.duties.filter((d) => !d.done && d.key !== "close").map((d) => d.what);
 
+/** Whether Pharmacovigilance has a part in it: it tells of harm, or they were asked about it. */
+export const asksPv = (line: Pick<ComplaintLine, "complaint" | "asked">) => line.complaint.safety !== "none" || !!line.asked;
+/**
+ * RP-02: who reads whom to call and what happened to the person: its owner, whoever passed it on or received it, Quality, the
+ * Inspector and Pharmacovigilance. The others on its team work on the product.
+ */
+export const readsPerson = (user: User, line: Pick<ComplaintLine, "owner_id" | "opened_by" | "complaint" | "team">): boolean =>
+  [line.owner_id, line.opened_by, line.complaint.receiver_id].includes(user.id) || can(user, "readEveryIssue") || isPv(user) || line.team.some((m) => m.part === "pv" && m.active && m.user_id === user.id);
+
+/** Their answer was written, and harm was told after it: the next answer takes its place. */
+export const answersAgain = (line: Pick<ComplaintLine, "asked">, kind: StepKind) => kind === "pv_answer" && !!line.asked && waits(line.asked);
+
 /** Whether this step can be written now. */
 export function stepOpen(line: ComplaintLine, kind: StepKind): boolean {
   const s = STEPS[kind];
   const reached = { start: true, log: !!line.complaint.logged_at, class: !!line.class, report: !!line.step("report"), decision: !!line.decision }[s.from];
-  if (!reached || isEnded(line) || (s.after && !line.step(s.after)) || (!s.many && line.step(kind))) return false;
+  if (!reached || isEnded(line) || (s.after && !line.step(s.after)) || (!s.many && line.step(kind) && !answersAgain(line, kind))) return false;
   if (kind === "sample_ended") return !!line.step("replied");
   if (kind === "sample_none") return !line.step("sample_received");
   if (kind === "findings" || kind === "delay") return !line.step("report");
@@ -211,9 +231,16 @@ export const mayWriteStep = (user: User, line: Pick<ComplaintLine, "owner_id" | 
 
 // ── The clocks (CP-02 to CP-07) ──
 
+/**
+ * RP-05: once AEGIS asked, opening and answering are the work of Pharmacovigilance, before whom the question stands. While
+ * nobody of theirs can sign in, Quality calls them, and has their answer to write.
+ */
+export const withPv = (line: Pick<ComplaintLine, "asked" | "pvAnswers">, d: Pick<Duty, "key">) => !!line.asked && (d.key === "pv_told" || d.key.startsWith("pv_more") || (d.key === "pv_answer" && line.pvAnswers));
+
 /** Who a duty waits for: the people of that part, or the owner while nobody is named. Before it is logged, Quality. */
-export function dutyWith(line: Pick<ComplaintLine, "team" | "owner" | "owner_id" | "owner_active" | "complaint">, d: Pick<Duty, "part">): { who: string; ids: number[] } {
+export function dutyWith(line: Pick<ComplaintLine, "team" | "owner" | "owner_id" | "owner_active" | "complaint" | "asked" | "pvAnswers">, d: Pick<Duty, "part" | "key">): { who: string; ids: number[] } {
   if (d.part === "approver") return { who: APPROVER, ids: [] };
+  if (withPv(line, d)) return { who: "Pharmacovigilance", ids: [] };
   if (!line.complaint.logged_at) return { who: QUALITY, ids: [] };
   const people = d.part === "quality" ? [] : line.team.filter((m) => m.part === d.part && m.active);
   if (people.length) return { who: people.map((m) => m.name).join(", "), ids: people.map((m) => m.user_id) };
@@ -221,8 +248,8 @@ export function dutyWith(line: Pick<ComplaintLine, "team" | "owner" | "owner_id"
 }
 
 /** Whether a duty is this person's: by name, or by the role it waits for. */
-export function isMine(user: User, line: Parameters<typeof dutyWith>[0], d: Pick<Duty, "part">): boolean {
-  if (!mayWrite(user)) return false;
+export function isMine(user: User, line: Parameters<typeof dutyWith>[0], d: Pick<Duty, "part" | "key">): boolean {
+  if (!mayWrite(user) || withPv(line, d)) return false;
   if (d.part === "approver") return has(user, "quality_approver") && line.owner_id !== user.id;
   const { ids } = dutyWith(line, d);
   return ids.length ? ids.includes(user.id) : isQuality(user);
@@ -256,9 +283,12 @@ function dutiesOf(line: ComplaintLine, now: string, capaAt?: string, recallAt?: 
   const once = (key: StepKind, what: string, due: string | null, part: Part = STEPS[key].part) => add(key, what, part, due, step(key)?.at, "steps");
 
   add("passed", "Pass it to Quality", "quality", dayEnd(c.received_at), c.passed_at, "facts");
-  if (c.safety !== "none") {
-    once("pv_told", "Tell Pharmacovigilance", dayEnd(c.received_at));
-    if (step("pv_told")) once("pv_answer", "Have the answer of Pharmacovigilance: a safety case or not", null);
+  // Harm that its report told of later needs them as well, and harm told after their answer needs another one.
+  if (asksPv(line)) {
+    once("pv_told", line.asked ? "Pharmacovigilance opens it: AEGIS asked them" : "Tell Pharmacovigilance", dayEnd(c.safety === "none" ? line.asked!.asked_at : c.received_at));
+    if (step("pv_told")) add("pv_answer", "Have the answer of Pharmacovigilance: a safety case or not", "pv", null, line.asked && !line.closed_at && waits(line.asked) ? null : step("pv_answer")?.at, "steps");
+    // Each report that is kept with it told of its own person, and its question is answered by itself.
+    if (!line.closed_at) for (const ref of line.askedMore) add(`pv_more:${ref}`, `Have the answer of Pharmacovigilance about ${ref}, which is kept with it`, "pv", null, null, "steps");
   }
   add("log", "Log it, and name its owner", "quality", workingDays(c.received_at, DAYS.log), c.logged_at, "facts");
   if (!c.logged_at) return out;

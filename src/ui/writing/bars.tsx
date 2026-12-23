@@ -52,7 +52,9 @@ function Bar({ label, children, off, className = "" }: { label: string; children
     stop.current = here ?? null;
     for (const b of all()) b.tabIndex = b === here ? 0 : -1;
   };
-  useEffect(() => one());
+  useEffect(() => {
+    one();
+  });
   const keys = (e: KeyboardEvent) => {
     const open = all().filter((b) => !b.disabled), i = open.indexOf(e.target as HTMLButtonElement);
     const to = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: open.length - 1 } as Record<string, number>)[e.key];
@@ -87,7 +89,9 @@ function Pop({ close, children, label }: { close: () => void; children: ReactNod
 const COLS = 8, ROWS = 7;
 function TableSize({ choose }: { choose: (rows: number, cols: number) => void }) {
   const [size, setSize] = useState([1, 1]), grid = useRef<HTMLDivElement>(null);
-  useEffect(() => grid.current?.querySelector("button")?.focus(), []);
+  useEffect(() => {
+    grid.current?.querySelector("button")?.focus();
+  }, []);
   const keys = (e: KeyboardEvent) => {
     const kids = Array.from(grid.current!.children) as HTMLElement[], by = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLS, ArrowUp: -COLS } as Record<string, number>)[e.key];
     if (!by) return;

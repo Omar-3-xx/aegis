@@ -128,13 +128,13 @@
     {
       "id": "GEN-12",
       "group": "General and operating model",
-      "text": "\"Report it\" shall let a person say in their own words what happened and ask which log it belongs in. AEGIS itself shall say first, whether or not Claude is there, when the words, in English or Arabic, tell of a side effect or of harm to a patient: that goes to Pharmacovigilance at once. Claude (Anthropic) shall name the log, why, and a short title, among the logs this person may start, a pick of another being dropped; the person chooses, and that log's own form opens with their words unchanged as its details and Claude's title marked until they change it. Nothing shall be saved or reported until they send that form, and a record opened with Claude's title shall say so in its journal, with the model. Without Claude's key the person chooses the log themselves, as before.",
-      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026",
+      "text": "On the page where Quality sorts a report, Claude (Anthropic) shall say, when asked, what the report looks like, why, and a short title for its record. It shall read only what was written, with every person AEGIS knows taken out. Quality chooses, whatever Claude says; nothing shall be saved until they sort the report; Claude's title shall stay marked until they change it, and a record opened with it shall say so in its journal, with the model. Without Claude's key AEGIS says itself what a report looks like, from its own answers, and Quality sorts it as before. Whether somebody was hurt is asked of the person who reports, never of Claude (RP-02).",
+      "source": "Owner's request, 20/12/2026 (\"Build wave 2\"); AEGIS - Where Claude can help, 20 December 2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "Medium",
       "depth": "Full",
       "risks": [
         "R-04",
-        "R-64"
+        "R-114"
       ]
     },
     {
@@ -178,8 +178,8 @@
     {
       "id": "GEN-16",
       "group": "General and operating model",
-      "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person could open before shall still be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, the System Administrators and the Inspector shall read English.",
-      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); Owner's decision on the language, 22/12/2026",
+      "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person could open before shall still be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, Pharmacovigilance, the System Administrators and the Inspector shall read English.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); Owner's decision on the language, 22/12/2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "Low",
       "depth": "Full",
       "risks": [
@@ -257,8 +257,8 @@
     {
       "id": "AC-07",
       "group": "Access control and segregation of duties",
-      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only). An Inspector shall see the Effective and Obsolete issues of documents only, never one in preparation. A System Administrator shall also hold every right of Document Control and of Quality except approving: it shall write, create and run documents, training, the Issue Manager and the overdue lists, and shall never approve, review the audit trail or change Quality's settings (AC-08); printed copies shall stay with Document Control.",
-      "source": "QAS003",
+      "text": "Access shall be granted by role. Release 1 roles: System Administrator, Document Controller, Quality Approver, Reviewer, Employee and Inspector (read only), and, for safety cases, QPPV and Deputy QPPV. These two shall answer the questions put to Pharmacovigilance (RP-06), shall read the complaints they were asked about, and shall hold no other right of Quality. An Inspector shall see the Effective and Obsolete issues of documents only, never one in preparation. A System Administrator shall also hold every right of Document Control and of Quality except approving: it shall write, create and run documents, training, the Issue Manager and the overdue lists, and shall never approve, review the audit trail or change Quality's settings (AC-08); printed copies shall stay with Document Control.",
+      "source": "QAS003; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -313,8 +313,8 @@
     {
       "id": "AC-12",
       "group": "Access control and segregation of duties",
-      "text": "Every approval, decision and closure of a quality record (the plan and closure of a CAPA; the decision on a change, its approval as an emergency and its closure; the decision on a batch named in a deviation and the closure of the deviation; the decision on a complaint, a recall or the stock of a non-conformance report and their closure; the Yearly Audit Plan; the report, the closing of a finding and the closure of an audit; and the batch release decision) shall be an electronic signature: the person shall enter their own password again at that moment, and the record shall carry their name, the date and time and the meaning of the signature. A wrong password shall sign nothing.",
-      "source": "21 CFR 11.50 and 11.200; Annex 11 cl. 14 (yardstick)",
+      "text": "Every approval, decision and closure of a quality record (the plan and closure of a CAPA; the decision on a change, its approval as an emergency and its closure; the decision on a batch named in a deviation and the closure of the deviation; the decision on a complaint, a recall or the stock of a non-conformance report and their closure; the Yearly Audit Plan; the report, the closing of a finding and the closure of an audit; the batch release decision; and the answer of Pharmacovigilance on a safety case) shall be an electronic signature: the person shall enter their own password again at that moment, and the record shall carry their name, the date and time and the meaning of the signature. A wrong password shall sign nothing.",
+      "source": "21 CFR 11.50 and 11.200; Annex 11 cl. 14 (yardstick); Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -373,8 +373,8 @@
     {
       "id": "AC-17",
       "group": "Access control and segregation of duties",
-      "text": "A person who holds none of the roles of AC-04 shall be able to choose their first password, or a new one in place of a forgotten one, from inside Phoenix, with no code sent or handed over. Phoenix shall confirm who they are again at that moment, by their Phoenix password and by nothing else, and shall sign a ticket that names them, valid for 2 minutes and one use; AEGIS shall accept only a ticket Phoenix signed. The ticket shall open one page, once and for 15 minutes at most, where the person chooses the password; it shall sign nobody in and open nothing else. It shall be refused for the roles of AC-04, for a QA delegate (RL-06), for the Inspector, for a locked or closed account, and for anyone AEGIS is not yet open to in Phoenix (MS-04). Setting the password shall end every session of the person and every other ticket still open for them, shall tell the person and their line manager (the System Administrators when there is none) at once, and shall be in the audit trail. The password shall be chosen on a page of AEGIS and shall never be sent to Phoenix.",
-      "source": "Owner's decision on how employees come in, 22/12/2026 (\"From inside Phoenix\")",
+      "text": "A person who holds none of the roles of AC-04 shall be able to choose their first password, or a new one in place of a forgotten one, from inside Phoenix, with no code sent or handed over. Phoenix shall confirm who they are again at that moment, by their Phoenix password and by nothing else, and shall sign a ticket that names them, valid for 2 minutes and one use; AEGIS shall accept only a ticket Phoenix signed. The ticket shall open one page, once and for 15 minutes at most, where the person chooses the password; it shall sign nobody in and open nothing else. It shall be refused for the roles of AC-04, for the QPPV and the deputy, for a QA delegate (RL-06), for the Inspector, for a locked or closed account, and for anyone AEGIS is not yet open to in Phoenix (MS-04). Setting the password shall end every session of the person and every other ticket still open for them, shall tell the person and their line manager (the System Administrators when there is none) at once, and shall be in the audit trail. The password shall be chosen on a page of AEGIS and shall never be sent to Phoenix.",
+      "source": "Owner's decision on how employees come in, 22/12/2026 (\"From inside Phoenix\"); Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -1144,6 +1144,93 @@
       ]
     },
     {
+      "id": "RP-01",
+      "group": "The one door",
+      "text": "Anyone with an account, but the Inspector, shall report whatever went wrong behind one button, in their own words, in Arabic or in English, with four short questions: what they saw or heard, whether anybody was unwell or hurt, which product, and when and where. They shall never be asked which log it belongs in. When somebody may have been hurt, the words alone shall be enough to send it. AEGIS shall number each report RPT-YYYY-NNN at once, and shall never use a number twice. A report sent twice on a poor line shall be kept once, and the same words sent again within 30 days shall be asked about, never thrown away. When one of the answers was changed before it is sent again, it shall be a report of its own.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-112",
+        "R-62",
+        "R-89",
+        "R-94"
+      ]
+    },
+    {
+      "id": "RP-02",
+      "group": "The one door",
+      "text": "A report shall not be sent before the person says whether anybody was unwell or hurt: yes, not sure or no. When the answer is no and the words hold one that can mean harm, in English or Arabic, AEGIS shall ask about that word once more before it keeps anything, whether or not Claude is there, and the word asked about shall stay with the report. A photo may be sent with it. The report shall be read by whoever sent it, by Quality and the Inspector, by Pharmacovigilance when it was asked about it, and by whoever reads the record it became, and by nobody else. Who was hurt and the number to call shall be read, on the report, on the complaint and on the printed complaint, only by whoever wrote them, Quality, the Inspector, Pharmacovigilance and whoever follows the complaint it became, never by the rest of a product team; a System Administrator reads what Quality reads (AC-07). They shall not be written in the audit trail, which shall say on which report they stand.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-110",
+        "R-113"
+      ]
+    },
+    {
+      "id": "RP-03",
+      "group": "The one door",
+      "text": "A report shall stay as it was sent, and shall never be changed or deleted. Whoever sent it, and Quality, shall add under it what is remembered later, with its time and its own photo. What is added shall reach whoever follows the record the report became while that record is open. A report that was answered, that is kept with another one, or whose record has ended shall wait for Quality again. When it tells of harm, Pharmacovigilance shall be asked at once, or asked again.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-112",
+        "R-110"
+      ]
+    },
+    {
+      "id": "RP-04",
+      "group": "The one door",
+      "text": "Quality shall sort each report the same working day with three answers: what it is, how serious, with why in one line, and who follows it to its end. AEGIS shall then open the complaint, the deviation or the non-conformance itself, with the person's words unchanged, their photos as its evidence and the time the report was sent as the start of its clocks; what nobody asked the person shall be written as not said, never guessed. The page shall show earlier reports on the same product or batch, the records that name them and the open CAPAs. A report may instead be answered, or kept with an earlier one on the same thing, whose way it then goes. A report on which somebody was hurt, as it was sent or as an addition tells, shall never become a complaint with no harm, and shall be kept only with one that Pharmacovigilance was asked about. A report shall not be sorted while something was added to it that Quality has not read, shall not end with an answer before Pharmacovigilance has answered, and shall not be kept with one that has ended. One report shall become one record, and shall wait again if that record is withdrawn, or if something is added after it ended. How serious Quality said it was shall start the classification, and shall never take its place.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-112",
+        "R-114",
+        "R-63"
+      ]
+    },
+    {
+      "id": "RP-05",
+      "group": "The one door",
+      "text": "Pharmacovigilance shall be asked whether it is a safety case in the same moment a report says that somebody was, or may have been, unwell or hurt, before Quality reads it, and likewise when harm is added later, when Quality sorts it as critical, and when a complaint that nobody reported tells of harm or of a product that did not work. It shall be asked once about each, and its clock shall start when the report was sent. The QPPV shall have the question from the first minute, and the deputy as well from the end of that day or after 4 hours, whichever is later, or at once while the QPPV cannot sign in. When nobody of them has opened it for 2 hours, or at once while neither can sign in, Quality shall call them and write whom it spoke to, and the System Administrators shall be told that the role is missing. The 2 hours shall count again from each harm that is told later, and each opening and each call shall be kept.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-110",
+        "R-64"
+      ]
+    },
+    {
+      "id": "RP-06",
+      "group": "The one door",
+      "text": "Only the QPPV or the deputy shall answer whether it is a safety case, and whether it is serious, signed with their own password (AC-12). A no shall say why. An answer shall never be changed: a later one shall be added after it, with why. Nothing shall be signed while something was added that the page did not show. When they opened it and what they answered shall be written on the complaint by itself, and nobody else shall strike it out. Quality shall write an answer for them only while neither can sign in, and it shall be one of the same answers. A complaint they were asked about shall not end, nor be withdrawn, before their answer; when more harm is told after it, not before the next one; and not before their answer about each report that is kept with it. A case that is serious shall be told to the Chief Executive Officer the same day by a Quality Approver, who writes when, whoever wrote the answer. The number of the case shall be written once. Whoever sorted the report and whoever follows its record shall be told the answer. Late training shall not stop this answer: a patient does not wait for it.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-111",
+        "R-64"
+      ]
+    },
+    {
+      "id": "RP-07",
+      "group": "The one door",
+      "text": "Whoever reported something shall read, on their Home and on the report, who has it now and what became of it: being read, looked into, answered or finished, in one line under the report's own number, in their own language. They shall be told each time it moves, also when it moves with the report it is kept with, and shall read the answer in the words Quality wrote.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-112",
+        "R-62"
+      ]
+    },
+    {
       "id": "IM-01",
       "group": "Issue Manager",
       "text": "Every person except an Inspector shall be able to raise an issue of a type Quality has set up. Each issue shall receive its number, its handler, its target and follow-up dates and its workflow from its type, and shall not be saved until what the type requires is answered.",
@@ -1621,8 +1708,8 @@
     {
       "id": "CP-01",
       "group": "Complaints",
-      "text": "Anyone shall pass a complaint on to Quality, with the product, its batch and expiry, what was found and how to reach the person who complained, and shall follow it. Quality shall log it and name its owner. AEGIS shall give it the next number of its year, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
-      "source": "Owner's request, 17/12/2026; QAS009 (receive and pass on; log); GSDP section 9",
+      "text": "Whoever hears a complaint shall report it by RP-01, and shall follow it. Quality shall open it from the report (RP-04), or itself when it reached Quality directly, with the product, its batch and expiry, what was found and how to reach the person who complained, and shall log it and name its owner. AEGIS shall give it the next number of its year, keep the number of one that began on paper, and never use a number twice. Its facts shall be corrected only with a reason, and never after it is decided.",
+      "source": "Owner's request, 17/12/2026; QAS009 (receive and pass on; log); GSDP section 9; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -1656,8 +1743,8 @@
     {
       "id": "CP-04",
       "group": "Complaints",
-      "text": "AEGIS shall ask for each notice in its time: Pharmacovigilance the same day for harm or a product that did not work; the Chief Executive Officer and the manufacturer the same day for a critical one; and the Authority within 2 working days for a critical one and 15 calendar days for any other. Each step shall keep the time it was taken and who wrote it, by the person whose part it is. A wrong step shall be struck out with a reason and shall stay in sight.",
-      "source": "Owner's request, 17/12/2026; QAS009 (tell those who must know); EDA recall guideline, section 8.3; QAS003 (contemporaneous)",
+      "text": "AEGIS shall ask for each notice in its time: Pharmacovigilance at once for harm or a product that did not work, which AEGIS asks itself (RP-05); the Chief Executive Officer and the manufacturer the same day for a critical one; and the Authority within 2 working days for a critical one and 15 calendar days for any other. Each step shall keep the time it was taken and who wrote it, by the person whose part it is. A wrong step shall be struck out with a reason and shall stay in sight.",
+      "source": "Owner's request, 17/12/2026; QAS009 (tell those who must know); EDA recall guideline, section 8.3; QAS003 (contemporaneous); Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -1961,8 +2048,8 @@
     {
       "id": "RL-09",
       "group": "Batch release",
-      "text": "Whoever finds that a product, a batch or a delivery fails a requirement, at any stage, shall report it the same working day: the stage, what fails, and the stock it sets apart, each batch with its quantity, expiry and the area it was put in. AEGIS shall number the report NCR-YYYY-NNN. A suspected falsified product shall always be locked away.",
-      "source": "Owner's request, 17/12/2026; QAS012 (report a non-conformance); QAS012-F02; GSDP 13.3 and 16",
+      "text": "Whoever finds that a product, a batch or a delivery fails a requirement, at any stage, shall report it the same working day, by RP-01 or, for a delivery, from its batch file. Quality shall open the report of non-conformance from it (RP-04) or itself: the stage, what fails, and the stock it sets apart, each batch with its quantity, expiry and the area it was put in. AEGIS shall number the report NCR-YYYY-NNN. A suspected falsified product shall always be locked away.",
+      "source": "Owner's request, 17/12/2026; QAS012 (report a non-conformance); QAS012-F02; GSDP 13.3 and 16; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -2008,8 +2095,8 @@
     {
       "id": "DV-01",
       "group": "Deviations",
-      "text": "Whoever finds a departure from an approved procedure, specification or standard shall make it safe and report it the same working day, and a deviation found in pharmacovigilance within one working day. Anybody shall be able to report one, and AEGIS shall number it at once. Part A shall say where it happened (in Sato's own work; at a manufacturer or supplier, named, with its own reference; or in pharmacovigilance, with the case number), its type, when it happened and when it was found, who found it, what it departs from, what was done at once and whether it touches a registered detail of a product; a temperature excursion shall add how long it lasted, its highest and lowest readings and the storage condition. Part A may be corrected with a reason until the deviation is classified, and never after.",
-      "source": "Owner's request, 17/12/2026; QAS006 (steps 1 and 2; QAS006-F01, Part A)",
+      "text": "Whoever finds a departure from an approved procedure, specification or standard shall make it safe and report it the same working day, and a deviation found in pharmacovigilance within one working day. Anybody shall be able to report one by RP-01, and Quality shall open the deviation from the report (RP-04) or itself; AEGIS shall number both at once. Part A shall say where it happened (in Sato's own work; at a manufacturer or supplier, named, with its own reference; or in pharmacovigilance, with the case number), its type, when it happened and when it was found, who found it, what it departs from, what was done at once and whether it touches a registered detail of a product; a temperature excursion shall add how long it lasted, its highest and lowest readings and the storage condition. Part A may be corrected with a reason until the deviation is classified, and never after.",
+      "source": "Owner's request, 17/12/2026; QAS006 (steps 1 and 2; QAS006-F01, Part A); Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [
@@ -2537,8 +2624,8 @@
     {
       "id": "MS-03",
       "group": "Messages inside Phoenix",
-      "text": "Harm to a patient and a recall shall be told, to whoever has the work, within minutes of being recorded, at any hour and on any day, whether or not the daily messages reach that person. A step of them that protects no patient by itself shall wait for the daily message, and one that comes back every few days shall be told on the morning of its day. What goes to the Authority shall be told on the morning of its last day, a holiday included, and still when that day has passed. Each shall be told once, and marked urgent for Phoenix. When nobody has opened such a message for 2 hours and its work still waits, the System Administrators shall be told once, between 09:00 and 20:00.",
-      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5)",
+      "text": "Harm to a patient and a recall shall be told, to whoever has the work, within minutes of being recorded, at any hour and on any day, whether or not the daily messages reach that person; a question to Pharmacovigilance also when it comes to the deputy, or to Quality to call, by the hour alone (RP-05). A step of them that protects no patient by itself shall wait for the daily message, and one that comes back every few days shall be told on the morning of its day. What goes to the Authority shall be told on the morning of its last day, a holiday included, and still when that day has passed. Each shall be told once, and marked urgent for Phoenix. When nobody has opened such a message for 2 hours and its work still waits, the System Administrators shall be told once, between 09:00 and 20:00.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 5); Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "High",
       "depth": "Full",
       "risks": [

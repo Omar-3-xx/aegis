@@ -21,7 +21,7 @@ const B = [
   ["No issue type for a record with a log of its own is brought back", "src/lib/issue-setup.ts", `const own = !retired && table === "im_types" ? ownLogOf(row.name) : null;`, "const own = null;", T, OWN_LOG],
   ["No issue is raised under a type for a record with a log of its own", "src/lib/issue-workflow.ts", "  if (own) throw new AegisError(ownLogRefusal(own));\n", "", T, OWN_LOG],
   ["A type for a record with a log of its own is never offered to raise", "src/lib/issue-workflow.ts", "&& !ownLogOf(type.name) && (type.raised_by", "&& (type.raised_by", S, SCREEN],
-  ["Report a problem points to the deviation log", "app/(app)/navigator/issues/new/page.tsx", `<Link href="/navigator/deviations/new">Report a deviation</Link>`, "Report a deviation", S, SCREEN],
+  ["What went wrong is sent from the Issue Manager to the one door", "app/(app)/navigator/issues/new/page.tsx", `<Link href="/report">Report it</Link>`, "Report it", S, SCREEN],
   ["Issue types marks a type that has a log of its own", "app/(app)/navigator/issues/types/page.tsx", `{ownLogOf(t.name) ? <div className="small muted">Has a log`, `{false ? <div className="small muted">Has a log`, S, SCREEN],
   ["An issue of a complaint type is not offered a complaint of its own again", "app/(app)/navigator/issues/[id]/page.tsx", `{already !== "complaint" ? (`, "{true ? (", S, SCREEN],
 ];
@@ -35,7 +35,7 @@ for (const [name, file, from, to, test, filter] of B) {
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

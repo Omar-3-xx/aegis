@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.71.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "One door for whatever went wrong, and Pharmacovigilance asked in the same moment. Whoever sees or hears something presses \"Report it\", writes it in their own words, in Arabic or in English, and answers four short questions; nobody but Quality chooses a log any more (RP-01). A report has its number at once, RPT-YYYY-NNN, may carry a photo, is kept once when a poor line sends it twice, and is never changed: what is remembered later is added under it (RP-01 to RP-03). It is not sent before the person says whether anybody was unwell or hurt, and a word that can mean harm is asked about once more; who was hurt and whom to call are read by few, also on the complaint and on its printed page, and never written in the audit trail (RP-02). Quality sorts it the same working day with three answers, after reading everything that was added, and AEGIS opens the complaint, the deviation or the non-conformance itself, with the words, the photos and the clock of the report (RP-04). When somebody may have been hurt, the QPPV has the question before Quality has read the report, the deputy as well later that day, and Quality calls them when nobody opened it for two hours (RP-05). Only the QPPV or the deputy answers whether it is a safety case, signed with their own password; two roles are new for them, and nobody is given one when this release is installed (RP-06, AC-07). A Quality Approver tells the Chief Executive Officer of a serious one the same day. Harm that is told later counts as harm told at first: the report is never sorted as harmless or kept under a harmless one, and a complaint waits for their answer before it ends or is withdrawn (RP-03, RP-04, RP-06). What was added while a page was open is shown before anything is decided or signed on it. Whoever reported something reads on Home who has it now and what became of it (RP-07). Step 6 of the approved design. Schema 28 adds the reports, what is added to them, how each was sorted, the questions and the answers, and lets the two roles be given; no record is changed.",
+  },
+  {
     version: "1.70.0",
     releasedOn: "2026-12-22",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

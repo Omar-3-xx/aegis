@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CLASSES, lastReview, listComplaints, LOG_PAPER, reviewDue, reviewOf } from "@/lib/complaint";
-import { mayWrite } from "@/lib/issue-manager";
+import { isQuality } from "@/lib/quality-record";
 import { cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -32,7 +32,7 @@ export default async function Complaints({ searchParams }: { searchParams: Promi
       weightName="Class"
       weightOf={(r) => (r.class ? CLASSES[r.class.class] : r.complaint.urgent ? "May be dangerous" : "Not classified yet")}
       about={(r) => `${[r.complaint.product, r.complaint.batch ? `batch ${r.complaint.batch}` : ""].filter(Boolean).join(", ")}. Received on ${showDate(cairoDay(r.complaint.received_at))}`}
-      add={mayWrite(user) ? "New complaint" : null}
+      add={isQuality(user) ? "New complaint" : null}
     >
       {can(user, "manageIssues") ? <Review open={p.review === "1"} /> : null}
     </RecordLog>

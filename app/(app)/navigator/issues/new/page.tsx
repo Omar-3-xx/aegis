@@ -7,7 +7,6 @@ import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { No, Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
-import { CarryIn } from "@/ui/what-is-this";
 import { AttachFields, IssueFields } from "@/ui/issue-forms";
 import { Table } from "@/ui/ui";
 import { raiseAction } from "../actions";
@@ -37,12 +36,8 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
           ]}
         />
         <p>
-          A patient, a doctor or a pharmacy is not satisfied with a product? <Link href="/navigator/complaints/new">Report a complaint</Link>
+          Something went wrong with a product or a procedure, or somebody was unwell or hurt? <Link href="/report">Report it</Link>. Quality and Pharmacovigilance get it at once.
         </p>
-        <p>
-          Something was not done as its procedure says? <Link href="/navigator/deviations/new">Report a deviation</Link>
-        </p>
-        <p className="small muted">An adverse event is never raised here. Tell Pharmacovigilance the same working day.</p>
       </Section>
     );
   }
@@ -52,7 +47,6 @@ export default async function NewIssue({ searchParams }: { searchParams: Promise
         {type.about} It goes to {type.handler_name}, with a target of {showDate(addDays(cairoDay(), type.target_days))}. <Link href="/navigator/issues/new">Choose another type</Link>
       </p>
       <ActionForm action={raiseAction.bind(null, type.id)}>
-        <CarryIn title="subject" />
         <IssueFields
           type={type}
           fields={fieldsOf(store, type.id)}

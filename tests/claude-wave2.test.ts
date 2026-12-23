@@ -14,18 +14,20 @@ import { CAUSES } from "../src/lib/deviation.ts";
 import { classify as classifyDeviation, openDeviation, saveInvestigation, type DeviationInput } from "../src/lib/deviation-work.ts";
 import { correctChangeSummary, getIssue, openRevision, type IssueRow } from "../src/lib/documents.ts";
 import { filesDir } from "../src/lib/files.ts";
-import { harmSaid, HARM_FIRST } from "../src/lib/harm-words.ts";
+import { harmWord } from "../src/lib/harm-words.ts";
 import { catchUp, draftIssueConclusion } from "../src/lib/issue-draft.ts";
 import { issueTypes, fieldsOf, loadStart } from "../src/lib/issue-setup.ts";
 import { actionsOf, clearIssue, completeAction, raiseIssue } from "../src/lib/issue-workflow.ts";
 import { editIssue, getQualityIssue, journalOfIssue, valuesOf } from "../src/lib/issue-manager.ts";
 import { MASK, maskPeople } from "../src/lib/name-match.ts";
-import { evidenceOf, getRecord, journalOfRecord, keepTitleSuggested } from "../src/lib/quality-record.ts";
+import { evidenceOf, getRecord, journalOfRecord } from "../src/lib/quality-record.ts";
 import { draftConclusion, draftReply, draftRootCause } from "../src/lib/record-draft.ts";
 import { decideRecall, openRecall, recordAuthorityClass, saveBatch, saveHazard } from "../src/lib/recall-work.ts";
 import { HAZARD_KEYS } from "../src/lib/recall.ts";
 import { joinTeam } from "../src/lib/quality-steps.ts";
 import { draftReviewNote, draftYearSummary } from "../src/lib/review-draft.ts";
+import { sendReport, type SendInput } from "../src/lib/report.ts";
+import { sortReport } from "../src/lib/report-sort.ts";
 import { readScans, scansWaiting, SCANS_A_NIGHT } from "../src/lib/scan-reader.ts";
 import type { Ask } from "../src/lib/sop-reader.ts";
 import { saveSopText, type SopText } from "../src/lib/sop-text.ts";
@@ -469,35 +471,36 @@ describe("RC-11 the Authority's recall letter read into its form", () => {
 
 // ── GEN-12 ──
 
-describe("GEN-12 What is this? on Home", () => {
-  it("GEN-12 Claude names the log among those the person may start, a pick of another is dropped, and harm to a patient is said by AEGIS itself", async () => {
+/** One report behind the one door, as a representative sends it. */
+const REPORT = (n: number, over: Partial<SendInput> = {}): SendInput => ({
+  draft: `a-draft-number-${n}`, words: "Ahmed Samir says a pharmacy found broken Satocal tablets in a blister.", harm: "no", sure: false, again: true, who: "", phone: "", product: "Satocal", batch: "2611A", noProduct: false, happenedOn: "", place: "Giza", photo: null, ...over,
+});
+const sent = (w: World, n: number, over: Partial<SendInput> = {}) => (sendReport(w.db, w.rep, REPORT(n, over), h(0)) as { number: string }).number;
+
+describe("GEN-12 What is this? on the page a report is sorted on", () => {
+  it("GEN-12 Claude names one of the ways a report can go, with why and a title, no name is sent, and only Quality asks", async () => {
     const w = await makeWorld();
-    const words = "Ahmed Samir says a pharmacy found broken Satocal tablets in a blister, and a patient got a rash.";
-    const { ask, asked } = fakeClaude({ log: "complaint", why: "A pharmacy says the tablets are broken.", title: "Broken Satocal tablets in the blister", others: ["deviation", "capa", "complaint"], safety: false });
-    const r = await whatIsThis(w.db, w.rep, words, ask);
-    expect(r).toEqual({
-      choices: [{ href: "/navigator/complaints/new", name: "a complaint" }, { href: "/navigator/deviations/new", name: "a deviation" }],
-      why: "A pharmacy says the tablets are broken.", title: "Broken Satocal tablets in the blister", details: words, safety: true,
-    });
+    const number = sent(w, 1);
+    const { ask, asked } = fakeClaude({ way: "complaint", why: "A pharmacy says the tablets are broken.", title: "Broken Satocal tablets in the blister", safety: false });
+    expect(await whatIsThis(w.db, w.controller, number, ask)).toEqual({ way: "complaint", name: "A complaint", why: "A pharmacy says the tablets are broken.", title: "Broken Satocal tablets in the blister", safety: false });
+    expect(said(asked)).toContain("broken Satocal tablets");
     expect(said(asked)).not.toContain("Ahmed Samir");
-    await expect(whatIsThis(w.db, w.rep, "Broken.", ask)).rejects.toThrow("Say in a sentence or two what happened: what, where, and to what.");
-    // A log Claude names that is not one of the person's is dropped: they choose themselves.
-    const other = await whatIsThis(w.db, w.rep, "The label on a carton of Satocal was smudged.", fakeClaude({ log: "recall", why: "x", title: "Smudged label", others: [], safety: false }).ask);
-    expect(other).toMatchObject({ choices: [], why: "", safety: false });
-    expect(harmSaid("The patient was taken to hospital after the second dose.")).toBe(true);
-    expect(harmSaid("المريض عنده حساسية بعد الجرعة")).toBe(true);
-    expect(harmSaid("The label was smudged.")).toBe(false);
-    expect(HARM_FIRST).toContain("tell Pharmacovigilance today");
+    // A way that is none of the four is dropped: Quality chooses itself.
+    expect(await whatIsThis(w.db, w.controller, number, fakeClaude({ way: "recall", why: "x", title: "Smudged label", safety: true }).ask)).toEqual({ way: null, name: "", why: "", title: "Smudged label", safety: true });
+    await expect(whatIsThis(w.db, w.rep, number, ask)).rejects.toThrow("Your role does not allow this.");
+    await expect(whatIsThis(w.db, w.controller, number, null)).rejects.toThrow(/needs Claude's key/);
+    // Harm is asked of the person by AEGIS itself, and never waits for Claude (RP-02).
+    expect([harmWord("The patient was taken to hospital after the second dose."), harmWord("المريض عنده حساسية بعد الجرعة"), harmWord("The label was smudged.")]).toEqual(["hospital", "حساسية", ""]);
   });
 
-  it("GEN-12 a record opened with the title Claude suggested says so in its journal; one typed by hand says nothing", async () => {
+  it("GEN-12 RP-04 a record opened with the title Claude suggested says so in its journal; one typed by hand says nothing", async () => {
     const w = await makeWorld();
-    const id = openDeviation(w.db, w.rep, T_DEV(w), h(0));
-    keepTitleSuggested(w.db, w.rep, id, MODEL, h(0));
-    expect(journalOfRecord(w.db, id)[0]).toMatchObject({ comment: "Title suggested by Claude", detail: `The title was drafted by Claude (${MODEL}); Ahmed Samir read it, edited it as needed and saved it.` });
-    const typed = openDeviation(w.db, w.rep, T_DEV(w), h(0));
-    keepTitleSuggested(w.db, w.rep, typed, null, h(0));
-    expect(journalOfRecord(w.db, typed).map((e) => e.comment)).not.toContain("Title suggested by Claude");
+    const sort = (n: number, drafted: string | null) => sortReport(w.db, w.controller, sent(w, n), {
+      way: "complaint", level: "minor", words: "It does not reach the patient.", joined: "", seen: 0, title: "Broken Satocal tablets in the blister", ownerId: w.controller.id, product: "Satocal", batch: "2611A", fromKind: "pharmacy", sample: "none", safety: "none",
+      against: "", department: "", registered: "", type: "", hold: "", holdNote: "", lasted: "", highest: "", lowest: "", condition: "", stage: "", placed: "", quantity: "", unit: "", drafted,
+    }, h(1)).record!.id;
+    expect(journalOfRecord(w.db, sort(1, MODEL)).find((e) => e.comment === "Title suggested by Claude")!.detail).toBe(`The title was drafted by Claude (${MODEL}); Mona Adel read it, edited it as needed and saved it.`);
+    expect(journalOfRecord(w.db, sort(2, null)).map((e) => e.comment)).not.toContain("Title suggested by Claude");
   });
 });
 

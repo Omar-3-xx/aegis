@@ -23,16 +23,16 @@ const B = [
   ["15 work is given back for no reason", NM, "if (words.length < SHORTEST && !person) throw", "if (false) throw", O, "GEN-15 AC-07"],
   ["16 the database lets what was said be changed", PS, "CREATE TRIGGER work_passes_no_change BEFORE UPDATE ON work_passes\nBEGIN SELECT RAISE(ABORT, 'Who passed work on, and why, is never changed.'); END;\n", "", O, "GEN-15 ST-03"],
   ["17 the database lets what was said be deleted", PS, "\nCREATE TRIGGER work_passes_no_delete BEFORE DELETE ON work_passes\nBEGIN SELECT RAISE(ABORT, 'Who passed work on, and why, is never deleted.'); END;", "", O, "GEN-15 ST-03"],
-  ["18 a report of someone else is shown as one's own", HO, "r.opened_by === user.id && keep(r.closed_on)", "keep(r.closed_on)", H, "GEN-06 a person reads what became"],
+  ["18 a report of someone else is shown as one's own", HO, "r.opened_by === user.id && !became.has(r.id) && keep(r.closed_on)", "!became.has(r.id) && keep(r.closed_on)", H, "GEN-06 a person reads what became"],
   ["19 what ended long ago stays on Home", HO, "ended === null || ended >= addDays(today, -MONTH)", "true", H, "GEN-06 a person reads what became"],
   ["20 everyone reads where each document stands", HO, "  if (!can(user, \"manageDocuments\")) return [];\n", "", H, "GEN-06 DC-32"],
   ["21 Administration is in everyone's bar", SC, "    ...(run ? [{ id: \"administration\"", "    ...(true ? [{ id: \"administration\"", H, "GEN-16 AC-07"],
   ["22 a screen that left the bar is reached from nowhere", SC, ", ...has(\"/staff-link\")", "", H, "GEN-16 NV-01 AC-07"],
   ["23 the bar marks the first place that fits, not the nearest", PL, "sort((a, b) => b.n - a.n)", "sort((a, b) => a.n - b.n)", H, "GEN-16 AC-07"],
-  ["24 Quality reads its records in Arabic", "src/lib/users.ts", "!has(user, \"system_admin\", \"document_controller\", \"quality_approver\", \"inspector\")", "!has(user, \"system_admin\", \"inspector\")", A, "GEN-16"],
+  ["24 Quality reads its records in Arabic", "src/lib/users.ts", "!has(user, \"system_admin\", \"document_controller\", \"quality_approver\", \"inspector\", ...PV_ROLES)", "!has(user, \"system_admin\", \"inspector\", ...PV_ROLES)", A, "GEN-16"],
   ["25 the choice of English is not kept to", LA, "=== \"en\" ? \"en\" : \"ar\"", "=== \"en\" ? \"ar\" : \"ar\"", A, "GEN-16"],
   ["26 any word is kept as a language", LC, "form.get(\"lang\") === \"en\" ? \"en\" : \"ar\"", "String(form.get(\"lang\"))", A, "GEN-16 the choice is kept"],
-  ["27 an employee may not ask where to report", WT, "[...starts.report, ...starts.quality]", "[...starts.quality]", "tests/claude-wave2.test.ts", "GEN-12"],
+  ["27 an employee is offered what only Quality opens", HO, "quality: isQuality(user)", "quality: works", H, "GEN-06 RP-01 AC-07 there is one door"],
   ["28 one piece of work is before two people somewhere in AEGIS", TD, "    if (!owner || owner.id === user.id ||", "    if (!owner || owner.id === user.id || i.key.startsWith(\"feedback:\") ||", E, "GEN-14"],
   ["29 an update moves work to another person and nobody is told", "src/lib/rehearsal.ts", "if (was[key].mine !== now[key].mine) say(", "if (false) say(", "tests/night.test.ts", "BR-08 GEN-14"],
   ["30 an update leaves work before nobody", "src/lib/rehearsal.ts", "filter((key) => !still.has(key))", "filter(() => false)", "tests/night.test.ts", "BR-08 GEN-14"],
@@ -61,7 +61,7 @@ for (const [name, file, from, to, test, filter] of B.filter(([n]) => !only.lengt
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

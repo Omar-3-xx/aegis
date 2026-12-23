@@ -11,7 +11,7 @@ const B = [
   ["Deviations are in the help", H, `id: "deviations", title: "Deviations",`, `id: "deviation-log", title: "Deviations",`],
   ["Training is in the help", H, `id: "training", title: "Training",`, `id: "learning", title: "Training",`],
   ["A document's feedback is named as its button", H, `Open the document and press «Give feedback» to tell`, `Open it and press the speech mark to tell`],
-  ["A problem is reported from Report it", H, `Press «Report it», then «Report a problem»: choose the kind,`, `Press Quality, then Report a problem: choose the type,`],
+  ["A problem is reported from Report it", H, `Whatever went wrong is reported with «Report it»`, `Press Quality, then Report a problem`],
   ["The tools are explained to Document Control only", H, `{ term: "Tools", for: controller, text:`, `{ term: "Tools", text:`],
   ["A folder of your own is explained to Document Control only", H, `the link always opens the Effective issue.", for: controller },`, `the link always opens the Effective issue." },`],
   ["A part asked for is drawn open", P, `open={p.id === first}`, `open={false}`],
@@ -29,7 +29,7 @@ for (const [name, file, from, to] of B) {
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

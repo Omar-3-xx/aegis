@@ -1,0 +1,177 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+// The one door (RP-01 to RP-04, RP-07) and the question to Pharmacovigilance (RP-05, RP-06): each part is broken on
+// purpose, its test is run, the file is restored, and the test must FAIL.
+const RE = "src/lib/report.ts", SO = "src/lib/report-sort.ts", SA = "src/lib/safety.ts", SW = "src/lib/safety-work.ts", DB = "src/lib/store/report-schema.ts", TD = "src/lib/todo.ts", CW = "src/lib/complaint-work.ts", ME = "src/lib/messages.ts", US = "src/lib/users.ts", QR = "src/lib/quality-record.ts", HO = "src/lib/home.ts", HW = "src/lib/harm-words.ts", CL = "src/lib/complaint.ts", DW = "src/lib/deviation-work.ts", NW = "src/lib/nonconformance-work.ts";
+const R = "tests/report.test.ts", S = "tests/safety.test.ts", A = "tests/arabic.test.ts", I = "tests/sign-in.test.ts", X = "tests/screens.test.ts";
+const B = [
+  // Sending one
+  ["1 a poor line sends a report twice", RE, "  if (was) return { kind: \"sent\", number: was.number };\n", "  void was;\n", R, "RP-01 a report sent twice"],
+  ["2 another person's draft is answered with its number", RE, "JSON.stringify([user.id, input.draft,", "JSON.stringify([input.draft,", R, "RP-01 a report sent twice"],
+  ["3 the same words again make a second report with no question", RE, "  if (same) return { kind: \"same\", number: same.number };\n", "  void same;\n", R, "RP-01 a report sent twice"],
+  ["4 harm is held back by a question about an earlier report", RE, " && !(p.harm === \"no\" && harm !== \"no\"))", ")", R, "RP-01 a report sent twice"],
+  ["5 the product is asked before a person who was hurt", RE, "if (harm === \"no\" && !input.noProduct && !product) throw", "if (!input.noProduct && !product) throw", R, "RP-01 a report has its number"],
+  ["6 the Inspector reports", RE, "  if (!mayWrite(user)) throw new AegisError(\"The Inspector role reads only.\");\n", "", R, "RP-01 a report has its number"],
+  ["7 a day that has not come is taken", RE, "  if (day > today) throw", "  if (false) throw", R, "RP-01 a report has its number"],
+  ["8 what was reported can be changed", DB, "${locked(\"reports\", \"What a person reported\")}", "${never(\"reports\", \"What a person reported\")}", R, "RP-01 RP-03 RP-04 the database"],
+  ["9 what was added can be changed", DB, "${locked(\"report_notes\", \"What was added to a report\")}", "${never(\"report_notes\", \"What was added to a report\")}", R, "RP-01 RP-03 RP-04 the database"],
+  ["10 how it was sorted can be changed", DB, "${locked(\"report_sorts\", \"How a report was sorted\")}", "${never(\"report_sorts\", \"How a report was sorted\")}", R, "RP-01 RP-03 RP-04 the database"],
+  ["11 a report can be deleted", DB, "${locked(\"reports\", \"What a person reported\")}", "CREATE TRIGGER reports_no_change BEFORE UPDATE ON reports BEGIN SELECT RAISE(ABORT, 'What a person reported is never changed.'); END;", R, "RP-01 RP-03 RP-04 the database"],
+  ["12 the database lets anybody sort", DB, "r.role IN ('document_controller', 'quality_approver', 'system_admin'))", "r.role IS NOT NULL) AND 1 = 0", R, "RP-01 RP-03 RP-04 the database"],
+  // Harm is asked, and few read it
+  ["13 a word of harm is not asked about", RE, "  if (word && !input.sure) return { kind: \"ask\", word };\n", "", R, "RP-02 a word that can mean harm"],
+  ["14 the word asked about is not kept", RE, "said, harm, word, who, phone,", "said, harm, \"\", who, phone,", R, "RP-02 a word that can mean harm"],
+  ["15 the words of harm are known in English only", HW, "|حساسية", "", "tests/claude-wave2.test.ts", "GEN-12 Claude names"],
+  ["92 the filling of a pack is taken for a person who was unwell", HW, "(?:ت|وا|ان|ان[ةه])?(?!\\p{L})|(?<!\\p{L})[وف]?(?:حك", "(?:ت|وا|ان|ان[ةه])?|(?<!\\p{L})[وف]?(?:حك", R, "RP-02 a word that can mean harm"],
+  ["16 the audit trail says what happened", RE, "`${user.name} sent ${no}. ${HARM_SAID[harm].en}.`", "`${user.name} sent ${no}. ${HARM_SAID[harm].en}. ${said}`", R, "RP-02 the audit trail"],
+  ["17 a contact in a hidden box is kept", RE, "const phone = harm === \"no\" ? \"\" : optional(", "const phone = optional(", R, "RP-02 the audit trail"],
+  ["18 anybody reads a report by its number", RE, "  return r && seenRecord(db, user, r.kind, r.id) ? p : null;", "  void r;\n  return p;", R, "RP-02 AC-07 whoever sent it"],
+  ["19 Pharmacovigilance reads what it was not asked about", RE, "(isPv(user) && questionOnReport(db, p.id))", "isPv(user)", R, "RP-02 AC-07 whoever sent it"],
+  ["20 whoever works on the record reads whom to call", RE, "return record?.kind === \"complaint\" && record.owner_id === user.id;", "return !!record;", R, "RP-02 AC-07 whoever sent it"],
+  ["21 a photo opens for anybody", "app/files/report/[sha]/route.ts", "/^[0-9a-f]{64}$/.test(sha) ? photoOf(db(), user, sha) : null", "/^[0-9a-f]{64}$/.test(sha) ? { sha256: sha } : null", R, "RP-02 AC-06 a photo opens"],
+  ["22 the link of a photo does not come back after sign-in", "src/server/sign-in-first.ts", "  /^\\/files\\/report\\/[0-9a-f]{64}$/,\n", "", I, "AC-06"],
+  // What is remembered later
+  ["23 a poor line adds it twice", RE, "Date.parse(now) - Date.parse(last.at) < 10 * 60_000) return { kind: \"added\" };", "false) return { kind: \"added\" };", R, "RP-03 it stands under"],
+  ["24 anybody who reads a report adds to it", RE, "  if (!mayAdd(user, p)) throw", "  if (false) throw", R, "RP-03 it stands under"],
+  ["25 harm that is remembered later asks nobody", RE, "const asked = input.harm && askSafety(", "const asked = false && askSafety(", R, "RP-03 RP-05 harm"],
+  ["26 whoever follows the record is not told of what was added", RE, "    if (record && !isEnded(record)) tell(db, actorOf(user), record.id, `${user.name} added", "    if (false) tell(db, actorOf(user), record.id, `${user.name} added", R, "RP-03 RP-05 harm"],
+  // Sorting
+  ["27 anybody sorts a report", SO, "  assertCan(user, \"manageIssues\");\n", "", R, "RP-04 AC-07 only Quality"],
+  ["28 a report is sorted twice", SO, "  if (!isWaiting(db, p.id)) throw", "  if (false) throw", R, "RP-04 AC-07 only Quality"],
+  ["29 the database keeps two records of one report", DB, "AND r.state NOT IN ('withdrawn', 'cancelled')\n  AND (r.closed_at", "AND r.state = 'none'\n  AND (r.closed_at", R, "RP-04 AC-07 only Quality"],
+  ["30 a report whose record was withdrawn is forgotten", RE, "const GONE = \"('withdrawn', 'cancelled')\";", "const GONE = \"('none')\";", R, "RP-04 AC-07 only Quality"],
+  ["31 the clocks begin when Quality sorts it", SO, "{ by: { id: p.by_id, name: p.by }, at: p.sent_at, number: p.number }", "{ by: { id: p.by_id, name: p.by }, at: now, number: p.number }", R, "RP-04 CP-01 a complaint opens itself"],
+  ["32 the record forgets who saw it", SO, "{ by: { id: p.by_id, name: p.by }, at: p.sent_at,", "{ by: { id: user.id, name: user.name }, at: p.sent_at,", R, "RP-04 CP-01 a complaint opens itself"],
+  ["33 what was added is left out of the record", RE, ".filter((n) => !until || n.at <= until)", ".slice(99)", R, "RP-04 CP-01 a complaint opens itself"],
+  ["34 the photos stay behind", SO, "    keepPhotos(db, user, id, p, now);\n    for (const r", "    for (const r", R, "RP-04 CP-01 a complaint opens itself"],
+  ["35 what nobody asked is guessed", SO, "immediate: NOT_SAID,", "immediate: \"It was made safe.\",", R, "RP-04 DV-01 RL-09"],
+  ["36 harm is sorted away", SO, "    if (hurt) throw", "    if (false) throw", R, "RP-04 RP-05 harm is never"],
+  ["37 what is critical asks nobody", SO, "if (level === \"critical\" || (way === \"complaint\" && input.safety !== \"none\")) askSafety(", "if (way === \"complaint\" && input.safety !== \"none\") askSafety(", R, "RP-04 RP-05 harm is never"],
+  ["38 a report is kept with one that is itself kept with another", SO, "  if (s.sort?.way === \"joined\") return", "  if (false) return", R, "RP-04 RP-07 an answer"],
+  ["39 a report others are kept with is given away", SO, "      if (keptWith(db, p.id).length) throw", "      if (false) throw", R, "RP-04 RP-07 an answer"],
+  ["40 an answered report is not read again when somebody adds to it", RE, " AND NOT EXISTS (SELECT 1 FROM report_notes n WHERE n.report_id = p.id AND n.at > CASE WHEN s.record_id IS NULL THEN s.at ELSE r.closed_at END)", "", R, "RP-04 RP-07 an answer"],
+  ["41 the record is not told that another person saw it", SO, "  keepPhotos(db, user, recordId, p, now, entry);\n", "  void entry;\n", R, "RP-04 RP-07 an answer"],
+  ["42 an old report is offered as the same", SO, "addMonths(today, -NEAR_MONTHS)", "addMonths(today, -99)", R, "RP-04 what stands near it"],
+  ["43 the same batch does not come first", SO, "ORDER BY batch <> '' AND batch = ? COLLATE NOCASE DESC, id DESC LIMIT 20", "ORDER BY ? = 'x', id DESC LIMIT 20", R, "RP-04 what stands near it"],
+  ["44 harm waits behind the rest", TD, "hands: hands(p.number), first: p.harmed === \"no\" ? 2 : 0,", "hands: hands(p.number), first: 2,", R, "RP-03 RP-04 harm that an addition"],
+  ["45 Quality has days to read a report", TD, "due: sameWorkingDay(cairoDay(since)), since, on: [\"report\", p.number]", "due: addDays(cairoDay(since), 5), since, on: [\"report\", p.number]", R, "RP-04 GEN-14 a report waits"],
+  // What they read of it
+  ["46 Home shows the record as a second report of theirs", HO, " && !became.has(r.id)", "", R, "RP-07 GEN-06"],
+  ["47 nobody hears that their report was answered", TD, "    else if (s.sort && !s.waiting) {", "    else if (s.record && !s.waiting) {", R, "RP-07 GEN-06"],
+  ["48 a person is told what they did themselves", TD, "if (by !== user.id && cairoDay(at_)", "if (cairoDay(at_)", R, "RP-07 GEN-06"],
+  ["49 a report never leaves Home", HO, "const keep = (ended: string | null) => ended === null || ended >= addDays(today, -MONTH);", "const keep = (ended: string | null) => ended === null || !!ended;", R, "RP-07 GEN-06"],
+  ["50 the page of a report is in English for an employee", "app/(app)/report/[number]/page.tsx", "say(\"Who has it now\", \"عند مَن الآن\")", "\"Who has it now\"", A, "GEN-16 GEN-06 A report"],
+  ["51 what they remember later is asked in English", "app/(app)/report/[number]/add/page.tsx", "say(\"Add to your report\", \"إضافة إلى بلاغك\")", "\"Add to your report\"", A, "GEN-16 GEN-06 Add to a report"],
+  // The question to Pharmacovigilance
+  ["52 a report of harm waits for Quality to sort it", RE, "    if (harm !== \"no\") askSafety(", "    if (harm === \"none\" as never) askSafety(", S, "RP-05 a yes and a not sure"],
+  ["53 whoever is not sure is not asked about", RE, "    if (harm !== \"no\") askSafety(", "    if (harm === \"yes\") askSafety(", S, "RP-05 a yes and a not sure"],
+  ["54 a complaint asks a second time", SA, "  if (db.prepare(\"SELECT 1 FROM safety_questions WHERE report_id = ? OR record_id = ?\").get(report, record)) return false;\n", "", S, "RP-05 CP-03"],
+  ["55 a complaint nobody reported asks nobody", CW, "    if (c.safety !== \"none\" && !from) askSafety(", "    if (false) askSafety(", S, "RP-05 CP-03"],
+  ["56 the deputy has it before the day ends", SA, ".sort()[1];", ".sort()[0];", S, "RP-05 the QPPV has it"],
+  ["57 the deputy never has it", SA, "p.qppv.some(signsIn) && now < deputyFrom(waitsSince(q)) ? p.qppv", "p.qppv.some(signsIn) ? p.qppv", S, "RP-05 the QPPV has it"],
+  ["58 it waits for a QPPV who cannot sign in", SA, "return p.qppv.some(signsIn) && now <", "return p.qppv.length && now <", S, "RP-05 the QPPV has it"],
+  ["59 nobody is called when it is not opened", SA, "(!pvSignsIn(p) || now >= addHours(q.unheard_at, OPEN_HOURS))", "!pvSignsIn(p)", S, "RP-05 nobody opened it"],
+  ["60 Quality calls while they still have time", SW, "  if (!toCall(q, pvPeople(db), now)) throw", "  if (false) throw", S, "RP-05 nobody opened it"],
+  ["61 anybody writes that Pharmacovigilance was called", SW, "export function callPv(db: Db, user: User, id: number, who: string, now = nowIso()) {\n  assertCan(user, \"manageIssues\");\n", "export function callPv(db: Db, user: User, id: number, who: string, now = nowIso()) {\n", S, "RP-05 nobody opened it"],
+  ["62 nobody hears that nobody of Pharmacovigilance can sign in", TD, "  if (admin && waiting.length && !pvSignsIn(people)) {", "  if (false && !pvSignsIn(people)) {", S, "RP-05 while nobody of"],
+  ["63 with nobody to ask, Quality waits two hours", SA, "(!pvSignsIn(p) || now >=", "(now >=", S, "RP-05 while nobody of"],
+  ["64 the deputy is not told in Phoenix when it comes to them", ME, " || safetyMoved(db, nowIso(now))", "", S, "RP-05 MS-03"],
+  ["65 more harm after the answer asks nothing", SA, "(q.answered_at === null && q.by_hand === null) || q.again_id !== null;", "q.answered_at === null && q.by_hand === null;", S, "RP-05 more harm"],
+  ["66 it is asked again under its old line, which was cleared", SA, "`${what}:${q.id}${q.harm_id ? `:${q.harm_id}` : \"\"}`", "`${what}:${q.id}`", S, "RP-05 more harm"],
+  // The answer
+  ["67 the answer is not signed", SW, "  const sign = signature(db, user);\n", "  const sign = (...said: string[]) => void said;\n", S, "RP-06 AC-12"],
+  ["68 Quality answers for Pharmacovigilance", SW, "  if (!isPv(user)) throw new AegisError(\"Only Pharmacovigilance says whether it is a safety case.\");\n", "", S, "RP-06 AC-12"],
+  ["69 the database takes an answer from anybody", DB, "r.role IN (${list(PV_ROLES)}))\nBEGIN SELECT RAISE(ABORT, 'Only Pharmacovigilance says", "r.role IS NOT NULL) AND 1 = 0\nBEGIN SELECT RAISE(ABORT, 'Only Pharmacovigilance says", S, "RP-06 AT-08"],
+  ["70 a no says nothing", SW, "const reason = !yes || before ?", "const reason = before ?", S, "RP-06 AC-12"],
+  ["71 an answer can be rewritten", DB, " OR NEW.safety_case IS NOT OLD.safety_case OR NEW.serious IS NOT OLD.serious\n", "\n", S, "RP-06 AT-08"],
+  ["72 a later answer needs no reason", DB, "  CHECK (length(trim(reason)) >= 5 OR (safety_case = 1 AND no = 1))\n", "  CHECK (length(reason) >= 0)\n", S, "RP-06 AT-08"],
+  ["73 the clock of a question can be moved", DB, " OR NEW.asked_at IS NOT OLD.asked_at\n", "\n", S, "RP-06 AT-08"],
+  ["74 whoever reads it opens it", SW, "  if (!isPv(user) || q.opened_at || !waits(q)) return false;", "  if (q.opened_at || !waits(q)) return false;", S, "RP-06 opening it"],
+  ["75 a question opens for anybody", SW, "  if (!q || !readsSafety(user)) throw", "  if (!q) throw", S, "RP-06 opening it"],
+  ["76 what they answered is not on the complaint", SW, "    if (c && !isEnded(c)) writePvStep(db, user, c.id, \"pv_answer\", now, words_, now);\n    else {", "    if (!c) {", S, "RP-06 what they did"],
+  ["77 what they did before it was sorted is lost", SO, "    if (way === \"complaint\") carryPv(db, user, id, p, now);\n", "", S, "RP-06 what they did"],
+  ["78 the earlier answer stands beside the later one", CW, "  if (kind === \"pv_answer\") strikeAnswer(db, user, id, now);\n", "", S, "RP-06 what they did"],
+  ["79 Quality writes the answer while they can sign in", CW, "  if (kind === \"pv_answer\" && line.asked && pvSignsIn(pvPeople(db))) throw", "  if (false) throw", S, "RP-06 what they did"],
+  ["80 nobody is asked to tell the Chief Executive Officer", TD, "    if (tellsCeo(q) && !told && can(user, \"approveQuality\")) add(", "    if (false && !told) add(", S, "RP-06 a serious case"],
+  ["81 anybody writes that the Chief Executive Officer was told", SW, "  assertCan(user, \"approveQuality\");\n", "", S, "RP-06 a serious case"],
+  ["82 the number of a case is written over", SW, "  if (q.case_no) throw", "  if (false) throw", S, "RP-06 a serious case"],
+  ["83 the answer on a report kept with an earlier one reaches nobody", SW, "standingOf(db, reportById(db, q.report_id as number) as Report).record;", "null;", S, "RP-06 RP-04 whoever"],
+  ["84 whoever follows the earlier report is not told", TD, "COALESCE(q.record_id, s.record_id, j.record_id)", "COALESCE(q.record_id, s.record_id)", S, "RP-06 RP-04 whoever"],
+  ["85 Pharmacovigilance reads every complaint", QR, "const ASKED = \"(r.kind = 'complaint' AND EXISTS (", "const ASKED = \"(r.kind = 'complaint' OR EXISTS (", S, "RP-06 AC-07 AC-17"],
+  ["86 the two roles hold more than the answer", US, "answerSafety: [...PV_ROLES] as Role[],", "answerSafety: [...PV_ROLES] as Role[],\n  answersMore: [...PV_ROLES] as Role[],", S, "RP-06 AC-07 AC-17"],
+  ["88 the page breaks when they change their answer to yes", "src/ui/report-form.tsx", "  useEffect(() => {\n    here.current?.scrollIntoView({ block: \"center\" });\n  }, []);", "  useEffect(() => here.current?.scrollIntoView({ block: \"center\" }), []);", X, "GEN-06 RP-02 DC-36"],
+  ["89 the boxes of a deviation stand under a complaint", "app/globals.css", "\n[hidden] {\n  display: none !important;\n}\n", "\n", X, "GEN-06 RP-04 what a screen hides"],
+  ["90 what was not said is English on an Arabic page", "app/(app)/report/[number]/page.tsx", "            none={say(\"Not said\", \"لم يُذكر\")}\n", "", A, "GEN-16 GEN-06 A report that was answered"],
+  ["91 Arabic words beside a number lose their order", RE, "${/[\\u0600-\\u06ff]/.test(title) ? inside(title) : title}", "${title}", R, "RP-07 GEN-06"],
+  // Harm that is told later
+  ["93 harm that an addition tells of is still read as no", RE, "THEN 'yes' ELSE p.harm END AS harmed", "THEN p.harm ELSE p.harm END AS harmed", R, "RP-03 RP-04 harm that an addition"],
+  ["100 a report kept with another says that it came back", "app/(app)/report/[number]/page.tsx", "<h2>{s.with ? `It is kept with ${s.with.number}` : sorts.length", "<h2>{sorts.length", A, "RP-04 RP-07 a report that is kept"],
+  ["99 harm is kept under a report nobody was asked about", SO, "  if (p.harmed !== \"no\" && !questionOnReport(db, other.id)) return", "  if (false) return", R, "RP-03 RP-04 harm that an addition"],
+  ["94 a complaint ends without Pharmacovigilance when the harm was told later", "src/lib/complaint.ts", "line.complaint.safety !== \"none\" || !!line.asked;", "line.complaint.safety !== \"none\";", S, "RP-05 CP-07 harm told after"],
+  ["95 harm after their answer leaves the complaint as answered", "src/lib/complaint.ts", "line.asked && !line.closed_at && waits(line.asked) ? null : step(\"pv_answer\")?.at", "step(\"pv_answer\")?.at", S, "RP-05 CP-07 harm told after"],
+  ["96 harm after an answer that Quality wrote asks nothing", SA, "HARM(what, `COALESCE(${BY_HAND(\"recorded_at\")}, a.at)`, true)", "HARM(what, \"a.at\", true)", S, "RP-05 CP-07 harm told after an answer"],
+  ["97 Quality cannot write the second answer for them", "src/lib/complaint.ts", " && !answersAgain(line, kind)", "", S, "RP-05 CP-07 harm told after an answer"],
+  ["98 the first answer that Quality wrote stands beside the second", CW, "    if (answersAgain(line, kind)) strikeAnswer(db, user, id, now);\n", "", S, "RP-05 CP-07 harm told after an answer"],
+  // What the review of 23 December found
+  ["101 another answer from the same page is lost", RE, "input.draft, said, harm, who, phone, product,", "input.draft, said, product,", R, "RP-01 a report sent twice"],
+  ["102 a report is sorted without what was added meanwhile", SO, "  if (notesOf(db, p.id).length > input.seen) throw", "  if (false) throw", R, "RP-04 what somebody adds while"],
+  ["103 an answer is signed without what was added meanwhile", SW, "  if (q.report_id && notesOf(db, q.report_id).length > input.seen) throw", "  if (false) throw", S, "RP-06 what somebody adds while"],
+  ["104 the audit trail has the words again when a complaint opens", CW, "(from && text ? `As ${from.number} says.` : text)", "text", R, "RP-02 nor does it"],
+  ["105 and when it is corrected", CW, "{ before: quiet(before, there), after: quiet(after, there), reason: why }", "{ before, after, reason: why }", R, "RP-02 nor does it"],
+  ["106 the audit trail has the words again when a deviation opens", DW, "details: from ? `As ${from.number} says.` : row.details, department", "details: row.details, department", R, "RP-02 nor does it"],
+  ["107 and when that is corrected", DW, "{ before: { ...before, details: there(before.details) }, after: { ...after, details: there(after.details) }, reason: why }", "{ before, after, reason: why }", R, "RP-02 nor does it"],
+  ["108 the audit trail has the words again when stock is reported", NW, "const failed = from ? `As ${from.number} says.` : f.failed;", "const failed = f.failed;", R, "RP-02 nor does it"],
+  ["109 and when that is corrected", NW, "{ before: { ...before, failed: there(before.failed) }, after: { ...after, failed: there(after.failed) }, reason: why }", "{ before, after, reason: why }", R, "RP-02 nor does it"],
+  ["110 everybody on a complaint reads who the person is", CL, "[line.owner_id, line.opened_by, line.complaint.receiver_id].includes(user.id) ||", "!!user ||", R, "RP-02 AC-07 whoever sent it"],
+  ["111 the page of a complaint names the person to everybody", "app/(app)/navigator/complaints/[number]/page.tsx", "...(person ? [c.from_name, c.from_contact] : [])", "c.from_name, c.from_contact", X, "RP-02 AC-07 RP-06"],
+  ["112 and says what happened to them", "app/(app)/navigator/complaints/[number]/page.tsx", "{person ? <div><Lines>{c.safety_detail}</Lines></div> : null}", "<div><Lines>{c.safety_detail}</Lines></div>", X, "RP-02 AC-07 RP-06"],
+  ["113 its paper names the person to everybody", "app/(app)/navigator/complaints/[number]/paper/page.tsx", "...(person ? [c.from_name, c.from_contact] : [])", "c.from_name, c.from_contact", X, "RP-02 AC-07 RP-06"],
+  ["114 its paper says what happened to them", "app/(app)/navigator/complaints/[number]/paper/page.tsx", "...(person ? [c.safety_detail] : [])", "c.safety_detail", X, "RP-02 AC-07 RP-06"],
+  ["115 a complaint ends before the harm that is kept with it is answered", CL, "asked?.report_id ? questionsKeptWith(db, r.id).filter(waits).map((q) => q.ref) : []", "[]", S, "RP-06 CP-07 harm in a report"],
+  ["116 harm is kept with a complaint that says nobody was harmed", SO, "  if (p.harmed !== \"no\" && s.record?.kind === \"complaint\" && complaintOf(db, s.record.id).safety === \"none\") return", "  if (false) return", S, "RP-06 CP-07 harm in a report"],
+  ["117 a report is kept with one that has ended", SO, "  if (s.record && isEnded(s.record)) return", "  if (false) return", R, "RP-03 RP-04 what is added after"],
+  ["118 what is added after its record ended reaches nobody", RE, "THEN s.at ELSE r.closed_at END", "THEN s.at END", R, "RP-03 RP-04 what is added after"],
+  ["119 a report that waits again cannot become another record", DB, "  AND (r.closed_at IS NULL OR NOT EXISTS (SELECT 1 FROM report_notes n WHERE n.report_id = NEW.report_id AND n.at > r.closed_at)))\n", ")\n", R, "RP-03 RP-04 what is added after"],
+  ["120 the database keeps a second record though nothing was added", DB, "(r.closed_at IS NULL OR NOT EXISTS (SELECT 1 FROM report_notes n WHERE n.report_id = NEW.report_id AND n.at > r.closed_at))", "r.closed_at IS NULL", R, "RP-03 RP-04 what is added after"],
+  ["121 whoever follows the record hears of no addition", TD, "  for (const n of added) add(", "  for (const n of added.slice(99)) add(", R, "RP-03 RP-05 harm that is remembered"],
+  ["122 more harm that nobody opens is not called about", SA, "ELSE ${HARM(\"at\", HEARD, true)} END AS unheard_at", "ELSE NULL END AS unheard_at", S, "RP-05 more harm that nobody opened"],
+  ["123 having opened the first harm counts for the later one", SA, " AND s.at >= ${HARM_AT} ORDER BY", " ORDER BY", S, "RP-05 more harm that nobody opened"],
+  ["124 the database lets anybody open a question", DB, "WHEN NEW.kind = 'opened' AND NOT EXISTS", "WHEN 1 = 0 AND NOT EXISTS", S, "RP-06 AT-08"],
+  ["125 when they opened it can be changed", DB, "${locked(\"safety_steps\",", "${never(\"safety_steps\",", S, "RP-06 AT-08"],
+  ["126 a report of harm ends with an answer before theirs", SO, "      if (open) throw", "      if (false) throw", S, "RP-06 RP-04 a report of harm"],
+  ["127 or is kept with one that ended so", SO, "  if (!s.waiting && !s.record && pvWaits(db, p)) return", "  if (false) return", S, "RP-06 RP-04 a report of harm"],
+  ["128 plain words for pain are not known", HW, "(?<!\\p{L})(?:dead|sick|ill|pains?|painful)(?!\\p{L})|", "", R, "RP-02 a word that can mean harm"],
+  ["129 information is taken for a death", HW, "(?<!\\p{L})[وف]?(?:مات", "(?:مات", R, "RP-02 a word that can mean harm"],
+  ["130 a photo sent after the words is dropped", RE, " && last.photo_sha256 === (input.photo?.sha256 ?? null)", "", R, "RP-03 it stands under"],
+  ["131 the title of a question says its number to anybody", "app/(app)/safety/[id]/page.tsx", "user && readsSafety(user) ?", "user || !user ?", R, "RP-02 RP-03 AC-07 a question"],
+  ["132 the end of a session takes the words with it", "app/(app)/report/actions.ts", "  if (!user) return { kind: \"signin\" };\n  try {\n    const store = db();\n    const added", "  if (!user) redirect(\"/sign-in\");\n  try {\n    const store = db();\n    const added", R, "RP-02 RP-03 AC-07 a question"],
+  ["133 Quality strikes out what Pharmacovigilance signed", CW, "  if (line.asked && e.kind === \"pv_answer\" && answersOf(", "  if (false && answersOf(", S, "RP-06 what Pharmacovigilance signed"],
+  ["134 Quality strikes out that they were told", CW, "  if (line.asked && e.kind === \"pv_told\") return", "  if (false) return", S, "RP-06 what Pharmacovigilance signed"],
+  ["135 a serious answer that Quality wrote is told to nobody", SA, "(q.by_hand ? q.by_hand_said === ANSWERS.serious : !!q.serious)", "!!q.serious", S, "RP-06 an answer that Quality wrote"],
+  ["136 Quality writes an answer that is none of the three", CW, "ANSWERS[oneOf(input.answer ?? \"\", ANSWERS, \"what Pharmacovigilance answered\")]", "\"\"", S, "RP-05 CP-07 harm told after an answer"],
+  ["137 whoever reported the same does not hear where it went", TD, "`sorted:${s.sort.id}${s.with ? `:${moved.id}` : \"\"}`", "`sorted:${s.sort.id}`", R, "RP-07 GEN-06"],
+  ["138 they are called about what somebody told them", CW, "    if (kind === \"pv_told\" && line.asked?.unheard_at) writeStep(", "    if (false) writeStep(", S, "RP-06 what they did"],
+  ["139 the answer that Quality wrote is lost when it is sorted again", SO, "  if (q.by_hand && !waits(q)) writePvStep(", "  if (false) writePvStep(", S, "RP-06 an answer that Quality wrote"],
+  ["140 Quality is not asked which of the three it was", "app/(app)/navigator/complaints/[number]/page.tsx", "{k === \"pv_answer\" && r.asked ?", "{k === \"none\" ?", X, "RP-02 AC-07 RP-06"],
+  ["141 a report kept with it is forgotten when it ends with an answer", SO, "[p, ...keptWith(db, p.id)].find((r) => pvWaits(db, r))", "[p].find((r) => pvWaits(db, r))", S, "RP-06 RP-04 a report ends with an answer"],
+  ["142 its harm is lost when the first one says not sure", SO, "[p, ...keptWith(db, p.id)].find((r) => r.harmed", "[p].find((r) => r.harmed", R, "RP-04 RP-03 a record that is opened after"],
+  ["143 its photo never reaches the record", SO, "    for (const r of keptWith(db, p.id)) sayKept(", "    for (const r of keptWith(db, p.id).slice(99)) sayKept(", R, "RP-04 RP-03 a record that is opened after"],
+  ["87 an employee opens a record in Quality's own log", "app/(app)/navigator/complaints/new/page.tsx", "redirect(\"/report\")", "void 0", X, "GEN-06 DV-01 RL-09 CP-01"],
+];
+// node scripts/breaks/one-door.mjs 7,28 runs only those, to finish a run that was cut.
+const only = (process.argv[2] ?? "").split(",").filter(Boolean);
+let bad = 0;
+for (const [name, file, from, to, test, filter] of B.filter(([n]) => !only.length || only.includes(n.split(" ")[0]))) {
+  const was = readFileSync(file, "utf8");
+  const text = was.replace(/\r\n/g, "\n");
+  if (text.split(from).length !== 2) { console.log(`?? ${name}: not found once`); bad++; continue; }
+  writeFileSync(file, text.replace(from, () => to));
+  const r = spawnSync("node", ["node_modules/vitest/vitest.mjs", "run", test, "-t", filter], { encoding: "utf8" });
+  writeFileSync(file, was);
+  const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
+  const m = out.match(/Tests\s+(.*)/);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
+  if (!failed) bad++;
+  console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
+}
+console.log(bad ? `${bad} not proven` : "every fix proven");

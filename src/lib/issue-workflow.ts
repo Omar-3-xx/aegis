@@ -55,8 +55,7 @@ function firstHandler(db: Db, type: IssueType): User {
   return found;
 }
 
-/** `titleBy` is the model when the subject is the one Claude suggested on Home (GEN-12). */
-export type RaiseInput = Omit<IssueInput, "priority"> & { typeId: number; priority?: string; document?: DocumentInput | null; titleBy?: string | null };
+export type RaiseInput = Omit<IssueInput, "priority"> & { typeId: number; priority?: string; document?: DocumentInput | null };
 
 export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoDay()): number {
   if (!canRaise(user)) throw new AegisError("The Inspector role reads only.");
@@ -75,11 +74,10 @@ export function raiseIssue(db: Db, user: User, input: RaiseInput, today = cairoD
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(nextIssueNumber(db, today), type.id, row.subject, row.details, row.company_id, row.contact_id, row.priority, row.severity_id, row.category_id, row.product_id, user.id, at, handler.id, target, addDays(today, type.follow_days), type.path_id).lastInsertRowid);
     for (const [field, value] of values) if (value) saveValue(db, id, field, value);
-    const titleBy = input.titleBy ?? null;
-    const entry = note(db, id, actorOf(user), "Issue raised", { detail: withDrafted(row.subject, titleBy, user, "the subject"), passedTo: handler.id }, at);
+    const entry = note(db, id, actorOf(user), "Issue raised", { detail: row.subject, passedTo: handler.id }, at);
     if (doc) keepDocument(db, user, id, doc, entry, at);
     log(db, actorOf(user), id, "Issue raised", `${user.name} raised ${issueNumber(db, id)}, ${type.name}: ${row.subject}. It is handled by ${handler.name}.`, {
-      after: { type: type.name, subject: row.subject, details: row.details, priority: PRIORITIES[row.priority], handler: handler.name, target, ...(doc ? { document: doc.title } : {}), ...draftedAfter(titleBy) },
+      after: { type: type.name, subject: row.subject, details: row.details, priority: PRIORITIES[row.priority], handler: handler.name, target, ...(doc ? { document: doc.title } : {}) },
     }, at);
     if (type.auto_start && type.path_id && stepsOf(db, type.path_id).length) start(db, SYSTEM, id, type.path_id, today, at);
     return id;

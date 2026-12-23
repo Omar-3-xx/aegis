@@ -82,21 +82,21 @@ export function Tag({ kind, children }: { kind: string; children: ReactNode }) {
   return <span className={`tag ${kind}`}>{children}</span>;
 }
 
-export function Facts({ items }: { items: [string, ReactNode][] }) {
+export function Facts({ items, none = "Not set" }: { items: [string, ReactNode][]; none?: string }) {
   return (
     <dl className="facts">
       {items.map(([label, value]) => (
-        <FactRow key={label} label={label} value={value} />
+        <FactRow key={label} label={label} value={value} none={none} />
       ))}
     </dl>
   );
 }
 
-function FactRow({ label, value }: { label: string; value: ReactNode }) {
+function FactRow({ label, value, none }: { label: string; value: ReactNode; none: string }) {
   return (
     <>
       <dt>{label}</dt>
-      <dd>{value === null || value === undefined || value === "" ? <span className="muted">Not set</span> : value}</dd>
+      <dd>{value === null || value === undefined || value === "" ? <span className="muted">{none}</span> : value}</dd>
     </>
   );
 }

@@ -1,11 +1,10 @@
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
-import { draftedAfter, draftedSaid } from "./claude-draft.ts";
 import { getQualityIssue, mayWrite, note as issueNote, readyDocument, seenIssue, type DocumentInput, type ReadyDocument } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { tx, type Db } from "./store/db.ts";
 import type { HandPart } from "./store/hands-schema.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
-import { actorOf, assertCan, can, has, type User } from "./users.ts";
+import { actorOf, assertCan, can, has, isPv, type User } from "./users.ts";
 
 /**
  * What a CAPA (QAS007), a change (QAS008), a recall (QAS010), a complaint (QAS009), an audit (QAS011), a batch release and a
@@ -73,6 +72,9 @@ export function recordByNumber(db: Db, number: string): QaRecord | null {
 
 // ── Who sees it ──
 
+/** RP-06: Pharmacovigilance reads the complaints it was asked about. */
+const ASKED = "(r.kind = 'complaint' AND EXISTS (SELECT 1 FROM safety_questions s WHERE s.record_id = r.id OR s.report_id IN (SELECT x.report_id FROM report_sorts x WHERE x.record_id = r.id)))";
+
 /** The one rule of who sees a record: the people it involves, and the roles that read every issue. Its table is `r`. */
 export function seenBy(user: User): { sql: string; args: number[] } {
   if (can(user, "readEveryIssue")) return { sql: "1 = 1", args: [] };
@@ -84,7 +86,7 @@ export function seenBy(user: User): { sql: string; args: number[] } {
       OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?) OR EXISTS (SELECT 1 FROM au_audits a WHERE a.record_id = r.id AND a.auditee_id = ?)
       OR EXISTS (SELECT 1 FROM au_team a JOIN au_auditors p ON p.id = a.auditor_id WHERE a.record_id = r.id AND p.user_id = ? AND a.removed_at IS NULL)
       OR (r.kind = 'release' AND EXISTS (SELECT 1 FROM br_delegates g WHERE g.user_id = ? AND g.ended_at IS NULL))
-      OR EXISTS (SELECT 1 FROM dv_deviations a WHERE a.record_id = r.id AND a.lead_id = ?))`,
+      OR EXISTS (SELECT 1 FROM dv_deviations a WHERE a.record_id = r.id AND a.lead_id = ?)${isPv(user) ? ` OR ${ASKED}` : ""})`,
     args: Array<number>(11).fill(user.id),
   };
 }
@@ -203,11 +205,17 @@ export function checkRecord(db: Db, user: User, input: RecordInput, labels: { de
   };
 }
 
-export function addRecord(db: Db, user: User, kind: Kind, number: string, state: State, r: ReturnType<typeof checkRecord>, today: string, at: string): number {
+export function addRecord(db: Db, user: Pick<User, "id">, kind: Kind, number: string, state: State, r: ReturnType<typeof checkRecord>, today: string, at: string): number {
   return Number(db.prepare(
     `INSERT INTO qa_records (kind, number, title, details, touches, department, site, own_ref, state, owner_id, opened_by, opened_at, opened_on, issue_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(kind, number, r.title, r.details, r.touches, r.department, r.site, r.ownRef, state, r.owner.id, user.id, at, today, r.issueId).lastInsertRowid);
 }
+
+/**
+ * RP-04: a record that somebody's report became. Whoever reported it opened it, and its clocks run from the moment they sent
+ * it, however long it waited to be sorted. The journal and the audit trail name who sorted it, and when.
+ */
+export type FromReport = { by: Pick<User, "id" | "name">; at: string; number: string };
 
 /** The issue it came from says so in its own journal, as long as that issue is open. */
 export function tellIssue(db: Db, user: User, issueId: number | null, comment: string, at: string) {
@@ -274,11 +282,6 @@ export function writeNote(db: Db, user: User, kind: Kind, id: number, input: { c
  * filled the form's boxes from it, the journal says so, with the model, and that the person who reported it checked
  * them (`filledWith` is the model; null when the person typed every box).
  */
-/** GEN-12: a record opened from "What is this?" on Home kept the title Claude suggested; the journal says so. */
-export function keepTitleSuggested(db: Db, user: User, id: number, model: string | null, at = nowIso()) {
-  if (model) tx(db, () => tell(db, actorOf(user), id, "Title suggested by Claude", draftedSaid(model, user, "the title"), { after: draftedAfter(model) }, at));
-}
-
 export function keepReportedFrom(db: Db, user: User, id: number, doc: ReadyDocument, filledWith: string | null, at = nowIso()) {
   tx(db, () => {
     const said = filledWith ? `Claude (${filledWith}) filled the empty boxes of the form from it; ${user.name} checked them and reported it.` : "";

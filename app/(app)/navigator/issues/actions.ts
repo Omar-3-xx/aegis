@@ -29,7 +29,7 @@ function issueInput(store: Db, form: FormData, typeId: number) {
 
 export async function raiseAction(typeId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    const no = raiseIssue(store, user, { ...issueInput(store, form, typeId), typeId, document: await documentOf(store, form), titleBy: draftedWith(form, "subject") });
+    const no = raiseIssue(store, user, { ...issueInput(store, form, typeId), typeId, document: await documentOf(store, form) });
     redirect(`${HERE}/${no}`);
   });
 }

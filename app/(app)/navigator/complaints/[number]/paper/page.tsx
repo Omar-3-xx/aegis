@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  CHANNELS, CLASSES, closeMissing, COMPLAINERS, complaintLine, DEFECTS, dutyWith, FINDING_KEYS, FINDINGS, keptUntil, KINDS, PAPER, RECALLING, SAFETY, SAMPLES, stepLabel, STOCK, type StepKind,
+  asksPv, CHANNELS, CLASSES, closeMissing, COMPLAINERS, complaintLine, DEFECTS, dutyWith, FINDING_KEYS, FINDINGS, keptUntil, KINDS, PAPER, readsPerson, RECALLING, SAFETY, SAMPLES, stepLabel, STOCK, type StepKind,
 } from "@/lib/complaint";
 import { PARTS } from "@/lib/quality-steps";
 import { evidenceOf, recordByNumber, recordHref, seenRecord } from "@/lib/quality-record";
@@ -29,6 +29,7 @@ export default async function ComplaintPaper({ params }: { params: Promise<{ num
   const c = r.complaint;
   const d = r.decision;
   const kept = keptUntil(r);
+  const person = readsPerson(user, r);
   const at = (kind: StepKind, none = "Not yet") => {
     const e = r.step(kind);
     return e ? <Lines>{[showTime(e.at), e.ref, e.detail].filter(Boolean).join(". ")}</Lines> : none;
@@ -51,14 +52,14 @@ export default async function ComplaintPaper({ params }: { params: Promise<{ num
             ["Received", `${CHANNELS[c.channel]}, by ${c.receiver}, ${showTime(c.received_at)}`],
             ["With Quality", showTime(c.passed_at)],
             ["Logged", c.logged_at ? `${c.logger}, ${showTime(c.logged_at)}` : "Not yet"],
-            ["Who complains", [COMPLAINERS[c.from_kind], c.from_name, c.from_contact].filter(Boolean).join(", ")],
+            ["Who complains", [COMPLAINERS[c.from_kind], ...(person ? [c.from_name, c.from_contact] : [])].filter(Boolean).join(", ")],
             ["Product", productOf(c)],
             ["Batch and expiry", [c.batch, c.expiry].filter(Boolean).join(", ")],
             ["Manufacturer", c.maker],
             ["The problem, in their words", <Lines key="d">{r.details}</Lines>],
             ["Where and when it was found", c.found],
-            ["Harm, or no effect", c.safety === "none" ? "None told" : `${SAFETY[c.safety]}. ${c.safety_detail}`],
-            ...(c.safety === "none" ? [] : [["Pharmacovigilance told", at("pv_told")], ["Its answer", at("pv_answer")]] as [string, ReactNode][]),
+            ["Harm, or no effect", c.safety === "none" ? "None told" : [SAFETY[c.safety], ...(person ? [c.safety_detail] : [])].join(". ")],
+            ...(asksPv(r) ? [["Pharmacovigilance told", at("pv_told")], ["Its answer", at("pv_answer")]] as [string, ReactNode][] : []),
             ["A sample", SAMPLES[c.sample]],
             ...(r.step("sample_received") ? [["Where it is kept", at("sample_received")] as [string, ReactNode]] : r.step("sample_none") ? [["No sample", at("sample_none")] as [string, ReactNode]] : []),
             ["Acknowledged", at("ack")],

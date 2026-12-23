@@ -10,6 +10,7 @@ import {
 import { HOLDS, withdrawStops } from "@/lib/deviation-work";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord, stateName } from "@/lib/quality-record";
+import { CLASS_OF, levelOf } from "@/lib/report-sort";
 import { cairoDay, nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -24,6 +25,7 @@ import { BatchFields, ClassTable, DecisionTable, DeviationFields, deviationRoad 
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
 import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, RecordHead, Send, Short, Tick } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
+import { cameFrom, SortedAs } from "@/ui/report-parts";
 import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
@@ -159,7 +161,8 @@ export default async function DeviationPage({ params, searchParams }: { params: 
       ["Reported", `${showTime(r.opened_at)}, by ${r.opener}`],
       ["Follows it for Quality", r.owner],
       ["Leads the investigation", d.lead ?? "Not named yet"],
-      ...(r.own_ref ? [["Another reference", r.own_ref] as [string, ReactNode]] : []),
+      ...(r.own_ref && r.own_ref !== levelOf(store, r.id)?.report ? [["Another reference", r.own_ref] as [string, ReactNode]] : []),
+      ...cameFrom(store, user, r.id),
       ...(issue ? [["From the Issue Manager", <Link key="i" href={`/navigator/issues/${issue.id}`}>{issueName(issue)}: {issue.subject}</Link>] as [string, ReactNode]] : []),
     ];
     return (
@@ -196,13 +199,15 @@ export default async function DeviationPage({ params, searchParams }: { params: 
   function TheClass() {
     const first = !r.classes.length;
     const leadOptions = people(store);
+    const sorted = first ? levelOf(store, r.id) : null;
     const form = (
       <ActionForm action={classifyAction.bind(null, r.id)} confirm={first ? (d.planned ? "Approve it with this class?" : "Record the class?") : "Change its class? The earlier one stays in sight."}>
         <details className="panel">
           <summary>What each class means, with examples</summary>
           <ClassTable />
         </details>
-        <Pick name="class" label="Its class" value={r.class?.class ?? null} options={options(CLASSES)} required />
+        <Pick name="class" label="Its class" value={r.class?.class ?? (sorted ? CLASS_OF[sorted.level].deviation : null)} options={options(CLASSES)} required />
+        {first ? <SortedAs db={store} recordId={r.id} /> : null}
         <Long name="reason" label={first ? "Why it has this class" : "Why the class changes"} rows={2} required />
         <Long name="impact" label="Its possible impact on product quality, patient safety and data" rows={2} required />
         <Long name="others" label="Could other batches, products or processes be affected?" rows={2} required />
