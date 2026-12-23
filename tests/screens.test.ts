@@ -353,8 +353,8 @@ describe("the screens", () => {
     expect(words(choose)).toContain("Quality problem");
     expect(words(choose)).toContain("Supplier or service problem");
     expect(choose).not.toContain(`?type=${old.id}"`);
-    expect(choose).toContain('href="/navigator/complaints/new"');
-    expect(choose).toContain('href="/navigator/deviations/new"');
+    // RP-01: what went wrong has one door, whatever kind of problem it is.
+    expect(choose).toContain('href="/report"');
     // Asked for by its address, the old type is not offered either: the list of types comes back.
     expect(words(await screen(w.db, w.rep, NewIssue, { searchParams: Promise.resolve({ type: String(old.id) }) }))).toContain("What kind of problem is it?");
 
@@ -461,8 +461,18 @@ describe("the screens", () => {
     expect(words(complaint)).toContain("More details, if you have them : strength, expiry, where it was found, the manufacturer, their reference, who received it");
     // What happened to the person is asked with a yes, never before.
     expect(complaint).toMatch(/<div class="if-harm"><label class="fld"><span>What happened to the person<\/span><textarea name="safetyDetail"/);
-    const passedOn = await screen(w.db, w.rep, NewComplaint, { searchParams: Promise.resolve({}) });
-    expect(boxesAtFirst(passedOn)).toEqual(["source", "title", "product", "batch", "details", "fromKind", "fromName", "fromContact", "safety", "sample", "channel", "receivedAt", "urgent"]);
+    // RP-01: these are the pages of Quality. Everyone else is sent to the one door, whichever of them they open.
+    const sentTo = async (Page: Parameters<typeof screen>[2], asked: Record<string, string> = {}) => {
+      try {
+        await screen(w.db, w.rep, Page, { searchParams: Promise.resolve(asked) });
+        return "shown";
+      } catch (e) {
+        return (e as { digest?: string }).digest?.split(";")[2] ?? String(e);
+      }
+    };
+    for (const Page of [NewDeviation, NewReport, NewComplaint]) expect(await sentTo(Page as Parameters<typeof screen>[2])).toBe("/report");
+    // What is asked for before it happens is still everyone's (DV-04).
+    expect(await sentTo(NewDeviation as Parameters<typeof screen>[2], { planned: "1" })).toBe("shown");
 
     // The style sheet shows each of those boxes only with its answer.
     const { readFileSync } = await import("node:fs");
@@ -544,12 +554,15 @@ describe("the screens", () => {
     // The contents list names every task of the role and every part, each opening its fold.
     const rep = await help(w.rep);
     const contents = rep.match(/<nav class="help-contents"[^>]*>(.*?)<\/nav>/)?.[1] ?? "";
-    for (const id of ["read", "find", "deviation", "documents", "training", "deviations", "nonconformance", "complaints", "batch-release"]) {
+    for (const id of ["read", "find", "report", "forgot", "planned", "documents", "training", "reports", "deviations", "nonconformance", "complaints", "batch-release"]) {
       expect(contents, id).toContain(`href="/how-to?open=${id}#${id}"`);
       expect(rep, id).toContain(`id="${id}"`);
     }
     // The parts the Navigator's help left out are there, and what it said wrongly is gone.
-    for (const title of ["Documents", "Training", "Deviations", "Non-conformance"]) expect(words(contents)).toContain(title);
+    for (const title of ["Documents", "Training", "Reports", "Deviations", "Non-conformance"]) expect(words(contents)).toContain(title);
+    // RP-06: the questions to Pharmacovigilance are explained to them and to whoever reads every record.
+    expect(contents).not.toContain("safety-questions");
+    expect(await help(w.controller)).toContain('id="safety-questions"');
     expect(rep).not.toContain("speech mark");
     expect(rep).not.toContain("Press Quality, then Report a problem");
     expect(words(rep)).toContain("press Give feedback to tell Document Control");
@@ -816,6 +829,52 @@ describe("signing with training overdue", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("what a browser gives back", () => {
+  it("GEN-06 RP-02 DC-36 an effect gives React nothing back but its own clean-up: a browser answers a scroll with a promise, and the page would break the moment that part is taken away", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const files = ["src", "app"].flatMap((d) => readdirSync(d, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx")).map((f) => `${d}/${f}`));
+    expect(files.length).toBeGreaterThan(100);
+    const effects = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/use(?:Layout)?Effect\(\(\) =>\s*(.)/g)].map((m) => ({ f, opens: m[1] })));
+    expect(effects.length).toBeGreaterThan(20);
+    expect(effects.filter((e) => e.opens !== "{").map((e) => e.f)).toEqual([]);
+  });
+
+  it("RP-02 AC-07 RP-06 a complaint and its paper name the person to whoever answers them, never to the team that works on the product, and ask Quality which of the three answers was given", async () => {
+    const w = await makeWorld();
+    const { openComplaint, recordStep } = await import("../src/lib/complaint-work.ts");
+    const { joinTeam } = await import("../src/lib/quality-steps.ts");
+    const { getRecord } = await import("../src/lib/quality-record.ts");
+    const { addHours, cairoMinute, nowIso } = await import("../src/lib/time.ts");
+    const { default: Complaint } = await import("../app/(app)/navigator/complaints/[number]/page.tsx");
+    const { default: Paper } = await import("../app/(app)/navigator/complaints/[number]/paper/page.tsx");
+    const at = addHours(nowIso(), -5);
+    const id = openComplaint(w.db, w.controller, {
+      title: "Dizzy after a tablet", details: "The patient called us.", ownRef: "", ownerId: w.author.id, issueId: null, channel: "phone", fromKind: "patient", fromName: "Huda Naguib", fromContact: "0100 555 0199", product: "Satocal", strength: "500 mg", batch: "2611A", expiry: "06/2028", maker: "",
+      found: "", safety: "harm", safetyDetail: "Dizzy for a day.", sample: "none", urgent: false, receivedAt: cairoMinute(at), receiverId: 0, passedAt: "", number: "",
+    }, at);
+    joinTeam(w.db, w.controller, id, "regulatory", w.rep2.id, at);
+    const { number } = getRecord(w.db, id)!;
+    const shown = async (page: Parameters<typeof screen>[2], u: User, tab = "facts") => words(await screen(w.db, u, page, { params: Promise.resolve({ number }), searchParams: Promise.resolve({ tab }) }));
+    const PERSON = ["Huda Naguib", "0100 555 0199", "Dizzy for a day."];
+    for (const page of [Complaint, Paper]) {
+      for (const u of [w.controller, w.inspector, w.author]) for (const said of PERSON) expect(await shown(page, u), `${u.name}: ${said}`).toContain(said);
+      const team = await shown(page, w.rep2);
+      for (const said of PERSON) expect(team, said).not.toContain(said);
+      // What kind of harm it was is no secret of the person's: it is why the product is looked at.
+      expect(team).toContain("Dizzy after a tablet");
+    }
+    // Nobody of Pharmacovigilance can sign in here, so Quality writes their answer, in one of its three words.
+    recordStep(w.db, w.controller, id, { kind: "pv_told", at: cairoMinute(addHours(at, 1)), ref: "", detail: "", untilOn: "", document: null }, addHours(at, 1));
+    const steps = await shown(Complaint, w.controller, "steps");
+    for (const answer of ["A safety case, and serious", "A safety case, not serious", "Not a safety case"]) expect(steps).toContain(answer);
+  });
+
+  it("GEN-06 RP-04 what a screen hides is hidden, whatever the layout of its box says: the boxes of a deviation never stand under a complaint", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("app/globals.css", "utf8").replace(/\r\n/g, "\n")).toContain("\n[hidden] {\n  display: none !important;\n}\n");
   });
 });
 

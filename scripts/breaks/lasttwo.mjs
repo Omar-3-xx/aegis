@@ -8,8 +8,8 @@ const CSS = "app/globals.css";
 const B = [
   ["A Quality log opens under the AEGIS head", "src/ui/quality-list.tsx", `      <PageHead eyebrow={\`Quality · \${title}\`}`, `      <PageHead eyebrow={\`\${title}\`}`],
   ["The head says what the log holds", "src/ui/quality-list.tsx", `<>Every {HEADS[kind]}, <em>and who acts next.</em></>`, `<>{title}</>`],
-  ["A new complaint is asked for in plain words", "src/server/modules.ts", `label: "New complaint"`, `label: "New Complaint"`],
-  ["A deviation is reported in plain words", "src/server/modules.ts", `label: "Report a deviation"`, `label: "Report a Deviation"`],
+  ["A new complaint is asked for in plain words", "src/server/modules.ts", `reports("New complaint", `, `reports("New Complaint", `],
+  ["A deviation is reported in plain words", "src/server/modules.ts", `reports("Report a deviation", `, `reports("Report a Deviation", `],
   ["A reminder is asked for in plain words", "src/server/modules.ts", `label: say("New reminder", `, `label: say("New Reminder", `],
   ["On a phone the head is one short line", CSS, `    min-height: 52px;\n`, ``],
   ["On a phone the line under AEGIS is left out", CSS, `  .brand-sub,\n  .bar .nav,\n  .who .rep,`, `  .bar .nav,\n  .who .rep,`],
@@ -28,7 +28,7 @@ for (const [name, file, from, to] of B) {
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

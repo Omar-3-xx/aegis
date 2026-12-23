@@ -39,7 +39,7 @@ const classInput = (over: Partial<ClassifyInput> = {}): ClassifyInput => ({ defe
 const CRITICAL: Partial<ClassifyInput> = { defect: "contents", class: "critical", reason: "The wrong strength is in the pack.", hold: "yes", authority: "yes", authorityWhy: "" };
 const sorted = (w: World, id: number, over: Partial<ClassifyInput> = {}, hours = 1) => classify(w.db, w.approver, id, classInput({ at: typed(hours), ...over }), h(hours));
 const step = (w: World, id: number, kind: StepKind, hours: number, over: Partial<StepInput> = {}, by: User = w.controller) =>
-  recordStep(w.db, by, id, { kind, at: typed(hours), ref: STEPS[kind].ref ? "Letter 118" : "", detail: STEPS[kind].asks ? "As the record says." : "", untilOn: "", document: null, ...over }, h(hours));
+  recordStep(w.db, by, id, { kind, at: typed(hours), ref: STEPS[kind].ref ? "Letter 118" : "", detail: STEPS[kind].asks ? "As the record says." : "", untilOn: "", document: null, answer: "case", ...over }, h(hours));
 const answers = () => Object.fromEntries(FINDING_KEYS.map((k) => [k, `Looked at: ${k}.`]));
 const report = (w: World, id: number, hours: number) => {
   saveFindings(w.db, w.controller, id, answers(), h(hours));
@@ -82,7 +82,7 @@ describe("CP-01 CP-02 passing a complaint on, and logging it", () => {
     // What only Quality sets is taken from nobody else.
     expect(getRecord(w.db, id)).toMatchObject({ kind: "complaint", number: "CMP-2026-001", state: "received", owner: "Ahmed Samir", opener: "Ahmed Samir", department: "QA" });
     expect(line(w, id).complaint).toMatchObject({ receiver: "Ahmed Samir", passed_at: T0, logged_at: null });
-    expect(dutyWith(line(w, id), { part: "quality" })).toEqual({ who: "Quality", ids: [] });
+    expect(dutyWith(line(w, id), { part: "quality", key: "log" })).toEqual({ who: "Quality", ids: [] });
     expect(seenRecord(w.db, w.rep2, "complaint", id)).toBeNull();
     expect(() => classify(w.db, w.approver, id, classInput(), h(1))).toThrow(/not logged it yet/);
     expect(() => step(w, id, "ack", 1, {}, w.rep)).toThrow(/at this stage/);
@@ -255,6 +255,7 @@ describe("CP-02 CP-04 the clocks", () => {
     expect(duty(w, id, "pv_answer", 3)).toMatchObject({ part: "pv", due: null });
     expect(() => editComplaint(w.db, w.dm, id, complaintInput(w), "Nobody was harmed.", h(3))).toThrow(/Write its answer instead/);
     joinTeam(w.db, w.controller, id, "pv", w.reviewer.id, T0);
+    expect(() => step(w, id, "pv_answer", 4, { answer: "" }, w.reviewer)).toThrow("Please choose what Pharmacovigilance answered.");
     expect(() => step(w, id, "pv_answer", 4, { detail: "" }, w.reviewer)).toThrow(/safety case/);
     step(w, id, "pv_answer", 4, { detail: "A safety case, not an emerging safety issue." }, w.reviewer);
     expect(() => step(w, id, "ack", 5, {}, w.reviewer)).toThrow(/written by its owner, Quality or Quality|written by its owner/);
@@ -651,7 +652,7 @@ describe("CP-08 CP-09 the log, its review and To Do", () => {
     expect(ids({ view: "late" })).toEqual([]);
     expect(ids({ view: "mine" }, w.rep)).toEqual([low]);
     expect(ids({ view: "mine" }, w.approver)).toEqual([]);
-    const approval = { part: "approver" } as const;
+    const approval = { part: "approver", key: "class" } as const;
     expect(isMine(w.approver, line(w, low), approval)).toBe(true);
     // Nobody is asked to decide the one they own, and nothing waits for a person who only reads.
     expect(isMine(w.approver, { ...line(w, low), owner_id: w.approver.id }, approval)).toBe(false);

@@ -48,7 +48,7 @@ for (const [name, file, from, to, filter, more = []] of B) {
   for (const [f, was] of kept) writeFileSync(f, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

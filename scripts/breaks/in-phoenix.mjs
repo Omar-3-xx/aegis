@@ -38,7 +38,7 @@ const B = [
   ["28 a message comes on a holiday", ME, "if (inTheDay(now) && isWorkingDay(today) && ", "if (inTheDay(now) && ", M, "MS-02 GEN-13 nothing is told"],
   ["29 late work of another is told to nobody who can give it away", ME, "      if (other) late.set(", "      if (false) late.set(", M, "MS-02 GEN-14 work that is late"],
   ["30 old news is told as new", ME, " && cairoDay(i.since) >= from)", ")", M, "MS-02 what AEGIS told a person"],
-  ["31 harm to a patient waits for the morning", ME, "if (moved || (minutesOf(now) >= MORNING && link.looked_on !== today)) done.now", "if (minutesOf(now) >= MORNING && link.looked_on !== today) done.now", M, "MS-03 harm to a patient"],
+  ["31 harm to a patient waits for the morning", ME, "if (moved || (minutesOf(now) >= MORNING && link.looked_on !== today) || safetyMoved(db, nowIso(now))) done.now", "if (minutesOf(now) >= MORNING && link.looked_on !== today) done.now", M, "MS-03 harm to a patient"],
   ["32 harm is told again every day", ME, " && !wasTold(db, u.id, x.item, x.step)", "", M, "MS-03 harm to a patient"],
   ["33 the morning says again what was told at once", ME, "          told(db, u.id, nameOf(i), \"new\", at);\n", "", M, "MS-03 harm to a patient"],
   ["34 a recall waits for the morning", ME, "if (i.first !== 2 && i.tells", "if (i.first === 0 && i.tells", M, "MS-03 a recall is told at once"],
@@ -91,7 +91,7 @@ const B = [
   ["79 a morning that runs again says twice that Phoenix is silent", ME, "if (quiet_on === today || ", "if (", M, "MS-05 the administrators are told once"],
   ["80 news of a silence of a week is lost", ME, "return last >= near ? near : last <= far ? far : last;", "return near;", M, "MS-02 what AEGIS told a person"],
   ["81 whoever took the password hides the news of it by opening it", ME, " OR kind IN ('password', 'team')", "", F, "AC-17 the person and their line manager"],
-  ["82 the Inspector and the QA delegate come in from Phoenix", ME, "if (has(user, \"inspector\") || isDelegate(db, user.id)) return", "if (false) return", F, "AC-17 AC-04 whoever approves"],
+  ["82 the Inspector and the QA delegate come in from Phoenix", ME, "if (has(user, \"inspector\") || isPv(user) || isDelegate(db, user.id)) return", "if (false) return", F, "AC-17 AC-04 whoever approves"],
   ["83 an older way in stays open after a password", U, "  db.prepare(\"UPDATE phoenix_entries SET used_at = ? WHERE user_id = ? AND used_at IS NULL\").run(at, userId);\n", "", F, "AC-17 a password that was set"],
   ["84 a new approver keeps the password chosen with no authenticator", U, "    if (first) {\n", "    if (false) {\n", X, "AC-04 AC-17 the first role"],
   ["85 anybody locks out a person who has no password yet", U, "  if (!user.has_password) {\n    // Nothing can be guessed", "  if (false) {\n    // Nothing can be guessed", X, "AC-05 an account whose"],
@@ -115,7 +115,7 @@ for (const [name, file, from, to, test, filter] of B.filter(([n]) => !only.lengt
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

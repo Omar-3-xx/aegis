@@ -86,12 +86,12 @@ const B = [
   ["The journal says Claude filled the form from the letter, and who checked it", RW, "    const said = filled ? ` Claude (${filled}) filled", "    const said = false ? ` Claude (${filled}) filled", T, "RC-11 the letter"],
   ["The letter box is one the reader may fill", RP, "name=\"letterSays\"", "name=\"reason\"", T, "RC-11 the letter"],
   // GEN-12
-  ["A log Claude names that is not the person's is dropped", WI, "  const others = (answer.others ?? []).filter((k): k is Log => logs.includes(k as Log) && k !== log)", "  const others = (answer.others ?? []).filter((k): k is Log => k !== log)", T, "GEN-12 Claude names"],
-  ["Harm to a patient is said by AEGIS itself", WI, "    safety: safety || !!answer.safety,", "    safety: !!answer.safety,", T, "GEN-12 Claude names"],
+  ["A way Claude names that is none of the four is dropped", WI, "const way = WAYS.includes(answer.way as Guess) ? (answer.way as Guess) : null;", "const way = (answer.way as Guess) ?? null;", T, "GEN-12 Claude names"],
+  ["Only Quality asks what a report looks like", WI, "  assertCan(user, \"manageIssues\");\n", "", T, "GEN-12 Claude names"],
   ["No one's name is sent with what happened", WI, "${maskPeople(text, knownNames(db))}", "${text}", T, "GEN-12 Claude names"],
-  ["A sentence or two is asked for", WI, "  if (text.length < 15) throw", "  if (false) throw", T, "GEN-12 Claude names"],
+  ["What Claude may not know is not guessed without its key", WI, "  const a = needClaude(ask);", "  const a = ask as Ask;", T, "GEN-12 Claude names"],
   ["Harm is known in Arabic too", HW, "|حساسية", "", T, "GEN-12 Claude names"],
-  ["A title Claude suggested is said in the journal", QR, "  if (model) tx(db, () => tell(db, actorOf(user), id, \"Title suggested by Claude\"", "  if (false) tx(db, () => tell(db, actorOf(user), id, \"Title suggested by Claude\"", T, "GEN-12 a record opened"],
+  ["A title Claude suggested is said in the journal", "src/lib/report-sort.ts", "    if (input.drafted) tell(db, actorOf(user), id, \"Title suggested by Claude\"", "    if (false) tell(db, actorOf(user), id, \"Title suggested by Claude\"", T, "GEN-12 RP-04 a record opened"],
   // IM-12
   ["At most five lines", ID, ".slice(0, 5).map((p) => fromClaude(", ".map((p) => fromClaude(", T, "IM-12 anyone"],
   ["No one's name, contact or number is sent with the issue", ID, "  const m = (t: string | null | undefined) => maskPeople(String(t ?? \"\"), names)", "  const m = (t: string | null | undefined) => String(t ?? \"\")", T, "IM-12 anyone"],
@@ -118,7 +118,7 @@ for (const [name, file, from, to, test, filter] of B) {
   writeFileSync(file, was);
   const out = (r.stdout + r.stderr).replace(/\x1b\[[0-9;]*m/g, "");
   const m = out.match(/Tests\s+(.*)/);
-  const failed = /\d+ failed/.test(out);
+  const failed = /Tests\s+\d+ failed/.test(out); // a test ran and failed; one that could not start proves nothing
   if (!failed) bad++;
   console.log(`${failed ? "OK  " : "MISS"} ${name}: ${m ? m[1] : "no summary"}`);
 }

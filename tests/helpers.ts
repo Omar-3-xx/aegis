@@ -7,6 +7,7 @@ import { filesDir, storeFile } from "../src/lib/files.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { MESSAGES } from "../src/lib/store/message-schema.ts";
+import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
 import { WRITING } from "../src/lib/store/writing-schema.ts";
 import { ISSUE_MANAGER, ISSUE_NUMBERS } from "../src/lib/store/issue-schema.ts";
@@ -30,9 +31,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 28: no reports and no questions to Pharmacovigilance (RP-01 to RP-07), and neither of its two roles. */
+export function beforeSchema28(sql: string): string {
+  const out = sql.replace(REPORTS, "").replace(PV_ROLES.map((r) => `,'${r}'`).join(""), "");
+  if (/\b(TABLE reports|report_notes|report_sorts|safety_questions|safety_steps|safety_answers|qppv_deputy)\b/.test(out)) throw new Error("beforeSchema28 left part of schema 28 behind.");
+  return out;
+}
+
 /** The schema as it was before 27: nothing was told inside Phoenix (MS-01 to MS-05), and nobody came from it (AC-17). */
 export function beforeSchema27(sql: string): string {
-  const out = sql.replace(MESSAGES, "");
+  const out = beforeSchema28(sql).replace(MESSAGES, "");
   if (out.includes("phoenix_link") || out.includes("message_steps") || out.includes("training_leaves")) throw new Error("beforeSchema27 left part of schema 27 behind.");
   return out;
 }
@@ -296,8 +304,8 @@ export function docxPart(docx: Buffer, name: string): string {
 }
 
 /** Removes the record-protecting triggers, as someone editing the database file directly could. */
-export function stripProtection(db: Db) {
-  const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all() as { name: string }[];
+export function stripProtection(db: Db, table?: string) {
+  const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (? IS NULL OR tbl_name = ?)").all(table ?? null, table ?? null) as { name: string }[];
   for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`);
 }
 

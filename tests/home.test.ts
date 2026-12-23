@@ -6,13 +6,12 @@ import { attachDraftFile, createDocument, reviewsOf, recordReview, sendForReview
 import { proposeChange, withdrawChange } from "../src/lib/change-control.ts";
 import { homeFor, onTheRoad, qualityLists, reportedBy, startsFor, verbOf } from "../src/lib/home.ts";
 import { HOW_TO, howToFor } from "../src/lib/how-to.ts";
-import { saveIssueType } from "../src/lib/issue-setup.ts";
 import { placeOf } from "../src/lib/places.ts";
 import { administrationOf, alsoHere, LOGS, placesFor, readingOf, screensFor } from "../src/lib/screens.ts";
 import { addDays } from "../src/lib/time.ts";
 import { addReminder, todoFor } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { can } from "../src/lib/users.ts";
+import { can, grantRole } from "../src/lib/users.ts";
 import { effectiveDocument, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
 
 describe("GEN-06 Home", () => {
@@ -84,42 +83,38 @@ describe("GEN-06 Home", () => {
   });
 });
 
-const TYPE = { about: "", targetDays: 30, followDays: 7, priority: "medium", pathId: null, autoStart: false, company: "optional", clears: "approver", lockCleared: false };
-
 describe("GEN-06 what a person may start", () => {
-  it("GEN-06 IM-01 AC-07 a problem is offered only once Quality has set up a kind of problem the person may raise", async () => {
+  it("GEN-06 RP-01 AC-07 there is one door for what went wrong, and what is asked for before it happens stands beside it", async () => {
     const w = await makeWorld();
-    const names = (u: World["rep"]) => startsFor(w.db, u).report.map((s) => s.name);
-    const kind = (name: string, raisedBy: "everyone" | "quality") =>
-      saveIssueType(w.db, w.approver, null, { ...TYPE, name, raisedBy, handlerId: w.controller.id }, "Set up for AEGIS.");
-    const LOGS_OF_ALL = ["Report a complaint", "Report a non-conformance", "Report a deviation", "Propose a change"];
-    for (const u of [w.rep, w.controller]) expect(names(u), u.name).toEqual(LOGS_OF_ALL);
+    const names = (u: World["rep"], part: keyof ReturnType<typeof startsFor>) => startsFor(u)[part].map((s) => s.name);
+    for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
+      expect(names(u, "report"), u.name).toEqual(["Report it"]);
+      expect(names(u, "ask"), u.name).toEqual(["Propose a change", "Ask to do it differently once"]);
+      // GEN-16: an employee reads each of them in Arabic.
+      for (const s of [...startsFor(u).report, ...startsFor(u).ask]) expect(s.ar?.name, s.name).toMatch(/[\u0600-\u06ff]/);
+    }
     // What Quality opens itself, and a new document, are for whoever may start them.
-    expect([w.rep, w.controller].map((u) => startsFor(w.db, u).quality.map((s) => s.name))).toEqual([[], ["Open a CAPA", "Start a recall", "Receive a batch"]]);
-    expect([w.rep, w.controller].map((u) => startsFor(w.db, u).documents.map((s) => s.name))).toEqual([[], ["Write a new SOP"]]);
-    kind("Inspection observation", "quality");
-    expect([names(w.rep)[0], names(w.controller)[0]]).toEqual(["Report a complaint", "Report a problem"]);
-    kind("Supplier problem", "everyone");
-    expect(names(w.rep)).toEqual(["Report a problem", ...LOGS_OF_ALL]);
+    expect([w.rep, w.controller].map((u) => names(u, "quality"))).toEqual([[], ["Open a CAPA", "Start a recall", "Receive a batch"]]);
+    expect([w.rep, w.controller].map((u) => names(u, "documents"))).toEqual([[], ["Write a new SOP"]]);
     // The Inspector reads only, and reports nothing.
-    expect(startsFor(w.db, w.inspector)).toEqual({ documents: [], report: [], quality: [] });
+    expect(startsFor(w.inspector)).toEqual({ documents: [], report: [], ask: [], quality: [] });
   });
 
   it("GEN-06 setting up the Issue Manager is never offered, even to Quality with no kind of problem in use", async () => {
     const w = await makeWorld();
     for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
-      const starts = Object.values(startsFor(w.db, u)).flat();
+      const starts = Object.values(startsFor(u)).flat();
       expect(starts.filter((s) => s.href.startsWith("/navigator/issues/admin")), u.name).toEqual([]);
     }
   });
 });
 
 describe("GEN-06 the page of the logs", () => {
-  it("GEN-06 IM-03 Records lists the eight logs of Quality, each with what is open in it, and the Issue Manager is not one of them", async () => {
+  it("GEN-06 IM-03 RP-04 Records lists the eight logs of Quality, each with what is open in it, the reports before them for whoever reads them all, and the Issue Manager is not one of them", async () => {
     const w = await makeWorld();
     for (const u of [w.rep, w.controller, w.approver, w.admin]) {
       const lists = qualityLists(w.db, u);
-      expect(lists.map((l) => l.name), u.name).toEqual(["Complaints", "Deviations", "CAPA", "Changes", "Recalls", "Audits", "Batch releases", "Non-conformance"]);
+      expect(lists.map((l) => l.name), u.name).toEqual([...(u.id === w.rep.id ? [] : ["What people reported", "Safety questions"]), "Complaints", "Deviations", "CAPA", "Changes", "Recalls", "Audits", "Batch releases", "Non-conformance"]);
       expect(lists.filter((l) => l.href.startsWith("/navigator/issues")), u.name).toEqual([]);
       expect(new Set(lists.map((l) => l.href)).size, u.name).toBe(lists.length);
     }
@@ -218,12 +213,14 @@ describe("GEN-06 How to", () => {
   it("GEN-06 AC-07 a person is shown the tasks of their role", async () => {
     const w = await makeWorld();
     const ids = (u: World["rep"]) => howToFor(u).map((h) => h.id);
-    expect(ids(w.rep)).toEqual(["read", "not-mine", "find", "my-copy", "problem", "complaint", "nonconformance", "deviation", "audit", "change"]);
-    expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "my-copy", "problem", "complaint", "nonconformance", "deviation", "audit", "change"]);
-    expect(howToFor(w.controller, true, true).map((h) => h.id)).toEqual(HOW_TO.map((h) => h.id));
+    expect(ids(w.rep)).toEqual(["read", "not-mine", "find", "my-copy", "report", "forgot", "planned", "audit", "change"]);
+    expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "my-copy", "report", "forgot", "planned", "audit", "change"]);
+    // Every task there is belongs to somebody: Quality reads all but the answer of Pharmacovigilance, which is theirs alone (RP-06).
+    expect(howToFor(w.controller, true).map((h) => h.id)).toEqual(HOW_TO.map((h) => h.id).filter((id) => id !== "safety"));
+    grantRole(w.db, w.admin, w.reviewer.id, "qppv", "The Qualified Person for Pharmacovigilance.");
+    expect(ids(w.fresh(w.reviewer))).toContain("safety");
     // Whoever has a team is shown what is only for a team (TR-25); nobody else is.
-    expect(howToFor(w.dm, true, true).filter((h) => h.team).map((h) => h.id)).toEqual(["leave"]);
+    expect(howToFor(w.dm, true).filter((h) => h.team).map((h) => h.id)).toEqual(["leave"]);
     expect(ids(w.dm)).not.toContain("leave");
-    expect(howToFor(w.rep, false).map((h) => h.id)).toEqual(["read", "not-mine", "find", "my-copy", "complaint", "nonconformance", "deviation", "audit", "change"]);
   });
 });
