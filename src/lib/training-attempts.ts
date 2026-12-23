@@ -5,7 +5,7 @@ import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, isDay, nowIso, showDate } from "./time.ts";
 import { canSeeRecordOf, getTraining, type TrainingRow } from "./training.ts";
 import { getTest, needFor, questionsOf, subjectName, testName, type Question, type Test } from "./training-tests.ts";
-import { actorOf, assertCan, getUser, has, type User } from "./users.ts";
+import { actorOf, assertCan, can, getUser, type User } from "./users.ts";
 
 /**
  * Taking a training test (TR-16), what follows a fail (TR-17), certificates (TR-18) and how a test does (TR-19).
@@ -280,7 +280,7 @@ export function getCertificate(db: Db, viewer: User, number: string): Certificat
 /** The certificates a person may see: their own, their team's, or everyone's for Quality and the Inspector. */
 export function listCertificates(db: Db, viewer: User, q = ""): Certificate[] {
   const like = `%${q.trim().replace(/[%_\\]/g, "\\$&")}%`;
-  const everyone = has(viewer, "document_controller", "quality_approver", "inspector") ? 1 : 0;
+  const everyone = can(viewer, "readTraining") ? 1 : 0;
   return db.prepare(
     `${CERTIFICATE} WHERE (? = 1 OR u.id = ? OR u.manager_hr_id = ? COLLATE NOCASE)
        AND (c.number LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR c.code LIKE ? ESCAPE '\\' OR c.title LIKE ? ESCAPE '\\') ORDER BY c.id DESC`,

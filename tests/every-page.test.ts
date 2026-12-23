@@ -23,7 +23,8 @@ import { wrongHands } from "./helpers.ts";
 /**
  * Every screen of AEGIS, opened as every person of the demonstration company, on a store that holds a record at each of
  * its stages (scripts/seed-demo.ts). The session is a real one, so the real role checks answer. A screen may send a
- * person away or say that there is nothing of that name for them; it may never break, and never shows a gap in a sentence.
+ * person away or say that there is nothing of that name for them; it may never break, never shows a gap in a sentence, and
+ * never offers a person a link to an address that has nothing for them.
  * A new screen is found by itself, and fails here until the test is told which records it opens.
  */
 const session = vi.hoisted(() => ({ token: "", setUp: "", lang: "", pass: "" }));
@@ -77,8 +78,8 @@ const ASKED: Record<string, string> = {
 };
 /** Old addresses that only lead to the screen that took their place, so nobody is ever shown them: the pages closed in release 1.77.0 among them. */
 const LEAD_ON = ["navigator/document/[code]", "navigator/help", ...Object.keys(CLOSED).map((address) => address.slice(1))];
-/** Every door the screens showed to the person who has them open, as it stands in what is sent to the browser. */
-const doors = new Set<string>();
+/** Every door the screens showed to the person who has them open, as it stands in what is sent to the browser, and the first screen that showed it. */
+const doors = new Map<string, string>();
 
 /** A report is not a record: the list is the one the Reports screen offers. */
 const REPORTS = ["navigator/issues/reports/[id]", "navigator/reports/[id]"];
@@ -125,7 +126,10 @@ async function open(page: string, value: string | null, query = ""): Promise<Ope
     const [wrong] = handedOver(screen);
     if (wrong) throw new Error(`It hands the browser something that is not plain data: ${wrong}.`);
     const html = renderToStaticMarkup(screen);
-    for (const [, href] of html.matchAll(/ href="([^"]+)"/g)) doors.add(href.replaceAll("&amp;", "&"));
+    for (const [, href] of html.matchAll(/ href="([^"]+)"/g)) {
+      const door = href.replaceAll("&amp;", "&");
+      if (!doors.has(door)) doors.set(door, addressOf(page, value));
+    }
     const words = html.replace(/<(script|style|textarea)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
     const gap = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(words);
     if (gap) throw new Error(`It shows "${words.slice(Math.max(0, gap.index - 60), gap.index + 40).replace(/\s+/g, " ")}".`);
@@ -138,6 +142,30 @@ async function open(page: string, value: string | null, query = ""): Promise<Ope
   }
 }
 
+/** What the person met at each address they opened, without what is asked after the "?". */
+const met = new Map<string, Opened>();
+const addressOf = (page: string, value: string | null) => `/${value === null ? place(page) : place(page).replace(/\[\w+\]/, encodeURIComponent(value))}`;
+/** The screen an address opens, as the server finds it: a name written in the address of a screen comes before one it may take. */
+const byName = [...PAGES].sort((a, b) => (place(a).replaceAll("[", "~") < place(b).replaceAll("[", "~") ? -1 : 1));
+function screenAt(path: string): { page: string; value: string | null } | null {
+  for (const page of byName) {
+    const m = new RegExp(`^/${place(page).replace(/\[\w+\]/, "([^/]+)")}$`).exec(path);
+    if (m) return { page, value: m[1] === undefined ? null : decodeURIComponent(m[1]) };
+  }
+  return null; // a file, or a list to download: not a screen
+}
+/** The doors that open on nothing for this person. One that did not open bare is tried with what its link asks for. */
+async function shut(): Promise<string[]> {
+  const nothing: string[] = [];
+  for (const [href, from] of [...doors].filter(([h]) => h.startsWith("/") && !h.startsWith("//"))) {
+    const [path, query = ""] = href.split("#")[0].split("?");
+    const at = screenAt(path);
+    if (!at || ["shown", "sent away"].includes(met.get(addressOf(at.page, at.value)) ?? "")) continue;
+    if ((await open(at.page, at.value, query)) === "nothing there") nothing.push(`${href}, shown on ${from}`);
+  }
+  return nothing;
+}
+
 /** Opens these screens, and every record behind them, as one person. Returns what each answered, and what broke. */
 async function openAll(pages: string[]) {
   const answered = new Map<string, Opened[]>();
@@ -147,6 +175,7 @@ async function openAll(pages: string[]) {
     for (const [value, query] of visits) {
       try {
         const how = await open(page, value, query);
+        if (!query) met.set(addressOf(page, value), how);
         answered.set(place(page), [...(answered.get(place(page)) ?? []), how]);
       } catch (error) {
         broken.push(`/${place(page)}${value || query ? ` (${value ?? query})` : ""}: ${(error as Error).message.slice(0, 300)}`);
@@ -190,12 +219,15 @@ describe("every screen, as every person", () => {
     // An employee's own pages are in Arabic until they choose English (GEN-16): one of them has chosen it.
     session.lang = name === "Ahmed Lotfy" ? "en" : "";
     doors.clear();
+    met.clear();
     const { answered, broken } = await openAll(PAGES);
     session.lang = "";
     expect(broken).toEqual([]);
     // NV-02 NV-04 NV-05 NV-10 IM-11: of all the doors their screens show them, none leads to a page closed in release 1.77.0.
     expect(doors.size, "the doors of the screens were read").toBeGreaterThan(10);
-    expect([...doors].filter(leadsToClosed)).toEqual([]);
+    expect([...doors.keys()].filter(leadsToClosed)).toEqual([]);
+    // And each of them opens: no screen offers a person an address that answers "nothing of that name" to them (1.78.1).
+    expect(await shut()).toEqual([]);
     // Signed in, everyone has Home, their training, their account and the help.
     for (const page of ["", "training", "account", "navigator/to-do", "how-to"]) expect([page, answered.get(page)]).toEqual([page, ["shown"]]);
   }, 180_000);

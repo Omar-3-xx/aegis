@@ -83,9 +83,9 @@ describe("export as PDF or Word (DC-18)", () => {
       expect(() => listWordCopy(w.db, u, { kind: "master-list" }, AT), u.name).toThrow(/role does not allow/);
     }
     for (const u of [w.inspector, w.controller, w.approver, w.admin]) expect(issueWordCopy(w.db, dir, u, issue.id, AT).bytes.length, u.name).toBeGreaterThan(0);
-    // A System Administrator holds the right but may not open a person's training record.
-    expect(() => listWordCopy(w.db, w.admin, { kind: "training-record", hrId: w.rep.hr_id }, AT)).toThrow(/Unknown person/);
-    expect(auditActions(w.db).filter((a) => a === "Exported as Word")).toHaveLength(4);
+    // A System Administrator opens a person's training record, as Quality does (AC-07), so may take its Word copy.
+    expect(listWordCopy(w.db, w.admin, { kind: "training-record", hrId: w.rep.hr_id }, AT).bytes.length).toBeGreaterThan(0);
+    expect(auditActions(w.db).filter((a) => a === "Exported as Word")).toHaveLength(5);
     expect(document.code).toBe("QAS001");
   });
 

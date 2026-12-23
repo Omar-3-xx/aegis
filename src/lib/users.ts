@@ -128,6 +128,8 @@ export const CAN = {
   readOpenIssues: ["document_controller", "quality_approver", "system_admin"] as Role[],
   manageTraining: ["document_controller", "quality_approver", "system_admin"] as Role[],
   seeOverdue: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
+  /** TR-08, TR-18, CM-02: everybody's training record and certificates. Any other person: their own, and their team's. */
+  readTraining: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],
   /** IM-01 to IM-11: Quality runs the Issue Manager; the same roles that read the audit trail read every issue. */
   manageIssues: ["document_controller", "quality_approver", "system_admin"] as Role[],
   readEveryIssue: ["document_controller", "quality_approver", "inspector", "system_admin"] as Role[],

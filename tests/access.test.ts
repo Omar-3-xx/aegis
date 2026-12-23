@@ -10,7 +10,7 @@ import { noticesFor } from "../src/lib/notices.ts";
 import { publicMessage } from "../src/lib/errors.ts";
 import { nameDelegate } from "../src/lib/release-work.ts";
 import { canWriteSop } from "../src/lib/sop-text.ts";
-import { addToMatrix } from "../src/lib/training.ts";
+import { addToMatrix, canSeeRecordOf } from "../src/lib/training.ts";
 import { countOf } from "../src/lib/words.ts";
 import {
   accessReport, actorOf, bootstrapAdmin, can, changeJobTitle, changeOwnPassword, checkSetupCode, createSession, createUser, disableUser, enableUser, getUser,
@@ -238,13 +238,16 @@ describe("accounts and access", () => {
 
   it("AC-07 AC-08 a System Administrator holds every right of Document Control and Quality except approving, and printed copies stay with Document Control", async () => {
     const w = await makeWorld();
-    for (const right of ["manageDocuments", "manageTraining", "manageIssues", "seeOverdue", "manageUsers", "runOperations"] as const) expect(can(w.admin, right), right).toBe(true);
+    for (const right of ["manageDocuments", "manageTraining", "readTraining", "manageIssues", "seeOverdue", "manageUsers", "runOperations"] as const) expect(can(w.admin, right), right).toBe(true);
     for (const right of ["approveQuality", "reviewAudit", "manageSettings", "manageCopies", "takeBackCopies"] as const) expect(can(w.admin, right), right).toBe(false);
 
     // The administrator creates a document and writes its draft, as Document Control does (DC-19, DC-26).
     const { document, issue } = createDocument(w.db, w.admin, { type: "SOP", department: "QA", title: "Written by the administrator", processOwner: "QA", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01-2026-099" });
     expect(canWriteSop(w.db, w.admin, issue.id)).toBe(true);
     addToMatrix(w.db, w.admin, "Medical Representative", document.id, "The administrator runs training too.");
+    // Whoever runs training opens the record of whom it is for; a colleague still opens nobody's but their own.
+    expect([w.admin, w.controller, w.approver, w.inspector, w.dm, w.rep].map((u) => canSeeRecordOf(w.db, u, w.rep))).toEqual([true, true, true, true, true, true]);
+    expect([w.rep2, w.reviewer].map((u) => canSeeRecordOf(w.db, u, w.rep))).toEqual([false, false]);
 
     // Never as the approver: the approver holds the Quality Approver role, which an administrator never holds.
     const review = documentInReview(w);

@@ -246,9 +246,8 @@ describe("IN-02 what is missing is said", () => {
       expect(fileChoices(w.db, w.fresh(u)).people.map((p) => p.id)).not.toContain(u.id);
       expect(dossierOf(w.db, w.fresh(u), { person: u.id })).toBeNull();
     }
-    // They make the file; the record itself stays closed to them, so no link leads there.
-    expect(shows(w, { person: w.rep.id }, w.admin).parts.filter((p) => p.href?.startsWith("/training/record"))).toEqual([]);
-    expect(shows(w, { person: w.rep.id }).parts.some((p) => p.href?.startsWith("/training/record"))).toBe(true);
+    // The record itself opens to each of them too (AC-07), so the file leads there.
+    for (const u of [w.admin, w.controller]) expect(shows(w, { person: w.rep.id }, u).parts.some((p) => p.href === `/training/record/${w.rep.hr_id}`), u.name).toBe(true);
   });
 });
 

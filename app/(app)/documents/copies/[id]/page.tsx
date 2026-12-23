@@ -29,7 +29,7 @@ export default async function OneCopy({ params }: { params: Promise<{ id: string
   const full = seesCopy(user, c);
   const holder = c.holder_id === user.id;
   const controller = can(user, "manageCopies");
-  const quality = can(user, "manageIssues");
+  const quality = can(user, "takeBackCopies");
   const events = eventsOf(store, c.id);
   const given = lastEvent(events, "received");
   const today = cairoDay();

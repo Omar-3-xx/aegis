@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { opensDocument } from "@/lib/documents";
 import { cellKey, jobTitles, matrix, matrixDocuments, matrixGaps, NEW_TITLE } from "@/lib/training";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -19,10 +20,11 @@ export default async function Matrix() {
   const user = await requireAny("manageTraining", "seeOverdue");
   const store = db();
   const edit = can(user, "manageTraining");
-  const rows = matrix(store);
+  // DC-09, AC-07: the grid holds the documents its reader may open, so the Inspector reads those that are or were in use.
+  const shown = matrixDocuments(store).filter((d) => opensDocument(store, user, d.id));
+  const rows = matrix(store).filter((r) => shown.some((d) => d.id === r.document_id));
   const titles = jobTitles(store);
   const gaps = matrixGaps(store);
-  const shown = matrixDocuments(store);
   const docs = store
     .prepare("SELECT d.id, d.code, d.title FROM documents d WHERE d.cancelled = 0 ORDER BY d.code")
     .all() as { id: number; code: string; title: string }[];

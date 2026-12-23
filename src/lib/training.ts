@@ -4,7 +4,7 @@ import { tx, type Db } from "./store/db.ts";
 import { addDays, cairoDay, fromCairo, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { giveCertificate } from "./training-attempts.ts";
 import { needFor, requirePassed } from "./training-tests.ts";
-import { actorOf, assertCan, confirmIdentity, getUser, has, listUsers, type User } from "./users.ts";
+import { actorOf, assertCan, can, confirmIdentity, getUser, listUsers, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -430,7 +430,7 @@ export function isManagerOfAnyone(db: Db, user: User): boolean {
 
 export function canSeeRecordOf(db: Db, viewer: User, person: User): boolean {
   if (viewer.id === person.id) return true;
-  if (has(viewer, "document_controller", "quality_approver", "inspector")) return true;
+  if (can(viewer, "readTraining")) return true;
   return !!person.manager_hr_id && person.manager_hr_id.toLowerCase() === viewer.hr_id.toLowerCase();
 }
 

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.78.1",
+    releasedOn: "2026-12-24",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Every link a person is shown opens for them, and the head of a screen holds on a tablet: faults found by opening AEGIS screen by screen as each role. A System Administrator who chose a person in Training was told there is nothing of that name: the training record and the certificates of everybody now open to them, as to Quality, which is what their role already said (AC-07, TR-18). The pages of printed copies offered a System Administrator to take copies back, report them lost, scan and destroy them, and then refused: only Quality is offered it now, and an administrator still reads every copy; the copies of a document open to whoever may open the document, and the training matrix lists for each reader the documents they may open (PC-05, PC-10, DC-09). The register of non-conformances showed everybody a link to the statement of stock, which opens only to those who read every record: it is shown to them alone (RL-12). On a tablet held upright the five places of Quality broke the name of AEGIS into a column of letters over a third of the screen: up to 900 pixels the places now stand at the foot, as on a phone, and above that the mark keeps its room and a long name is cut short (GEN-05). From now on a test opens every link each role is shown, and fails on one that leads to nothing. Nothing in the store changed.",
+  },
+  {
     version: "1.78.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
