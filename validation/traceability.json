@@ -443,6 +443,16 @@
       "method": "test",
       "meets": "tellOfStaff in src/lib/staff-notices.ts, inside the transaction of the read (src/lib/staff-link.ts): one notice for each person told. headsOf reads who heads a department from the staff list."
     },
+    "SL-08": {
+      "method": "test",
+      "meets": "leaversHold and workInNameOf in src/lib/for-phoenix.ts; app/api/phoenix/hr with the token of the messages (src/server/phoenix.ts). Read only: no function in it writes.",
+      "evidence": "The Phoenix half: its own pull request and tests"
+    },
+    "SL-09": {
+      "method": "test",
+      "meets": "qualityDays in src/lib/for-phoenix.ts, given by the same address. An audit of ours is given from its notice on.",
+      "evidence": "The Phoenix half: its own pull request and tests"
+    },
     "MS-01": {
       "method": "test",
       "meets": "src/lib/messages.ts (forPhoenix, openMessage, morningText); app/api/phoenix/messages with its own token (src/server/phoenix.ts); app/m/[id]. The table messages refuses any change but the moment Phoenix first took it and the moment it was first opened.",

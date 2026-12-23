@@ -220,6 +220,12 @@ AEGIS never writes to Phoenix (SL-01). It keeps the lines it prepared, and Phoen
   without a read is told to the System Administrators with the next morning. When AEGIS does not answer, or answers and has
   not looked at the work for fifteen minutes (`lookedAt` in the answer), it is Phoenix that tells them. What Phoenix never
   took is given again when it comes back, and what was done meanwhile is left out.
+- **What Human Resources reads in Phoenix** (SL-08, SL-09, release 1.79.0): `GET /api/phoenix/hr`, with the same token. It
+  answers what each leaver still has (printed copies and where they are; records, actions, issues, drafts and reviews in
+  their name, by number) and the days of audits and training with the people they need. Phoenix asks when somebody opens
+  its Leavers tab, its HR Calendar or a request for leave, and when it tells somebody that a request waits for them; it
+  keeps no copy of the answer; when AEGIS does not answer, its screen says
+  so. An audit is in it only once its notice is sent.
 - **To change the token**: set the new one on AEGIS and on Phoenix on the same day. Between the two, Phoenix is refused (401)
   and nothing is lost.
 - **A password from Phoenix** (AC-17): the person presses "Make your AEGIS password" in Phoenix and confirms who they are
