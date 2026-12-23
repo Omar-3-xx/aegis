@@ -6,7 +6,6 @@ import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
 import { ActionForm } from "@/ui/client";
 import { RefreshButton } from "@/ui/refresh";
-import { Icon } from "@/ui/icons";
 import { Section } from "@/ui/bar";
 import { InLang, Table, Tag } from "@/ui/ui";
 import { titleOf, told } from "@/ui/told";
@@ -74,12 +73,7 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ g
       title={group ? say(TODO_LABELS[group], TODO_LABELS_AR[group]) : say("To Do", "القائمة كاملة")}
       count={rows.length}
       tools={
-        <>
-          <Link href="/navigator/to-do/reminder" title={say("New reminder", "تذكير جديد")} aria-label={say("New reminder", "تذكير جديد")}>
-            <Icon name="plus" size={18} />
-          </Link>
-          <RefreshButton />
-        </>
+        <RefreshButton />
       }
     >
       {clearable ? (

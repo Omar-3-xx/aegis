@@ -10,7 +10,6 @@ const B = [
   ["The head says what the log holds", "src/ui/quality-list.tsx", `<>Every {HEADS[kind]}, <em>and who acts next.</em></>`, `<>{title}</>`],
   ["A new complaint is asked for in plain words", "src/server/modules.ts", `reports("New complaint", `, `reports("New Complaint", `],
   ["A deviation is reported in plain words", "src/server/modules.ts", `reports("Report a deviation", `, `reports("Report a Deviation", `],
-  ["A reminder is asked for in plain words", "src/server/modules.ts", `label: say("New reminder", `, `label: say("New Reminder", `],
   ["On a phone the head is one short line", CSS, `    min-height: 52px;\n`, ``],
   ["On a phone the line under AEGIS is left out", CSS, `  .brand-sub,\n  .bar .nav,\n  .who .rep,`, `  .bar .nav,\n  .who .rep,`],
   ["On a phone the places stand under the thumb", CSS, `  .thumbbar {\n    display: flex;\n    position: fixed;`, `  .thumbbar {\n    display: flex;\n    position: static;`],

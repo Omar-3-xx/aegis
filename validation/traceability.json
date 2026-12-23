@@ -557,11 +557,11 @@
     },
     "NV-01": {
       "method": "test",
-      "meets": "One tree built from the register for each person (src/lib/navigator.ts), on the one Documents page; every other screen keeps its address."
+      "meets": "One tree built from the register for each person (src/lib/navigator.ts), on the one Documents page; every other screen keeps its address, and the address of a screen that was closed opens the place its work went to (src/lib/closed.ts)."
     },
     "NV-02": {
       "method": "test",
-      "meets": "Folders and links of Document Control, with a reason and an audit record; a limited folder hides itself, never grants; batch upload matches the code in the file name and refuses a doubtful one."
+      "meets": "Batch upload matches the code in the file name and refuses a doubtful one. Nothing writes a folder or a link any more (the pages are closed and lead on, src/lib/closed.ts); one made before is still read: a link shows the document itself, and a limited folder hides itself, never grants."
     },
     "NV-03": {
       "method": "test",
@@ -569,11 +569,11 @@
     },
     "NV-04": {
       "method": "test",
-      "meets": "Each person's own favourites, quick links and recently viewed; a quick link for everyone is audited."
+      "meets": "Each person's own favourites, quick links and recently viewed. Nothing sets a quick link for everyone any more; one set before is shown once to each person."
     },
     "NV-05": {
       "method": "test",
-      "meets": "One list worked out from reviews, drafts, training, periodic reviews and feedback (src/lib/todo.ts); a line that waits for another person names them; only notices and reminders can be cleared, and only \"Not mine\" moves work to another person."
+      "meets": "One list worked out from reviews, drafts, training, periodic reviews and feedback (src/lib/todo.ts); a line that waits for another person names them; only notices and reminders can be cleared, and only \"Not mine\" moves work to another person. Nothing writes a reminder any more; one written before stays until its owner clears it."
     },
     "NV-06": {
       "method": "test",
@@ -593,7 +593,7 @@
     },
     "NV-10": {
       "method": "test",
-      "meets": "A dated message above the Navigator, audited, withdrawn with a reason."
+      "meets": "Nothing sets a message for everyone any more, and no role holds the right. One set before is shown on Home between its dates; the store refuses to change or delete it."
     },
     "NV-11": {
       "method": "test",
@@ -669,7 +669,7 @@
     },
     "IM-11": {
       "method": "test",
-      "meets": "Three reports read from the issues the reader may see (src/lib/issue-reports.ts); each export is audited."
+      "meets": "Three reports read from the issues the reader may see (src/lib/issue-reports.ts), opened in the Reports, where the old address of the Issue Manager leads; each export is audited."
     },
     "IM-12": {
       "method": "test",

@@ -388,3 +388,33 @@ export function wrongHands(db: Db, today = cairoDay()): string[] {
   }
   return wrong;
 }
+
+/**
+ * What the pages closed in release 1.77.0 (step 11 of the approved design) wrote before it, put into the store the way
+ * they wrote it. Nothing in AEGIS writes these rows any more; what was written is still read, so the tests of reading
+ * take their rows from here.
+ */
+export const written = {
+  /** `under` is a department (dept:QA), another of these folders (own:7), or "" for the top of the tree. */
+  folder(db: Db, under: string, name: string, access: { roles: Role[]; jobTitles: string[] } = { roles: [], jobTitles: [] }): number {
+    const own = /^own:(\d+)$/.exec(under), dept = /^dept:([A-Z]{2})$/.exec(under);
+    const id = Number(db.prepare("INSERT INTO nav_folders (parent_id, department, name, created_at) VALUES (?, ?, ?, ?)").run(own ? Number(own[1]) : null, dept ? dept[1] : null, name, new Date().toISOString()).lastInsertRowid);
+    const put = db.prepare("INSERT INTO nav_folder_access (folder_id, kind, value) VALUES (?, ?, ?)");
+    for (const role of access.roles) put.run(id, "role", role);
+    for (const title of access.jobTitles) put.run(id, "job_title", title);
+    return id;
+  },
+  link(db: Db, folderId: number, code: string) {
+    const made = db.prepare("INSERT INTO nav_links (folder_id, document_id, added_at) SELECT ?, id, ? FROM documents WHERE code = ? COLLATE NOCASE").run(folderId, new Date().toISOString(), code);
+    if (!made.changes) throw new Error(`No document ${code} to link.`);
+  },
+  quickLinkForEveryone(db: Db, target: string) {
+    db.prepare("INSERT INTO nav_quick_links (user_id, target, added_at) VALUES (NULL, ?, ?)").run(target, new Date().toISOString());
+  },
+  reminder(db: Db, user: Pick<User, "id">, title: string, note: string, dueOn: string): number {
+    return Number(db.prepare("INSERT INTO reminders (user_id, title, note, due_on, created_at) VALUES (?, ?, ?, ?, ?)").run(user.id, title, note, dueOn, new Date().toISOString()).lastInsertRowid);
+  },
+  broadcast(db: Db, by: Pick<User, "id">, message: string, from: string, to: string): number {
+    return Number(db.prepare("INSERT INTO broadcasts (message, show_from, show_to, set_by, set_at) VALUES (?, ?, ?, ?, ?)").run(message, from, to, by.id, new Date().toISOString()).lastInsertRowid);
+  },
+};

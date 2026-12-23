@@ -8,6 +8,7 @@ import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
+import { CLOSED, leadsToClosed, opensNow, type ClosedPage } from "../src/lib/closed.ts";
 import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/documents.ts";
 import { chooseWho, EVERYONE } from "../src/lib/messages.ts";
 import { enterFromPhoenix } from "../src/lib/phoenix-entry.ts";
@@ -68,15 +69,16 @@ const RECORDS: Record<string, string> = {
 /** A screen that opens nothing by itself is opened with what its links write after the "?" too. */
 const ASKED: Record<string, string> = {
   "navigator/feedback": "SELECT 'doc=' || code AS v FROM documents UNION ALL SELECT 'id=' || id FROM feedback",
-  "navigator/link": "SELECT 'folder=' || id AS v FROM nav_folders",
   "documents/ask": "SELECT 'code=' || code AS v FROM documents UNION ALL SELECT 'end=1&code=' || code FROM documents",
   "documents/requests": "SELECT 'all=1' AS v",
   "month": "SELECT 'list=' || value AS v FROM json_each('[\"open\",\"late\",\"closed\",\"training\"]')",
   "inspection": "SELECT 'doc=' || id AS v FROM documents UNION ALL SELECT 'person=' || id FROM users UNION ALL SELECT 'file=' || number FROM inspection_files",
   "opening": "SELECT 'link=/documents/' || code || '/paper' AS v FROM documents LIMIT 1",
 };
-/** Old addresses that only lead to the screen that took their place, so nobody is ever shown them. */
-const LEAD_ON = ["navigator/document/[code]", "navigator/help"];
+/** Old addresses that only lead to the screen that took their place, so nobody is ever shown them: the pages closed in release 1.77.0 among them. */
+const LEAD_ON = ["navigator/document/[code]", "navigator/help", ...Object.keys(CLOSED).map((address) => address.slice(1))];
+/** Every door the screens showed to the person who has them open, as it stands in what is sent to the browser. */
+const doors = new Set<string>();
 
 /** A report is not a record: the list is the one the Reports screen offers. */
 const REPORTS = ["navigator/issues/reports/[id]", "navigator/reports/[id]"];
@@ -123,6 +125,7 @@ async function open(page: string, value: string | null, query = ""): Promise<Ope
     const [wrong] = handedOver(screen);
     if (wrong) throw new Error(`It hands the browser something that is not plain data: ${wrong}.`);
     const html = renderToStaticMarkup(screen);
+    for (const [, href] of html.matchAll(/ href="([^"]+)"/g)) doors.add(href.replaceAll("&amp;", "&"));
     const words = html.replace(/<(script|style|textarea)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
     const gap = /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(words);
     if (gap) throw new Error(`It shows "${words.slice(Math.max(0, gap.index - 60), gap.index + 40).replace(/\s+/g, " ")}".`);
@@ -186,9 +189,13 @@ describe("every screen, as every person", () => {
     who(name);
     // An employee's own pages are in Arabic until they choose English (GEN-16): one of them has chosen it.
     session.lang = name === "Ahmed Lotfy" ? "en" : "";
+    doors.clear();
     const { answered, broken } = await openAll(PAGES);
     session.lang = "";
     expect(broken).toEqual([]);
+    // NV-02 NV-04 NV-05 NV-10 IM-11: of all the doors their screens show them, none leads to a page closed in release 1.77.0.
+    expect(doors.size, "the doors of the screens were read").toBeGreaterThan(10);
+    expect([...doors].filter(leadsToClosed)).toEqual([]);
     // Signed in, everyone has Home, their training, their account and the help.
     for (const page of ["", "training", "account", "navigator/to-do", "how-to"]) expect([page, answered.get(page)]).toEqual([page, ["shown"]]);
   }, 180_000);
@@ -223,6 +230,36 @@ describe("every screen, as every person", () => {
     const own = [...ids].filter(([, values]) => !values.length).map(([page]) => page);
     expect(PAGES.map(place).filter((p) => !shown.has(p) && !own.includes(upTo(p)) && !LEAD_ON.includes(p))).toEqual([]);
   }, 180_000);
+
+  it("NV-02 NV-04 NV-05 NV-10 IM-11 each closed address sends whoever opens it to the place its work went to", async () => {
+    const report = ids.get("navigator/reports/[id]")![0];
+    // Written here by hand, and not read from the list of the closed pages: a wrong place in that list is found.
+    const leads: Record<ClosedPage, string> = {
+      "/navigator/tools": "/navigator/tools/batch", "/navigator/tools/broadcasts": "/", "/navigator/tools/presets": "/navigator", "/navigator/folder": "/navigator", "/navigator/link": "/navigator",
+      "/navigator/to-do/reminder": "/navigator/to-do", "/navigator/issues/reports": "/navigator/reports", "/navigator/issues/reports/[id]": `/navigator/reports/${report}`,
+    };
+    expect(Object.keys(leads).sort()).toEqual(Object.keys(CLOSED).sort());
+    for (const name of ["Mariam Adel", "Nadia Samir", "Salma Nabil", ""]) {
+      if (name) who(name); else session.token = "";
+      for (const address of Object.keys(CLOSED) as ClosedPage[]) {
+        const { default: Page } = (await import(pathToFileURL(join(ROOT, "(app)", address, "page.tsx")).href)) as { default: (props: unknown) => unknown };
+        let to = "it was shown";
+        try {
+          await Page({ params: Promise.resolve(address.includes("[id]") ? { id: report } : {}), searchParams: Promise.resolve({ folder: "1" }) });
+        } catch (error) {
+          const digest = String((error as { digest?: unknown }).digest ?? "").split(";");
+          if (digest[0] !== "NEXT_REDIRECT") throw error;
+          to = digest.slice(2, -2).join(";");
+        }
+        expect([address, to], name).toEqual([address, leads[address]]);
+        expect(opensNow(address, report)).toBe(to);
+        // Where it leads is a screen that is there, and is not closed itself.
+        expect([to, leadsToClosed(to), PAGES.map((p) => `/${place(p)}`).includes(to.replace(report, "[id]"))]).toEqual([to, false, true]);
+      }
+    }
+    // Whatever name is asked for, it is kept as a name and never becomes part of the address.
+    expect(opensNow("/navigator/issues/reports/[id]", "../../people?x=1")).toBe("/navigator/reports/..%2F..%2Fpeople%3Fx%3D1");
+  });
 
   it("AC-01 not signed in, every screen of AEGIS sends the person to sign in", async () => {
     session.token = "";

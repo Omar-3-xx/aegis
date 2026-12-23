@@ -4,15 +4,16 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { attachDraftFile, createDocument, reviewsOf, recordReview, sendForReview } from "../src/lib/documents.ts";
 import { proposeChange, withdrawChange } from "../src/lib/change-control.ts";
+import { leadsToClosed } from "../src/lib/closed.ts";
 import { homeFor, onTheRoad, qualityLists, reportedBy, startsFor, verbOf } from "../src/lib/home.ts";
 import { HOW_TO, howToFor } from "../src/lib/how-to.ts";
 import { placeOf } from "../src/lib/places.ts";
 import { administrationOf, alsoHere, LOGS, placesFor, readingOf, screensFor } from "../src/lib/screens.ts";
 import { addDays } from "../src/lib/time.ts";
-import { addReminder, todoFor } from "../src/lib/todo.ts";
+import { todoFor } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
 import { can, grantRole } from "../src/lib/users.ts";
-import { effectiveDocument, makeWorld, storePdf, TODAY, type World } from "./helpers.ts";
+import { effectiveDocument, makeWorld, storePdf, TODAY, written, type World } from "./helpers.ts";
 
 describe("GEN-06 Home", () => {
   const now = (w: World, u: World["rep"], day = TODAY) => homeFor(w.db, u, day).now.map((t) => [t.key.split(":")[0], t.verb]);
@@ -34,8 +35,9 @@ describe("GEN-06 Home", () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
     addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Needed for the job.", TODAY);
-    addReminder(w.db, w.rep, "Ask about QAS001", "", "2026-12-15", TODAY);
-    addReminder(w.db, w.rep, "Call the printer", "", "2027-06-01", TODAY);
+    // Reminders written before release 1.77.0: none is written any more, and each stays until its owner removes it.
+    written.reminder(w.db, w.rep, "Ask about QAS001", "", "2026-12-15");
+    written.reminder(w.db, w.rep, "Call the printer", "", "2027-06-01");
     expect(now(w, w.rep)).toEqual([["training", "Read and sign"]]);
     expect(now(w, w.rep, "2026-12-15").map(([k]) => k)).toEqual(["reminder", "training"]);
     const day = "2027-05-01";
@@ -181,9 +183,11 @@ describe("GEN-16 the places", () => {
       // A door of a screen, or of a part of AEGIS, is offered only with the right to open it.
       const rights: [string, boolean][] = [
         ["/navigator/reports/in-progress", can(u, "readOpenIssues")], ["/navigator/reports/review-due", can(u, "readAllIssues")], ["/documents/copies", can(u, "readAllIssues")], ["/navigator/tools/batch", can(u, "manageDocuments")],
-        ["/navigator/folder", can(u, "manageDocuments")], ["/navigator/tools/presets", can(u, "manageDocuments")], ["/navigator/tools/broadcasts", can(u, "broadcast")], ["/navigator/reports", can(u, "readEveryIssue")],
+        ["/navigator/reports", can(u, "readEveryIssue")],
       ];
       expect(doors.filter((href) => !own.includes(href) && !rights.some(([to, may]) => to === href && may)), u.name).toEqual([]);
+      // NV-02 NV-04 NV-05 NV-10 IM-11: no bar, list or door leads to a page that was closed in release 1.77.0.
+      expect([...shown, ...own].filter((href) => leadsToClosed(href)), u.name).toEqual([]);
     }
   });
 

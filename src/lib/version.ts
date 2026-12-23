@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.77.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Step 11 of the approved design: eight pages that nobody used are closed. No folder of Document Control's own, no link into one, no quick link for everyone, no message for everyone and no reminder is written any more; not one had ever been written. What a store holds from before is still shown, and the store itself is not changed: no table, row or rule was touched. Each old address opens the place its work went to, so no bookmark breaks: the tools open the batch upload, which stays; the reports of the Issue Manager open in the Reports, where they always were as well; the others open the Documents page, Home or the To Do list. Nothing on any screen leads to a closed page. The three pages where Quality sets up the Issue Manager stay open (NV-02, NV-04, NV-05, NV-10, IM-11).",
+  },
+  {
     version: "1.76.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

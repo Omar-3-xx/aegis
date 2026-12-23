@@ -33,7 +33,7 @@ import { answerSaid, answersOf, callKey, pvPeople, pvSignsIn, questionKey, quest
 import { yearToWrite } from "./holidays.ts";
 import { openDesk, passedTo, type Hands, type Owner } from "./one-owner.ts";
 import type { Db } from "./store/db.ts";
-import { addDays, addWorkingDays, cairoDay, isDay, momentOf, nowIso, sameWorkingDay, showDate } from "./time.ts";
+import { addDays, addWorkingDays, cairoDay, momentOf, nowIso, sameWorkingDay, showDate } from "./time.ts";
 import { trainingOf, type TrainingRow } from "./training.ts";
 import { CERT_WARN_DAYS, expiringCertificates, turnOf, waitingForDay, waitingRetraining } from "./training-attempts.ts";
 import { issuesMissingTest, listTests, needFor, subjectName, whyNotApprove } from "./training-tests.ts";
@@ -803,15 +803,6 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
  */
 export function waitingCount(items: TodoItem[], today = cairoDay()): number {
   return items.filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today)).length;
-}
-
-export function addReminder(db: Db, user: User, title: string, note: string, dueOn: string, today = cairoDay()): number {
-  const text = title.replace(/\s+/g, " ").trim();
-  if (text.length < 2) throw new AegisError("Please say what to remind you of.");
-  if (text.length > 150 || note.trim().length > 1000) throw new AegisError(`A reminder is at most ${countOf(150, "character")}, and its note 1,000.`);
-  if (!isDay(dueOn)) throw new AegisError("Please give the day of the reminder.");
-  if (dueOn < today) throw new AegisError("That day has already passed.");
-  return Number(db.prepare("INSERT INTO reminders (user_id, title, note, due_on, created_at) VALUES (?, ?, ?, ?, ?)").run(user.id, text, note.trim(), dueOn, nowIso()).lastInsertRowid);
 }
 
 /** Clears notifications and reminders from this person's list. Work still to be done is refused, whatever the screen sends. */

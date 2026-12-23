@@ -42,15 +42,10 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
   const setUp = can(user, "readEveryIssue");
   // RP-01: Quality opens a record in its own log. Everyone else reports what happened, and never has to know the log.
   const reports = (label: string, href: string): ModuleLink[] => (isQuality(user) ? [{ href, label }] : canRaise(user) ? [{ href: "/report", label: "Report it" }] : []);
-  const tools: ModuleLink[] = [
-    ...(controller ? [{ href: "/navigator/folder", label: "New Folder" }, { href: "/navigator/tools/presets", label: "Quick Links for All" }, { href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
-    ...(can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", label: "Broadcasts" }] : []),
-  ];
   return [
     {
       name: say("To Do", "القائمة كاملة"), paths: ["/navigator/to-do"], lang,
       menu: [
-        { href: "/navigator/to-do/reminder", label: say("New reminder", "تذكير جديد") },
         { href: "/navigator/to-do", label: `${say("All", "الكل")} (${todo.length})` },
         ...TODO_GROUPS.map((g) => ({ href: `/navigator/to-do?group=${g}`, label: `${say(TODO_LABELS[g], TODO_LABELS_AR[g])} (${todo.filter((t) => t.group === g).length})` })),
       ],
@@ -75,7 +70,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
       menu: [
         ...(canRaise(user) ? [{ href: `${ISSUES}/new`, label: "New issue" }] : []),
         { href: ISSUES, label: "Issues" },
-        { href: `${ISSUES}/reports`, label: "Reports" },
+        { href: "/navigator/reports", label: "Reports" },
       ],
       setUp: setUp ? [{ href: `${ISSUES}/contacts`, label: "Companies and contacts" }, { href: `${ISSUES}/types`, label: "Issue types" }, { href: `${ISSUES}/admin`, label: "Issue admin" }, { href: `${ISSUES}/workflow`, label: "Workflow" }] : [],
     },
@@ -142,6 +137,6 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
       ],
     },
     { name: "Reports", paths: ["/navigator/reports"], menu: [{ href: "/navigator/reports", label: "All Reports" }, ...reportsFor(db, user).map((r) => ({ href: `/navigator/reports/${r.id}`, label: r.title }))] },
-    { name: "Tools", paths: ["/navigator/tools", "/navigator/folder", "/navigator/link"], menu: tools.length ? [{ href: "/navigator/tools", label: "All Tools" }, ...tools] : [] },
+    { name: "Tools", paths: ["/navigator/tools"], menu: controller ? [{ href: "/navigator/tools/batch", label: "Batch Upload" }] : [] },
   ];
 }

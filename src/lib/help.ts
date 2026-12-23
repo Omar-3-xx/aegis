@@ -56,7 +56,6 @@ export const HELP: HelpPart[] = [
       { term: "A print", text: "A print or a saved copy says For Information, with your name and the time. Only a numbered printed copy is worked from." },
       { term: "Something unclear or wrong", text: "Open the document and press «Give feedback» to tell Document Control. The answer comes to your To Do list." },
       { term: "An adverse event", text: "It is never reported through a document's feedback. Press «Report it» and say that somebody was unwell or hurt: Pharmacovigilance has it at once." },
-      { term: "A folder of your own", text: "It holds links. The document stays in its department, kept once, and the link always opens the Effective issue.", for: controller },
     ],
   },
   {
@@ -191,11 +190,11 @@ export const HELP: HelpPart[] = [
       { term: "Quick Links", text: "Folders you use often. Add one from the folder's menu." },
       { term: "Favourites", text: "Documents you use often. Press Add to Favourites on its page, or use its menu." },
       { term: "Recently Viewed", text: "The last 20 documents you opened. Emptying the list does not touch the audit trail." },
-      { term: "To Do", text: "What waits for you, what you sent and others still hold, what AEGIS tells you, and your own reminders. Work leaves the list when it is done." },
+      { term: "To Do", text: "What waits for you, what you sent and others still hold, and what AEGIS tells you. Work leaves the list when it is done." },
       { term: "Search", text: "By code, title and the words inside the documents. Every word you type must be found. Save a search to run it again." },
       { term: "Document Changes", text: "The documents that took effect, were reviewed or were withdrawn. It is not the audit trail, which has its own screen." },
       { term: "Reports", text: "Lists read from the records at that moment, to print or export." },
-      { term: "Tools", for: controller, text: "Reminders, and Document Control's folders, batch upload and broadcasts. A backup is taken from Backup, on Administration." },
+      { term: "Batch Upload", for: controller, text: "Several draft files at once, each to the open Draft whose code is in its name. It is on Administration, and in a folder's menu." },
     ],
   },
 ];

@@ -7,7 +7,7 @@ import type { QuickLink, Shortcut, TreeDocument, TreeFolder } from "@/lib/naviga
 import type { ModuleLink } from "@/lib/screens";
 import type { ActState } from "@/server/act";
 import type { ModuleDef } from "@/server/modules";
-import { clearRecentAction, favouriteAction, presetAction, quickLinkAction, unlinkAction } from "../../app/(app)/navigator/actions";
+import { clearRecentAction, favouriteAction, quickLinkAction } from "../../app/(app)/navigator/actions";
 import { Icon } from "./icons";
 
 /**
@@ -38,7 +38,6 @@ export function Shell({ modules, children }: { modules: ModuleDef[]; children: R
 function matches(link: ModuleLink, path: string, query: URLSearchParams): number {
   const [p, q] = link.href.split("?");
   if (p !== path) return -1;
-  if (p === "/navigator/folder" && query.has("id")) return -1; // Editing a folder is not New Folder.
   const wanted = [...new URLSearchParams(q ?? "")];
   return wanted.every(([k, v]) => query.get(k) === v) ? wanted.length : -1;
 }
@@ -147,19 +146,14 @@ export function DocumentTree({ tree, quick, favourites, recent, rights }: {
   };
 
   const folderMenu = (f: TreeFolder): MenuItem[] => {
-    const under = f.key.startsWith("kind:") ? null : f.key;
     const q = quicked.get(f.key);
     const dept = /^(?:dept|kind):([A-Z]{2})/.exec(f.key)?.[1];
     return [
       { label: "Open Folder", href: `/navigator?folder=${f.key}` },
       { label: "Search This Folder", href: `/navigator/search?folder=${f.key}` },
       q && !q.preset ? { label: "Remove from Quick Links", run: () => run(() => quickLinkAction(f.key, false)) } : { label: "Add to Quick Links", off: !!q, run: () => run(() => quickLinkAction(f.key, true)) },
-      { label: "New Folder", rule: true, off: !rights.controller || !under, href: `/navigator/folder?under=${under}` },
-      { label: "Edit Folder", off: !rights.controller || !f.ownId, href: `/navigator/folder?id=${f.ownId}` },
-      { label: "Link an Existing Document", off: !rights.controller || !f.ownId, href: `/navigator/link?folder=${f.ownId}` },
-      { label: "New Document", off: !rights.controller || !dept, href: `/documents/new?dept=${dept}${f.key.startsWith("kind:") ? `&type=${f.key.split(":")[2]}` : ""}` },
+      { label: "New Document", rule: true, off: !rights.controller || !dept, href: `/documents/new?dept=${dept}${f.key.startsWith("kind:") ? `&type=${f.key.split(":")[2]}` : ""}` },
       { label: "Batch Upload", off: !rights.controller, href: "/navigator/tools/batch" },
-      q?.preset ? { label: "Stop Quick Link for Everyone", off: !rights.controller, run: () => run(() => presetAction(f.key, false)) } : { label: "Quick Link for Everyone", off: !rights.controller, run: () => run(() => presetAction(f.key, true)) },
     ];
   };
 
@@ -175,7 +169,6 @@ export function DocumentTree({ tree, quick, favourites, recent, rights }: {
       { label: "New issue", rule: true, off: !rights.controller, href: `/documents/${d.code}` },
       { label: "New Form", off: !rights.controller || !parent, href: `/documents/new?type=Form&parent=${d.code}` },
       { label: "New Appendix", off: !rights.controller || !parent, href: `/documents/new?type=Appendix&parent=${d.code}` },
-      { label: "Remove This Link", off: !rights.controller || !d.linkedIn, run: () => run(() => unlinkAction(d.linkedIn!, d.code)) },
     ];
   };
 

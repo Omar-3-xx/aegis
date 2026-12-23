@@ -567,12 +567,12 @@ describe("the screens", () => {
     expect(rep).not.toContain("speech mark");
     expect(rep).not.toContain("Press Quality, then Report a problem");
     expect(words(rep)).toContain("press Give feedback to tell Document Control");
-    // The list by department is open to everyone, and so is its help; the tools are Document Control's.
+    // The list by department is open to everyone, and so is its help; the batch upload is Document Control's.
     expect(words(contents)).toContain("Documents by department");
-    for (const tool of ["batch upload", "A folder of your own"]) {
-      expect(words(rep), tool).not.toContain(tool);
-      expect(words(await help(w.controller)), tool).toContain(tool);
-    }
+    expect(words(rep)).not.toContain("Several draft files at once");
+    expect(words(await help(w.controller))).toContain("Several draft files at once");
+    // NV-02 NV-05 NV-10: what was closed in release 1.77.0 is explained to nobody, for nobody can do it any more.
+    for (const u of [w.rep, w.controller, w.approver, w.admin]) for (const gone of ["A folder of your own", "broadcast", "reminder"]) expect(words(await help(u)), `${gone}, ${u.name}`).not.toContain(gone);
 
     // A part asked for is drawn open, and only it; with none asked for, the first task is open.
     const opened = (html: string) => [...html.matchAll(/<details id="([^"]+)" class="fold" open="">/g)].map((m) => m[1]);

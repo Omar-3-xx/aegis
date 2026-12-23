@@ -39,7 +39,7 @@ export default async function Navigator({ searchParams }: { searchParams: Promis
         </Section>
       );
     }
-    return <FolderView folder={found.folder} path={found.path} docs={docs} controller={controller} />;
+    return <FolderView folder={found.folder} path={found.path} docs={docs} />;
   }
   return (
     <>
@@ -87,10 +87,9 @@ function Register({ rows, dates }: { rows: Row[]; dates: Map<string, string | nu
 }
 
 /** A folder: its own documents, then a register for each folder inside it. */
-function FolderView({ folder, path, docs, controller }: { folder: TreeFolder; path: string[]; docs: SeenDocument[]; controller: boolean }) {
+function FolderView({ folder, path, docs }: { folder: TreeFolder; path: string[]; docs: SeenDocument[] }) {
   const dates = new Map(docs.map((d) => [d.code, d.effectiveDate]));
   const rows = rowsOf(folder);
-  const under = folder.key.startsWith("kind:") ? null : folder.key;
   return (
     <>
       <Section
@@ -98,21 +97,6 @@ function FolderView({ folder, path, docs, controller }: { folder: TreeFolder; pa
         count={countOf(folder.count, "document")}
         tools={
           <>
-            {controller && folder.ownId ? (
-              <>
-                <Link href={`/navigator/link?folder=${folder.ownId}`} title="Link a document into this folder" aria-label="Link a document into this folder">
-                  <Icon name="link" size={18} />
-                </Link>
-                <Link href={`/navigator/folder?id=${folder.ownId}`} title="Edit this folder" aria-label="Edit this folder">
-                  <Icon name="details" size={18} />
-                </Link>
-              </>
-            ) : null}
-            {controller && under ? (
-              <Link href={`/navigator/folder?under=${under}`} title="New folder here" aria-label="New folder here">
-                <Icon name="plus" size={18} />
-              </Link>
-            ) : null}
             <Link href={`/navigator/search?folder=${folder.key}`} title="Search this folder" aria-label="Search this folder">
               <Icon name="search" size={18} />
             </Link>

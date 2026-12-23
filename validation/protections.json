@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.76.0",
-  "commit": "14e59e4df672f5a2dddbce0d584946483df4d1e8",
-  "ranAt": "2026-12-23T18:39:56.479Z",
-  "total": 1489,
-  "proven": 1489,
+  "release": "1.77.0",
+  "commit": "aa28d9a72c68914901cb1c0e00eb22eb292b6107",
+  "ranAt": "2026-12-23T21:08:21.011Z",
+  "total": 1520,
+  "proven": 1520,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -292,7 +292,7 @@
         {
           "protection": "9 Navigator of the Inspector",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 Inspector reads Obsolete",
@@ -302,32 +302,32 @@
         {
           "protection": "9 master list",
           "result": "its test failed, as it must",
-          "tests": "no document in preparation: 1 failed | 35 skipped (36)"
+          "tests": "no document in preparation: 1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 master list",
           "result": "its test failed, as it must",
-          "tests": "no issue in progress named: 1 failed | 35 skipped (36)"
+          "tests": "no issue in progress named: 1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 issue history of the Inspector",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 in-progress report refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 register report through registerFor",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "9 coming changes hidden",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         }
       ]
     },
@@ -942,6 +942,171 @@
       ]
     },
     {
+      "script": "scripts/breaks/closed.mjs",
+      "breaks": [
+        {
+          "protection": "1 a closed address leads to another closed page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "2 a closed page stops leading anywhere",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "3 a name asked for becomes part of the address",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "4 a report of the Issue Manager opens somewhere else than the Reports",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "5 a closed address is shown to whoever opens it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "6 an action writes a reminder again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "7 an action sets a message for everyone again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "8 a line of AEGIS writes a folder again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "9 a line of AEGIS sets a quick link for everyone again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "10 the demonstration holds a reminder the real system cannot have",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "11 the library adds a folder again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "12 the library links a document again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "13 the library sets a quick link for everyone again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "14 the library writes a reminder again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "15 the library sets a message for everyone again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "16 a role holds the right to set a message again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "17 Administration offers the closed page of the tools",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "18 a door of Administration leads to a closed page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "19 the To Do list offers a new reminder",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 57 skipped (58)"
+        },
+        {
+          "protection": "20 a screen shows a door to a closed page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 14 skipped (15)"
+        },
+        {
+          "protection": "21 the menu of a part of AEGIS names a closed page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        },
+        {
+          "protection": "22 a folder made before is no longer shown",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "23 a link made before shows nothing",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "24 a limited folder made before opens to everyone",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "25 a limited folder opens a document by itself",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "26 a quick link set for everyone before is no longer shown",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "27 a reminder written before leaves the list by itself",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "28 a message set before is no longer shown on Home",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 57 skipped (58)"
+        },
+        {
+          "protection": "29 a message set before is shown after its last day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "30 the store lets a message set before be deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "31 the store lets a folder made before be deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 36 skipped (37)"
+        },
+        {
+          "protection": "32 an update takes a reminder off its owner's list",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 3 skipped (4)"
+        }
+      ]
+    },
+    {
       "script": "scripts/breaks/compare.mjs",
       "breaks": [
         {
@@ -1392,17 +1557,17 @@
         {
           "protection": "Folders report names only what the person may open",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "An issue in progress opens only for those who may see it",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "An Effective document is named to everyone",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "A title is corrected only by Document Control or the author",
@@ -1920,12 +2085,12 @@
           "tests": "1 failed | 24 skipped (25)"
         },
         {
-          "protection": "The tools are explained to Document Control only",
+          "protection": "The batch upload is explained to Document Control only",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
         },
         {
-          "protection": "A folder of your own is explained to Document Control only",
+          "protection": "A folder of your own, which nobody can make any more, is explained to nobody",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
         },
@@ -2252,12 +2417,12 @@
         {
           "protection": "60 a line manager reads their team's news in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "61 AEGIS names its news in English to whoever reads Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "62 a passkey is taken for the password of Phoenix",
@@ -2521,11 +2686,6 @@
         },
         {
           "protection": "A deviation is reported in plain words",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 24 skipped (25)"
-        },
-        {
-          "protection": "A reminder is asked for in plain words",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
         },
@@ -3162,7 +3322,7 @@
         {
           "protection": "108 the audit trail shows a list of things as [object Object]",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "109 the signatures of the readers are not in the trail of a document",
@@ -3847,17 +4007,17 @@
         {
           "protection": "24 Quality reads its records in Arabic",
           "result": "its test failed, as it must",
-          "tests": "25 failed | 34 passed (59)"
+          "tests": "24 failed | 34 passed (58)"
         },
         {
           "protection": "25 the choice of English is not kept to",
           "result": "its test failed, as it must",
-          "tests": "25 failed | 34 passed (59)"
+          "tests": "24 failed | 34 passed (58)"
         },
         {
           "protection": "26 any word is kept as a language",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "27 an employee is offered what only Quality opens",
@@ -3867,7 +4027,7 @@
         {
           "protection": "28 one piece of work is before two people somewhere in AEGIS",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 13 skipped (14)"
+          "tests": "1 failed | 14 skipped (15)"
         },
         {
           "protection": "29 an update moves work to another person and nobody is told",
@@ -3922,17 +4082,17 @@
         {
           "protection": "39 a line is half in Arabic and half in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 passed (59)"
+          "tests": "1 failed | 57 passed (58)"
         },
         {
           "protection": "40 a note stands on the wrong side of its line in Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "41 who has the work and its day are one run of words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "42 a reason written in Arabic is mixed with the English around it",
@@ -4167,17 +4327,17 @@
         {
           "protection": "45 a reviewer who reads Arabic is told in English where the document stands",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "46 the changes are named in English to a reviewer who reads Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "47 what changed beside the lines has no Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "48 a review that was given back sends Quality to the reviewer's own page",
@@ -4462,12 +4622,12 @@
         {
           "protection": "50 the page of a report is in English for an employee",
           "result": "its test failed, as it must",
-          "tests": "3 failed | 2 passed | 54 skipped (59)"
+          "tests": "3 failed | 2 passed | 53 skipped (58)"
         },
         {
           "protection": "51 what they remember later is asked in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "52 a report of harm waits for Quality to sort it",
@@ -4657,7 +4817,7 @@
         {
           "protection": "90 what was not said is English on an Arabic page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "91 Arabic words beside a number lose their order",
@@ -4672,7 +4832,7 @@
         {
           "protection": "100 a report kept with another says that it came back",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 58 skipped (59)"
+          "tests": "1 failed | 57 skipped (58)"
         },
         {
           "protection": "99 harm is kept under a report nobody was asked about",
@@ -6542,7 +6702,7 @@
         {
           "protection": "The To Do count never counts a notice, as Home",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 35 skipped (36)"
+          "tests": "1 failed | 36 skipped (37)"
         },
         {
           "protection": "A printed copy is named with its issue on the screens",
