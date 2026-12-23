@@ -8,6 +8,7 @@ import {
   approveEmergency, askAssessment, ASKED_FOR, assess, assessmentsOf, changeMissing, changeOf, classifyChange, confirmReady, decideChange, editChange, proposeChange, readyMissing, recordAuthority, recordCeoTold, saveRisk, screenChange, submitChange, takeEffect,
 } from "../src/lib/change-control.ts";
 import { cancelDocument, createDocument, getIssue, recordApproval } from "../src/lib/documents.ts";
+import { openComplaint } from "../src/lib/complaint-work.ts";
 import { beforeTheDay, confirmSignature, decideEffect, runEffectiveSwitch } from "../src/lib/effect-day.ts";
 import { editReport, openReport } from "../src/lib/nonconformance-work.ts";
 import { getRecord } from "../src/lib/quality-record.ts";
@@ -15,13 +16,14 @@ import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { checkReceipt, decideRelease, finishChecklist, intoStock, openRelease, putHold, recordStep, saveChecklist } from "../src/lib/release-work.ts";
 import { checkSeals, runSealCheck, sealHash, sealLocked } from "../src/lib/seals.ts";
 import { similarRecords } from "../src/lib/similar-records.ts";
+import { maskPeople } from "../src/lib/name-match.ts";
 import { applyFeed, decideHeldRead, type Feed, type FeedPerson } from "../src/lib/staff-link.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { addDays, addHours, cairoMinute } from "../src/lib/time.ts";
 import { todoFor } from "../src/lib/todo.ts";
-import { getTest, needFor, saveQuestion, sendTest, stopTest, whyNotApprove, writersOf, writeTest } from "../src/lib/training-tests.ts";
-import { checkSetupCode, disableUser, getUser, grantRole, issueSetupCode, listUsers, resetSecondFactor, setPasswordWithCode, userByHrId, type User } from "../src/lib/users.ts";
+import { getTest, needFor, requirePassed, saveQuestion, sendTest, stopTest, whyNotApprove, writersOf, writeTest } from "../src/lib/training-tests.ts";
+import { changeOwnPassword, checkSetupCode, disableUser, getUser, grantRole, issueSetupCode, listUsers, resetSecondFactor, setPasswordWithCode, userByHrId, type User } from "../src/lib/users.ts";
 import { beforeSchema30, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, NOBODYS_JOB, PASSWORD, shapeOf, storePdf, TODAY, type World } from "./helpers.ts";
 
 /** Rules made clearer in December 2026, each on the record it protects. */
@@ -107,6 +109,36 @@ describe("the staff list", () => {
     expect(w.db.prepare("SELECT 1 AS found FROM audit_events WHERE entity_ref = 'Ahmed Samir' AND summary LIKE '%belongs to the account of Hana Mostafa%'").get()).toEqual({ found: 1 });
   });
 
+  it("SL-03 an e-mail handed on in one read is taken, a swap too, and one refused is told once and taken when it is free", async () => {
+    const w = await makeWorld(), base = listOf(w);
+    applyFeed(w.db, feed(base), "file", TODAY);
+    const give = (mails: Record<string, string | null>) => applyFeed(w.db, feed(base.map((p) => (p.hrId in mails ? { ...p, workEmail: mails[p.hrId] } : p))), "file", TODAY).result;
+    const mail = () => [w.fresh(w.admin).email, w.fresh(w.rep).email];
+    const alerts = () => (w.db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE subject LIKE 'The e-mail of%'").get() as { n: number }).n;
+    give({ "T-08": "hana@example.test", "T-01": "new@example.test" });
+    expect(mail()).toEqual(["new@example.test", "hana@example.test"]);
+    give({ "T-08": "new@example.test", "T-01": "hana@example.test" });
+    expect([mail(), alerts()]).toEqual([["hana@example.test", "new@example.test"], 0]);
+    give({ "T-08": "Hana@example.test", "T-01": "hana@example.test" });
+    expect([mail(), alerts()]).toEqual([["hana@example.test", "new@example.test"], 2]);
+    expect(give({ "T-08": "Hana@example.test", "T-01": "hana@example.test" })).toBe("no_change");
+    expect(alerts()).toBe(2);
+    give({ "T-08": "Hana@example.test", "T-01": "third@example.test" });
+    expect(mail()).toEqual(["third@example.test", "Hana@example.test"]);
+  });
+
+  it("SL-05 of two held lists the older may be released first, and the newer after it, never the other way round", async () => {
+    for (const newestFirst of [false, true]) {
+      const w = await makeWorld(), base = listOf(w), without = (...ids: string[]) => applyFeed(w.db, feed(base.filter((p) => !ids.includes(p.hrId))), "file", TODAY).readId;
+      applyFeed(w.db, feed(base), "file", TODAY);
+      const older = without("T-08", "T-09"), newer = without("T-07", "T-08", "T-09");
+      decideHeldRead(w.db, w.admin, newestFirst ? newer : older, true, TODAY);
+      const then = () => decideHeldRead(w.db, w.admin, newestFirst ? older : newer, true, TODAY);
+      if (newestFirst) expect(then).toThrow(/newer staff list was applied/);
+      else expect(then()).toMatchObject({ result: "applied", leavers: 1 });
+    }
+  });
+
   it("SL-05 a held list is released only while no newer one was applied, and can still be discarded", async () => {
     const w = await makeWorld(), base = listOf(w);
     applyFeed(w.db, feed(base), "file", TODAY);
@@ -147,6 +179,22 @@ describe("change control", () => {
     confirmReady(w.db, w.controller, id, "Everything was checked.", TODAY);
     takeEffect(w.db, w.dm, id, go, TODAY);
     expect(changeOf(w.db, id).in_effect_on).toBe(TODAY);
+  });
+
+  it("CC-07 an emergency made before it was decided is recorded afterwards with its real day, and with no later one", async () => {
+    const w = await makeWorld(), day = (n: number) => addDays(TODAY, n);
+    const id = proposeChange(w.db, w.rep, input(w), TODAY);
+    approveEmergency(w.db, w.approver, id, "Patients could take a wrong dose.", true, TODAY);
+    classed(w, id, "minor");
+    answerAll(w, id);
+    submitChange(w.db, w.dm, id, day(2));
+    decideChange(w.db, w.approver, id, { decision: "approve", reason: "It was needed.", conditions: "", takesEffect: "At once", authority: "approval" }, day(2));
+    for (const on of ["", day(2), day(3)]) expect(() => takeEffect(w.db, w.dm, id, { on, firstBatch: "Batch 2611" }, day(3))).toThrow(/once Quality confirms that it is ready/);
+    expect(() => takeEffect(w.db, w.dm, id, { on: day(-1), firstBatch: "Batch 2611" }, day(3))).toThrow(/the day it took effect/);
+    takeEffect(w.db, w.dm, id, { on: TODAY, firstBatch: "Batch 2611" }, day(3));
+    expect(changeOf(w.db, id).in_effect_on).toBe(TODAY);
+    recordAuthority(w.db, w.dm, id, "EDA 1180", day(3), day(3));
+    expect([getRecord(w.db, id)!.state, readyMissing(w.db, id)]).toEqual(["effect", []]);
   });
 
   it("CC-04 a change whose type was corrected still needs every assessment its type always asks for", async () => {
@@ -222,6 +270,28 @@ describe("what Claude is given", () => {
   });
 });
 
+describe("what Claude is given of figures and complainants", () => {
+  it("CA-09 GEN-09 days and record numbers stay, and a telephone number beside them does not", () => {
+    for (const text of ["No repeat in 3 batches by 31.03.2027.", "Under 2% until 2027-03-31 10:30", "See DEV-2026-001 12 packs", "TC-2026-0001 of 2026-12-14, then 14-12-2026"]) expect(maskPeople(text, [])).toBe(text);
+    expect(maskPeople("On 2026-12-14 call +20 100 123 4567 or 01001234567 about CAPA-2026-001.", [])).toBe("On 2026-12-14 call [a telephone number] or [a telephone number] about CAPA-2026-001.");
+    expect(maskPeople("a.2026-12-14@example.test, 2026-12-14@example.test", [])).toBe("[an e-mail address], [an e-mail address]");
+  });
+
+  it("GEN-09 a complainant's name in the title of a complaint is taken out", async () => {
+    const w = await makeWorld();
+    const complaint = openComplaint(w.db, w.controller, {
+      title: "Torn blister reported by Karim Zaki", details: "The blister was torn.", ownRef: "", ownerId: w.controller.id, issueId: null, channel: "phone", fromKind: "patient", fromName: "Karim Zaki", fromContact: "",
+      product: "Satocal", strength: "500 mg", batch: "2611A", expiry: "06/2028", maker: "Delta Pharma", found: "At home", safety: "none", safetyDetail: "", sample: "none", urgent: false, receivedAt: cairoMinute(`${TODAY}T08:00:00.000Z`), receiverId: 0, passedAt: "", number: "",
+    }, `${TODAY}T08:00:00.000Z`);
+    let sent = "";
+    const ask = async (x: { content: unknown }) => ((sent += JSON.stringify(x.content)), '{"similar":[]}');
+    const id = openCapa(w.db, w.controller, { title: "Seals torn", details: "Seals were torn.", touches: "", department: "QA", site: "", ownRef: "", ownerId: w.controller.id, issueId: null, source: "other", sourceRef: "Report 12", foundOn: TODAY, priority: "major", priorityReason: "By its risk.", number: "", different: true } as unknown as Parameters<typeof openCapa>[2], TODAY);
+    for (const from of [id, complaint]) await similarRecords(w.db, w.controller, from, ask as never, TODAY);
+    expect(sent.match(/Torn blister reported by \[a person\]/g)).toHaveLength(2);
+    expect(sent).not.toContain("Karim Zaki");
+  });
+});
+
 describe("the authenticator", () => {
   it("AC-04 AC-03 one that is lost is ended by another System Administrator, and a new one is set up with the next password", async () => {
     const w = await makeWorld();
@@ -235,8 +305,35 @@ describe("the authenticator", () => {
     expect(lastAudit(w.db)).toMatchObject({ action: "Second factor ended", reason: "The telephone was lost." });
     expect(w.fresh(w.approver)).toMatchObject({ has_password: 0, has_second_factor: 0 });
     expect(() => checkSetupCode(w.db, "T-04", old)).toThrow(/do not match/);
-    expect(checkSetupCode(w.db, "T-04", issueSetupCode(w.db, w.admin, w.approver.id)).secondFactor).toBe("enrol");
-    expect((await givePassword(w, w.approver)).authenticatorKey).toBeTruthy();
+    expect(() => issueSetupCode(w.db, w.admin, w.approver.id)).toThrow(/another System Administrator issues/);
+    const toldOf = (u: User) => w.db.prepare("SELECT 1 FROM outbox WHERE to_user_id = ? AND subject = 'The authenticator of Youssef Kamal was ended'").all(u.id).length;
+    expect([w.controller, w.admin2, w.admin, w.approver].map(toldOf)).toEqual([1, 1, 0, 0]);
+    expect(checkSetupCode(w.db, "T-04", issueSetupCode(w.db, w.admin2, w.approver.id)).secondFactor).toBe("enrol");
+    expect((await givePassword(w, w.approver, PASSWORD, Date.now(), w.admin2)).authenticatorKey).toBeTruthy();
+    // The person has set a password again: whoever ended the old authenticator issues a code like anybody else.
+    expect(issueSetupCode(w.db, w.admin, w.approver.id)).toBeTruthy();
+  });
+
+  it("AC-04 of two System Administrators, the one left who can sign in still gives the other a code", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.admin2);
+    resetSecondFactor(w.db, w.admin, w.admin2.id, "The telephone was lost.");
+    expect(issueSetupCode(w.db, w.admin, w.admin2.id)).toBeTruthy();
+    grantRole(w.db, w.admin, w.dm.id, "system_admin", "A third administrator.");
+    await givePassword(w, w.dm);
+    expect(() => issueSetupCode(w.db, w.admin, w.admin2.id)).toThrow(/another System Administrator issues/);
+  });
+
+  it("AC-04 AC-03 a password ended while its person changes it stays ended", async () => {
+    for (const end of ["role", "authenticator"]) {
+      const w = await makeWorld(), who = end === "role" ? w.rep : w.approver;
+      await givePassword(w, who);
+      const saving = changeOwnPassword(w.db, w.fresh(who), PASSWORD, "Another-Pass-9921!");
+      if (end === "role") grantRole(w.db, w.admin, who.id, "quality_approver", "A new Quality Approver.");
+      else resetSecondFactor(w.db, w.admin, who.id, "The telephone was lost.");
+      await expect(saving, end).rejects.toThrow(/cannot change its password now/);
+      expect(w.fresh(who).has_password, end).toBe(0);
+    }
   });
 
   it("AC-04 a role given while a password is being set is met before the password is kept", async () => {
@@ -276,6 +373,15 @@ describe("the writers of a training test", () => {
     expect(needFor(w.db, { user_id: w.approver.id, issue_id: issue.id, kind: "read" } as unknown as Parameters<typeof needFor>[1])).toMatchObject({ state: "knows", part: "wrote" });
     expect(() => w.db.prepare("DELETE FROM tt_writers").run()).toThrow(/never deleted/);
     expect(() => w.db.prepare("UPDATE tt_writers SET user_id = 1").run()).toThrow(/never changed/);
+  });
+
+  it("TR-15 a writer who passed the test all the same does not sign that they were not tested", async () => {
+    const { w, issue, id } = await written();
+    sendTest(w.db, w.controller, id, 5, "");
+    grantRole(w.db, w.admin, w.dm.id, "quality_approver", "A second Quality Approver.");
+    w.db.prepare("UPDATE tt_tests SET status = 'approved', approved_by = ?, approved_at = 'x' WHERE id = ?").run(w.dm.id, id);
+    const says = (passed: number | null) => requirePassed(w.db, { user_id: w.approver.id, issue_id: issue.id, kind: "read", passed } as unknown as Parameters<typeof requirePassed>[1]);
+    expect([says(null), says(1)]).toEqual([" I wrote its test, so I was not tested with it.", ""]);
   });
 
   it("TR-14 AC-14 a store of schema 29 gains every writer its audit trail names, and is then the same as a new one", async () => {

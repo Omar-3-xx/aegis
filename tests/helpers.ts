@@ -249,8 +249,8 @@ export async function makeWorld() {
 }
 
 /** Gives a password with a set-up code; a privileged role sets up an authenticator with it (AC-04), whose key is returned. */
-export async function givePassword(w: World, user: User, password = PASSWORD, now = Date.now()) {
-  const code = issueSetupCode(w.db, w.admin, user.id, now);
+export async function givePassword(w: World, user: User, password = PASSWORD, now = Date.now(), by = w.admin) {
+  const code = issueSetupCode(w.db, by, user.id, now);
   const secret = secondFactorNeed(w.fresh(user)) === "enrol" ? newSecret() : null;
   const factor = secret ? { code: codeAt(secret, now / 1000), secret } : undefined;
   const saved = await setPasswordWithCode(w.db, user.hr_id, code, password, now, factor);

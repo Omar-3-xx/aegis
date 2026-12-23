@@ -261,12 +261,12 @@ export function needFor(db: Db, row: Pick<TrainingRow, "user_id" | "issue_id" | 
   return { state: "test", test };
 }
 
-/** Holds back the end of a training item until its test is passed. Returns what the statement adds for the test's writer or approver. */
+/** Holds back the end of a training item until its test is passed. Returns what the statement adds for the test's writer or approver who did not take it. */
 export function requirePassed(db: Db, row: TrainingRow): string {
   const need = needFor(db, row);
   if (need.state === "missing") throw new AegisError("Quality is still writing the test of this issue. This can be signed once the test is approved and passed.");
   if (need.state === "test" && row.passed !== 1) throw new AegisError(row.passed === 0 ? "The test was not passed. Quality arranges retraining, then the test opens again." : "The test comes first. Once it is passed, this can be signed.");
-  return need.state === "knows" ? ` I ${need.part} its test, so I was not tested with it.` : "";
+  return need.state === "knows" && row.passed !== 1 ? ` I ${need.part} its test, so I was not tested with it.` : "";
 }
 
 export type MissingTest = { id: number; code: string; type: string; title: string; issue_no: number; approved_on: string | null; waiting: number };

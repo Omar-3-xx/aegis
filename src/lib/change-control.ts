@@ -382,8 +382,8 @@ export function takeEffect(db: Db, user: User, id: number, input: { on: string; 
   const from = c.emergency_on ?? c.ready_on;
   if (c.in_effect_on) throw new AegisError("It is already in effect.");
   if (!from) throw new AegisError("A change is never made before it is approved and ready.");
-  // CC-07: the emergency approval stands until the change is decided; from then on it is made ready like any other.
-  if (c.decided_on && !c.ready_on) throw new AegisError(`The change is decided, so it is made once Quality confirms that it is ready.${readyMissing(db, id).map((m) => ` Still missing: ${m}.`).join("")}`);
+  // CC-07: the emergency approval stands until the change is decided; from that day on it is made ready like any other.
+  if (c.decided_on && !c.ready_on && !(isDay(input.on) && input.on < c.decided_on)) throw new AegisError(`The change is decided, so it is made once Quality confirms that it is ready.${readyMissing(db, id).map((m) => ` Still missing: ${m}.`).join("")}`);
   if (!isDay(input.on) || input.on > today || input.on < from) throw new AegisError(`Please give the day it took effect, from ${showDate(from)} to today.`);
   const first = words(input.firstBatch, "the first batch, shipment or day under the change", 2, 200);
   const review = c.class === "major" ? addMonths(input.on, 3) : input.on;

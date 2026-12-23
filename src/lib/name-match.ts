@@ -159,6 +159,8 @@ export function matchNames(read: readonly NameRead[], choices: readonly string[]
 
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const PHONE = /(?<![\p{L}\p{N}])\+?\d[\d\s().-]{7,}\d(?![\p{L}\p{N}])/gu;
+/** A day or the number of a record, such as 2027-03-31, 31.03.2027 or DEV-2026-001: figures that are never a telephone number. */
+const DATED = /(?<![\p{L}\p{N}@._%+-])(?:(?:19|20)\d\d([-.])(?:0?[1-9]|1[0-2])\1(?:[12]\d|3[01]|0?[1-9])|(?:[12]\d|3[01]|0?[1-9])([-.])(?:0?[1-9]|1[0-2])\2(?:19|20)\d\d|[A-Z]{2,5}-20\d\d-\d{2,4})(?![._%+-]*[\p{L}\p{N}@])/gu;
 export const MASK = "[a person]";
 
 /**
@@ -217,7 +219,10 @@ export function maskPeople(text: string, known: readonly string[]): string {
     out += text.slice(from, a) + MASK;
     from = b;
   }
-  return (out + text.slice(from)).replace(EMAIL, "[an e-mail address]").replace(PHONE, "[a telephone number]");
+  // Days and record numbers are set aside while telephone numbers are looked for, then put back.
+  const aside: string[] = [];
+  const rest = (out + text.slice(from)).replace(/[\uE000\uE001]/g, "").replace(DATED, (m) => `\uE000${aside.push(m) - 1}\uE001`);
+  return rest.replace(EMAIL, "[an e-mail address]").replace(PHONE, "[a telephone number]").replace(/\uE000(\d+)\uE001/g, (_, i) => aside[Number(i)]);
 }
 
 /** The names to keep out of a text about one complaint: AEGIS's people and the complainant. */

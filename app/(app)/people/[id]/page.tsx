@@ -153,7 +153,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
         {person.status === "active" && person.has_second_factor && person.id !== admin.id ? (
           <details className="fold">
             <summary>The authenticator is lost</summary>
-            <p className="small">The old authenticator and the password of {person.name} end now. Then give them a set-up code in person, and they set both again.</p>
+            <p className="small">The old authenticator and the password of {person.name} end now. Another System Administrator then gives them a set-up code in person, and they set both again.</p>
             <Reasoned action={resetSecondFactorAction.bind(null, person.id)} label="End the authenticator" warn confirm={`End the authenticator and the password of ${person.name}?`} />
           </details>
         ) : null}

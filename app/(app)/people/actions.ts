@@ -64,7 +64,7 @@ export async function setupCodeAction(userId: number, _: ActState): Promise<ActS
 export async function resetSecondFactorAction(userId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(pages(userId), (store, user) => {
     resetSecondFactor(store, user, userId, text(form, "reason"));
-    return "Ended. Give them a set-up code in person: they set a new password and a new authenticator with it.";
+    return "Ended. Another System Administrator gives them a set-up code in person: they set a new password and a new authenticator with it.";
   });
 }
 

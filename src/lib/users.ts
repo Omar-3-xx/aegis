@@ -5,7 +5,7 @@ import { matchStep, newSecret } from "./auth/totp.ts";
 import { PV_ROLES } from "./store/report-schema.ts";
 import { ROLES } from "./store/schema.ts";
 import { tx, type Db } from "./store/db.ts";
-import { alertAdmins } from "./notices.ts";
+import { alertAdmins, notice } from "./notices.ts";
 import { nowIso, showTime } from "./time.ts";
 
 /**
@@ -387,7 +387,8 @@ export function spendPasses(db: Db, userId: number, at: string) {
 /**
  * AC-04: a person whose authenticator is lost sets up a new one. Another System Administrator ends the old one, with a
  * reason; the password and any waiting set-up code end with it, so the next set-up code asks for a new password and a
- * new authenticator together. The person is told.
+ * new authenticator together. That code is issued by somebody else (resetBy), and the person, Quality and the other System
+ * Administrators are told at once.
  */
 export function resetSecondFactor(db: Db, admin: User, userId: number, reason: string) {
   assertCan(admin, "manageUsers");
@@ -405,12 +406,37 @@ export function resetSecondFactor(db: Db, admin: User, userId: number, reason: s
     audit(db, actorOf(admin), {
       action: "Second factor ended", entity: "user", ref: target.name, reason: why,
       summary: `The authenticator and the password of ${target.name} were ended: they set both again with a new set-up code.`,
+      after: { userId },
     }, at);
     db.prepare("INSERT INTO outbox (to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?)").run(
       userId, "Your AEGIS authenticator was ended",
       `${admin.name} ended your AEGIS authenticator and password on ${showTime(at)}. You set both again with a set-up code handed to you in person. If you did not ask for this, tell Quality at once.`, at,
     );
+    const others = db.prepare(
+      "SELECT DISTINCT u.id FROM users u JOIN user_roles r ON r.user_id = u.id WHERE r.role IN ('system_admin', 'quality_approver', 'document_controller') AND u.status = 'active' AND u.id NOT IN (?, ?)",
+    ).all(userId, admin.id) as { id: number }[];
+    for (const o of others) notice(db, o.id, `The authenticator of ${target.name} was ended`, `${admin.name} ended the AEGIS authenticator and password of ${target.name} on ${showTime(at)}. Reason: ${why} Another System Administrator gives ${target.name} the set-up code in person. If that looks wrong to you, ask ${target.name} at once.`, at);
   });
+}
+
+/** AC-04: who ended this person's authenticator, until the person has set a password again. */
+function resetBy(db: Db, userId: number): number | null {
+  const row = db.prepare(
+    `SELECT a.actor_id FROM audit_events a WHERE a.action = 'Second factor ended' AND a.entity = 'user' AND json_extract(a.after_json, '$.userId') = ?
+       AND NOT EXISTS (SELECT 1 FROM audit_events p WHERE p.seq > a.seq AND p.action = 'Password set' AND p.actor_id = ?) ORDER BY a.seq DESC LIMIT 1`,
+  ).get(userId, userId) as { actor_id: number | null } | undefined;
+  return row?.actor_id ?? null;
+}
+
+/**
+ * AC-04: a new authenticator takes two System Administrators: one ends the old one, another issues the set-up code. Only a System Administrator whose own is ended may get it from them, when no other can sign in to issue it.
+ */
+function assertNotAlone(db: Db, admin: User, target: User) {
+  if (resetBy(db, target.id) !== admin.id) return;
+  const another = db.prepare(
+    "SELECT 1 FROM users u JOIN user_roles r ON r.user_id = u.id WHERE r.role = 'system_admin' AND u.status = 'active' AND u.password_hash IS NOT NULL AND u.id NOT IN (?, ?)",
+  ).get(admin.id, target.id);
+  if (another || !target.roles.includes("system_admin")) throw new AegisError(`You ended the authenticator of ${target.name}, so another System Administrator issues their set-up code.`);
 }
 
 function hashToken(token: string): string {
@@ -426,6 +452,7 @@ export function issueSetupCode(db: Db, admin: User, userId: number, now = Date.n
   assertCan(admin, "manageUsers");
   const target = getUser(db, userId);
   if (!target || target.status !== "active") throw new AegisError("Set-up codes are only for active accounts.");
+  assertNotAlone(db, admin, target);
   const code = randomBytes(9).toString("base64url").toUpperCase().replace(/[^A-Z0-9]/g, "7").slice(0, 12);
   tx(db, () => {
     db.prepare("INSERT INTO setup_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at")
@@ -767,6 +794,7 @@ export async function confirmIdentity(db: Db, user: User, password: string, now 
 export async function changeOwnPassword(db: Db, user: User, current: string, next: string, keepToken?: string, now = Date.now()): Promise<void> {
   checkPasswordRules(next);
   if (next === current) throw new AegisError("The new password is the same as the present one. Choose another.");
+  const { password_hash: checked } = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string | null };
   if (!(await confirmIdentity(db, user, current, now, "the change of their own password"))) {
     const { locked } = db.prepare("SELECT locked FROM users WHERE id = ?").get(user.id) as { locked: number };
     throw new AegisError(locked
@@ -776,7 +804,8 @@ export async function changeOwnPassword(db: Db, user: User, current: string, nex
   const hash = await hashPassword(next);
   const at = nowIso(now);
   tx(db, () => {
-    const changed = db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0 WHERE id = ? AND status = 'active' AND locked = 0").run(hash, user.id);
+    // AC-04: only the password that was checked is replaced: one ended meanwhile, with a role given or an authenticator ended, stays ended.
+    const changed = db.prepare("UPDATE users SET password_hash = ?, must_change_password = 0, failed_attempts = 0 WHERE id = ? AND status = 'active' AND locked = 0 AND password_hash = ?").run(hash, user.id, checked);
     if (changed.changes !== 1) throw new AegisError("This account cannot change its password now. Ask a System Administrator.");
     db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?").run(user.id, keepToken ? hashToken(keepToken) : null);
     spendPasses(db, user.id, at);
