@@ -85,9 +85,10 @@ export function seenBy(user: User): { sql: string; args: number[] } {
       OR EXISTS (SELECT 1 FROM rc_team a WHERE a.record_id = r.id AND a.user_id = ? AND a.removed_at IS NULL)
       OR EXISTS (SELECT 1 FROM cp_complaints a WHERE a.record_id = r.id AND a.receiver_id = ?) OR EXISTS (SELECT 1 FROM au_audits a WHERE a.record_id = r.id AND a.auditee_id = ?)
       OR EXISTS (SELECT 1 FROM au_team a JOIN au_auditors p ON p.id = a.auditor_id WHERE a.record_id = r.id AND p.user_id = ? AND a.removed_at IS NULL)
+      OR EXISTS (SELECT 1 FROM au_given g WHERE g.record_id = r.id AND g.user_id = ?)
       OR (r.kind = 'release' AND EXISTS (SELECT 1 FROM br_delegates g WHERE g.user_id = ? AND g.ended_at IS NULL))
       OR EXISTS (SELECT 1 FROM dv_deviations a WHERE a.record_id = r.id AND a.lead_id = ?)${isPv(user) ? ` OR ${ASKED}` : ""})`,
-    args: Array<number>(11).fill(user.id),
+    args: Array<number>(12).fill(user.id),
   };
 }
 

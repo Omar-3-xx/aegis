@@ -7,7 +7,11 @@ import { approveReport, closeAudit, closeFinding } from "../src/lib/audit-work.t
 import { backup, backupsDir } from "../src/lib/backup.ts";
 import { approvePlan, closeCapa, openCapa, savePlan, submitPlan } from "../src/lib/capa.ts";
 import { approveEmergency, closeChange, decideChange } from "../src/lib/change-control.ts";
-import { closeComplaint, decideComplaint } from "../src/lib/complaint-work.ts";
+import { endAudit } from "../src/lib/audit-path.ts";
+import { classifyAndRead, decideWithCapa, sendFindings } from "../src/lib/complaint-path.ts";
+import { closeComplaint, decideComplaint, openComplaint } from "../src/lib/complaint-work.ts";
+import { FINDING_KEYS } from "../src/lib/complaint.ts";
+import { decideMinor, decideStock, endChange } from "../src/lib/small-path.ts";
 import { closeDeviation, decideBatch } from "../src/lib/deviation-work.ts";
 import { closeReport, dispose } from "../src/lib/nonconformance-work.ts";
 import { noticesFor } from "../src/lib/notices.ts";
@@ -18,7 +22,7 @@ import { signed } from "../src/lib/signature.ts";
 import { lateTraining } from "../src/lib/training-block.ts";
 import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
 import { SignField } from "../src/ui/sign-field.tsx";
-import { addDays, showDate } from "../src/lib/time.ts";
+import { addDays, addHours, cairoMinute, showDate } from "../src/lib/time.ts";
 import {
   accessEvents, actorOf, can, createSession, createUser, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
 } from "../src/lib/users.ts";
@@ -101,14 +105,41 @@ describe("electronic signatures", () => {
       ["a recall decision", () => decideRecall(w.db, u, 1, { recall: "yes", class: "II", level: "", reason: "", ceo: "" } as never)],
       ["closing a recall", () => closeRecall(w.db, u, 1, "")],
       ["a batch release decision", () => decideRelease(w.db, u, 1, { decision: "released", reason: "", waitingFor: "", at: "" })],
+      // The short path signs what the long way signs (DV-14, RL-13, CC-11, AU-14, CP-10).
+      ["a minor deviation, decided and closed", () => decideMinor(w.db, u, 1, { outcome: "none", reason: "", capa: "", capaOwnerId: 0, same: "", sameWhy: "" })],
+      ["a small quantity, decided", () => decideStock(w.db, u, 1, { risk: "", cause: "", evidence: "", disposition: "destroy", reason: "", needs: "no", capa: "", capaWhy: "" })],
+      ["a minor change, reviewed and closed", () => endChange(w.db, u, 1, "", TODAY)],
+      ["an audit whose evidence is read at its end", () => endAudit(w.db, u, 1, { notes: {}, conclusion: "" })],
+      ["a complaint and its CAPA, decided", () => decideWithCapa(w.db, u, 1, { justified: "yes", reason: "", stock: "none", recall: "not_needed", ceo: "", at: "" }, { how: "open", ownerId: 0, priority: "", capa: "" })],
     ];
-    expect(steps).toHaveLength(18);
+    expect(steps).toHaveLength(23);
     for (const [what, step] of steps) expect(step, what).toThrow(/This step is signed\. Enter your own password to sign it\./);
     // A signature is the signer's own: one person's password never signs another person's step.
     await givePassword(w, w.approver);
     const id = capaForApproval(w);
     await expect(signed(w.db, w.fresh(w.approver), PASSWORD, () => approvePlan(w.db, w.fresh(w.reviewer), id, APPROVAL, TODAY))).rejects.toThrow(/This step is signed/);
     expect(getRecord(w.db, id)!.state).toBe("approval");
+  });
+
+  it("CP-10 AC-12 the decision on a complaint and the opening of its CAPA stand under one signature, which says both", async () => {
+    const w = await makeWorld();
+    await givePassword(w, w.approver);
+    const T0 = "2026-12-14T08:00:00.000Z", h = (hours: number) => addHours(T0, hours), typed = (hours: number) => cairoMinute(h(hours));
+    const id = openComplaint(w.db, w.controller, {
+      title: "Tablets broken in the blister", details: "Six of the thirty tablets were in pieces.", ownRef: "", ownerId: w.dm.id, issueId: null, channel: "phone", fromKind: "pharmacy", fromName: "El Nour Pharmacy", fromContact: "0100 000 0000",
+      product: "Satocal", strength: "", batch: "2611A", expiry: "", maker: "Delta Pharma", found: "", safety: "none", safetyDetail: "", sample: "none", urgent: false, receivedAt: typed(0), receiverId: 0, passedAt: "", number: "",
+    }, T0);
+    classifyAndRead(w.db, w.approver, id, { defect: "broken", class: "moderate", reason: "A wrong dose is possible.", hold: "no", authority: "no", authorityWhy: "One pack only.", at: typed(1), history: "" }, h(1));
+    sendFindings(w.db, w.controller, id, Object.fromEntries(FINDING_KEYS.map((k) => [k, "Looked at."])), { at: typed(2), document: null }, h(2));
+    const decide = (how: string) => () => decideWithCapa(w.db, w.fresh(w.approver), id, { justified: "yes", reason: "The machine broke them.", stock: "none", recall: "not_needed", ceo: "", at: typed(3) }, { how, ownerId: w.dm.id, priority: "major", capa: "" }, h(3));
+    const before = auditActions(w.db).length;
+    // Refused for its CAPA, the decision is not signed either.
+    await expect(signed(w.db, w.fresh(w.approver), PASSWORD, decide(""))).rejects.toThrow("It needs a CAPA");
+    expect(auditActions(w.db)).toHaveLength(before);
+    await signed(w.db, w.fresh(w.approver), PASSWORD, decide("open"));
+    expect(auditActions(w.db).slice(before).filter((a) => a === "Electronic signature")).toHaveLength(1);
+    expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity: "complaint", entity_ref: "CMP-2026-001" });
+    expect(lastAudit(w.db).summary).toBe("Youssef Kamal signed with their own password: decision on the complaint CMP-2026-001, and its CAPA.");
   });
 
   it("AC-12 a signed step is kept with its signature record, which names the signer, the time and the meaning; a wrong password signs nothing", async () => {

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { mayWrite } from "@/lib/issue-manager";
 import { isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord, stateName } from "@/lib/quality-record";
 import {
-  allClear, ANSWERS, CHECK_KEYS, CHECKS, checklistMissing, DAYS, DECISIONS, dutyWith, keptUntil, mayStore, mayWriteStep, PAPER, RECEIPT, RECEIPT_KEYS, RELEASE_PARTS, releaseLine, stepLabel, stepOpen, STEPS,
+  delegatesOf, isMine, allClear, ANSWERS, CHECK_KEYS, CHECKS, checklistMissing, DAYS, DECISIONS, dutyWith, keptUntil, mayStore, mayWriteStep, PAPER, RECEIPT, RECEIPT_KEYS, RELEASE_PARTS, releaseLine, stepLabel, stepOpen, STEPS,
   type ReleaseEvent, type StepKind,
 } from "@/lib/release";
 import { decidesAs } from "@/lib/release-work";
@@ -16,10 +16,11 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { DEVIATIONS, NONCONFORMANCE } from "@/server/modules";
 import { DECISIONS as DV_DECISIONS, deviationsOnBatch } from "@/lib/deviation";
-import { Road, Section } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, Send, Short } from "@/ui/quality-forms";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
 import { RefreshButton } from "@/ui/refresh";
 import { BatchFields, productOf, quantityOf, releaseRoad } from "@/ui/release-parts";
 import { Clock, clock, day, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
@@ -60,25 +61,35 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
   const b = r.batch;
   const open = deviationsOnBatch(store, b.product, b.batch);
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
   const store_ = mayStore(user, r) && !ended;
   const mayEdit = (work || store_) && !b.checked_at && !r.decision;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    batch: () => (asked.edit === "1" && mayEdit ? Edit() : TheBatch()),
+    receipt: () => Receipt(),
+    file: () => File(),
+    checklist: () => Checklist(),
+    decision: () => Decision(),
+    stock: () => Stock(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={[]} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  const turn = turnOf(ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, { ...r, delegates: delegatesOf(store).filter((g) => !g.ended_at).map((g) => g.user_id) }, x)), (w) => body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "batch" ? asked.edit === "1" && mayEdit ? <Edit /> : <TheBatch /> : null}
-      {tab === "receipt" ? <Receipt /> : null}
-      {tab === "file" ? <File /> : null}
-      {tab === "checklist" ? <Checklist /> : null}
-      {tab === "decision" ? <Decision /> : null}
-      {tab === "stock" ? <Stock /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      store={store} user={user} r={r} kind={`${b.product}, batch ${b.batch}`} road={r.state === "withdrawn" ? [] : releaseRoad(r)} next={r.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "batch" : undefined)}
+      alert={
+        <>
+          {r.hold ? <p className="note"><b>On hold since {showTime(r.hold.at)}</b>, by {r.hold.by}: <Lines>{r.hold.reason}</Lines> It waits for Quality&apos;s decision.</p> : null}
+          {r.setApart.length ? <p className="note"><b>Set apart under {r.setApart.join(", ")}.</b> It stays out of saleable stock until that report releases it.</p> : null}
+        </>
+      }
+      about={[{ product: b.product, batch: b.batch }]} paper={PAPER.name}
+    />
   );
 
   // ── Where it stands ──
@@ -87,15 +98,7 @@ export default async function ReleasePage({ params, searchParams }: { params: Pr
     return (
       <>
         <Section title={r.hold ? "On hold" : r.setApart.length ? "Set apart" : stateName(r)} tools={<RefreshButton />}>
-          {r.state === "withdrawn" ? null : <Road steps={releaseRoad(r)} />}
-          {r.hold ? <p className="note"><b>On hold since {showTime(r.hold.at)}</b>, by {r.hold.by}: <Lines>{r.hold.reason}</Lines> It waits for Quality&apos;s decision.</p> : null}
-          {r.setApart.length ? <p className="note"><b>Set apart under {r.setApart.join(", ")}.</b> It stays out of saleable stock until that report releases it.</p> : null}
           <Clock duties={r.duties} who={(d) => dutyWith(r, d).who} />
-          <div className="acts noprint" style={{ marginTop: 14 }}>
-            <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
-              {PAPER.name}
-            </Link>
-          </div>
         </Section>
         {work || (!ended && can(user, "approveQuality")) ? (
           <div className="noprint" style={{ marginTop: 22 }}>

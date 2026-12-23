@@ -129,8 +129,7 @@ export function roadOf(line: ComplaintLine): Step[] {
     { label: "Classified", at: line.classes[0]?.at, line: c.logged_at ? "By its risk" : "First Quality logs it" },
     { label: "Investigated", at: step("report")?.at, line: "Within 30 days" },
     { label: "Decided", at: line.decisions[0]?.at, line: "By a Quality Approver" },
-    { label: "Answered", at: step("replied")?.at, line: "Within 5 working days" },
-    { label: "Closed", at: line.closed_at, line: "By a Quality Approver" },
+    { label: "Closed", at: line.closed_at, line: step("replied") ? `Answered ${day(step("replied")?.at)}` : "Once whoever complained is answered" },
   ];
   const now = points.findIndex((p) => !p.at);
   return points.map((p, n) => ({ label: p.label, line: p.at ? day(p.at) : p.line, state: p.at ? "done" : n === now ? "now" : "next" }));

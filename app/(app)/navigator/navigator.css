@@ -730,14 +730,15 @@ span.caret.none:not(.name *) {
 /* The road of an issue. */
 .road {
   display: grid;
-  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  /* No stage is narrower than its longest word, so no word is ever broken in two. */
+  grid-template-columns: repeat(var(--n, 4), minmax(min-content, 1fr));
   list-style: none;
   margin: 6px 0 22px;
   padding: 0;
 }
 .road li {
   position: relative;
-  padding: 22px 16px 0 0;
+  padding: 22px 12px 0 0;
   color: var(--grey);
 }
 .road li::before {
@@ -778,8 +779,9 @@ span.caret.none:not(.name *) {
   display: block;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 19px;
+  font-size: 17px;
   line-height: 1.2;
+  overflow-wrap: normal;
 }
 .road .done b,
 .road .now b {

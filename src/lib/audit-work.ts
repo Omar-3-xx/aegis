@@ -17,12 +17,12 @@ import { actorOf, assertCan, can, getUser, type User } from "./users.ts";
 /** Everything that changes an audit (AU-04 to AU-10). Each checks the person, the stage and the time, then writes the journal and the audit record with the change. */
 
 /** The audit, when this person may work on it now. */
-function open(db: Db, user: User, id: number, now: string): { r: QaRecord; line: AuditLine } {
+export function open(db: Db, user: User, id: number, now: string): { r: QaRecord; line: AuditLine } {
   const r = openRecordFor(db, user, "audit", id);
   return { r, line: auditLine(db, r, now) };
 }
 /** The same, for the owner, Quality and the auditors of the team. */
-function auditing(db: Db, user: User, id: number, now: string) {
+export function auditing(db: Db, user: User, id: number, now: string) {
   const o = open(db, user, id, now);
   if (!mayAudit(user, o.line)) throw new AegisError("An audit is written by its auditors and Quality.");
   return o;
@@ -252,7 +252,7 @@ function whyNotNow(line: AuditLine, kind: StepKind): string {
   return "That step cannot be written at this stage.";
 }
 
-function addEvent(db: Db, user: User, id: number, e: { kind: EventKind; at: string; ref?: string; detail?: string; until?: string | null; findingId?: number }, entry: number, now: string) {
+export function addEvent(db: Db, user: User, id: number, e: { kind: EventKind; at: string; ref?: string; detail?: string; until?: string | null; findingId?: number }, entry: number, now: string) {
   db.prepare("INSERT INTO au_events (record_id, kind, finding_id, at, ref, detail, until_on, by_id, recorded_at, journal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, e.kind, e.findingId ?? null, e.at, e.ref ?? "", e.detail ?? "", e.until ?? null, user.id, now, entry);
 }
 const strikeEvent = (db: Db, user: User, eventId: number, why: string, now: string) => db.prepare("UPDATE au_events SET struck_at = ?, struck_by = ?, struck_reason = ? WHERE id = ?").run(now, user.id, why, eventId);
@@ -295,7 +295,7 @@ function checkFinding(input: FindingInput) {
   };
 }
 const findingSaid = (f: ReturnType<typeof checkFinding>) => ({ grade: GRADES[f.grade], finding: f.text, evidence: f.evidence, requirement: f.requirement, disagreed: f.disagreed });
-const standing = (line: AuditLine, id: number): Finding => {
+export const standing = (line: AuditLine, id: number): Finding => {
   const f = line.standing.find((x) => x.id === id);
   if (!f) throw new AegisError("That finding is not in the record, or is struck out.");
   return f;
@@ -438,6 +438,7 @@ export function answerFinding(db: Db, user: User, id: number, findingId: number,
   const sent = line.step("sent");
   if (!sent) throw new AegisError("It is answered once the report is approved and sent.");
   if (f.closed_at) throw new AegisError("That finding is closed, so its answer stays.");
+  if (f.accepted) throw new AegisError(`The answer was accepted, and is the plan of ${f.accepted.capa}. It is changed there.`);
   const advice = f.grade === "recommendation";
   const next = { cause: lines(input.cause, advice ? "what is done about it, or why nothing is" : "its root cause", 5, 4000), impact: advice && !input.impact.trim() ? "" : lines(input.impact, "what else it may affect", 2, 4000) };
   if (f.answered_at && next.cause === f.cause && next.impact === f.impact) throw new AegisError("Nothing was changed.");

@@ -35,6 +35,7 @@ import { auditLine, findingName } from "../src/lib/audit-record.ts";
 import {
   addFinding, answerFinding, approveReport, closeAudit, closeFinding, confirmIndependent, finishReport as finishAuditReport, joinAudit, openAudit, recordStep as auditStep, reviewLog as reviewAudits, savePreparation, saveReport, type AuditInput,
 } from "../src/lib/audit-work.ts";
+import { answerWithPlan, approveAndGive } from "../src/lib/audit-path.ts";
 import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
 import { reportByNumber, sendReport, type SendInput } from "../src/lib/report.ts";
@@ -731,15 +732,19 @@ did(storeAudit, youssef, "notice", addCairoDays(storeAt, -18), "By e-mail. Asked
 did(storeAudit, youssef, "opening", storeAt, "Rania Fouad, the storekeeper and the two auditors");
 const doorOpen = found(storeAudit, youssef, addHours(storeAt, 1), "critical", "The temperature of the cold room was above 8 degrees for eleven hours, and the stock was sent out.", "The record of the cold room of 3 days, and delivery notes 118 to 121.", "The store procedure, step 6, and the guideline on good storage", "Rania Fouad says that the thermometer was at fault.");
 did(storeAudit, youssef, "critical_told", addHours(storeAt, 2), "The rest of the stock is held, and a recall is considered.", doorOpen);
-found(storeAudit, youssef, addHours(storeAt, 3), "major", "Nobody is named to read the temperature at the weekend.", "The duty list of the last three months.", "The store procedure, step 4");
+const weekend = found(storeAudit, youssef, addHours(storeAt, 3), "major", "Nobody is named to read the temperature at the weekend.", "The duty list of the last three months.", "The store procedure, step 4");
 did(storeAudit, youssef, "closing", addHours(storeAt, 5), "Rania Fouad, the storekeeper and the two auditors. One finding was not agreed.");
 wrote(storeAudit, youssef, addCairoDays(storeAt, 3), "Six months of temperature records, twenty delivery notes and the training records of the store.", "The store keeps its records, but the cold chain is not under control.");
-await sign(hossam, () => approveReport(db, hossam, storeAudit, { ceo: "" }, addCairoDays(storeAt, 4)));
-did(storeAudit, youssef, "sent", addCairoDays(storeAt, 4));
+await sign(hossam, () => approveAndGive(db, hossam, storeAudit, { ceo: "" }, addCairoDays(storeAt, 4)));
 answerFinding(db, district, storeAudit, doorOpen, { cause: "The alarm of the cold room calls a telephone that is switched off at night.", impact: "Four deliveries. Every pharmacy was called, and the packs are kept apart.", at: cairoMinute(addCairoDays(storeAt, 10)) }, "", addCairoDays(storeAt, 10));
 openCapa(db, nadia, {
   ...capaStart, title: "The alarm of the cold room reaches nobody at night", details: "The cold room was above 8 degrees for eleven hours, and the stock was sent out.", touches: "The cold room of the main store", department: "QA", ownerId: district.id, source: "internal_audit", sourceRef: findingName(auditNo(storeAudit), { no: 1 }), foundOn: cairoDay(storeAt), priority: "critical", priorityReason: "Products that were too warm reached the market.",
 } satisfies CapaInput, addDays(cairoDay(storeAt), 11));
+// AU-15: the second answer says what is done, and waits for its auditor.
+answerWithPlan(db, district, storeAudit, weekend, {
+  cause: "The duty list of the store names people for working days only.", impact: "The fridge of the samples store has the same list.", at: cairoMinute(addCairoDays(storeAt, 12)),
+  offers: [{ text: "One person is named on the duty list for each day off, for the store and the samples store.", proof: "The duty list of next month, signed.", ownerId: district.id, dueOn: addDays(today, 20) }],
+}, "", addCairoDays(storeAt, 12));
 openAudit(db, nadia, { ...auditStart, type: "follow_up", areaId: storeArea, followsId: storeAudit, objectives: "Whether the alarm of the cold room reaches somebody at any hour.", criteria: "The CAPA of the first finding, and the store procedure.", leadId: auditorNamed("Youssef Hamdy"), auditeeId: district.id, startsOn: addDays(today, 24) }, daysAgo(3));
 
 // One of Quality's own work, led by somebody from outside. Its report waits for approval and for the Chief Executive Officer.

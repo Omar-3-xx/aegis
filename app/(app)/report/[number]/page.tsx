@@ -10,7 +10,10 @@ import { answerSaid, pvPeople, readsSafety, waits, whoHasIt } from "@/lib/safety
 import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
+import { handedOf } from "@/lib/complaint-path";
+import { ActionForm } from "@/ui/client";
 import { ReportPhoto, Said } from "@/ui/report-parts";
+import { handNumberAction } from "../actions";
 import { Facts, InLang, PageHead, Section, Table } from "@/ui/ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
@@ -50,6 +53,16 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
     ...(state === "looking" ? [{ who: next, what: "", since: say("Looks into it, and follows it to its end.", "يبحث الأمر ويتابعه حتى نهايته.") }] : []),
   ];
 
+  /** CP-10: the number in the hands of whoever told them is the acknowledgement of a complaint. Written once, by who gave it. */
+  const handed = mine ? handedOf(store, p.id) : null;
+  const Handed = () => (handed ? (
+    <p className="small">{say(`You gave them the number, ${timeIn(lang, handed.at)}.`, `أعطيتهم الرقم، ${timeIn(lang, handed.at)}.`)}</p>
+  ) : (
+    <ActionForm action={handNumberAction.bind(null, p.number)}>
+      <div className="acts"><button className="btn ghost small" type="submit">{say("I gave them the number", "أعطيتهم الرقم")}</button></div>
+    </ActionForm>
+  ));
+
   return (
     <InLang lang={lang} className="col">
       {thanks ? (
@@ -66,6 +79,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           <p className="given">
             <bdi>{p.number}</bdi>
           </p>
+          <Handed />
         </>
       ) : (
         <PageHead
@@ -122,6 +136,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
 
       {mine && (state === "waiting" || state === "looking") ? (
         <Section title={say("What is asked of you now", "المطلوب منك الآن")}>
+          {thanks ? null : <Handed />}
           <p>{p.photo_sha256 || p.product || harmed ? say("Keep the pack if you have it. Nothing else.", "احتفظ بالعبوة إن كانت معك. لا شيء آخر.") : say("Nothing. You see the answer on your Home.", "لا شيء. الرد سيظهر في صفحتك الرئيسية.")}</p>
         </Section>
       ) : null}

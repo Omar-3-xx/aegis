@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { arabicOf } from "@/lib/arabic";
 import { publicMessage } from "@/lib/errors";
+import { handNumber } from "@/lib/complaint-path";
 import { addToReport, sendReport } from "@/lib/report";
 import { sortReport } from "@/lib/report-sort";
 import type { Db } from "@/lib/store/db";
@@ -22,6 +23,14 @@ const photoOf = async (store: Db, form: FormData) => {
   const file = upload(form, "photo");
   return file ? { sha256: await keepUpload(store, file, "photo") } : null;
 };
+/** CP-10: whoever reported it gave its number to the person who told them. */
+export async function handNumberAction(number: string, _: ActState, _form: FormData): Promise<ActState> {
+  return act(["/", "/navigator/complaints"], (store, user) => {
+    handNumber(store, user, number);
+    return "Written. Thank you.";
+  });
+}
+
 const yes = (form: FormData, name: string) => text(form, name) === "1";
 
 /** A refusal in the language of the person's page. */

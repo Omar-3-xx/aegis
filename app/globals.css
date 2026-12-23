@@ -781,8 +781,27 @@ details.add-row[open] {
 form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .if-harm,
 form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion,
 form:has(select[name="origin"] option[value="internal"]:checked) .if-outside,
-form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title {
+form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title,
+form:has(select[name="category"] option:not([value="people"]):checked) .if-people,
+form:not(:has(input[value="covered"]:checked)) .if-covered,
+form:not(:has(input[value="capa"]:checked)) .if-capa,
+form:not(:has(input[name="ended"]:checked)) .if-ended .then,
+form:not(:has(input[name="finished"]:checked)) .if-finished .then,
+form:has(input[value="back"]:checked) .unless-back,
+form:has(input[name="justified"][value="no"]:checked) .unless-no,
+form:has(input[value="later"]:checked) .unless-later,
+form:not(:has(input[name="finished"]:checked)) .to-send,
+form:has(input[name="finished"]:checked) .to-save {
   display: none;
+}
+/* What opens under an answer, or follows a paragraph, never touches what it stands under. */
+.if-capa,
+.if-covered,
+.if-finished > .then,
+.unless-no > .note + .fld,
+.rec p + form,
+.rec .facts + form {
+  margin-top: 14px;
 }
 
 /* Figures on the home screen */
@@ -1798,6 +1817,63 @@ details.fold[open] > summary::before {
 .home .folds {
   margin-top: 28px;
 }
+/* ── A record (QR-01): its road, the turn of whoever reads it, what happened; then every part of it, folded ── */
+.what-it-is {
+  max-width: 62ch;
+  margin: 12px 0 4px;
+}
+.what-it-is p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.what-it-is p.small {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.rec .turn {
+  margin: 22px 0 8px;
+}
+.rec .turn form + * {
+  margin-top: 14px;
+}
+.rec .turn .sec:first-of-type {
+  margin-top: 6px;
+}
+.rec .turn .sh {
+  margin-bottom: 10px;
+}
+.rec .road {
+  margin-top: 18px;
+}
+.story {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story > li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 0 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.story time {
+  font-family: var(--tech);
+  color: var(--grey);
+}
+.rec-parts {
+  margin-top: 34px;
+  border-bottom: 1px solid var(--hair);
+}
+details.part {
+  scroll-margin-top: 90px;
+}
+details.part > summary {
+  font-size: 17px;
+}
 @media (max-width: 980px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
@@ -1809,6 +1885,11 @@ details.fold[open] > summary::before {
   }
   .aside .sec:first-child {
     margin-top: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .story > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
@@ -2734,7 +2815,7 @@ input[type="tel"] {
 }
 /* The number a report is given, as large as it is read out on the phone. */
 .given {
-  margin: 2px 0 0;
+  margin: 2px 0 12px;
   font-family: var(--tech);
   font-weight: 300;
   font-stretch: 80%;
@@ -2843,4 +2924,22 @@ form:has(input[name="answer"][value="no"]:checked) .if-not-case {
   .turn {
     padding: 18px;
   }
+}
+
+/* The same few boxes again: each finding of a day, each action of an answer. */
+.again {
+  border-inline-start: 2px solid var(--hair);
+  padding-block: 2px 6px;
+  padding-inline: 14px 0;
+  margin: 0 0 16px;
+}
+.again legend {
+  font-weight: 700;
+  padding: 0;
+}
+/* What AEGIS put together from the record, for somebody to read before they send it or sign. */
+.filled {
+  border-top: 1px solid var(--ink);
+  padding-top: 10px;
+  margin: 0 0 18px;
 }

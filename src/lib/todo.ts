@@ -14,10 +14,10 @@ import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-cont
 import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, stateName, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
 import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue, withPv } from "./complaint.ts";
 import { programmeDuties } from "./audit-plan.ts";
-import { dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
+import { canNow, dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
 import { dutyWith as dvWith, isMine as dvMine, listDeviations, reviewDue as dvReviewDue } from "./deviation.ts";
 import { dutyWith as releaseWith, holdsStanding, isMine as releaseMine, listReleases, reviewDue as releaseReviewDue } from "./release.ts";
-import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
+import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, wordWithNotice, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
@@ -599,8 +599,13 @@ function dutiesToDo<D extends Duty, L extends QaRecord & { duties: D[] }>(user: 
       const signs = of.signs(d);
       const hands: Hands = { ...(ids.length && !signs ? {} : { right: signs ? "approveQuality" : "manageIssues" }), people: ids, when: (u) => of.mine(u, r, d), ...(signs ? {} : { first: [r.owner_id], on }) };
       const key = `${of.key}:${r.id}:${d.key}`;
+      const mine = of.mine(user, r, d);
       const said = `${d.what.charAt(0).toLowerCase()}${d.what.slice(1)}`;
-      if (of.mine(user, r, d)) add({ ...item, key, group: "incoming", detail: d.what, ...(ids.length === 1 && !signs ? { sender: follower(user, r) } : { hands }) });
+      // From the day before the last one, a Quality Approver has it too: both are told on the day itself, of a holiday as well (MS-03).
+      if (!mine && item.authority && due && due <= addDays(today, 1) && can(user, "approveQuality")) {
+        add({ ...item, key: `to-authority:${of.key}:${r.id}:${d.key}`, group: "incoming", detail: `${due < today ? "Its last day at the Authority has passed" : due === today ? "Today is its last day at the Authority" : "Tomorrow is its last day at the Authority"}. With ${who}: ${said}`, hands: { right: "approveQuality", on } });
+      }
+      if (mine) add({ ...item, key, group: "incoming", detail: d.what, ...(ids.length === 1 && !signs ? { sender: follower(user, r) } : { hands }) });
       else if (r.owner_id === user.id) add({ ...item, key: `${of.key}-wait:${r.id}:${d.key}`, group: "outgoing", detail: `With ${who}: ${said}`, ...(ids.length === 1 && !signs ? {} : { hands, asks: { key, says: (name: string) => `With ${name}: ${said}` } }) });
     }
     if (isQuality(user) && !r.owner_active) add({ ...base, key: `${of.key}-owner:${r.id}`, group: "incoming", detail: `${r.owner}, ${of.owner}, has left. Pass it to another person`, due: null, since, urgent: true, first, hands: { right: "manageIssues", on } });
@@ -631,6 +636,8 @@ function releasesToDo(db: Db, user: User, today: string, add: Add) {
   }, today, add);
   dutiesToDo(user, listReports(db, user, { view: "all" }, momentOf(today)), {
     module: "Non-conformance", key: "nc", owner: "who follows it for Quality", since: (r) => r.report.found_at, mine: ncMine, who: ncWith, signs: (d) => d.part === "approver",
+    // A decision that waits for the investigation is no work for today, until its last day is here.
+    skip: (d, due, r) => !canNow(r, d) && (!due || due > addDays(today, 1)),
   }, today, add);
   // A batch on hold is never left waiting unseen, though its release is closed.
   if (can(user, "approveQuality")) {
@@ -689,9 +696,17 @@ function auditsToDo(db: Db, user: User, today: string, add: Add) {
       return !r.step("opening") && early(noticeDue(r) ?? due);
     },
   }, today, add);
+  // AU-14: what AEGIS gave this person and they have not opened yet: the notice, the report, or the plans.
+  for (const r of rows) {
+    for (const what of new Set(r.given.filter((g) => g.user_id === user.id && !g.opened_at).map((g) => g.what))) {
+      const g = r.given.find((x) => x.what === what && x.user_id === user.id)!;
+      const detail = what === "notice" ? "Your work is audited. Read what is asked for" : what === "report" ? "The report of the audit is approved. Read what was found" : "Every answer was accepted. Read the plans";
+      add({ key: `au-given:${r.id}:${what}`, group: "notifications", module: "Audits", title: `${r.number} ${r.title}`, detail, href: recordHref(r, what === "notice" ? "prepare" : what === "report" ? "report" : "findings"), due: what === "notice" ? r.audit.starts_on : null, since: g.at, on: [r.kind, r.number] });
+    }
+  }
   if (has(user, "inspector")) return;
   for (const r of rows) {
-    const mine = r.closed_at || r.state === "planned" || early(noticeDue(r)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at);
+    const mine = r.closed_at || r.state === "planned" || early(noticeDue(r)) ? undefined : r.team.find((t) => t.user_id === user.id && !t.confirmed_at && !(t.lead && wordWithNotice(r)));
     if (mine) add({ key: `au-word:${mine.id}`, group: "incoming", module: "Audits", title: `${r.number} ${r.title}`, detail: `You are in its team. Say that you have no part in the work: ${aboutAudit(r)}`, href: recordHref(r, "prepare"), due: r.audit.starts_on, since: r.opened_at, on: [r.kind, r.number], sender: follower(user, r) });
   }
   for (const d of programmeDuties(db, today)) {

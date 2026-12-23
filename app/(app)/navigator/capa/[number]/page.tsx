@@ -14,11 +14,13 @@ import { db, requireUser } from "@/server/context";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { ClaudeCheck } from "@/ui/claude-advice";
 import { SimilarRecords } from "@/ui/similar-records";
-import { Road, Section, type Step } from "@/ui/bar";
+import { Section, type Step } from "@/ui/bar";
+import { causeAtSource } from "@/lib/record-knows";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
 import { CapaFields } from "@/ui/capa-fields";
-import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, RecordHead, Send, Short, StateTag, Tick } from "@/ui/quality-forms";
+import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, Send, Short, StateTag, Tick } from "@/ui/quality-forms";
+import { RecordPage, turnOf, nextWaits } from "@/ui/record-page";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table } from "@/ui/ui";
 import { approvePlanAction, cancelCapaAction, checkAction, closeCapaAction, editCapaAction, psmfAction, returnPlanAction, savePlanAction, sendPlanAction } from "../../quality-actions";
@@ -48,23 +50,27 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
   const today = cairoDay();
   const c = capaLine(store, found, today);
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "details";
   const plans = plansOf(store, c.id);
   const p = plans[0];
+  const ended = isEnded(c);
   const work = runs(user, c) && !isEnded(c);
   const approver = isApprover(user, c);
   const mayEdit = c.state === "plan" && c.rev === 1 && isQuality(user);
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    details: () => (asked.edit === "1" && mayEdit ? Edit() : Details()),
+    plan: () => PlanPart(),
+    actions: () => (<ActionsPart store={store} user={user} r={c} actions={c.actions} today={today} dueHint="Counted from the approval: critical within 30 days, major 90, minor 180." />),
+    check: () => Check(),
+    documents: () => (<EvidencePart store={store} user={user} r={c} actions={c.actions} />),
+    journal: () => (<JournalPart store={store} user={user} r={c} adding={asked.add === "1"} />),
+  };
+  const turn = turnOf(ended ? [] : nextWaits(user, c, c.next), (w) => body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={c} tabs={TABS} tab={tab} next={c.next} />
-      {tab === "details" ? asked.edit === "1" && mayEdit ? <Edit /> : <Details /> : null}
-      {tab === "plan" ? <PlanPart /> : null}
-      {tab === "actions" ? <ActionsPart store={store} user={user} r={c} actions={c.actions} today={today} dueHint="Counted from the approval: critical within 30 days, major 90, minor 180." /> : null}
-      {tab === "check" ? <Check /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={c} actions={c.actions} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={c} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      store={store} user={user} r={c} kind={`${CAPA_PRIORITIES[c.priority]} priority`} road={c.state === "cancelled" ? [] : steps()} next={c.next} turn={turn}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "details" : undefined)}
+    />
   );
 
   function steps(): Step[] {
@@ -88,7 +94,6 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
     return (
       <>
         <Section title="CAPA Details" tools={<RefreshButton />}>
-          {c.state === "cancelled" ? null : <Road steps={steps()} />}
           <Facts
             items={[
               ["Where it was found", `${SOURCES[c.source]}, ${c.source_ref}`],
@@ -216,20 +221,22 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
   function PlanForm() {
     const missing = planMissing(store, c.id);
     const actions = c.actions.filter((a) => a.rev === c.rev && a.status !== "withdrawn").length;
+    // QR-01: until a cause is saved, the boxes hold what the record it came from says. Its owner reads it, changes it and saves it.
+    const from = c.rev === 1 && !p.cause.trim() ? causeAtSource(store, user, c) : null;
     return (
       <>
         <Section title={c.rev > 1 ? `Find the Cause Again: Revision ${c.rev}` : "Root Cause and Plan"} count={`Due ${showDate(p.due_on)}`}>
           <ActionForm action={savePlanAction.bind(null, c.id)}>
             {/* Drawn again with what was saved, so that every choice shows what the record holds. */}
             <Fragment key={JSON.stringify(p)}>
-              <Long name="cause" label="The root cause" hint={"Why it happened, not what happened. \"Human error\" alone is not a root cause."} value={p.cause} />
+              <Long name="cause" label="The root cause" hint={`${from ? `From ${from.number}. Change it when the cause is deeper than that. ` : ""}Why it happened, not what happened. "Human error" alone is not a root cause.`} value={p.cause || from?.cause} />
               <div className="row">
-                <Pick name="category" label="Kind of cause" value={p.category} empty="Choose" options={options(CATEGORIES)} />
+                <Pick name="category" label="Kind of cause" value={p.category ?? from?.category ?? null} empty="Choose" options={options(CATEGORIES)} />
                 <Pick name="checker" label="Who checks that it worked" hint="Somebody who does none of its actions." value={p.checker_id} empty="Choose" options={people(store)} />
               </div>
               <Long name="whyPossible" label="When the cause is people: why the error was possible" value={p.why_possible} rows={2} />
-              <Long name="method" label="How the cause was found" hint={c.priority === "minor" ? "Not needed for a minor CAPA." : "Such as five whys, or a cause-and-effect diagram."} value={p.method} rows={3} />
-              <Long name="evidence" label="The evidence behind it" hint="Records, photographs, interviews. Attach them under Documents." value={p.evidence} rows={3} />
+              <Long name="method" label="How the cause was found" hint={c.priority === "minor" ? "Not needed for a minor CAPA." : "Such as five whys, or a cause-and-effect diagram."} value={p.method || from?.method} rows={3} />
+              <Long name="evidence" label="The evidence behind it" hint="Records, photographs, interviews. Attach them under Documents." value={p.evidence || from?.evidence} rows={3} />
               <Choose name="elsewhere" label="Could the same cause act somewhere else?" value={p.elsewhere === null ? "" : p.elsewhere ? "yes" : "no"} options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
               <Long name="elsewhereWhere" label="Where else" hint="Other products, batches, processes, places or periods. Each one needs a preventive action." value={p.elsewhere_where} rows={2} />
               <Long name="measure" label="What will be measured to show that it worked" value={p.measure} rows={2} />

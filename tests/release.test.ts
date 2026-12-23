@@ -60,8 +60,10 @@ const ncInput = (w: World, over: Partial<ReportInput> = {}): ReportInput => ({
 const report = (w: World, over: Partial<ReportInput> = {}, by: User = w.rep, now = h(0)) => openReport(w.db, by, ncInput(w, over), now);
 const nc = (w: World, id: number, hours = 0) => ncLine(w.db, getRecord(w.db, id)!, h(hours));
 const assess = (w: World, id: number, hours = 1, held = "no") => assessReport(w.db, w.approver, id, { risk: "None to patients: the packs never left the store.", others: "None: one pallet.", othersHeld: held, told: "The store and Toll Manufacturing." }, h(hours));
+/** What was carried out of each batch: as much as was set apart, or so many less (RL-13). */
+const counted = (w: World, id: number, less = 0) => Object.fromEntries(nc(w, id).stock.map((l) => [l.id, String(l.quantity - less)]));
 const ncDo = (w: World, id: number, kind: NcStepKind, hours: number, by: User = w.controller, over: Partial<NcStepInput> = {}) =>
-  ncStep(w.db, by, id, { kind, at: typed(hours), ref: NC_STEPS[kind].ref ? "EDA 77" : "", detail: "As the record says.", document: NC_STEPS[kind].evidence ? doc(w, `${kind} ${hours}`) : null, ...over }, h(hours));
+  ncStep(w.db, by, id, { kind, at: typed(hours), ref: NC_STEPS[kind].ref ? "EDA 77" : "", detail: "As the record says.", document: NC_STEPS[kind].evidence ? doc(w, `${kind} ${hours}`) : null, ...(kind === "done" ? { quantities: counted(w, id) } : {}), ...over }, h(hours));
 const investigated = (w: World, id: number, hours = 2) => {
   saveInvestigation(w.db, w.controller, id, Object.fromEntries(INVESTIGATION_KEYS.map((k) => [k, `Found: ${k}.`])), h(hours));
   finishInvestigation(w.db, w.controller, id, { at: typed(hours), document: null }, h(hours));
@@ -430,7 +432,8 @@ describe("RL-11 RL-12 the disposition and the close", () => {
     disposed(w, id, "authority");
     ncDo(w, id, "set_apart", 4, w.rep);
     ncDo(w, id, "done", 4, w.rep);
-    ncDo(w, id, "reconciled", 5, w.approver);
+    // RL-13: the quantities are the same, so nobody reconciles them by hand.
+    expect(() => ncDo(w, id, "reconciled", 5, w.approver)).toThrow(/cannot be written/);
     coverOrNot(w, id);
     expect(nc(w, id, 5).state).toBe("disposal");
     expect(() => w.db.prepare("UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'Closed it.' WHERE id = ?").run(h(5), TODAY, w.approver.id, id)).toThrow(/CAPA is settled/);
@@ -451,7 +454,7 @@ describe("RL-11 RL-12 the disposition and the close", () => {
     disposed(w, id, "release");
     expect(() => ncDo(w, id, "reconciled", 4, w.approver)).toThrow(/cannot be written/);
     ncDo(w, id, "set_apart", 4, w.rep);
-    ncDo(w, id, "done", 4, w.rep);
+    ncDo(w, id, "done", 4, w.rep, { quantities: counted(w, id, 1) });
     expect(() => ncDo(w, id, "reconciled", 5, w.controller)).toThrow(/Quality Approver/);
     expect(() => closeReport(w.db, w.approver, id, "Done.", h(5))).toThrow(/Still missing/);
     ncDo(w, id, "reconciled", 5, w.approver);
@@ -499,7 +502,7 @@ describe("RL-11 RL-12 the disposition and the close", () => {
     disposed(w, id, "destroy");
     ncDo(w, id, "set_apart", 4, w.rep);
     ncDo(w, id, "applied", 4, w.rep);
-    ncDo(w, id, "done", 5, w.rep);
+    ncDo(w, id, "done", 5, w.rep, { quantities: counted(w, id, 1) });
     ncDo(w, id, "no_capa", 5, w.approver, { detail: "A one-off accident: the pallet was already replaced." });
     const close = () => w.db.prepare("UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'Closed it.' WHERE id = ?").run(h(6), TODAY, w.approver.id, id);
     // Carried out with evidence and its CAPA settled, but the quantities are not reconciled.
@@ -568,7 +571,7 @@ describe("RL step 14 to 15", () => {
     expect(MIGRATIONS[15]).toContain("CREATE TABLE br_releases");
     expect(SCHEMA).toContain("CREATE TABLE br_releases");
     const tables = (w.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND (name GLOB 'br_*' OR name GLOB 'nc_*') ORDER BY name").all() as { name: string }[]).map((t) => t.name);
-    expect(tables).toEqual(["br_decisions", "br_delegates", "br_events", "br_holds", "br_releases", "nc_dispositions", "nc_events", "nc_lines", "nc_reports"]);
+    expect(tables).toEqual(["br_decisions", "br_delegates", "br_events", "br_holds", "br_releases", "nc_carried", "nc_dispositions", "nc_events", "nc_lines", "nc_reports"]);
   });
 });
 

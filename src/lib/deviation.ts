@@ -155,11 +155,23 @@ const eventsOf = (db: Db, id: number) => db.prepare(
    FROM dv_events e JOIN users u ON u.id = e.by_id LEFT JOIN users s ON s.id = e.struck_by WHERE e.record_id = ? ORDER BY e.at, e.id`,
 ).all(id) as DvEvent[];
 
+export type RepeatAnswer = { earlier: string; same: 0 | 1; reason: string; at: string; by: string };
+const repeatAnswersOf = (db: Db, id: number) => db.prepare(
+  "SELECT x.earlier, x.same, x.reason, x.at, u.name AS by FROM dv_repeats x JOIN users u ON u.id = x.by_id WHERE x.record_id = ? ORDER BY x.id",
+).all(id) as RepeatAnswer[];
+/** The earlier deviations nobody answered for yet: a new one found since the last answer is asked about again. */
+export const repeatsAsked = (line: Pick<DvLine, "repeats" | "repeatAnswers" | "dev">): string[] => {
+  const said = `${line.dev.investigation.repeat ?? ""}, ${line.repeatAnswers.map((a) => a.earlier).join(", ")}`;
+  return line.repeats.filter((n) => !said.includes(n));
+};
+
 export type DvLine = QaRecord & {
   dev: Deviation; classes: ClassLine[]; class: ClassLine | null; batches: BatchLine[]; extensions: Extension[]; events: DvEvent[]; team: Member[];
   step: (kind: EventKind) => DvEvent | undefined;
   /** The day it is due to close, once it is classified. */
   dueOn: string | null;
+  /** DV-14: earlier deviations of its department with the same kind of cause, and what a Quality Approver said of them, the last answer last. */
+  repeats: string[]; repeatAnswers: RepeatAnswer[];
   capas: string[];
   /** Whether its CAPA is settled: opened, covered by an open one, or, for a minor one, not needed. */
   capaSettled: boolean;
@@ -178,7 +190,7 @@ export function dvLine(db: Db, r: QaRecord, now = nowIso()): DvLine {
   const capas = capasNaming(db, "deviation", r.number);
   const last = classes.at(-1) ?? null;
   const line: DvLine = {
-    ...r, dev, classes, class: last, batches: batchesOf(db, r.id), extensions, events, team: teamOf(db, r.id), step, dueOn: dueOf(r, classes, extensions), capas: capas.map((c) => c.number),
+    ...r, dev, classes, class: last, batches: batchesOf(db, r.id), extensions, events, team: teamOf(db, r.id), step, dueOn: dueOf(r, classes, extensions), repeats: dev.planned ? [] : repeatsOf(db, { ...r, dev }), repeatAnswers: repeatAnswersOf(db, r.id), capas: capas.map((c) => c.number),
     capaSettled: !!capas.length || !!step("covered") || (!!step("no_capa") && last?.class === "minor"), safety: classes.some((c) => c.safety), authority: classes.some((c) => c.authority),
     duties: [], next: null, overdue: [], actions: [],
   };
@@ -234,7 +246,7 @@ export function stepOpen(line: DvLine, kind: StepKind): boolean {
   if (kind === "corrected") return !dev.planned;
   if (kind === "carried_out") return !!dev.planned;
   if (kind === "no_capa") return !dev.planned && !!line.step("report") && line.class.class === "minor" && !line.capaSettled;
-  if (kind === "checked") return line.duties.every((d) => d.done || d.key === "checked" || d.key === "close");
+  if (kind === "checked") return line.duties.some((d) => d.key === "checked");
   return true;
 }
 
@@ -333,12 +345,21 @@ function dutiesOf(line: DvLine, now: string, capaAt?: string): Duty[] {
   }
   const investigated = dev.planned ? step("carried_out") : step("report");
   if (!investigated) return out;
+  // DV-14: a minor one is decided and closed in one act, so its CAPA and whether it repeats another wait for a Quality Approver
+  // together, once a person of Quality checked that the report is complete and the correction done (QAS006, step 8).
+  const small = line.class.class === "minor" && !dev.planned;
   // "No CAPA needed" stands only while the deviation is minor (DV-09): raised to major, it needs its CAPA.
-  const noCapa = line.class.class === "minor" ? step("no_capa") : undefined;
-  if (!dev.planned) add("capa", `Open a CAPA naming ${line.number}${line.class.class === "minor" ? ", or say why none is needed" : ""}`, "quality", close, capaAt ?? (step("covered") ?? noCapa)?.at, "closure");
+  const capa = capaAt ?? (step("covered") ?? (small ? step("no_capa") : undefined))?.at;
+  if (!dev.planned && !small) add("capa", `Open a CAPA naming ${line.number}`, "quality", close, capa, "closure");
   // A batch kept on hold is not decided yet: the deviation waits for the data and a final decision (DV-07).
   for (const b of line.batches) add(`decide:${b.id}`, b.decision?.decision === "hold" ? `Decide on batch ${b.batch} of ${b.product}: it is kept on hold` : `Decide on batch ${b.batch} of ${b.product}`, "approver", close, b.decision?.decision === "hold" ? null : b.decision?.at, "batches");
+  // QAS006, step 3: a repeat is raised one class. AEGIS finds the earlier ones; whether the cause is the same is a person's answer.
+  const asked = dev.planned ? [] : repeatsAsked(line), answered = line.repeatAnswers.at(-1);
+  const repeat = () => asked.length ? add("repeat", `Say whether it repeats ${asked.join(", ")}`, "approver", close, null, "closure") : answered && add("repeat", `Said whether it repeats ${answered.earlier}`, "approver", close, answered.at, "closure");
+  if (!small || line.capaSettled) repeat();
+  if (small && line.capaSettled) add("capa", "Say whether it needs a CAPA", "approver", close, capa, "closure");
   if (out.every((d) => d.done)) once("checked", "Check that it is complete", close, "closure");
+  if (small && !line.capaSettled && step("checked")) add("capa", `Decide whether it needs a CAPA${asked.length ? `, whether it repeats ${asked.join(", ")}` : ""}, and close it`, "approver", close, null, "closure");
   return out;
 }
 

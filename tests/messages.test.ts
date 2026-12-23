@@ -252,8 +252,10 @@ describe("what never waits for the morning (MS-03)", () => {
     expect(all(w).filter((m) => m.kind === "authority")).toEqual([]);
     expect((await lookOnce(w.db, cairo("08:00", due))).now).toBe(0);
     expect(await tellNow(w.db, cairo("08:01", due))).toBe(0);
-    expect(await lookOnce(w.db, cairo("09:00", due))).toEqual({ now: 1, morning: 0 });
-    expect(all(w).filter((m) => m.kind === "authority")).toMatchObject([{ day: due, body: "Today is the last day for what goes to the Authority." }]);
+    expect(await lookOnce(w.db, cairo("09:00", due))).toEqual({ now: 2, morning: 0 });
+    // Whoever sends it, and a Quality Approver with them (QR-01), each once.
+    expect(all(w).filter((m) => m.kind === "authority")).toMatchObject(Array(2).fill({ day: due, body: "Today is the last day for what goes to the Authority." }));
+    expect(new Set(all(w).filter((m) => m.kind === "authority").map((m) => m.user_id))).toEqual(new Set([w.controller.id, w.approver.id]));
     expect(await lookOnce(w.db, cairo("09:05", due))).toEqual({ now: 0, morning: 0 });
     // The next day it is late, and that was said.
     expect((await lookOnce(w.db, cairo("09:00", addDays(due, 1)))).now).toBe(0);
@@ -266,8 +268,8 @@ describe("what never waits for the morning (MS-03)", () => {
     const id = told(w, cairo("10:00", "2026-12-03"), { safety: "none", safetyDetail: "", title: "Two strengths in one pack" });
     logComplaint(w.db, w.controller, id, logged(w, "2026-12-03"), at);
     classify(w.db, w.approver, id, { defect: "broken", class: "moderate", reason: "Wrong dose is possible.", hold: "no", authority: "yes", authorityWhy: "", at: cairoMinute(at) }, at);
-    expect((await lookOnce(w.db, cairo("10:00", "2026-12-21"))).now).toBe(1);
-    expect(all(w).filter((m) => m.kind === "authority")).toMatchObject([{ body: "The last day for what goes to the Authority has passed, and nothing says that it was sent." }]);
+    expect((await lookOnce(w.db, cairo("10:00", "2026-12-21"))).now).toBe(2);
+    expect(all(w).filter((m) => m.kind === "authority")).toMatchObject(Array(2).fill({ body: "The last day for what goes to the Authority has passed, and nothing says that it was sent." }));
   });
 
   it("MS-03 of a critical complaint only the steps that protect a patient are told at once; the others wait for the morning", async () => {

@@ -129,6 +129,11 @@ describe("CA-02 the same problem twice", () => {
     expect(() => capa(w, { title: "Samples kept in a cold room above 8 degrees" })).toThrow(/looks like CAPA-2026-001, Cold samples stored above 8 degrees/);
     const second = capa(w, { title: "Samples kept in a cold room above 8 degrees", different: true });
     expect(journalOfRecord(w.db, second)[0].detail).toContain("a different problem from CAPA-2026-001");
+    // Named by its number, it was shown to them; another number says nothing about it.
+    expect(() => capa(w, { title: "Samples kept in a cold room above 8 degrees again", different: ["CAPA-2026-002"] })).toThrow(/^This looks like CAPA-2026-001, Cold samples stored above 8 degrees\. Open/);
+    const third = capa(w, { title: "Samples kept in a cold room above 8 degrees again", different: ["CAPA-2026-002", "CAPA-2026-001"] });
+    expect(journalOfRecord(w.db, third)[0].detail).toContain("Opened as a different problem from CAPA-2026-002, CAPA-2026-001.");
+    cancelCapa(w.db, w.approver, third, "Opened twice by mistake.", TODAY);
     expect(similarCapas(w.db, { title: "Wrong leaflet in a carton", touches: "", issueId: null }, TODAY)).toEqual([]);
     cancelCapa(w.db, w.approver, first, "Opened twice by mistake.", TODAY);
     expect(similarCapas(w.db, { title: "Cold samples above 8 degrees", touches: "", issueId: null }, TODAY).map((s) => s.id)).toEqual([second]);

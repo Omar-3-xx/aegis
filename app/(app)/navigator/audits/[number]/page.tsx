@@ -4,15 +4,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  auditLine, capaReady, closeMissing, findingState, findingStops, FINDING_STATES, GRADES, isInspection, keptUntil, mayAnswer, mayApprove, mayAudit, mayFind, monthName, openingMissing, PAPER, readsFindings, readsPrepared, reportMissing, shortName, stepLabel, stepOpen, STEPS, TYPES,
+  isMine, auditLine, capaReady, ceoLeft, toAccept, closeMissing, findingState, findingStops, FINDING_STATES, GRADES, isInspection, keptUntil, mayAnswer, mayApprove, mayAudit, mayFind, monthName, openingMissing, PAPER, readsFindings, readsPrepared, reportMissing, shortName, stepLabel, stepOpen, STEPS, TYPES,
   type AuditEvent, type Finding, type StepKind,
 } from "@/lib/audit-record";
+import { mayEnd, unread } from "@/lib/audit-path";
 import { INDEPENDENT, mayCheck, needsCeo } from "@/lib/audit-work";
 import { issueName, mayWrite, seenIssue } from "@/lib/issue-manager";
 import { isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
+import { closingSummary } from "@/lib/record-summary";
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
-import { countOf } from "@/lib/words";
 import { checkAuditReportAction } from "@/server/claude-advice";
 import { draftChecklistAction } from "@/server/claude-draft";
 import { db, requireUser } from "@/server/context";
@@ -20,17 +21,21 @@ import { ClaudeCheck } from "@/ui/claude-advice";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { AUDITS, CAPA } from "@/server/modules";
 import { FindingFields, findingFacts, GradeTable, LeadPick, monthOptions, Records, roadOf, ScopeFields } from "@/ui/audit-parts";
-import { Road, Section } from "@/ui/bar";
+import { AnswerForm, ByHand, DayForm, EndForm, GivenTable, GoesTo, Judge, NoticeForm, Offered, ReportForm } from "@/ui/audit-path-parts";
+import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
+import { EvidencePart, JournalPart, Lines, Long, Missing, OwnerForm, Send, Short } from "@/ui/quality-forms";
+import { Opens } from "@/ui/opens";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
 import { RefreshButton } from "@/ui/refresh";
-import { Clock, clock, StrikeForm, When, Written } from "@/ui/step-parts";
+import { StepBox, Clock, clock, StrikeForm, When, Written } from "@/ui/step-parts";
 import { Facts, Table, Tag } from "@/ui/ui";
 import {
-  answerAction, approveReportAction, auditStepAction, closeAuditAction, closeFindingAction, coverFindingAction, findingAction, finishAuditReportAction, independentAction, joinAuditAction, leaveAuditAction, moveAuditAction, prepareAuditAction, reportAction,
+  auditStepAction, closeAuditAction, closeFindingAction, coverFindingAction, findingAction, independentAction, joinAuditAction, leaveAuditAction, moveAuditAction, prepareAuditAction, reportAction,
   returnReportAction, strikeAuditStepAction, strikeFindingAction, withdrawAuditAction,
 } from "../actions";
+import { approveReportAction, openGivenAction } from "../path-actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
   return { title: decodeURIComponent((await params).number) };
@@ -62,7 +67,6 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
   const r = auditLine(store, found, nowIso());
   const a = r.audit;
   const asked = await searchParams;
-  const tab = TABS.find((t) => t.id === asked.tab)?.id ?? "clock";
   const inspection = isInspection(r);
   const ended = isEnded(r);
   const work = mayAudit(user, r) && !ended;
@@ -78,17 +82,40 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
   const other = (does: string) => <p className="muted">{can(user, "approveQuality") ? `You own it or audited it, so another Quality Approver ${does}.` : `A Quality Approver who did not audit it ${does}.`}</p>;
   const later = (what: string) => <p className="muted">{what} opens to you after the closing meeting, where the findings are said and you are heard.</p>;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    prepare: () => Preparation(),
+    steps: () => Steps(),
+    findings: () => Findings(),
+    report: () => Report(),
+    end: () => Closure(),
+    documents: () => (told ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : <Section title="Documents">{later("What was attached")}</Section>),
+    journal: () => (told ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : <Section title="Journal">{later("The journal")}</Section>),
+  };
+  /** A step that waits for another one is not anybody's turn yet: the opening meeting waits for the notice. */
+  const canNow = (key: string) => !Object.hasOwn(STEPS, key.split(":")[0]) || stepOpen(r, key.split(":")[0] as StepKind);
+  const waits = ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, r, x) && canNow(x.key));
+  /** AU-14, AU-15: the form of the step itself, where the short path has one. */
+  const short = (key: string): ReactNode | null => {
+    const [kind, name] = key.split(":");
+    const f = name ? r.standing.find((x) => shortName(x) === name) : undefined;
+    if ((kind === "opening" && stepOpen(r, "opening")) || kind === "closing") return finds ? <DayForm r={r} /> : null;
+    if (kind === "report") return finds ? <ReportForm r={r} /> : null;
+    if (kind === "ceo_report") return <ByHand r={r} />;
+    if (kind === "follow" && r.followUps.length) return <p>It is work on another record: <Records store={store} user={user} kind="audit" path={AUDITS} numbers={r.followUps.map((u) => u.number)} />.</p>;
+    return f && ["answer", "accept", "check"].includes(kind) ? One({ f, writes: false }) : null;
+  };
+  const turn = turnOf(waits, (w) => short(w.key) ?? (w.tab === "steps" ? Steps({ only: [w.key.split(":")[0]] }) : body[w.tab as keyof typeof body]?.() ?? null));
   return (
     <>
-      <RecordHead r={r} tabs={TABS} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "prepare" ? <Preparation /> : null}
-      {tab === "steps" ? <Steps /> : null}
-      {tab === "findings" ? <Findings /> : null}
-      {tab === "report" ? <Report /> : null}
-      {tab === "end" ? <Closure /> : null}
-      {tab === "documents" ? told ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : <Section title="Documents">{later("What was attached")}</Section> : null}
-      {tab === "journal" ? told ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : <Section title="Journal">{later("The journal")}</Section> : null}
+    {unread(user, r).length ? <Opens tell={openGivenAction.bind(null, r.id)} /> : null}
+    <RecordPage
+      summary={r.state === "close" ? closingSummary(r) : undefined}
+      store={store} user={user} r={r} kind={TYPES[a.type]} road={r.state === "withdrawn" ? [] : roadOf(r)} next={r.next} turn={turn}
+      untold={told ? undefined : a.auditee_id === user.id ? "It opens to you after the closing meeting, where the findings are said and you are heard." : "It opens to you when the report is approved and given to you."}
+      parts={TABS.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab} paper={PAPER.name}
+      alert={r.state === "planned" ? <p className="note ink">It is in the plan of {a.plan_year}, which is not approved yet. It can be prepared now, and nothing is sent or held before the approval.</p> : null}
+    />
     </>
   );
 
@@ -101,8 +128,6 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     return (
       <>
         <Section title={TYPES[a.type]} tools={<RefreshButton />}>
-          {r.state === "withdrawn" ? null : <Road steps={roadOf(r)} />}
-          {r.state === "planned" ? <p className="note ink">It is in the plan of {a.plan_year}, which is not approved yet. It can be prepared now, and nothing is sent or held before the approval.</p> : null}
           <Clock duties={r.duties} who={(d) => r.duties.find((x) => x.key === d.key)?.who ?? ""} />
           <div className="acts noprint" style={{ marginTop: 14 }}>
             <Link className="btn ghost" href={`${recordHref(r)}/paper`}>{PAPER.name}</Link>
@@ -277,41 +302,51 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
 
   // ── AU-05, AU-06, AU-08: the steps ──
 
-  function Steps() {
+  /** All that is open here, or only the step that is the turn of whoever reads the page, with its form open. */
+  function Steps({ only }: { only?: string[] } = {}) {
     const due = new Set(r.duties.filter((d) => !d.done).map((d) => d.key.split(":")[0]));
     const may = (k: StepKind) => work || (k === "feedback" && !ended && mayAnswer(user, r));
     const open = (Object.keys(STEPS) as StepKind[]).filter((k) => may(k) && stepOpen(r, k));
-    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const offered = only ? open.filter((k) => only.includes(k)) : [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
     const waiting = !opening && work && !stepOpen(r, "opening") ? openingMissing(r) : [];
     const strike = (e: AuditEvent) => (work && e.kind !== "approved" && e.kind !== "report" && !(approved && (e.kind === "opening" || e.kind === "closing")) ? <StrikeForm action={strikeAuditStepAction.bind(null, r.id, e.id)} /> : null);
     const seen = r.events.filter((e) => told || e.finding_id === null);
+    const forms = offered.map((k) => {
+        const s = STEPS[k];
+        const critical = s.finding ? r.standing.filter((f) => f.grade === "critical" && !r.step("critical_told", f.id)) : [];
+        const byHand = (
+            <ActionForm action={auditStepAction.bind(null, r.id, k)}>
+              {s.finding ? <Pick name="finding" label="The critical finding" value={critical[0]?.id ?? null} options={critical.map((f) => ({ value: f.id, label: `${shortName(f)}: ${f.text.split("\n")[0]}` }))} required /> : null}
+              <div className="row">
+                <When label="When" />
+                {s.ref ? <Short name="ref" label={s.ref} required /> : null}
+              </div>
+              {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
+              <AttachFields folded="Attach a file, a link or a document" />
+              <Send>Record the step</Send>
+            </ActionForm>
+        );
+        return (
+          <StepBox key={k} label={k === "notice" ? "The notice, ready to send" : stepLabel(k, a.type)} due={due.has(k)} open={!!only}>
+            {k === "notice" ? (
+              <>
+                <NoticeForm store={store} user={user} r={r} />
+                <details className="panel">
+                  <summary>It was sent outside AEGIS already</summary>
+                  {byHand}
+                </details>
+              </>
+            ) : byHand}
+          </StepBox>
+        );
+      });
+    if (only) return forms.length ? <>{forms}</> : null;
     return (
       <>
         <Section title="Record a Step" tools={<RefreshButton />}>
           {r.state === "planned" ? <p className="muted">It waits for the approval of the plan of {a.plan_year}.</p> : offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : "Nothing is open here for you now."}</p>}
           {r.state === "planned" ? null : <Missing title="Before the opening meeting" items={waiting} />}
-          {offered.map((k) => {
-            const s = STEPS[k];
-            const critical = s.finding ? r.standing.filter((f) => f.grade === "critical" && !r.step("critical_told", f.id)) : [];
-            return (
-              <details key={k} className="panel noprint">
-                <summary>
-                  {stepLabel(k, a.type)}
-                  {due.has(k) ? null : <span className="muted">&nbsp;(when it applies)</span>}
-                </summary>
-                <ActionForm action={auditStepAction.bind(null, r.id, k)}>
-                  {s.finding ? <Pick name="finding" label="The critical finding" value={critical[0]?.id ?? null} options={critical.map((f) => ({ value: f.id, label: `${shortName(f)}: ${f.text.split("\n")[0]}` }))} required /> : null}
-                  <div className="row">
-                    <When label="When" />
-                    {s.ref ? <Short name="ref" label={s.ref} required /> : null}
-                  </div>
-                  {s.detail ? <Long name="detail" label={s.detail} rows={3} required={s.asks} /> : null}
-                  <AttachFields folded="Attach a file, a link or a document" />
-                  <Send>Record the step</Send>
-                </ActionForm>
-              </details>
-            );
-          })}
+          {forms}
         </Section>
         {seen.length ? (
           <Section title="Steps Written" count={seen.filter((e) => !e.struck_at).length}>
@@ -367,22 +402,17 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     const state = findingState(r, f);
     const advice = f.grade === "recommendation";
     const toldAt = r.step("critical_told", f.id);
-    const answers = !!r.step("sent") && !f.closed_at && !ended && mayAnswer(user, r);
+    const answers = !!r.step("sent") && !f.closed_at && !f.accepted && !ended && mayAnswer(user, r);
     const stop = findingStops(r, f);
-    const needsCapa = !!approved && !ended && !advice && !f.closed_at && !capaReady(f);
+    const needsCapa = !!approved && !ended && !advice && !f.closed_at && !capaReady(f) && !toAccept(f);
     const follow = f.grade === "critical" && !!approved && !f.closed_at && !r.followUps.length && isQuality(user) && !ended;
-    const answer = (
-      <ActionForm key={JSON.stringify([f.cause, f.impact])} action={answerAction.bind(null, r.id, f.id)}>
-        <Long name="cause" label={advice ? "What is done about it, or why nothing is" : "Why it happened: the root cause"} value={f.cause} rows={3} required />
-        {advice ? null : <Long name="impact" label="What else it may affect" hint="Other records, products, sites or people. Write none, when it was looked into and there is none." value={f.impact} rows={2} required />}
-        {f.answered_at ? <Reason hint="The earlier answer stays in the journal." /> : <When label="When it was answered" hint={a.auditee_id === user.id ? undefined : `In Cairo time. You write it for ${a.auditee ?? "the head of the area"}, from the answer that came on paper.`} />}
-        <Send>{f.answered_at ? "Save the new answer" : "Send the answer"}</Send>
-      </ActionForm>
-    );
+    const answer = <AnswerForm store={store} user={user} r={r} f={f} />;
+    const reads = toAccept(f) && !ended;
     const rows: Row[] = [
       ...findingFacts(f),
       ["Found", `${f.by}, ${showTime(f.found_at)}`],
       ...(f.grade === "critical" ? [["The QA Manager and the CEO told", toldAt ? <Lines key="w">{`${showTime(toldAt.at)}. ${toldAt.detail}`}</Lines> : "Not yet"] as Row] : []),
+      ...(f.accepted ? [["The answer accepted", `${f.accepted.by}, ${showTime(f.accepted.at)}`] as Row] : []),
       ...(f.answered_at ? [[advice ? "What is done about it" : "Its root cause", <Lines key="c">{f.cause}</Lines>] as Row, ...(f.impact ? [["What else it may affect", <Lines key="i">{f.impact}</Lines>] as Row] : []), ["Answered", `${f.answered_by}, ${showTime(f.answered_at)}`] as Row] : []),
       ...(approved && !advice ? [["Its CAPA", f.capas.length ? <><Records store={store} user={user} kind="capa" path={CAPA} numbers={f.capas.map((c) => c.number)} />{f.covered_why ? <div className="small">{f.covered_by} covers it: {f.covered_why}</div> : null}</> : "Not yet"] as Row] : []),
       ...(f.closed_at ? [["The evidence checked", <Lines key="n">{f.closed_note}</Lines>] as Row, ["Closed", `${f.closed_by}, ${showTime(f.closed_at)}`] as Row] : []),
@@ -390,6 +420,8 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     return (
       <Section title={`${name}: ${GRADES[f.grade]}`} count={FINDING_STATES[state]}>
         <Facts items={rows} />
+        <Offered f={f} />
+        {reads && mayCheck(store, user, r, f) ? <Judge store={store} user={user} r={r} f={f} /> : reads ? <p className="muted" style={{ marginTop: 12 }}>The answer is with its auditor, who accepts it or sends it back.</p> : null}
         {writes ? (
           <div className="noprint" style={{ marginTop: 12 }}>
             <details className="panel">
@@ -456,11 +488,12 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     return (
       <>
         <Section title="Report" count={approved ? "Approved" : report ? "Waiting for approval" : undefined} tools={<RefreshButton />}>
-          {!opening ? <p className="muted">It is written once {inspection ? "the inspection" : "the audit"} has begun.</p> : writes ? (
+          {!opening ? <p className="muted">It is written once {inspection ? "the inspection" : "the audit"} has begun.</p> : writes && r.step("closing") ? <ReportForm r={r} /> : writes ? (
             <ActionForm key={JSON.stringify([a.sampled, a.outcome])} action={reportAction.bind(null, r.id)}>
               <Long name="sampled" label={inspection ? "What the inspectors looked at" : "What was sampled"} hint="How many, which ones, and the people who were spoken to." value={a.sampled} rows={3} max={10000} />
               <Long name="outcome" label="Conclusion" hint={inspection ? "How it ended, in the words of the closing meeting." : "Whether the work does what its procedures say, what is good and what is not."} value={a.outcome} rows={4} max={10000} />
               <Send>Save the report</Send>
+              <p className="small muted">It is sent once the closing meeting was held.</p>
             </ActionForm>
           ) : (
             <Facts
@@ -475,28 +508,23 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
           )}
         </Section>
         {writes && r.step("closing") ? (
-          <Section title={inspection ? "The Authority's Report" : "Finish It"}>
-            <Missing title="Still to write" items={missing} />
+          <>
+            <Missing title="Still to write" items={missing.filter((m) => !["what was sampled", "what the inspectors looked at", "the conclusion"].includes(m))} />
             {inspection ? null : <ReportCheck />}
-            {missing.length ? null : (
-              <ActionForm action={finishAuditReportAction.bind(null, r.id)} confirm="Finish the report? What it says, and its findings, are locked after it.">
-                <p>It carries {countOf(r.standing.length, "finding")}{r.standing.length ? `: ${r.standing.map((f) => `${shortName(f)}, ${GRADES[f.grade].toLowerCase()}`).join("; ")}` : ""}.</p>
-                <div className="row">
-                  <When label={inspection ? "The Authority's report came" : "It was finished"} />
-                  {inspection ? <Short name="ref" label="Its reference" required /> : null}
-                  {inspection ? <Short name="until" type="date" label="The answer is due" hint="The day the Authority asks for it." required /> : null}
-                </div>
-                <AttachFields folded={inspection ? "Attach the Authority's report" : "Attach a file, a link or a document"} />
-                <Send>{inspection ? "Record the report" : "Finish the report"}</Send>
-              </ActionForm>
-            )}
+          </>
+        ) : null}
+        {r.given.length ? (
+          <Section title="Who Was Given It" count={`${r.given.filter((g) => g.opened_at).length} of ${r.given.filter((g) => g.user_id !== null).length} opened`}>
+            <GivenTable rows={r.given} />
+            {work && approved && ceoLeft(r) ? <ByHand r={r} /> : null}
           </Section>
         ) : null}
         {report && !approved && !ended ? (
           <Section title={inspection ? "Confirm It" : "Approve It"}>
             {approver ? (
               <ActionForm action={approveReportAction.bind(null, r.id)} confirm={`Approve the report of ${r.number}? It is never rewritten after it.`}>
-                <p>{inspection ? "Read the findings beside the Authority's report. They carry its words and its grades." : "Read the findings, their evidence and their grades. After this, the report is sent and answered."}</p>
+                <p>{inspection ? "Read the findings beside the Authority's report. They carry its words and its grades." : "Read the findings, their evidence and their grades."}</p>
+                <GoesTo store={store} r={r} />
                 {ceo ? <Short name="ceo" label="Accepted by, as Chief Executive Officer" hint="It is an audit of Quality's own work, so the Chief Executive Officer accepts its report." max={100} required /> : null}
                 <SignField late={lateSop} />
                 <Send>{inspection ? "Confirm the findings" : "Approve the report"}</Send>
@@ -557,6 +585,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
             <Send>{inspection ? "Close the inspection" : "Close the audit"}</Send>
           </ActionForm>
         ) : other("reads it and closes it")}
+        {approver && mayEnd(store, user, r) ? <EndForm store={store} user={user} r={r} late={lateSop} /> : null}
       </Section>
     );
   }

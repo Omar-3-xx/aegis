@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { recordEvent } from "@/lib/audit";
 import { FINDING_KEYS, PAPER } from "@/lib/complaint";
 import {
-  classify, closeComplaint, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint,
+  closeComplaint, coverByCapa, editComplaint, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint,
 } from "@/lib/complaint-work";
+import { classifyAndRead, decideWithCapa, replyAndShare, sendFindings } from "@/lib/complaint-path";
 import { keepReportedFrom, recordFor } from "@/lib/quality-record";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
-import { act, id, text, type ActState } from "@/server/act";
+import { act, alike, id, text, type ActState } from "@/server/act";
 import { draftedWith } from "@/server/drafted";
 import { documentOf, sourceOf } from "@/server/attach";
 import { currentUser, db } from "@/server/context";
@@ -56,14 +57,16 @@ export async function editComplaintAction(record: number, _: ActState, form: For
 
 export async function classifyComplaintAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    classify(store, user, record, { defect: text(form, "defect"), class: text(form, "class"), reason: text(form, "reason"), hold: text(form, "hold"), authority: text(form, "authority"), authorityWhy: text(form, "authorityWhy"), at: text(form, "at") });
+    classifyAndRead(store, user, record, { defect: text(form, "defect"), class: text(form, "class"), reason: text(form, "reason"), hold: text(form, "hold"), authority: text(form, "authority"), authorityWhy: text(form, "authorityWhy"), at: text(form, "at"), history: text(form, "history") });
     return "Classified. Whoever must be told, and by when, is on its clock.";
   });
 }
 
 export async function complaintStepAction(record: number, kind: string, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    recordStep(store, user, record, { kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), untilOn: text(form, "until"), document: await documentOf(store, form), drafted: draftedWith(form, "detail"), answer: text(form, "answer") });
+    const input = { kind, at: text(form, "at"), ref: text(form, "ref"), detail: text(form, "detail"), untilOn: text(form, "until"), document: await documentOf(store, form), drafted: draftedWith(form, "detail"), answer: text(form, "answer") };
+    if (kind === "replied") replyAndShare(store, user, record, input, text(form, "shared"));
+    else recordStep(store, user, record, input);
     return "The step is recorded, with its time.";
   });
 }
@@ -76,23 +79,22 @@ export async function strikeComplaintAction(record: number, event: number, _: Ac
 }
 
 export async function findingsAction(record: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(HERE, (store, user) => {
-    saveFindings(store, user, record, Object.fromEntries(FINDING_KEYS.map((k) => [k, text(form, `finding_${k}`)])));
-    return "The investigation is saved.";
-  });
-}
-
-export async function finishReportAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    finishReport(store, user, record, { at: text(form, "at"), document: await documentOf(store, form) });
-    return "The investigation is finished and locked. A Quality Approver now decides the complaint.";
+    const answers = Object.fromEntries(FINDING_KEYS.map((k) => [k, text(form, `finding_${k}`)]));
+    if (text(form, "finished") === "1") {
+      sendFindings(store, user, record, answers, { at: text(form, "at"), document: await documentOf(store, form) });
+      return "The investigation is finished and locked. A Quality Approver now decides the complaint.";
+    }
+    saveFindings(store, user, record, answers);
+    return "The investigation is saved.";
   });
 }
 
 export async function decideComplaintAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, async (store, user) => {
-    await signed(store, user, text(form, "password"), () => decideComplaint(store, user, record, { justified: text(form, "justified"), reason: text(form, "reason"), stock: text(form, "stock"), recall: text(form, "recall"), ceo: text(form, "ceo"), at: text(form, "at") }));
-    return "The decision is recorded. The complainant is now answered.";
+    const how = { capa: "open", covered: "covered", later: "later" }[text(form, "capaHow")] ?? "";
+    const { said } = await signed(store, user, text(form, "password"), () => decideWithCapa(store, user, record, { justified: text(form, "justified"), reason: text(form, "reason"), stock: text(form, "stock"), recall: text(form, "recall"), ceo: text(form, "ceo"), at: text(form, "at") }, { how, ownerId: id(form, "capaOwner"), priority: text(form, "capaPriority"), capa: text(form, "capaNumber"), alike: alike(form) }));
+    return said;
   });
 }
 

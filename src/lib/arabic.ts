@@ -45,6 +45,12 @@ export function countAr(n: number, one: string, two: string, few: string, many: 
 export const daysAr = (n: number) => countAr(n, "يوم واحد", "يومين", "أيام", "يومًا");
 
 const SAME: Record<string, string> = {
+  // An audit of a person's work
+  "Your work is audited. Read what is asked for": "عملك سيخضع لتدقيق. اقرأ المطلوب تجهيزه",
+  "The report of the audit is approved. Read what was found": "تم اعتماد تقرير التدقيق. اقرأ ما وُجد فيه",
+  "Every answer was accepted. Read the plans": "تم قبول كل الردود. اقرأ الخطط",
+  "Written. Thank you.": "تم التسجيل. شكرًا.",
+  "The answer is sent. Its auditor reads it now.": "تم إرسال الرد. سيقرأه المدقق الآن.",
   // Training
   "Read it and confirm": "قراءة الوثيقة ثم التوقيع عليها",
   "Read it, then take its test": "قراءة الوثيقة ثم أداء اختبارها",

@@ -398,6 +398,26 @@ only by Quality's decision.
   and did not send, because a document with a comment unanswered does not go for review there either. A form saved on its pages opens there by its plain parts, with every word, its spaces to write in as
   underscores, and without its boxes, its merged cells and its sideways paper.
 
+## One page for each record, and the small path (QR-01, DV-14, RL-13, CC-11, AU-14, AU-15, CP-10, release 1.73.0)
+
+- **Schema 30** adds six tables and touches no row: `dv_repeats` (whether a deviation repeats an earlier one), `nc_carried`
+  (how many of each batch were carried out), `au_given` (who was given the papers of an audit, and when they opened them),
+  `au_offers` and `au_replies` (what is offered for a finding, and what its auditor said), and `report_handed` (when the
+  number of a report was given to whoever told of it). None of their lines is ever changed or deleted, but for the hour a
+  paper of an audit was opened, which is written once.
+- **"I gave them the number"** on a report is the acknowledgement of the complaint that is opened from it, whether the
+  number was given before the complaint was opened or after. A report kept with an earlier one acknowledges nothing: it is
+  another person's. Without that button, Quality writes the acknowledgement on the complaint as before.
+- **"AEGIS has no account for …"** on the approval of an audit's report: the Chief Executive Officer is found by a job title
+  that is exactly that office, the management responsible by the line manager of the head of the area, and the QPPV by the
+  role. Whoever has no account is given the report by hand, and how is written on the audit under Report.
+- **"Reconcile the quantities"** stands on a non-conformance report only when what was carried out is not what was set apart.
+  A report whose stock was carried out before this release has no count: a Quality Approver reconciles it, as before.
+- **An audit whose answers came before this release**, with no action in them, keeps the way it had: Quality opens the CAPA.
+- **Going back to an earlier release** (`--back`) keeps every record. The earlier release does not show the six tables: a
+  non-conformance report carried out under this one waits there for its reconciliation as a step, and an answer that says
+  what is done waits there for Quality to open its CAPA. A CAPA already opened from an answer is a CAPA like any other.
+
 ## Claude (DC-26, GEN-07 to GEN-12, DC-29, DC-30, TR-21, TR-23, TR-24, CA-09, DV-13, CC-10, AU-13, RC-11, IM-12, NV-11; releases 1.35.0 to 1.62.0)
 
 - With `ANTHROPIC_API_KEY` set, Claude reads a file into a form or an SOP (DC-26, GEN-07, GEN-08) and checks beside a

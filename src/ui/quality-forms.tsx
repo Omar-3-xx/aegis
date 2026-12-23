@@ -38,7 +38,8 @@ const RECORD_TAG: Record<string, string> = { closed: "done", cancelled: "cancell
 export const StateTag = ({ r }: { r: Pick<QaRecord, "state"> & { kind?: QaRecord["kind"] } }) => <Tag kind={`${RECORD_TAG[r.state] ?? "open"} wrap`}>{stateName(r)}</Tag>;
 
 /** Words somebody wrote, with the lines as they wrote them. */
-export const Lines = ({ children }: { children: ReactNode }) => <span style={{ whiteSpace: "pre-line" }}>{children}</span>;
+/** Words as somebody wrote them. Arabic with a date, a code or a full stop in it reads in its own order, also on an English page. */
+export const Lines = ({ children }: { children: ReactNode }) => <span dir="auto" style={{ whiteSpace: "pre-line" }}>{children}</span>;
 /**
  * A day, in red and called late when it has passed: the word says it on paper, on a phone in the sun and to somebody
  * who does not tell red from black, as Home does.
@@ -114,44 +115,6 @@ export function Missing({ title, items }: { title: string; items: string[] }) {
         ))}
       </ul>
     </div>
-  );
-}
-
-/** The tabs of a record, its number, its title and where it stands, then the one thing it waits for, with the way there. */
-export function RecordHead({ r, tabs, tab, next }: { r: QaRecord; tabs: readonly { id: string; label: string }[]; tab: string; next: Next | null }) {
-  return (
-    <>
-      <nav className="tabbar" aria-label={`Parts of ${r.number}`}>
-        {tabs.map((t) => (
-          <Link key={t.id} href={recordHref(r, t.id)} aria-current={t.id === tab ? "page" : undefined}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      <h1 className="rec-line">
-        <span className="id">{r.number}</span>
-        <span>{r.title}</span>
-        <StateTag r={r} />
-      </h1>
-      {next ? (
-        <p className="note">
-          <b>{next.who}:</b> {next.tab === tab ? next.what : <Link href={recordHref(r, next.tab)}>{next.what}</Link>}
-          {next.due ? (
-            <>
-              {next.late ? ", late since " : ", due "}
-              <Day on={next.due} late={next.late} />
-            </>
-          ) : null}
-        </p>
-      ) : (
-        <p className="note ink">
-          <b>
-            {stateName(r)} by {r.closer}, {showDate(r.closed_on)}:
-          </b>{" "}
-          <Lines>{r.conclusion}</Lines>
-        </p>
-      )}
-    </>
   );
 }
 

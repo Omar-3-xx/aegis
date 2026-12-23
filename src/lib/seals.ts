@@ -51,6 +51,7 @@ const LOCKED: Spec[] = [
   { kind: "au_auditors removed", table: "au_auditors", where: "t.removed_at IS NOT NULL" },
   { kind: "au_areas retired", table: "au_areas", where: "t.retired_at IS NOT NULL" },
   { kind: "au_team removed", table: "au_team", where: "t.removed_at IS NOT NULL" },
+  { kind: "au_given opened", table: "au_given", where: "t.opened_at IS NOT NULL" },
   { kind: "au_plans approved", table: "au_plans", where: "t.approved_at IS NOT NULL" },
   { kind: "au_findings ended", table: "au_findings", where: "t.closed_at IS NOT NULL OR t.struck_at IS NOT NULL" },
   ...["au_events", "cp_events", "dv_events", "rc_events", "br_events", "nc_events"].map(struck),

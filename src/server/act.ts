@@ -38,6 +38,9 @@ export function text(form: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/** CA-02: the CAPAs that were shown as looking like the one a form may open. */
+export const alike = (form: FormData) => text(form, "alike").split(" ").filter(Boolean);
+
 export function id(form: FormData, name: string): number {
   const value = Number(text(form, name));
   return Number.isInteger(value) && value > 0 ? value : 0;

@@ -182,7 +182,8 @@ export const HOW_TO: HowTo[] = [
     steps: [
       { en: "On Home, press the finding that waits for you.", ar: "من الصفحة الرئيسية اضغط الملاحظة التي تنتظرك." },
       { en: "Write why it happened, and what else it may affect. You have thirty days from the report.", ar: "اكتب سبب حدوثها وما الذي قد تؤثر فيه أيضًا. أمامك ثلاثون يومًا من تاريخ التقرير." },
-      { en: "Press «Send the answer». Quality opens its CAPA and checks the evidence.", ar: "اضغط «Send the answer». تفتح الجودة إجراء CAPA لها وتتحقق من الدليل." },
+      { en: "Say what is done about it, by whom and by when, and what will show that it was done.", ar: "اكتب ما الذي سيتم، ومن سيقوم به، وموعده، وما الذي يثبت أنه تم." },
+      { en: "Press «Send the answer». The auditor accepts it or sends it back with what is missing. Accepted, it is the plan of the CAPA.", ar: "اضغط «Send the answer». يقبله المدقق أو يعيده إليك مع ما ينقصه. وإذا قُبل يصبح هو خطة CAPA." },
     ],
   },
   {

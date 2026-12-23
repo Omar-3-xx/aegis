@@ -1,15 +1,17 @@
 import { SignField } from "@/ui/sign-field";
+import { decisionWaits, isSmall } from "@/lib/small-path";
 import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import {
-  batchOpen, CAUSES, CLASSES, closeMissing, DECISIONS, DEVIATION_PARTS, dutyWith, dvLine, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, keptUntil, mayHold, mayInvestigate, mayWriteStep, ORIGINS, PAPER, repeatsOf,
+  repeatsAsked, isMine, batchOpen, CAUSES, CLASSES, closeMissing, DECISIONS, DEVIATION_PARTS, dutyWith, dvLine, INVESTIGATION, INVESTIGATION_KEYS, investigationMissing, keptUntil, mayHold, mayInvestigate, mayWriteStep, ORIGINS, PAPER, repeatsOf,
   stepLabel, stepOpen, STEPS, TYPES, type BatchLine, type DvEvent, type StepKind,
 } from "@/lib/deviation";
 import { HOLDS, withdrawStops } from "@/lib/deviation-work";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord, stateName } from "@/lib/quality-record";
+import { closingSummary } from "@/lib/record-summary";
 import { CLASS_OF, levelOf } from "@/lib/report-sort";
 import { cairoDay, nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -18,18 +20,21 @@ import { draftConclusionAction, draftRootCauseAction } from "@/server/claude-dra
 import { db, requireUser } from "@/server/context";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { CAPA, DEVIATIONS, RELEASES } from "@/server/modules";
-import { Road, Section } from "@/ui/bar";
+import { Section } from "@/ui/bar";
 import { SimilarRecords } from "@/ui/similar-records";
 import { ActionForm } from "@/ui/client";
 import { BatchFields, ClassTable, DecisionTable, DeviationFields, deviationRoad } from "@/ui/deviation-parts";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
-import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, RecordHead, Send, Short, Tick } from "@/ui/quality-forms";
+import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, Send, Short, Tick } from "@/ui/quality-forms";
+import { RecordPage, turnOf, waitsOf } from "@/ui/record-page";
+import { FilledNotice } from "@/ui/record-summary";
+import { Answers, MinorDecision, MinorForm } from "@/ui/small-path-parts";
 import { RefreshButton } from "@/ui/refresh";
 import { cameFrom, SortedAs } from "@/ui/report-parts";
-import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
+import { StepBox, Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
 import {
-  batchAction, classifyAction, closeDeviationAction, coverAction, decideAction, editDeviationAction, extendAction, finishInvestigationAction, holdAction, investigationAction, leadAction, refuseAction, stepAction, strikeAction,
+  repeatAction, batchAction, classifyAction, closeDeviationAction, coverAction, decideAction, editDeviationAction, extendAction, finishInvestigationAction, holdAction, investigationAction, leadAction, refuseAction, stepAction, strikeAction,
   withdrawDeviationAction,
 } from "../actions";
 
@@ -65,7 +70,6 @@ export default async function DeviationPage({ params, searchParams }: { params: 
   const asked = await searchParams;
   // A planned deviation is approved or refused, both on one tab named for it; it is never investigated.
   const tabs = d.planned ? TABS.filter((t) => t.id !== "investigation").map((t) => (t.id === "class" ? { ...t, label: "Approval" } : t)) : TABS;
-  const tab = tabs.find((t) => t.id === asked.tab)?.id ?? "clock";
   const ended = isEnded(r);
   const work = runs(user, r) && !ended;
   const approver = isApprover(user, r) && !ended;
@@ -73,19 +77,27 @@ export default async function DeviationPage({ params, searchParams }: { params: 
   /** What stands between a Quality Approver and the deviation they own. */
   const other = (does: string) => <p className="muted">{can(user, "approveQuality") ? `You own it, so another Quality Approver ${does} it.` : `A Quality Approver who does not own it ${does} it.`}</p>;
 
+  const body: Record<(typeof TABS)[number]["id"], () => ReactNode> = {
+    clock: () => Standing(),
+    report: () => (asked.edit === "1" && mayEdit ? Edit() : TheReport()),
+    class: () => TheClass(),
+    batches: () => Batches(),
+    steps: () => Steps(),
+    investigation: () => Investigation(),
+    closure: () => Closure(),
+    documents: () => (<EvidencePart store={store} user={user} r={r} actions={[]} />),
+    journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
+  };
+  // The one form of a minor one carries its correction too, so nobody is told that it comes after it.
+  const waits = ended ? [] : waitsOf(user, r, r.duties, (x) => isMine(user, r, x) && !(x.key === "corrected" && isSmall(r) && !r.step("report")));
+  const turn = turnOf(waits, (w) => w.tab === "steps" ? Steps({ only: [w.key] }) : w.key === "checked" ? Checking() : body[w.tab as keyof typeof body]?.() ?? null);
   return (
-    <>
-      <RecordHead r={r} tabs={tabs} tab={tab} next={r.next} />
-      {tab === "clock" ? <Standing /> : null}
-      {tab === "report" ? asked.edit === "1" && mayEdit ? <Edit /> : <TheReport /> : null}
-      {tab === "class" ? <TheClass /> : null}
-      {tab === "batches" ? <Batches /> : null}
-      {tab === "steps" ? <Steps /> : null}
-      {tab === "investigation" ? <Investigation /> : null}
-      {tab === "closure" ? <Closure /> : null}
-      {tab === "documents" ? <EvidencePart store={store} user={user} r={r} actions={[]} /> : null}
-      {tab === "journal" ? <JournalPart store={store} user={user} r={r} adding={asked.add === "1"} /> : null}
-    </>
+    <RecordPage
+      summary={r.state === "close" ? closingSummary(r) : undefined}
+      store={store} user={user} r={r} kind={r.class ? `${CLASSES[r.class.class]}${d.planned ? ", planned" : ""}` : d.planned ? "Planned" : "Not classified yet"} road={ended && r.state !== "closed" ? [] : deviationRoad(r)} next={r.next} turn={turn}
+      parts={tabs.map((t) => ({ id: t.id, label: t.label, body: body[t.id]() }))} open={asked.tab ?? (asked.edit === "1" ? "report" : undefined)}
+      about={r.batches} paper={PAPER.name}
+    />
   );
 
   // ── Where it stands ──
@@ -96,14 +108,8 @@ export default async function DeviationPage({ params, searchParams }: { params: 
     return (
       <>
         <Section title={title} tools={<RefreshButton />}>
-          {ended && r.state !== "closed" ? null : <Road steps={deviationRoad(r)} />}
           {r.dueOn ? <p>It is to close by <b>{showDate(r.dueOn)}</b>{r.extensions.length ? `, extended ${countOf(r.extensions.length, "time")}` : ""}.</p> : null}
           <Clock duties={r.duties} who={(x) => dutyWith(r, x).who} />
-          <div className="acts noprint" style={{ marginTop: 14 }}>
-            <Link className="btn ghost" href={`${recordHref(r)}/paper`}>
-              {PAPER.name}
-            </Link>
-          </div>
         </Section>
         {work || approver ? (
           <div className="noprint" style={{ marginTop: 22 }}>
@@ -117,11 +123,6 @@ export default async function DeviationPage({ params, searchParams }: { params: 
                   <Send>Extend it</Send>
                 </ActionForm>
               </details>
-            ) : null}
-            {approver && d.planned && !r.classes.length ? (
-              <p className="panel-plain">
-                <Link href={recordHref(r, "class")}>Approve it or refuse it</Link>: both are on its Approval tab.
-              </p>
             ) : null}
             {approver && !stops ? (
               <details className="panel">
@@ -392,19 +393,22 @@ export default async function DeviationPage({ params, searchParams }: { params: 
 
   // ── DV-04 to DV-06: the steps ──
 
-  function Steps() {
+  /** All that is open here, or only the step that is the turn of whoever reads the page, with its form open. */
+  function Steps({ only }: { only?: string[] } = {}) {
     const due = new Set(r.duties.filter((x) => !x.done).map((x) => x.key));
     const open = (Object.keys(STEPS) as StepKind[]).filter((k) => stepOpen(r, k) && mayWriteStep(user, r, k) && k !== "no_capa" && k !== "checked");
-    const offered = [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
+    const offered = only ? open.filter((k) => only.includes(k)) : [...open.filter((k) => due.has(k)), ...open.filter((k) => !due.has(k))];
     const strike = (e: DvEvent) => {
       const approverStep = e.kind === "covered" || e.kind === "no_capa" || e.kind === "recall";
       return (approverStep ? can(user, "approveQuality") : work) ? <StrikeForm action={strikeAction.bind(null, r.id, e.id)} /> : null;
     };
+    const forms = offered.map((k) => <StepForm key={k} kind={k} due={due.has(k)} open={!!only} />);
+    if (only) return forms.length ? <>{forms}</> : null;
     return (
       <>
         <Section title="Record a Step" tools={<RefreshButton />}>
           {offered.length ? <p>Write it the moment it is done, with the time it really happened.</p> : <p className="muted">{ended ? "It is ended, so nothing is added." : !r.class ? "It is classified first." : "Nothing is open here for you now."}</p>}
-          {offered.map((k) => <StepForm key={k} kind={k} due={due.has(k)} />)}
+          {forms}
         </Section>
         {r.events.length ? (
           <Section title="Steps Written" count={r.events.filter((e) => !e.struck_at).length}>
@@ -415,14 +419,11 @@ export default async function DeviationPage({ params, searchParams }: { params: 
     );
   }
 
-  function StepForm({ kind, due }: { kind: StepKind; due: boolean }) {
+  function StepForm({ kind, due, open }: { kind: StepKind; due: boolean; open?: boolean }) {
     const s = STEPS[kind];
     return (
-      <details className="panel noprint">
-        <summary>
-          {s.label}
-          {due ? null : <span className="muted">&nbsp;(when it applies)</span>}
-        </summary>
+      <StepBox label={s.label} due={due} open={open}>
+        {kind === "authority" ? <FilledNotice line={r} /> : null}
         <ActionForm action={stepAction.bind(null, r.id, kind)}>
           <div className="row">
             <When label="When" />
@@ -432,13 +433,26 @@ export default async function DeviationPage({ params, searchParams }: { params: 
           <AttachFields folded={s.evidence ? undefined : "Attach a file, a link or a document"} />
           <Send>Record the step</Send>
         </ActionForm>
-      </details>
+      </StepBox>
     );
   }
 
   // ── DV-05: Part C, the investigation ──
 
   function Investigation() {
+    // DV-14: a minor one is written on one form. Its longer parts stay underneath, for whoever wants them.
+    if (isSmall(r) && !r.step("report") && mayInvestigate(user, r) && (d.lead_id === user.id || work)) {
+      return (
+        <>
+          <Section title="The Cause, and What You Did"><MinorForm user={user} r={r} /></Section>
+          <details className="panel noprint"><summary>Write it in its separate parts</summary><InParts /></details>
+        </>
+      );
+    }
+    return <InParts />;
+  }
+
+  function InParts() {
     const done = r.step("report");
     const missing = investigationMissing(r);
     const writes = !!r.class && !done && !ended && mayInvestigate(user, r);
@@ -490,13 +504,29 @@ export default async function DeviationPage({ params, searchParams }: { params: 
 
   // ── DV-08, DV-09: the CAPA, the check and the close ──
 
+  /** Whoever checks it reads what was done first, with the one form open. */
+  function Checking() {
+    const i = d.investigation;
+    if (!stepOpen(r, "checked") || !mayWriteStep(user, r, "checked")) return Closure();
+    return (
+      <>
+        <Facts items={[["The cause", <Lines key="c">{[i.cause, i.why].filter(Boolean).join("\n")}</Lines>], ["Kind of cause", i.category ? CAUSES[i.category as keyof typeof CAUSES] : ""], ["What was done", <Lines key="w">{i.correction ?? ""}</Lines>]]} />
+        <StepForm kind="checked" due open />
+      </>
+    );
+  }
+
   function Closure() {
     const missing = closeMissing(r);
     const kept = keptUntil(r);
     const covered = r.step("covered");
     const noCapa = r.step("no_capa");
     const checked = r.step("checked");
+    // DV-14: a minor one that was checked is decided and closed at once, by an approver who did not check it.
+    const small = approver && isSmall(r) && !r.capaSettled && !!checked && checked.by_id !== user.id && !decisionWaits(r).length;
     const settles = approver && !d.planned && !!r.step("report") && !r.capaSettled;
+    const asksRepeat = approver && r.duties.some((x) => x.key === "repeat" && !x.done);
+    if (small) return <Section title="Decide It"><MinorDecision store={store} user={user} r={r} late={lateSop} /></Section>;
     const capa: ReactNode = d.planned ? "A planned deviation needs none" : r.capas.length ? <Records numbers={r.capas} /> : covered ? <><Records numbers={[covered.ref]} />, which covers it: {covered.detail}</> : noCapa ? <>None is needed: {noCapa.detail}</> : "Not yet";
     const extensions = r.extensions.length ? r.extensions.map((x) => `${showDate(x.from_due)} to ${showDate(x.to_due)}, by ${x.by}: ${x.reason}`).join(" ") : "None";
     if (ended) {
@@ -537,6 +567,14 @@ export default async function DeviationPage({ params, searchParams }: { params: 
           </>
         ) : null}
         {stepOpen(r, "checked") && mayWriteStep(user, r, "checked") ? <StepForm kind="checked" due /> : null}
+        {asksRepeat ? (
+          <ActionForm action={repeatAction.bind(null, r.id)}>
+            <p className="note"><b>It happened before.</b> In the same department, with the same kind of cause, in the twelve months before: <Records numbers={repeatsAsked(r)} />.</p>
+            <Answers name="same" label="Is it the same cause?" list={[{ value: "no", name: "No, another cause" }, { value: "yes", name: "Yes, the same cause", means: r.class?.class === "minor" ? "It is raised to major" : "It is counted as a repeat" }]} />
+            <Long name="reason" label="How you know" rows={2} max={2000} required />
+            <Send>Record the answer</Send>
+          </ActionForm>
+        ) : null}
         {r.state !== "close" ? null : approver ? (
           checked?.by_id === user.id ? <p className="muted">You checked it, so another Quality Approver closes it.</p> : (
             <div style={{ marginTop: 14 }}>
