@@ -382,6 +382,22 @@ only by Quality's decision.
 - The page is built on ProseMirror (the `prosemirror-*` packages, MIT licence, fixed versions in `package.json`). It
   runs in the browser alone and calls no other server.
 
+## Comments on the line, and forms on their pages (DC-40 to DC-43, release 1.72.0)
+
+- **A comment** (`review_notes`) is its reviewer's own until the review is sent: nobody else sees it, Document Control and
+  the administrators included. From then on it is part of the answer, and the database refuses to change or delete it.
+- **"Answer each comment on its line first"**: a document does not go back to its reviewers, and is not sent again by
+  Document Control, while a comment of the last round has no answer (`review_note_answers`). The author or Document Control
+  answers it on the writing page, or on the document's page for an uploaded PDF. Nothing is unlocked from the host.
+- **A comment on an uploaded PDF** is on the document as a whole: AEGIS has no lines to put it on. A document written in
+  AEGIS is commented on line by line.
+- **A form in Word** is read with **Read a file** on its writing page. What AEGIS could not read, or left out because it
+  prints its own head and foot, is listed under **Check against the file**: compare it with the file before Save.
+- **Going back to an earlier release** (`--back`) keeps the comments and their answers, but the earlier release does not
+  show them: have the open comments answered before going back, because a document with one unanswered does not go for
+  review there either. A form saved on its pages opens there by its plain parts, with every word, its spaces to write in as
+  underscores, and without its boxes, its merged cells and its sideways paper.
+
 ## Claude (DC-26, GEN-07 to GEN-12, DC-29, DC-30, TR-21, TR-23, TR-24, CA-09, DV-13, CC-10, AU-13, RC-11, IM-12, NV-11; releases 1.35.0 to 1.62.0)
 
 - With `ANTHROPIC_API_KEY` set, Claude reads a file into a form or an SOP (DC-26, GEN-07, GEN-08) and checks beside a

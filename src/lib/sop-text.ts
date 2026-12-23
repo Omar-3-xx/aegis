@@ -113,9 +113,14 @@ function onPages(rich: unknown): SopText {
 
 /** A text as the store holds it. One written on its pages is given back exactly as it was kept, never read again. */
 export function storedText(content: string): SopText {
-  const v = JSON.parse(content) as SopText;
-  return v.rich ? v : normaliseSopText(v);
+  const { pages, ...v } = JSON.parse(content) as SopText & { pages?: Rich };
+  return pages ? { ...v, rich: pages } : v.rich ? v : normaliseSopText(v);
 }
+/**
+ * The other way: a text as the store keeps it. The pages of a form stand under a name of their own, because a release before
+ * DC-43 does not know them: after going back to one, it opens the form by its plain parts, with every word.
+ */
+const toStore = ({ rich, ...text }: SopText): string => JSON.stringify(rich?.attrs?.kind === "Form" ? { ...text, pages: rich } : rich ? { ...text, rich } : text);
 
 /**
  * What AEGIS writes: an SOP in Quality's template, a form of an SOP (DC-25), and since DC-27 any other document (a
@@ -253,7 +258,7 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
   const at = nowIso();
   // DC-31: a text changed under review ends the answers given on the one before it.
   changing(db, actorOf(user), issueId, "Its text was changed", () => {
-    db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
+    db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, toStore(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
       summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : back ? `, brought back from version ${back.no}, saved ${showDate(cairoDay(back.saved_at))} by ${back.saved_by}` : ""}.`,

@@ -10,7 +10,7 @@ import { answerNote, notesOf, pagesOf, readLines, settledNotes, writeNote } from
 import { reviewedTogether, whatIsReadTogether } from "../src/lib/review-round.ts";
 import { asForm, asRich, docOf, emptyRich, formOf, MAX_LINES, plainOf, readRich, richFrom, richSchema, toFinish, type Rich } from "../src/lib/rich.ts";
 import { partsOf } from "../src/lib/sop-check.ts";
-import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, type SopText } from "../src/lib/sop-text.ts";
+import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, sopTextHash, type SopText } from "../src/lib/sop-text.ts";
 import { hold, openText, saveWords } from "../src/lib/sop-writing.ts";
 import { zipWrite } from "../src/lib/word.ts";
 import { paperPieces, sopPaperHtml } from "../src/paper/paper.ts";
@@ -288,6 +288,19 @@ describe("the paper of a form (DC-43)", () => {
     sendBack(w.db, w.author, issue.id, "", TODAY);
     expect(getIssue(w.db, id)!.status).toBe("in_review");
     expect(settledNotes(w.db, item(), w.reviewer.id).map((n) => [n.was, n.now])).toEqual([["[Space to write, 2 lines]", "[Space to write, 4 lines]"]]);
+  });
+
+  it("DC-43 a form saved on its pages is given back as it was, and a release before this one still opens it with every word", async () => {
+    const w = await makeWorld(), { formIssue } = await made(w), rich = asRich(richFrom(formText(`Read by ${DOTS(80)}\n${DOTS(400)}\n| Time | Reading |\n| | |`, "Reading"), "Form"));
+    const { sha256 } = saveSopText(w.db, w.author, formIssue.id, { rich });
+    const saved = latestSopText(w.db, formIssue.id)!;
+    expect(saved).toMatchObject({ sha256, text: { rich } });
+    expect(sopTextHash(saved.text)).toBe(sha256);
+    expect(saveSopText(w.db, w.author, formIssue.id, { rich }).saved).toBe(false);
+    const { content } = w.db.prepare("SELECT content FROM sop_texts WHERE issue_id = ?").get(formIssue.id) as { content: string };
+    // What the release before does with it: it reads `rich` as the pages of an SOP, and everything else as the parts of a form.
+    expect(JSON.parse(content).rich).toBeUndefined();
+    expect(normaliseSopText(JSON.parse(content)).appendices).toEqual([{ title: "Reading", text: "Read by ______\n[Space to write, 2 lines]\n| Time | Reading |\n|  |  |" }]);
   });
 
   it("DC-43 the search, the checks and the comparison read a form by the headings it prints", () => {

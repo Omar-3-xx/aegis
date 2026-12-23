@@ -208,8 +208,8 @@ say([...document.querySelectorAll(".page .body")].map((b) => b.innerText.replace
     const one = pagesOf([words("Fridges of the stores"), log, signed], true);
     expect(one).toHaveLength(1);
     expect(one[0]).toMatch(/Signature\/Date:$/);
-    // Thirty lines fill most of a page, so the ten after them begin the next, and take the words over them along.
-    const two = pagesOf([N.lines.create({ n: 30 }), words("What was done:"), N.lines.create({ n: 10 })], false);
+    // The words would fit under the first lines. The lines they stand over do not, so both begin the next page.
+    const two = pagesOf([N.lines.create({ n: 22 }), words("What was done:"), N.lines.create({ n: 20 })], false);
     expect(two).toHaveLength(2);
     expect(two[0]).not.toContain("What was done:");
     expect(two[1]).toMatch(/^What was done:/);

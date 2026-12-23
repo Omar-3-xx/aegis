@@ -3,7 +3,7 @@ import { getIssue, latestRound, openIssue, reviewsOf } from "../src/lib/document
 import { follow, lineAt, linesIn, placeIn } from "../src/lib/lines.ts";
 import { createWithForms, needsReply, recordPackReview, requestSigned, returnPack, sendBack, sendPack } from "../src/lib/pack.ts";
 import {
-  answerNote, changeNote, commentsOn, deleteNote, leftToAnswer, notesOf, pagesOf, placeNotes, readLines, sentNotes, settledNotes, unsentNotes, writeNote, type Note,
+  afterReview, answerNote, changeNote, commentsOn, deleteNote, leftToAnswer, notesOf, pagesOf, placeNotes, readLines, recordReading, sentNotes, settledNotes, unsentNotes, writeNote, type Note,
 } from "../src/lib/review-notes.ts";
 import { decisionsOf, papersToMake, replaceReviewer, reviewedTogether, settleComments, whatIsReadTogether } from "../src/lib/review-round.ts";
 import { numbersOf, richFrom, richSchema } from "../src/lib/rich.ts";
@@ -198,6 +198,36 @@ describe("a comment on the line itself (DC-40)", () => {
     expect(commentsOn(w.db, r.id).map((n) => [n.place, n.said])).toEqual([["7.1.3", "door"], ["7.3.1", "8 C"]]);
   });
 
+  it("DC-40 a comment whose place does not say its words is looked for by the words", async () => {
+    const w = await makeWorld(), r = await underReview(w), n = note(w, r.id, "door", "Which door?"), door = at(w, r.id, "door", true);
+    w.db.prepare("UPDATE review_notes SET from_pos = 2, to_pos = 5 WHERE id = ?").run(n.id);
+    const place = () => placeNotes(w.db, itemOf(w, r.id), unsentNotes(w.db, r.id, w.reviewer.id), pages(w, r.id).text).get(n.id)!;
+    expect(place().from).toBe(door.from - 1);
+    // Said nowhere, it stands nowhere: it is never shown on a line it was not written on.
+    w.db.prepare("UPDATE review_notes SET said = 'the lift' WHERE id = ?").run(n.id);
+    expect(place()).toBeNull();
+  });
+
+  it("DC-40 DC-11 the text a reviewer reads on its page is recorded once for each version of it, and only for someone asked", async () => {
+    const w = await makeWorld(), r = await underReview(w);
+    const reads = () => (w.db.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE action = 'Document read on its page' AND entity_ref = ?").get(r.document.code) as { n: number }).n;
+    expect([recordReading(w.db, w.reviewer, r.id), recordReading(w.db, w.reviewer, r.id), reads()]).toEqual([true, false, 1]);
+    for (const u of [w.author, w.controller]) expect(recordReading(w.db, u, r.id)).toBe(false);
+    saveSopText(w.db, w.author, r.id, withStep("at 9:00", "at 8:00"));
+    expect([recordReading(w.db, w.reviewer, r.id), reads()]).toEqual([true, 2]);
+  });
+
+  it("DC-40 DC-09 whoever answered goes where the document is theirs to open, and Home when it is not any more", async () => {
+    const w = await makeWorld(), r = await underReview(w);
+    expect(afterReview(w.db, w.reviewer, r.document)).toBe(`/documents/${r.document.code}`);
+    note(w, r.id, "8 C", "The limit is 8 degrees Celsius.");
+    says(w, r.id);
+    expect(afterReview(w.db, w.reviewer, r.document)).toBe(`/?reviewed=${r.document.code}`);
+    expect(afterReview(w.db, w.author, r.document)).toBe(`/documents/${r.document.code}`);
+    // Whoever was never asked learns nothing, not even that it exists.
+    expect(afterReview(w.db, w.rep, r.document)).toBeNull();
+  });
+
   it("DC-40 DC-31 when a change ends an answer, its comments are before the reviewer again, to send, change or delete", async () => {
     const w = await makeWorld(), r = await underReview(w, [w.reviewer, w.controller]);
     note(w, r.id, "8 C", "The limit is 8 degrees Celsius.");
@@ -255,6 +285,19 @@ describe("each comment is answered on its line (DC-41)", () => {
     expect(answerNote(w.db, w.author, r.a.id, "no_change", "It is 8 in the guideline.").answer).toMatchObject({ kind: "no_change", words: "It is 8 in the guideline." });
     expect(answerNote(w.db, w.controller, r.b.id, "changed", "").answer!.by).toBe("Mona Adel");
     expect(leftToAnswer(w.db, r.id)).toBeNull();
+  });
+
+  it("DC-41 the author answers what was sent, once the document is back: not while another person still reads it, and never what was not sent", async () => {
+    const w = await makeWorld(), other = person(w, "T-21", "Heba Sami", ["reviewer"]), r = await underReview(w, [w.reviewer, other]);
+    const sent = note(w, r.id, "8 C", "The limit is 8 degrees Celsius."), kept = note(w, r.id, "door", "Which door?", other);
+    says(w, r.id);
+    expect(getIssue(w.db, r.id)!.status).toBe("in_review");
+    expect(commentsOn(w.db, r.id)).toEqual([]);
+    expect(() => answerNote(w.db, w.author, sent.id, "changed", "")).toThrow(/not waiting for an answer now/);
+    returnPack(w.db, w.controller, r.id, "The scope is not finished.");
+    expect(commentsOn(w.db, r.id).map((n) => n.id)).toEqual([sent.id]);
+    expect(() => answerNote(w.db, w.author, kept.id, "changed", "")).toThrow(/not waiting for an answer now/);
+    expect(leftToAnswer(w.db, r.id)).toMatch(/1 comment in/);
   });
 
   it("DC-41 AC-08 a document controller who reviewed it does not answer their own comment", async () => {

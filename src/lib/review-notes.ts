@@ -191,10 +191,13 @@ export const asRecord = (n: Note) => ({ ...(n.place ? { place: n.place, said: n.
 
 // ── The author answers ──
 
-/** The comments of the last round that wait for the author, on one issue: sent, not ended by a change (DC-31) and not settled (DC-33). */
+/**
+ * The comments of the last round that wait for the author, on one issue: not ended by a change (DC-31) and not settled (DC-33).
+ * All of them were sent: a review nobody had answered ends when its document goes back, and its comments stay its writer's own.
+ */
 export function commentsOn(db: Db, issueId: number): Note[] {
   if (getIssue(db, issueId)?.status !== "draft" || isSettled(db, issueId)) return [];
-  return latestRound(db, issueId).filter((r) => r.responded_at).flatMap((r) => notesOf(db, r.id));
+  return latestRound(db, issueId).flatMap((r) => notesOf(db, r.id));
 }
 /** The same for the documents that travel together, with those nobody answered yet. */
 export function commentsTogether(db: Db, issueId: number): { item: Reviewed; notes: Note[]; left: Note[] }[] {

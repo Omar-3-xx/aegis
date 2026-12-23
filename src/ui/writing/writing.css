@@ -907,6 +907,10 @@ span.wp-hint {
   .wp-main .wp-b > svg + span {
     display: none;
   }
+  /* What only a form has: the first line of an empty form calls these by their names. */
+  .wp-main .wp-named .wp-b > svg + span {
+    display: inline;
+  }
 }
 @media (max-width: 980px) {
   .wp-top {

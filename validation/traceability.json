@@ -216,7 +216,7 @@
     },
     "DC-25": {
       "method": "test",
-      "meets": "Writing a form in AEGIS (src/ui/sop-writer.tsx, its own page; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (formBlocks in src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
+      "meets": "Writing a form in AEGIS on its own pages (DC-43; missingParts for a form; stillToDo and writtenForms in src/lib/pack.ts); the paper of each written form made with the reviewers when the pack is sent (sendForReviewAction), laid out as the form (src/paper/paper.ts); recordPackApproval refuses a form changed after its paper; an Effective copy made for each item written in AEGIS."
     },
     "DC-26": {
       "method": "test",
@@ -273,6 +273,22 @@
     "DC-39": {
       "method": "test",
       "meets": "toFinish in src/lib/rich.ts: each thing with its section and its place, shown under To finish on the writing page; the ones that block are asked by missingParts (src/lib/sop-text.ts) and stillToDo (src/lib/pack.ts) before a document is sent. unsavedWords in src/lib/sop-writing.ts and the trigger issues_review_what_is_saved keep it from going over words nobody saved."
+    },
+    "DC-40": {
+      "method": "test",
+      "meets": "The review page (app/(app)/documents/[code]/review, src/ui/writing/review-page.tsx) shows the text on its pages for reading; a press on a line or a drag over its words opens the comment. src/lib/review-notes.ts: writeNote (only on the text as it is now), changeNote, deleteNote, putInPlace when the review is sent, askReview when a reviewer is asked again. src/lib/lines.ts names each line and follows a place from one text to another. The comments are the table review_notes, held by triggers (schema 29, src/lib/store/note-schema.ts). An uploaded PDF is commented on as a whole."
+    },
+    "DC-41": {
+      "method": "test",
+      "meets": "Beside the line on the writing page (src/ui/writing/answers.tsx) and, for an uploaded PDF, on the document's page. answerNote and leftToAnswer in src/lib/review-notes.ts; sendForReview and sendBack in src/lib/pack.ts refuse a comment with no answer, and so does the trigger issues_review_answers_notes. The answers are the table review_note_answers, open only while the document is back with its author (schema 29)."
+    },
+    "DC-42": {
+      "method": "test",
+      "meets": "settledNotes in src/lib/review-notes.ts, shown first on the review page under What changed, with the comparison of DC-31 (src/ui/changes.tsx)."
+    },
+    "DC-43": {
+      "method": "test",
+      "meets": "The same page and the same paper as an SOP (src/lib/rich.ts, src/paper/rich-paper.ts, src/paper/pages.mjs, which knows both sides of the sheet); the tools Box, Space, Lines, Rule and Sideways, taller rows and hidden lines (src/ui/writing/commands.ts, src/ui/writing/tables.ts). formFromWord in src/lib/form-import.ts reads a Word form; richFrom in src/lib/rich.ts brings one written in boxes onto its pages."
     },
     "TR-01": {
       "method": "test",

@@ -201,7 +201,7 @@ export function Bars({ kind, seen, editor, off, pickPicture }: { kind: RichKind;
           <B title="Align to the right" on={s?.align === "right"} act={act("right")}>{ICON.right}</B>
         </div>
         {form ? (
-          <div className="wp-grp">
+          <div className="wp-grp wp-named">
             <B title="Box to tick" act={act("box")}>{ICON.box}<span>Box</span></B>
             <B title="Space to write in. It goes to the end of its line; words written after it make it short" act={act("space")}>{ICON.space}<span>Space</span></B>
             <B title="Lines to write on" act={act("lines")}>{ICON.lines}<span>Lines</span></B>
@@ -210,7 +210,7 @@ export function Bars({ kind, seen, editor, off, pickPicture }: { kind: RichKind;
           </div>
         ) : null}
         <div className="wp-grp">
-          <span className="wp-under">
+          <span className={form ? "wp-under wp-named" : "wp-under"}>
             <B title="Table. Choose its rows and columns" opens on={open === "table"} act={() => setOpen(open === "table" ? null : "table")}>{ICON.table}<span>Table</span></B>
             {open === "table" ? (
               <Pop close={shut} label="The size of the table">
