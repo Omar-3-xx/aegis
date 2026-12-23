@@ -1,5 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { askJson, clip, fromClaude, noteAsked, withClaude, type Advice } from "./claude-advice.ts";
+import { maskPeople, namesFor } from "./name-match.ts";
 import { getRecord, isEnded, KIND, recordHref, runs, seenBy, seenRecord, type Kind } from "./quality-record.ts";
 import type { Ask } from "./sop-reader.ts";
 import type { Db } from "./store/db.ts";
@@ -22,12 +23,20 @@ const CANDIDATES = 300;
 const MAX_FOUND = 8;
 const MONTHS = 24;
 
-type Row = { id: number; kind: Kind; number: string; title: string; details: string; touches: string; product: string | null; maker: string | null };
+type Row = { id: number; kind: Kind; number: string; title: string; details: string; touches: string; product: string | null; maker: string | null; complainant: string | null };
 
 // A complaint's description is what the complainant said, which may hold their health details (Law 151 of 2020): never sent.
 const COLUMNS = `r.id, r.kind, r.number, r.title, CASE WHEN r.kind = 'complaint' THEN '' ELSE r.details END AS details, r.touches,
   COALESCE((SELECT x.product FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.product FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.product FROM dv_batches x WHERE x.record_id = r.id ORDER BY x.id LIMIT 1)) AS product,
-  NULLIF(COALESCE((SELECT x.maker FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.maker FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.maker FROM dv_deviations x WHERE x.record_id = r.id)), '') AS maker`;
+  NULLIF(COALESCE((SELECT x.maker FROM cp_complaints x WHERE x.record_id = r.id), (SELECT x.maker FROM nc_reports x WHERE x.record_id = r.id), (SELECT x.maker FROM dv_deviations x WHERE x.record_id = r.id)), '') AS maker,
+  (SELECT x.from_name FROM cp_complaints x WHERE x.record_id = r.id) AS complainant`;
+
+/** Every free text of a record, with the people AEGIS knows, its complainant, e-mail addresses and telephone numbers taken out. */
+function masked(db: Db, r: Row): Row {
+  const names = namesFor(db, r.complainant);
+  const m = (t: string) => maskPeople(t, names);
+  return { ...r, title: m(r.title), details: m(r.details), touches: m(r.touches), product: r.product && m(r.product), maker: r.maker && m(r.maker) };
+}
 
 const line = (r: Row, details: number) =>
   [`${r.number} (${KIND[r.kind].one})`, `Title: ${clip(r.title, 200)}`, r.product ? `Product: ${clip(r.product, 120)}` : "", r.maker ? `Maker: ${clip(r.maker, 120)}` : "", r.touches ? `Touches: ${clip(r.touches, 200)}` : "", r.details ? `Description: ${clip(r.details, details)}` : ""]
@@ -63,8 +72,8 @@ export async function similarRecords(db: Db, user: User, recordId: number, ask: 
       system: RULES,
       schema: SCHEMA,
       content: [
-        { type: "text", text: `The record:\n<record>\n${line(me, 2000)}\n</record>` },
-        { type: "text", text: `The earlier records:\n<records>\n${rows.map((x) => line(x, 400)).join("\n\n")}\n</records>` },
+        { type: "text", text: `The record:\n<record>\n${line(masked(db, me), 2000)}\n</record>` },
+        { type: "text", text: `The earlier records:\n<records>\n${rows.map((x) => line(masked(db, x), 400)).join("\n\n")}\n</records>` },
       ],
     });
     const byNumber = new Map(rows.map((x) => [x.number, x]));

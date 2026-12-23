@@ -8,6 +8,7 @@ import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { NOTES } from "../src/lib/store/note-schema.ts";
+import { TEST_WRITERS } from "../src/lib/store/writer-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
 import { SMALL_PATH } from "../src/lib/store/small-path-schema.ts";
@@ -33,9 +34,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 31: only the last person to save a question of a training test was kept (TR-14, TR-15). */
+export function beforeSchema31(sql: string): string {
+  const out = sql.replace(TEST_WRITERS, "");
+  if (out.includes("tt_writers")) throw new Error("beforeSchema31 left part of schema 31 behind.");
+  return out;
+}
+
 /** The schema as it was before 30: nobody answered whether a deviation repeats another, and no quantity was kept with a disposition (DV-14, RL-13). */
 export function beforeSchema30(sql: string): string {
-  const out = sql.replace(SMALL_PATH, "");
+  const out = beforeSchema31(sql).replace(SMALL_PATH, "");
   if (out.includes("dv_repeats") || out.includes("nc_carried")) throw new Error("beforeSchema30 left part of schema 30 behind.");
   return out;
 }
@@ -249,8 +257,8 @@ export async function makeWorld() {
 }
 
 /** Gives a password with a set-up code; a privileged role sets up an authenticator with it (AC-04), whose key is returned. */
-export async function givePassword(w: World, user: User, password = PASSWORD, now = Date.now()) {
-  const code = issueSetupCode(w.db, w.admin, user.id, now);
+export async function givePassword(w: World, user: User, password = PASSWORD, now = Date.now(), by = w.admin) {
+  const code = issueSetupCode(w.db, by, user.id, now);
   const secret = secondFactorNeed(w.fresh(user)) === "enrol" ? newSecret() : null;
   const factor = secret ? { code: codeAt(secret, now / 1000), secret } : undefined;
   const saved = await setPasswordWithCode(w.db, user.hr_id, code, password, now, factor);
@@ -284,11 +292,18 @@ export function documentInReview(w: World, opts: DocOptions = {}, today = TODAY)
 /** A job title nobody holds: a document is for somebody (DC-34), and a test about something else assigns nobody. */
 export const NOBODYS_JOB = "Archivist";
 
+/** Four days before the effective date, or the day of the last review when the clock of the test puts it after that (DC-07). */
+function signedOn(w: World, issueId: number, effectiveDate: string, today: string): string {
+  const reviewed = reviewsOf(w.db, issueId).flatMap((r) => (r.responded_at ? [cairoDay(r.responded_at)] : [])).filter((d) => d <= today);
+  return [addDays(effectiveDate, -4), ...reviewed].sort().at(-1)!;
+}
+
 /**
  * Records the wet-ink approval; with the default dates the issue becomes Effective on TODAY. Whoever has not signed yet
  * does not hold it: the Quality Approver lets it take effect (DC-35), and confirms a signature its author recorded (AC-08).
  */
-export function approve(w: World, issueId: number, effectiveDate = TODAY, approvedOn = addDays(effectiveDate, -4), today = TODAY) {
+export function approve(w: World, issueId: number, effectiveDate = TODAY, signed?: string, today = TODAY) {
+  const approvedOn = signed ?? signedOn(w, issueId, effectiveDate, today);
   const scan = storePdf(w, `signed original ${issueId} ${Math.random()}`);
   recordApproval(w.db, w.controller, issueId, { approverId: w.approver.id, approvedOn, scanHash: scan, effectiveDate, jobTitles: jobTitlesOf(w.db, getIssue(w.db, issueId)!.document_id).length ? [] : [NOBODYS_JOB] }, today);
   if (signatureToConfirm(w.db, issueId)) confirmSignature(w.db, w.approver, issueId, today);

@@ -53,7 +53,7 @@ function cairoStamp(now: number): string {
 function csv(head: string[], rows: unknown[][]): Buffer {
   const cell = (v: unknown) => {
     const s = v === null || v === undefined ? "" : String(v);
-    return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+    return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
   return Buffer.from(`﻿${[head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`, "utf8");
 }

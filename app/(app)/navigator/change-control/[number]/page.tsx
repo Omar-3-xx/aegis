@@ -264,6 +264,8 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
 
   function Decision() {
     const waiting = c.emergency_on && !c.in_effect_on;
+    // CC-07: once it is decided, only a day before the decision is recorded until it is ready.
+    const late = waiting && c.decided_on && !c.ready_on ? c.decided_on : null;
     return (
       <>
         <Section title="Decision and Effect" tools={<RefreshButton />}>
@@ -285,10 +287,10 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
         {r.state === "doing" ? <Ready /> : null}
         {(r.state === "ready" || waiting) && work ? (
           <Section title="It Is Made: Record the Day">
-            {waiting ? <p>It was approved as an emergency, so it may be made now. Its papers go on.</p> : null}
+            {late ? <p>Only if it was made as an emergency before it was decided on {showDate(late)}: record that day. Otherwise it is made once Quality confirms that it is ready.</p> : waiting && !c.decided_on ? <p>It was approved as an emergency, so it may be made now. Its papers go on.</p> : null}
             <ActionForm action={effectAction.bind(null, r.id)}>
               <div className="row">
-                <Short name="on" type="date" label="In effect from" value={today} required />
+                <Short name="on" type="date" label="In effect from" value={late ? "" : today} required />
                 <Short name="first" label="The first batch, shipment or day under it" required />
               </div>
               <Send>Record it</Send>
@@ -308,6 +310,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
             </ActionForm>
           </details>
         ) : null}
+        {c.decided_on && r.state !== "doing" ? <Authority /> : null}
         {quality && c.class === "major" && !c.ceo_told_on && r.state !== "doing" ? <Ceo /> : null}
       </>
     );
@@ -344,17 +347,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     const missing = readyMissing(store, r.id);
     return (
       <>
-        {work && c.authority !== "none" && !c.authority_on ? (
-          <Section title={c.authority === "approval" ? "The Authority's Approval" : "The Notice to the Authority"}>
-            <ActionForm action={authorityAction.bind(null, r.id)}>
-              <div className="row">
-                <Short name="ref" label="Their reference" required />
-                <Short name="on" type="date" label="On" required />
-              </div>
-              <Send>Record it</Send>
-            </ActionForm>
-          </Section>
-        ) : null}
+        <Authority />
         {quality && c.class === "major" && !c.ceo_told_on ? <Ceo /> : null}
         <Section title="Is It Ready?">
           <Missing title="Before the change is made" items={missing} />
@@ -366,6 +359,21 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
           ) : <p className="muted">Quality confirms that it is ready. The change is made after that.</p>}
         </Section>
       </>
+    );
+  }
+
+  function Authority() {
+    if (!work || c.authority === "none" || c.authority_on) return null;
+    return (
+      <Section title={c.authority === "approval" ? "The Authority's Approval" : "The Notice to the Authority"}>
+        <ActionForm action={authorityAction.bind(null, r.id)}>
+          <div className="row">
+            <Short name="ref" label="Their reference" required />
+            <Short name="on" type="date" label="On" required />
+          </div>
+          <Send>Record it</Send>
+        </ActionForm>
+      </Section>
     );
   }
 

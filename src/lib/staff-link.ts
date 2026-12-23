@@ -69,11 +69,13 @@ export async function fetchFeed(url: string, token: string): Promise<Feed> {
   return parseFeed(await response.json());
 }
 
-type Snapshot = Map<string, FeedPerson>;
+/** `refused`: the work e-mail the list gave while another account held it. `workEmail` is then the one the account kept. */
+type Kept = FeedPerson & { refused?: string };
+type Snapshot = Map<string, Kept>;
 
 function loadSnapshot(db: Db): Snapshot {
   const rows = db.prepare("SELECT hr_key, record FROM staff_snapshot").all() as { hr_key: string; record: string }[];
-  return new Map(rows.map((r) => [r.hr_key, JSON.parse(r.record) as FeedPerson]));
+  return new Map(rows.map((r) => [r.hr_key, JSON.parse(r.record) as Kept]));
 }
 
 export type Change =
@@ -124,6 +126,38 @@ export function diff(db: Db, feed: Feed, today = cairoDay()): Change[] {
     if (user && user.status === "active") changes.push({ kind: "leaver", hrId: old.hrId, name: user.name, leftOn: null });
   }
   return changes;
+}
+
+type Refused = { email: string; holder: string };
+
+/**
+ * SL-03: the work e-mails this read changes, all together, so that one handed from a person to another in the same read is
+ * taken whoever comes first in the list. One e-mail belongs to one account: a person keeps the one they have while
+ * an account that keeps its own holds the new one. Returns those, by account.
+ */
+function settleEmails(db: Db, changes: Change[]): Map<number, Refused> {
+  const wants = new Map<number, string>();
+  for (const c of changes) {
+    if (c.kind !== "mover" && c.kind !== "rename" && c.kind !== "details") continue;
+    const user = userByHrId(db, c.person.hrId)!;
+    if (c.person.workEmail && c.person.workEmail !== user.email) wants.set(user.id, c.person.workEmail);
+  }
+  const refused = new Map<number, Refused>();
+  const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
+  for (let before = -1; before !== refused.size; ) {
+    before = refused.size;
+    for (const [id, email] of wants) {
+      const now = db.prepare("SELECT id, name FROM users WHERE email = ? AND id <> ?").get(email, id) as { id: number; name: string } | undefined;
+      const first = [...wants].find(([, e]) => same(e, email))![0];
+      const holder = now && (!wants.has(now.id) || same(wants.get(now.id), email)) ? now.name : first !== id && !now ? getUser(db, first)!.name : null;
+      if (holder === null) continue;
+      wants.delete(id);
+      refused.set(id, { email, holder });
+    }
+  }
+  for (const id of wants.keys()) db.prepare("UPDATE users SET email = NULL WHERE id = ?").run(id);
+  for (const [id, email] of wants) db.prepare("UPDATE users SET email = ? WHERE id = ?").run(email, id);
+  return refused;
 }
 
 export type ReadOutcome = { result: "applied" | "no_change" | "held" | "failed"; readId: number; joiners: number; movers: number; leavers: number; detail: string };
@@ -195,6 +229,8 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
   return tx(db, () => {
     const at = nowIso();
     let held = 0;
+    let waiting = 0;
+    const refused = settleEmails(db, changes);
     /** SL-07: what is told of this read. */
     const done: Done[] = [];
     for (const c of changes) {
@@ -219,12 +255,21 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
       } else {
         const p = c.person;
         const user = db.prepare("SELECT id FROM users WHERE hr_id = ?").get(p.hrId) as { id: number };
-        db.prepare("UPDATE users SET name = ?, email = COALESCE(?, email), job_title = ?, department = ?, manager_hr_id = ? WHERE id = ?")
-          .run(p.fullName, p.workEmail, p.jobTitle, p.department, p.managerHrId, user.id);
+        // Told once, not every night; it is tried again at every read, and taken once no other account holds it.
+        const no = refused.get(user.id);
+        const told = !!no && (c.before as Kept).refused === no.email;
+        if (told && c.kind === "details") {
+          waiting += 1;
+          continue;
+        }
+        const holder = no && !told ? no.holder : null;
+        if (holder) alertAdmins(db, `The e-mail of ${p.fullName} was not changed`, `The staff list gives ${p.fullName} the work e-mail that the account of ${holder} already has. ${p.fullName} keeps the e-mail they had. Correct the staff list if it is wrong. AEGIS tries again at every read, and takes it once no other account has it.`);
+        db.prepare("UPDATE users SET name = ?, job_title = ?, department = ?, manager_hr_id = ? WHERE id = ?")
+          .run(p.fullName, p.jobTitle, p.department, p.managerHrId, user.id);
         const action = c.kind === "mover" ? "Mover from the staff list" : c.kind === "rename" ? "Name changed from the staff list" : "Details changed from the staff list";
         audit(db, SYSTEM, {
           action, entity: "user", ref: p.fullName,
-          summary: c.kind === "mover" ? `${p.fullName} moved: ${c.before.jobTitle} to ${p.jobTitle}.` : c.kind === "rename" ? `${c.before.fullName} is now named ${p.fullName}.` : `Contact details of ${p.fullName} updated.`,
+          summary: (c.kind === "mover" ? `${p.fullName} moved: ${c.before.jobTitle} to ${p.jobTitle}.` : c.kind === "rename" ? `${c.before.fullName} is now named ${p.fullName}.` : `Contact details of ${p.fullName} updated.`) + (holder ? ` The work e-mail in the list belongs to the account of ${holder}, so it was not taken.` : ""),
           before: { name: c.before.fullName, jobTitle: c.before.jobTitle, department: c.before.department, manager: c.before.managerHrId },
           after: { name: p.fullName, jobTitle: p.jobTitle, department: p.department, manager: p.managerHrId },
         }, at);
@@ -238,8 +283,12 @@ export function applyFeed(db: Db, feed: Feed, source: string, today = cairoDay()
     tellOfStaff(db, done, today, at);
     db.exec("DELETE FROM staff_snapshot");
     const put = db.prepare("INSERT INTO staff_snapshot (hr_key, record) VALUES (?, ?)");
-    for (const p of feed.employees) put.run(p.hrId.toLowerCase(), JSON.stringify(p));
-    const result = changes.length ? "applied" : "no_change";
+    for (const p of feed.employees) {
+      const user = userByHrId(db, p.hrId);
+      const no = user && refused.get(user.id);
+      put.run(p.hrId.toLowerCase(), JSON.stringify(no ? { ...p, workEmail: user.email, refused: no.email } : p));
+    }
+    const result = changes.length > waiting ? "applied" : "no_change";
     const detail = `${countOf(counts.total, "person", "people")} read: ${countOf(counts.joiners, "joiner")}, ${countOf(counts.movers, "mover")}, ${countOf(counts.leavers, "leaver")}.${held ? ` ${countOf(held, "System Administrator")} kept active and held for your decision.` : ""}`;
     const id = recordRead(db, source, result, counts, detail, null);
     if (confirmedBy) db.prepare("UPDATE staff_reads SET decided_by = ? WHERE id = ?").run(confirmedBy.id, id);
@@ -255,6 +304,11 @@ export function decideHeldRead(db: Db, admin: User, readId: number, release: boo
   if (!row || row.result !== "held" || !row.payload) throw new AegisError("That read is not waiting for a decision.");
   const payload = JSON.parse(row.payload) as AdminHold | Feed;
   if ("hold" in payload && payload.hold === "last-admin") return decideAdminHold(db, admin, readId, payload, release);
+  // SL-05: a list is applied only while it is the newest: whoever joined since is not in it. A release has a number of its
+  // own, and its list is as old as the read it released.
+  if (release && db.prepare("SELECT 1 FROM staff_reads WHERE id > ? AND result IN ('applied', 'no_change') AND (source NOT LIKE 'release of read %' OR CAST(substr(source, 17) AS INTEGER) > ?)").get(readId, readId)) {
+    throw new AegisError(`A newer staff list was applied after read ${readId}. Discard this one, then read the staff list again.`);
+  }
   const feed = parseFeed(payload);
   return tx(db, () => {
     db.prepare("UPDATE staff_reads SET result = ?, decided_by = ? WHERE id = ?").run(release ? "released" : "discarded", admin.id, readId);

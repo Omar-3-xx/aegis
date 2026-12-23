@@ -153,7 +153,7 @@ export default async function Review({ params }: { params: Promise<{ id: string 
           columns={[
             { label: "Name", width: "20%", cell: (l) => <>{l.name}<div className="small muted">{l.job_title}{l.department ? `, ${l.department}` : ""}</div></> },
             { label: "Roles that day", width: "22%", cell: (l) => <>{l.roles}<div className="small muted">{l.last_sign_in_at ? `Signed in ${showTime(l.last_sign_in_at)}` : "Never signed in"}</div></> },
-            { label: "Confirmed by", width: "16%", cell: (l) => l.confirmer ?? "Quality (no line manager in AEGIS)" },
+            { label: "Confirmed by", width: "16%", cell: (l) => (l.confirmer_id === null ? "Quality (no line manager in AEGIS)" : (l.answered_by ? l.answered_by !== l.confirmer_id : !l.confirmer_active) ? `Quality (${l.confirmer} has left)` : l.confirmer) },
             { label: "Outcome", cell: (l) => <Outcome l={l} /> },
           ]}
         />

@@ -63,8 +63,10 @@ const LOCKED: Spec[] = [
 const PARTS: Spec[] = [
   {
     kind: "issues approved", table: "issues", where: "t.status IN ('approved', 'effective', 'obsolete', 'cancelled')",
-    cols: ["file_sha256", "scan_sha256", "approver_id", "approved_on", "issue_date", "effective_date", "author_id", "issue_no", "document_id", "change_summary"],
+    cols: ["file_sha256", "scan_sha256", "approver_id", "approved_on", "issue_date", "author_id", "issue_no", "document_id", "change_summary"],
   },
+  // DC-35: an issue that waited takes effect on a later day than planned, so its date is fixed only once it is Effective.
+  { kind: "issues in effect", table: "issues", where: "t.status IN ('effective', 'obsolete')", cols: ["effective_date"] },
   {
     kind: "ca_plans approved", table: "ca_plans", where: "t.approved_on IS NOT NULL",
     cols: ["record_id", "rev", "due_on", "method", "evidence", "cause", "category", "why_possible", "elsewhere", "elsewhere_where", "touches_pv", "touches_registration", "touches_maker",
@@ -138,6 +140,20 @@ export function lockedNow(db: Db): Seal[] {
 const digestOf = (seals: Seal[]) =>
   createHash("sha256").update(seals.map((s) => `${s.kind}\t${s.row_key}\t${s.hash}`).sort().join("\n")).digest("hex");
 
+/**
+ * DC-35: a seal of before schema 31 holds the date an approved issue was planned for. When that issue waited, the audit trail,
+ * which its chain protects, says both the planned day and the day it took effect. The record is then compared as it was
+ * sealed, with the planned day; the day it took effect has a seal of its own. The seal itself is never changed.
+ */
+function asPlanned(db: Db, s: SealRow, row: Record<string, unknown>): Record<string, unknown> | null {
+  if (s.kind !== "issues approved" || !(JSON.parse(s.cols) as string[]).includes("effective_date")) return null;
+  const moved = db.prepare(
+    `SELECT json_extract(a.before_json, '$.effectiveDate') AS planned FROM audit_events a JOIN documents d ON d.code = a.entity_ref
+     WHERE a.action = 'Made Effective' AND a.entity = 'document' AND d.id = ? AND json_extract(a.after_json, '$.effectiveDate') = ? ORDER BY a.seq DESC LIMIT 1`,
+  ).get(row.document_id as number, row.effective_date as string) as { planned: string | null } | undefined;
+  return moved?.planned ? { ...row, effective_date: moved.planned } : null;
+}
+
 export type SealCheck = { checked: number; changed: SealRow[]; missing: SealRow[]; forged: string[] };
 
 /** Each seal against its record, and each night's seals against the audit record that carries their fingerprint. */
@@ -150,7 +166,12 @@ export function checkSeals(db: Db): SealCheck {
     const values = JSON.parse(s.row_key) as unknown[];
     const row = db.prepare(`SELECT ${key.includes("rowid") ? "rowid, " : ""}* FROM ${s.tbl} WHERE ${key.map((k) => `${k} IS ?`).join(" AND ")}`).get(...(values as (string | number | null)[])) as Record<string, unknown> | undefined;
     if (!row) missing.push(s);
-    else if (sealHash(s.kind, s.tbl, s.row_key, JSON.parse(s.cols) as string[], row) !== s.hash) changed.push(s);
+    else {
+      const holds = (r: Record<string, unknown>) => sealHash(s.kind, s.tbl, s.row_key, JSON.parse(s.cols) as string[], r) === s.hash;
+      if (holds(row)) continue;
+      const planned = asPlanned(db, s, row);
+      if (!planned || !holds(planned)) changed.push(s);
+    }
   }
   const forged: string[] = [];
   const nights = db.prepare("SELECT * FROM audit_events WHERE action = 'Locked records sealed' ORDER BY seq").all() as AuditRow[];

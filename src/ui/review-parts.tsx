@@ -3,7 +3,7 @@ import {
   answerCommentAction, effectAction, papersAgainAction, replaceReviewerAction, returnAction, sendBackAction, settleAction, signatureAction,
 } from "../../app/(app)/documents/actions";
 import { latestRound, type DocumentRow, type IssueRow, type ReviewRow } from "@/lib/documents";
-import { approvedTogether, decidesEffect, effectDecision, nearItsDay, signatureToConfirm, unsigned } from "@/lib/effect-day";
+import { approvedTogether, decidesEffect, effectDecision, nearItsDay, signatureToConfirm, signerGone, unsigned } from "@/lib/effect-day";
 import { canSendBack, draftSource, needsReply } from "@/lib/pack";
 import { commentsTogether, leftToAnswer, notesOf, type Note } from "@/lib/review-notes";
 import { papersToMake, reviewedTogether, reviewersFor, suggestedReviewers, whyReplace } from "@/lib/review-round";
@@ -273,8 +273,27 @@ export function BeforeItsDay({ store, user, doc, issue }: { store: Db; user: Use
             </button>
           </p>
         </ActionForm>
+      ) : toConfirm && decides && signerGone(store, issue) ? (
+        <ActionForm action={signatureAction.bind(null, doc.code, issue.id)}>
+          <p className="small">
+            Its author recorded the signed original, and {signer.name}, who signed it, can no longer confirm the signature. Open it and look at the signature.
+          </p>
+          <label className="fld">
+            <span>How you know that it is the signature of {signer.name}</span>
+            <textarea name="reason" required minLength={5} />
+            <small>Your reason is kept with your name.</small>
+          </label>
+          <p className="acts">
+            <a className="btn ghost" href={`/files/${issue.id}/scan`} target="_blank" rel="noopener">
+              See the signed original
+            </a>
+            <button className="btn" type="submit">
+              Confirm the signature
+            </button>
+          </p>
+        </ActionForm>
       ) : toConfirm ? (
-        <p className="note">Its author recorded the signed original, so {signer.name} confirms the signature first.</p>
+        <p className="note">Its author recorded the signed original, so {signerGone(store, issue) ? "another Quality Approver" : signer.name} confirms the signature first.</p>
       ) : null}
       {people.length ? (
         <>

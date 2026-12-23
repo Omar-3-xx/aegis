@@ -95,7 +95,7 @@ export default async function Training() {
                     </p>
                   ) : (
                     <>
-                      {need.state === "knows" ? <p className="small muted">{say(`You ${need.part} the test of this document, so you sign without taking it. What you sign says so.`, "شاركت في إعداد اختبار هذه الوثيقة، فتوقّع بدون أدائه، وهذا مذكور في ما توقّع عليه.")}</p> : null}
+                      {need.state === "knows" && t.passed !== 1 ? <p className="small muted">{say(`You ${need.part} the test of this document, so you sign without taking it. What you sign says so.`, "شاركت في إعداد اختبار هذه الوثيقة، فتوقّع بدون أدائه، وهذا مذكور في ما توقّع عليه.")}</p> : null}
                       <SignForm trainingId={t.id} step={last ? 3 : 2} say={say} />
                     </>
                   )}

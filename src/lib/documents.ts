@@ -6,7 +6,7 @@ import type { ReviewEnd } from "./store/review-schema.ts";
 import { num } from "./settings.ts";
 import { tx, type Db } from "./store/db.ts";
 import { DOC_TYPES } from "./store/schema.ts";
-import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showTime } from "./time.ts";
+import { addDays, addMonths, addWorkingDays, cairoDay, daysBetween, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { addToMatrix, assignForIssue, supersedeOpenTraining } from "./training.ts";
 import { actorOf, assertCan, can, getUser, has, type User } from "./users.ts";
 import { DOCX_MIME } from "./word.ts";
@@ -126,6 +126,7 @@ export function proposeCode(db: Db, type: DocType, department: string, parentCod
     if (!parent || !PARENT_TYPES[type].includes(parent.type)) {
       throw new AegisError(type === "Form" ? "A form needs its parent SOP." : "An appendix needs its parent manual, SOP or policy.");
     }
+    if (parent.cancelled) throw new AegisError(`${parent.code} is cancelled, so nothing new is written under it.`);
     // Forms and appendices are numbered apart: QAM001-F01 and QAM001-A1 can both exist.
     const { n } = db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM documents WHERE parent_id = ? AND type = ?").get(parent.id, type) as { n: number };
     // DC-02: a form is F + two digits (QAS001-F01); an appendix is A + its number, as the Quality Manual writes it (QAM001-A1).
@@ -503,6 +504,8 @@ export function assertCanApprove(db: Db, controller: User, issueId: number, a: A
   if (approver.roles.includes("system_admin")) throw new AegisError("A System Administrator cannot approve.");
   assertReviewed(db, { doc, issue }, approver);
   if (!isDay(a.approvedOn) || a.approvedOn > today) throw new AegisError("Please give the date the original was signed (not in the future).");
+  const reviewedOn = latestRound(db, issueId).flatMap((r) => (r.responded_at ? [cairoDay(r.responded_at)] : [])).filter((d) => d <= today).sort().at(-1);
+  if (reviewedOn && a.approvedOn < reviewedOn) throw new AegisError(`Its last review was recorded on ${showDate(reviewedOn)}, so the original was signed on that day or later.`);
   if (!isDay(a.effectiveDate)) throw new AegisError("Please give the effective date.");
   const maxDays = num(db, "P-02");
   if (a.effectiveDate < a.approvedOn || daysBetween(a.approvedOn, a.effectiveDate) > maxDays) {
@@ -569,9 +572,15 @@ export function dueForReview(db: Db, today = cairoDay(), withinDays = 60) {
   ).all(addDays(today, withinDays)) as { code: string; title: string; type: DocType; issue_id: number; issue_no: number; next_review_date: string }[];
 }
 
+/** The forms and appendices of a document that are still in the master list. */
+export function stillUnder(db: Db, documentId: number): DocumentRow[] {
+  return db.prepare("SELECT * FROM documents WHERE parent_id = ? AND cancelled = 0 ORDER BY type DESC, seq").all(documentId) as DocumentRow[];
+}
+
 /**
  * DC-14: cancellation needs a QAS001-F01 request, a justification and Quality's approval. The open issue is
- * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03).
+ * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03). Its forms and appendices are cancelled
+ * first, each with its own justification, so none stays in use without it.
  */
 export function cancelDocument(db: Db, approver: User, code: string, requestRef: string, justification: string, today = cairoDay()) {
   assertCan(approver, "approveQuality");
@@ -580,6 +589,8 @@ export function cancelDocument(db: Db, approver: User, code: string, requestRef:
   const doc = getDocument(db, code);
   if (!doc) throw new AegisError("Unknown document.");
   if (doc.cancelled) throw new AegisError("This document is already cancelled.");
+  const under = stillUnder(db, doc.id);
+  if (under.length) throw new AegisError(`Cancel what belongs to ${doc.code} first: ${under.map((d) => d.code).join(", ")}.`);
   const at = nowIso();
   // DC-31: a form cancelled while its SOP is under review changes what is reviewed: its reviewers are asked again.
   const parent = doc.parent_id ? openIssue(db, doc.parent_id) : null;

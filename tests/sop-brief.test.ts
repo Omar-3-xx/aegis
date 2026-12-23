@@ -11,7 +11,7 @@ import {
 import { formFromWord } from "../src/lib/form-import.ts";
 import { saysNothing, sopFromWord, sopInTemplate, wordFileName } from "../src/lib/sop-import.ts";
 import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, type SopText } from "../src/lib/sop-text.ts";
-import { typedDay, typedOf } from "../src/lib/time.ts";
+import { cairoDay, typedDay, typedOf } from "../src/lib/time.ts";
 import { zipRead, zipWrite } from "../src/lib/word.ts";
 import { sopPaperHtml } from "../src/paper/paper.ts";
 import { auditActions, effectiveDocument, documentInReview, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World, NOBODYS_JOB } from "./helpers.ts";
@@ -363,7 +363,7 @@ describe("a form written in AEGIS (DC-25)", () => {
     recordPackReview(w.db, w.reviewer, review.id, "no_comments", "", whatIsReadTogether(w.db, issue.id));
     // The form is corrected while under review, but its paper is not made again.
     saveSopText(w.db, w.author, formIssue.id, { ...FORM, purpose: "Fill in two forms for each change." });
-    const approval = { approverId: w.approver.id, approvedOn: TODAY, effectiveDate: TODAY, scanHash: storePdf(w, `signed ${Math.random()}`), jobTitles: [NOBODYS_JOB] };
+    const approval = { approverId: w.approver.id, approvedOn: cairoDay(), effectiveDate: cairoDay(), scanHash: storePdf(w, `signed ${Math.random()}`), jobTitles: [NOBODYS_JOB] };
     // One answer covers the pack, so a change in the form ends it on the SOP as well (DC-31).
     expect(() => recordPackApproval(w.db, w.controller, issue.id, approval)).toThrow(/Every reviewer must record/);
     const answerAgain = () => recordPackReview(w.db, w.reviewer, latestRound(w.db, issue.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, issue.id));

@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.74.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Rules made clearer. A new authenticator takes two System Administrators: one ends the old one, another gives the set-up code, and Quality is told (AC-04). Quality confirms the access of people whose line manager's account is closed (AC-14). The work e-mails of one staff list are settled together, one that another account has is tried again at every read, and held lists are released in their order (SL-03, SL-05). A decided change is made once it is ready; an emergency made before its decision is recorded with its own day (CC-07). A training test keeps the names of everyone who wrote it (TR-14, TR-15). What Claude is given keeps its days and record numbers, and holds no name AEGIS knows, no complainant and no telephone number (CA-09, GEN-09). Seals, holds and approvals follow the same rules on every path. Schema 31: the writers of a training test, and who confirms access.",
+  },
+  {
     version: "1.73.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",
