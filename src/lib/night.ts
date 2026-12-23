@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { proveActions } from "./action-links.ts";
 import { recordEvent, SYSTEM, verifyChainAgainst } from "./audit.ts";
 import { backup, backupAnchors, restoreTest } from "./backup.ts";
 import { checkOffHostCopy } from "./backup-copy.ts";
@@ -52,6 +53,7 @@ export function nightSteps(db: Db, dataDir: string, today: string, now = Date.no
   const steps: NightStep[] = [
     { name: "Effective-date switch", work: () => `${runEffectiveSwitch(db, today)} issues became Effective` },
     { name: "Effective copies", work: async () => `${await makeMissingCopies(db, dataDir, paperOf, printPdf)} made` },
+    { name: "Proof of actions", work: () => `${proveActions(db, today)} ready to be looked at` },
     { name: "Staff link", work: async () => (await syncNow(db, (p) => readFileSync(p, "utf8"), today)).detail },
     { name: "Annual refresher", work: () => `${runRefresher(db, today)} items assigned` },
     { name: "Overdue notices", work: () => `${prepareOverdueNotices(db, today)} notices prepared (not sent)` },

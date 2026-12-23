@@ -5,12 +5,13 @@ import { dateIn, inside, STATUS_AR, type Lang } from "@/lib/arabic";
 import { searchAudit } from "@/lib/audit";
 import { copiesOf, inView } from "@/lib/copies";
 import {
-  appendicesOf, canDeleteDraft, canSeeIssue, codeWithVersion, formsOf, wasDeleted, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS, stillUnder,
+  appendicesOf, canDeleteDraft, canSeeIssue, codeWithVersion, formsOf, wasDeleted, distribution, effectiveIssue, getDocument, getDocumentById, isReviewerOf, keptFor, issuesOf, issuesSeenBy, openIssue, opensDocument, pad, RETENTION_LABELS,
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
 import { fileInfo } from "@/lib/files";
 import { travelsWith } from "@/lib/pack";
+import { mayAsk, requestsOfDocument } from "@/lib/sop-requests";
 import { approvedPaperText, canWriteSop, isWritten, needsEffectiveCopy } from "@/lib/sop-text";
 import { sentNotes } from "@/lib/review-notes";
 import { decisionsOf } from "@/lib/review-round";
@@ -27,10 +28,11 @@ import { ActionForm } from "@/ui/client";
 import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
 import { NoteList } from "@/ui/review-parts";
+import { AskedFor, MyAnswer, PeriodicReview, reviewTurn } from "@/ui/periodic-review";
 import { FavouriteButton, Reader } from "@/ui/viewer";
 import { Facts, InLang, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
-  attachAction, attachEffectiveAction, attachWordAction, cancelAction, changeSummaryAction, correctTitleAction, deleteDraftAction, effectiveCopyAction, periodicAction, returnAction,
+  attachAction, attachEffectiveAction, attachWordAction, changeSummaryAction, correctTitleAction, deleteDraftAction, effectiveCopyAction, returnAction,
   revisionAction,
 } from "../actions";
 
@@ -74,7 +76,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   // DC-09, AC-07: a document opens only for someone who may see one of its issues (the Inspector: Effective or Obsolete).
   const seen = issuesSeenBy(store, user, doc.id);
   if (!opensDocument(store, user, doc.id)) notFound();
-  const under = stillUnder(store, doc.id);
   // DC-22: a document never approved is still a draft as a whole: its title can be corrected, and cancelling it cancels a draft.
   const neverApproved = issuesOf(store, doc.id).every((i) => i.status === "draft" || i.status === "in_review" || i.status === "cancelled");
 
@@ -112,6 +113,10 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const roles = CAN.readAllIssues.map((r) => ROLE_LABELS[r]).join(", ");
   // DC-24: a draft never approved is deleted, not cancelled. Its author may delete it too.
   const forms = formsOf(store, doc.id).filter((f) => !f.cancelled);
+  // DC-48: what its review asks of this person now, and the requests behind each issue (DC-47).
+  const turn = eff && !doc.cancelled ? reviewTurn(store, user, doc, eff, today) : null;
+  const asked = requestsOfDocument(store, doc.id);
+  const kept = doc.parent_id && eff ? keptFor(store, doc.id) : null;
   const deletion = canDeleteDraft(store, user, doc) ? (
     <details className="panel" id="delete">
       <summary>Delete this draft</summary>
@@ -162,62 +167,16 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       ) : (
         <p className="small muted">Issue {pad(open.issue_no, 2)} is already in progress. One issue at a time.</p>
       )}
-      {quality && eff && !open ? (
+      {quality && eff && !turn ? (
         <details className="panel">
-          <summary>Record the periodic review</summary>
-          <ActionForm action={periodicAction.bind(null, doc.code, eff.id)}>
-            <div className="checks">
-              <label className="check">
-                <input type="radio" name="outcome" value="no_change" defaultChecked />
-                <span>Reviewed, no change</span>
-              </label>
-              <label className="check">
-                <input type="radio" name="outcome" value="revise" />
-                <span>Needs changes: open a new issue</span>
-              </label>
-            </div>
-            <label className="fld">
-              <span>Note</span>
-              <textarea name="note" required />
-            </label>
-            <button className="btn" type="submit">
-              Record the review
-            </button>
-          </ActionForm>
+          <summary>Record its periodic review</summary>
+          <PeriodicReview store={store} user={user} doc={doc} issue={eff} />
         </details>
       ) : null}
-      {quality && !neverApproved ? (
-        <details className="panel">
-          <summary>Cancel this document</summary>
-          {under.length ? (
-            <>
-              <p className="small">Its forms and appendices are cancelled first, each on its own page:</p>
-              <ul className="small">
-                {under.map((d) => (
-                  <li key={d.id}>
-                    <Link className="id" href={`/documents/${d.code}`}>{d.code}</Link> {d.title}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <ActionForm action={cancelAction.bind(null, doc.code)} confirm={`Cancel ${doc.code}? Its code is retired for ever.`}>
-              <div className="row">
-                <label className="fld">
-                  <span>QAS001-F01 request reference</span>
-                  <input name="request" required />
-                </label>
-              </div>
-              <label className="fld">
-                <span>Justification</span>
-                <textarea name="justification" required />
-              </label>
-              <button className="btn warn" type="submit">
-                Cancel the document
-              </button>
-            </ActionForm>
-          )}
-        </details>
+      {quality && eff ? (
+        <p className="small">
+          <Link href={`/documents/ask?code=${doc.code}&end=1`}>Ask for its end</Link>: a document is cancelled with a request, and its forms with it.
+        </p>
       ) : null}
       {deletion}
     </Section>
@@ -254,6 +213,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               {say("Give feedback", "ملاحظة على الوثيقة")}
             </Link>
           ) : null}
+          {eff && !doc.cancelled && mayAsk(store, user, "change") ? (
+            <Link className="btn ghost" href={`/documents/ask?code=${doc.code}`}>
+              {say("Ask for a change", "طلب تعديل")}
+            </Link>
+          ) : null}
         </p>
       ) : null}
 
@@ -271,7 +235,17 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </p>
       ) : null}
 
+      {kept ? <p className="note">{say(`${parent!.code} is cancelled. This one stays in use, for ${kept.code} ${kept.title}.`, `أُلغيت ${inside(parent!.code)}. هذا النموذج ما زال ساريًا، ويُستخدم مع ${inside(`${kept.code} ${kept.title}`)}.`)}</p> : null}
+
       {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} lang={lang} /> : null}
+
+      {turn ? (
+        <section className="first turn" id="review">
+          <PeriodicReview store={store} user={user} doc={doc} issue={eff!} lang={lang} />
+        </section>
+      ) : eff && !doc.cancelled ? (
+        <MyAnswer store={store} user={user} doc={doc} issue={eff} lang={lang} />
+      ) : null}
 
       {eff ? (
         <Section title={say("The working version", "الإصدار المعمول به")}>
@@ -452,6 +426,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 ["Status", <Tag key="s" kind={open.status}>{STATUS_LABELS[open.status]}</Tag>],
                 ["Author", nameOf(open.author_id)],
                 ["What changes", open.change_summary],
+                ...(asked.some((q) => q.issue_id === open.id) ? ([["Asked for by", <AskedFor key="q" of={asked.filter((q) => q.issue_id === open.id)} />]] as [string, ReactNode][]) : []),
                 ["Draft file", open.file_sha256 ? fileLink(open, "file", fileInfo(store, open.file_sha256)?.name ?? "Open the draft") : ""],
                 [
                   "Word source",
@@ -645,7 +620,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
               columns={[
                 { label: "Issue", width: "5rem", cell: (i) => <span className="id">{pad(i.issue_no, 2)}</span> },
                 { label: "Status", width: "9rem", cell: (i) => <Tag kind={i.status}>{STATUS_LABELS[i.status]}</Tag> },
-                { label: "What changed", cell: (i) => i.change_summary },
+                { label: "What changed", cell: (i) => (<>{i.change_summary}<AskedFor of={asked.filter((q) => q.issue_id === i.id)} /></>) },
                 { label: "Effective", width: "8rem", cell: (i) => showDate(i.effective_date) },
                 { label: "Obsolete", width: "8rem", cell: (i) => showDate(i.obsolete_on) },
                 {

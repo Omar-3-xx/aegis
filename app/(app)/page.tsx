@@ -6,6 +6,7 @@ import { dueWords, greetedAs, homeFor, howMany, onTheRoad, reportedBy, STATIONS,
 import { canRaise } from "@/lib/issue-workflow";
 import { readingOf, readsOnly, safetyDoor } from "@/lib/screens";
 import { cairoDay, cairoHour, showDate } from "@/lib/time";
+import { mayAsk } from "@/lib/sop-requests";
 import type { TodoItem } from "@/lib/todo";
 import { isManagerOfAnyone, overdue } from "@/lib/training";
 import { CERT_WARN_DAYS, expiringCertificates } from "@/lib/training-attempts";
@@ -206,6 +207,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       <p className="acts small">
         <Link href="/navigator/to-do/reminder">{say("Remind me of something", "ذكّرني بشيء")}</Link>
         <Link href="/navigator/to-do">{say("The whole list, by date", "القائمة كاملة بالتواريخ")}</Link>
+        {mayAsk(store, user, "new") ? <Link href="/documents/ask">{say("Ask for an SOP", "طلب SOP")}</Link> : null}
         {safety ? <Link href={safety.href}>{safety.label}</Link> : null}
       </p>
     </InLang>

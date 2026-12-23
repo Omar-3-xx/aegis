@@ -222,11 +222,11 @@ describe("document control", () => {
     const { document, issue } = effectiveDocument(w);
     expect(dueForReview(w.db, "2029-09-01")).toHaveLength(0);
     expect(dueForReview(w.db, "2029-11-01").map((d) => d.code)).toEqual(["QAS001"]);
-    expect(() => recordPeriodicReview(w.db, w.controller, issue.id, "no_change", "Still correct.", "2029-11-20")).toThrow(/role does not allow/);
-    recordPeriodicReview(w.db, w.approver, issue.id, "no_change", "Still correct and in use.", "2029-11-20");
+    expect(() => recordPeriodicReview(w.db, w.controller, issue.id, "Still correct.", "2029-11-20")).toThrow(/role does not allow/);
+    recordPeriodicReview(w.db, w.approver, issue.id, "Still correct and in use.", "2029-11-20");
     expect(getIssue(w.db, issue.id)).toMatchObject({ last_reviewed_on: "2029-11-20", next_review_date: "2032-11-20" });
-    const draft = recordPeriodicReview(w.db, w.approver, issue.id, "revise", "The PV contact changed.", "2032-11-01");
-    expect(draft).toMatchObject({ issue_no: 2, status: "draft" });
+    // DC-48: no change is said of an issue once. At the review after it, QAS001 asks for a new issue.
+    expect(() => recordPeriodicReview(w.db, w.approver, issue.id, "Still correct.", "2032-11-01")).toThrow(/reviewed with no change on 20 Nov 2029.*new issue/);
     expect(getDocument(w.db, document.code)!.cancelled).toBe(0);
   });
 

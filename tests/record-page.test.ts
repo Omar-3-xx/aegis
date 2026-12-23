@@ -227,6 +227,8 @@ describe("AU-14 AU-15 an audit, as each person meets it", () => {
     at(60);
     const asked = await turn(w.rep2);
     for (const said of ["A gap in the records.", "Why it happened: the root cause", "Action 1", "Add another action"]) expect(asked, said).toContain(said);
+    // One finding is open in the middle; the others, and what was found with them, stay on the page.
+    expect(await open(w, w.rep2, "audits", id)).toContain('id="part-findings"');
     const f = auditLine(w.db, getRecord(w.db, id)!, h(60)).standing[0].id;
     const answer = (hours: number) => answerWithPlan(w.db, w.rep2, id, f, { cause: "Nobody looked at weekends.", impact: "None.", at: "", offers: [{ text: "The logger sends an alarm.", proof: "The alarm test.", ownerId: w.rep.id, dueOn: "2027-01-10" }] }, "", h(hours));
     answer(60);

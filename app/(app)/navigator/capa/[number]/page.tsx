@@ -3,7 +3,8 @@ import { lateTraining } from "@/lib/training-block";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { ACTION_DAYS, capaLine, CAPA_PRIORITIES, CATEGORIES, planMissing, plansOf, PSMF_NOTES, similarCapas, SOURCES, toConsult, whyNotCheck, type Plan } from "@/lib/capa";
+import { ACTION_DAYS, capaLine, countOfCapa, CAPA_PRIORITIES, CATEGORIES, planMissing, plansOf, PSMF_NOTES, similarCapas, SOURCES, toConsult, waitOf, whyNotCheck, type Plan } from "@/lib/capa";
+import { keptCount } from "@/lib/capa-count";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord } from "@/lib/quality-record";
 import { addDays, cairoDay, showDate, showTime } from "@/lib/time";
@@ -21,9 +22,10 @@ import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
 import { CapaFields } from "@/ui/capa-fields";
 import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, Send, Short, StateTag, Tick } from "@/ui/quality-forms";
 import { RecordPage, turnOf, nextWaits } from "@/ui/record-page";
+import { ProblemCounts } from "@/ui/problem-counts";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table } from "@/ui/ui";
-import { approvePlanAction, cancelCapaAction, checkAction, closeCapaAction, editCapaAction, psmfAction, returnPlanAction, savePlanAction, sendPlanAction } from "../../quality-actions";
+import { approvePlanAction, cancelCapaAction, checkAction, closeCapaAction, editCapaAction, psmfAction, putOffCheckAction, returnPlanAction, savePlanAction, sendPlanAction } from "../../quality-actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
   return { title: decodeURIComponent((await params).number) };
@@ -316,6 +318,9 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
 
   function Check() {
     const refused = whyNotCheck(store, user, c, today);
+    // CA-11: the count as it was kept with the check, or as it stands today.
+    const count = p.checked_on ? keptCount(store, c.id, p.rev) : c.state === "check" ? countOfCapa(store, c, today) : null;
+    const waited = waitOf(store, c.id, p.rev);
     return (
       <>
         <Section title="Did It Work?" tools={<RefreshButton />}>
@@ -326,19 +331,30 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
               ["Checked by", p.checker],
               ["Checked from", p.check_on ? showDate(p.check_on) : c.priority === "minor" ? "The end of the quarter, once its last action is done" : "Three months after its last action is done"],
               ...(p.checked_on ? [["The answer", <Lines key="r">{`${p.effective ? "It worked" : "It did not work"}. ${p.result}`}</Lines>] as [string, ReactNode], ["Checked", `${p.checked_name}, ${showDate(p.checked_on)}`] as [string, ReactNode]] : []),
+              ...(waited ? [["Put off once", <Lines key="w">{`From ${showDate(waited.from_on)} to ${showDate(waited.to_on)}, by ${waited.by_name}. ${waited.reason}`}</Lines>] as [string, ReactNode]] : []),
             ]}
           />
         </Section>
+        {count ? <ProblemCounts store={store} user={user} count={count} /> : c.state === "check" ? <p className="small muted">AEGIS has nothing to count here: this CAPA did not come from a deviation, a complaint or stock with a cause it can follow, or its last action was done today.</p> : null}
         {c.state === "check" ? (
           <Section title="Record the Check">
-            {refused ? <p className="muted">{refused}</p> : (
+            {refused ? <p className="muted">{refused}</p> : (<>
               <ActionForm action={checkAction.bind(null, c.id)}>
                 <Choose name="worked" label="Did it work?" options={[{ value: "yes", label: "Yes, the problem has stopped" }, { value: "no", label: "No, it needs a new root cause" }]} required />
                 <Long name="result" label="What the check found" hint="Against the measure in the plan, with the figures." required />
                 <AttachFields folded="Attach the evidence of the check" />
                 <Send>Record the check</Send>
               </ActionForm>
-            )}
+              {waited ? null : (
+                <details className="panel">
+                  <summary>Too little was done since to judge it</summary>
+                  <ActionForm action={putOffCheckAction.bind(null, c.id)}>
+                    <Reason hint="Such as: only four deliveries came since. The check is put off once, by one quarter, and then it is made on what there is." />
+                    <Send>Put the check off once</Send>
+                  </ActionForm>
+                </details>
+              )}
+            </>)}
           </Section>
         ) : null}
         {c.state === "close" ? (

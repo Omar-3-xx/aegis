@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AREAS, ASKED_FOR, CLASSES as CHANGE_CLASSES, WHAT_MAJOR, type Area, type ChangeType } from "@/lib/change-control";
+import { suggestedAssessors, sopsTouched, touchedSaid } from "@/lib/change-names";
 import { CAUSES, repeatsAsked, type DvLine } from "@/lib/deviation";
 import { DISPOSITIONS, stockSaid, type NcLine } from "@/lib/nonconformance";
 import { similarCapas } from "@/lib/capa";
-import { isQuality, recordByNumber, recordHref, seenRecord } from "@/lib/quality-record";
+import { isQuality, recordByNumber, recordHref, seenRecord, type QaRecord } from "@/lib/quality-record";
 import { askedBack, OUTCOMES } from "@/lib/small-path";
 import type { Db } from "@/lib/store/db";
 import { cairoDay, showDate } from "@/lib/time";
@@ -154,15 +155,21 @@ export const Carried = ({ r }: { r: NcLine }) => (
 // ── A change ──
 
 /** CC-11: it is a change, its class and whom it touches, said at once by a Quality Approver. */
-export function ChangeSort({ store, id, type, children }: { store: Db; id: number; type: ChangeType; children?: ReactNode }) {
+export function ChangeSort({ store, r, type, children }: { store: Db; r: QaRecord; type: ChangeType; children?: ReactNode }) {
   const always = ASKED_FOR[type], who = people(store);
-  const pick = (a: Area) => <Pick key={a} name={`ask_${a}`} label={AREAS[a]} value={null} empty={always.includes(a) ? "Choose" : "Not touched"} options={who} required={always.includes(a)} />;
+  // CC-13: a name beside each part, with why. Whoever classifies it sends the form, and every name can be changed.
+  const names = suggestedAssessors(store, r, type), touched = sopsTouched(store, r);
+  const pick = (a: Area) => {
+    const s = names[a], must = always.includes(a) || (a === "documents" && touched.length > 0);
+    return <Pick key={a} name={`ask_${a}`} label={AREAS[a]} value={must && s ? s.person.id : null} hint={s ? `${s.person.name} ${s.why}.` : undefined} empty={always.includes(a) ? "Choose" : "Not touched"} options={who} required={always.includes(a)} />;
+  };
   return (
-    <ActionForm action={sortChangeAction.bind(null, id)}>
+    <ActionForm action={sortChangeAction.bind(null, r.id)}>
       {children}
       <Pick name="class" label="Class" hint={WHAT_MAJOR} value={null} options={options(CHANGE_CLASSES)} required />
       <Short name="reason" label="Why it has that class" max={2000} required />
-      <p><b>Who assesses its effect on each of these.</b> For this kind of change the first {always.length} are always assessed. Choose a person for any other it touches.</p>
+      <p><b>Who assesses its effect on each of these.</b> For this kind of change the first {always.length} are always assessed. AEGIS put a name beside each it could, with why: look at them, and choose a person for any other it touches.</p>
+      {touched.map((s) => <p key={s.code} className="small">{touchedSaid(s)}.</p>)}
       <div className="row">{always.map(pick)}</div>
       <div className="row">{(Object.keys(AREAS) as Area[]).filter((a) => !always.includes(a)).map(pick)}</div>
       <Send>It is a change: classify it, and ask these people</Send>

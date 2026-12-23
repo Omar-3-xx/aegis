@@ -50,11 +50,21 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "change-sop", href: "/documents", en: "Change an SOP already in use", ar: "تعديل تعليمة سارية", for: controller,
+    id: "decide-request", href: "/documents/requests", waiting: "req-decide", en: "Decide a request for an SOP", ar: "القرار في طلب SOP", for: (u) => controller(u) || can(u, "approveQuality"),
     steps: [
-      { en: "Open the SOP, then open «Open a new issue (a revision)».", ar: "افتح التعليمة، ثم افتح «Open a new issue (a revision)»." },
-      { en: "Choose who writes it, say what changes and why, and press «Open the new issue».", ar: "اختر من يكتبها، واذكر ما الذي يتغير ولماذا، ثم اضغط «Open the new issue»." },
-      { en: "From here it is the same as a new SOP. Staff keep using the issue in use until the new one starts.", ar: "بعد ذلك نفس خطوات التعليمة الجديدة. يظل العمل بالإصدار الساري حتى يبدأ الجديد." },
+      { en: "It is on the Home of the Quality Approver. Press «Read and decide».", ar: "تجده في الصفحة الرئيسية لمسؤول اعتماد الجودة. اضغط «Read and decide»." },
+      { en: "Read who asked and why, and what Sato has near it, at the side. Press «Print form QAS001-F01» and sign it by hand, once.", ar: "اقرأ من طلب ولماذا، وما لدينا قريبًا منه على الجانب. اضغط «Print form QAS001-F01» ووقّع عليه بخط اليد مرة واحدة." },
+      { en: "Choose the answer, attach the scan of the signed form and press «Record the decision». A no needs its reason: whoever asked reads it.", ar: "اختر الإجابة، وأرفق صورة النموذج الموقّع، واضغط «Record the decision». الرفض يحتاج سببًا يقرؤه صاحب الطلب." },
+      { en: "Document Control may record it for the approver who signed, and names them under «Signed by». Only the approver ends a document.", ar: "يمكن لضبط الوثائق تسجيله عن المسؤول الذي وقّع، ويحدد اسمه تحت «Signed by». أما إلغاء وثيقة فيسجله المسؤول نفسه فقط." },
+    ],
+  },
+  {
+    id: "change-sop", href: "/documents/requests", waiting: "req-start", en: "Start a request that was agreed: a new SOP, or a change to one", ar: "بدء طلب تمت الموافقة عليه: SOP جديد أو تعديل", for: controller,
+    steps: [
+      { en: "It is on your Home. Press «Start it».", ar: "تجده في صفحتك الرئيسية. اضغط «Start it»." },
+      { en: "Look at who writes it and, under «Filled in for you», at the rest. When it came from a CAPA or a change, attach its signed form first.", ar: "راجع من سيكتبه، وباقي البيانات تحت «Filled in for you». وإذا جاء من CAPA أو تغيير، فأرفق النموذج الموقّع أولًا." },
+      { en: "Press the button under it. A new SOP gets its code; a change opens the next issue, or is added to the one on its way with «Add it to that issue».", ar: "اضغط الزر الموجود تحته. يأخذ الجديد كوده، ويفتح التعديل الإصدار التالي، أو يضاف إلى الإصدار الجاري إعداده بزر «Add it to that issue»." },
+      { en: "From here it is written, reviewed and signed like any other. Staff keep using the issue in use until the new one starts.", ar: "بعد ذلك يُكتب ويُراجع ويُوقّع مثل غيره. يظل العمل بالإصدار الساري حتى يبدأ الجديد." },
     ],
   },
   {
@@ -123,6 +133,22 @@ export const HOW_TO: HowTo[] = [
     steps: [
       { en: "On «Documents», type its code, its title or words inside it, and press «Find».", ar: "في «Documents|الوثائق» اكتب الكود أو العنوان أو كلمات من داخل المستند، واضغط «Find|بحث»." },
       { en: "Press its code. The page of the document opens, and it is read there.", ar: "اضغط على الكود. تفتح صفحة المستند، وتقرأه فيها." },
+    ],
+  },
+  {
+    id: "ask-sop", href: "/documents/ask", en: "Ask for an SOP, or for a change to one", ar: "طلب SOP جديد أو تعديل وثيقة", for: canRaise,
+    steps: [
+      { en: "To change a document you work by, open it and press «Ask for a change». Whoever leads people asks for a new one: press «Ask for an SOP» on «Documents».", ar: "لتعديل وثيقة تعمل بها، افتحها واضغط «Ask for a change|طلب تعديل». والوثيقة الجديدة يطلبها من يقود فريقًا: اضغط «Ask for an SOP|طلب SOP» في «Documents|الوثائق»." },
+      { en: "Answer the questions in your own words, in Arabic or in English. If a document near it covers it, press «It covers this: ask for a change to it». If none does, tick «None of these covers it».", ar: "أجب عن الأسئلة بكلماتك، بالعربي أو بالإنجليزي. إن كانت وثيقة قريبة تكفي، فاضغط «It covers this: ask for a change to it|تكفي: اطلب تعديلها». وإلا فاختر «None of these covers it|لا تكفي أي واحدة منها»." },
+      { en: "Press «Send it to Quality». Your Home shows who has it, then the answer.", ar: "اضغط «Send it to Quality|إرسال إلى الجودة». صفحتك الرئيسية تبيّن عند من هو الآن، ثم الرد." },
+    ],
+  },
+  {
+    id: "own-review", href: "/documents", waiting: "periodic-owner", en: "Answer the review of a document whose work is yours", ar: "الرد على مراجعة وثيقة عملها من مسؤوليتك", for: canRaise,
+    steps: [
+      { en: "Sixty days before its review it is on your Home. Press «Answer» and read the document once more.", ar: "قبل موعد المراجعة بستين يومًا تجدها في صفحتك الرئيسية. اضغط «Answer|رد» واقرأ الوثيقة مرة أخرى." },
+      { en: "Choose «Yes, it is still right» or «No, something changed», and write what you looked at or what should change.", ar: "اختر «Yes, it is still right|نعم، ما زالت صحيحة» أو «No, something changed|لا، تغيّر شيء»، واكتب ماذا راجعت أو ما الذي يتغيّر." },
+      { en: "Press «Send your answer». A Quality Approver signs the review, or your words ask for the new issue.", ar: "اضغط «Send your answer|إرسال الإجابة». يوقّع مسؤول الجودة على المراجعة، أو يطلب كلامك الإصدار الجديد." },
     ],
   },
   {

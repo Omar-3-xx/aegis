@@ -85,9 +85,9 @@ describe("CC-02 screening", () => {
     const w = await makeWorld();
     const id = propose(w);
     expect(() => screenChange(w.db, w.dm, id, "", "", TODAY)).toThrow(/role does not allow/);
-    expect(() => screenChange(w.db, w.controller, id, "document", "", TODAY)).toThrow(/reason/);
-    screenChange(w.db, w.controller, id, "document", "Only the form is reworded.", TODAY);
-    expect(getRecord(w.db, id)).toMatchObject({ number: "CC-2026-001", state: "rejected", conclusion: "A document only: the request form of QAS001. Only the form is reworded." });
+    expect(() => screenChange(w.db, w.controller, id, "same", "", TODAY)).toThrow(/reason/);
+    screenChange(w.db, w.controller, id, "same", "The same shelf from the same supplier.", TODAY);
+    expect(getRecord(w.db, id)).toMatchObject({ number: "CC-2026-001", state: "rejected", conclusion: "A like-for-like replacement: the maintenance or stock records. The same shelf from the same supplier." });
     expect(() => screenChange(w.db, w.controller, id, "", "", TODAY)).toThrow(/never changed/);
     const other = propose(w);
     screenChange(w.db, w.controller, other, "", "", TODAY);

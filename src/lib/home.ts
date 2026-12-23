@@ -30,6 +30,7 @@ export function startsFor(user: User): { documents: Start[]; report: Start[]; as
       ? [
           { href: "/navigator/change-control/new", name: "Propose a change", about: "Something should be done differently from now on", ar: { name: "اقتراح تغيير", about: "شيء يجب أن يتم بطريقة مختلفة من الآن" } },
           { href: "/navigator/deviations/new?planned=1", name: "Ask to do it differently once", about: "For a set time or a set batch, before it starts", ar: { name: "طلب استثناء مؤقت", about: "لمدة محددة أو تشغيلة محددة، قبل البدء" } },
+          { href: "/documents/ask", name: "Ask for an SOP", about: "A new one, or a change to one you work by", ar: { name: "طلب SOP", about: "إجراء جديد، أو تعديل في إجراء تعمل به" } },
         ]
       : [],
     quality: isQuality(user)
@@ -125,7 +126,8 @@ export type HomeLists = {
 };
 
 const VERBS: Record<string, string> = {
-  review: "Review", draft: "Write", send: "Send", comments: "Answer", settle: "Decide", replace: "Choose", unlock: "Unlock", back: "Give it", effect: "Decide", signature: "Confirm", paper: "Make it", "held-day": "Record it", "test-failed": "Arrange it", approve: "Sign and scan", periodic: "Review", feedback: "Answer", held: "Decide",
+  "req-decide": "Read and decide", "req-start": "Start it", "periodic-owner": "Answer", periodic: "Decide",
+  review: "Review", draft: "Write", send: "Send", comments: "Answer", settle: "Decide", replace: "Choose", unlock: "Unlock", back: "Give it", effect: "Decide", signature: "Confirm", paper: "Make it", "held-day": "Record it", "test-failed": "Arrange it", approve: "Sign and scan", feedback: "Answer", held: "Decide",
   "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm", "br-review": "Review", "br-hold": "Decide", "dv-review": "Review",
   "report-sort": "Sort it", safety: "Read and answer", "safety-call": "Call them", "safety-ceo": "Confirm", "safety-case": "Write it", "safety-nobody": "See the roles",
   "pc-sign": "Sign for it", "pc-print": "Print", "pc-new": "Print", "pc-collect": "Collect", "pc-destroy": "Record it", "pc-stamp": "Stamp",

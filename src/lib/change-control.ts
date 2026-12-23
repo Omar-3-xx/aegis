@@ -6,6 +6,7 @@ import {
   actionsOfRecord, addRecord, approverOf, checkRecord, endRecord, inState, isOpenAction, isQuality, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, setState, tell, tellIssue, waitsFor,
   withdrawAll, APPROVER, QUALITY, type Next, type QaAction, type QaRecord, type RecordFilter, type RecordInput,
 } from "./quality-record.ts";
+import { requestFromChange, requestsFromActions } from "./sop-requests.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
@@ -119,18 +120,26 @@ export function editChange(db: Db, user: User, id: number, input: ChangeInput, r
 
 // ── Screening and class (CC-02, CC-03) ──
 
-export function screenChange(db: Db, user: User, id: number, route: string, note: string, today: string) {
+/** CC-12: the document a request that is no change is about: one in use, by its code, or a new one, by its title. */
+export type DocumentOnly = { code: string; title: string };
+
+export function screenChange(db: Db, user: User, id: number, route: string, note: string, today: string, about: DocumentOnly | null = null) {
   assertCan(user, "manageIssues");
   const r = openRecordFor(db, user, "change", id);
   inState(r, "screen");
   if (route) {
     const where = ROUTES[oneOf(route, ROUTES, "where it goes")];
     const why = requireReason(note);
-    if (changeOf(db, id).in_effect_on) throw new AegisError("This change is already in effect, as an emergency, so its papers are completed.");
+    const c = changeOf(db, id);
+    if (c.in_effect_on) throw new AegisError("This change is already in effect, as an emergency, so its papers are completed.");
+    if (route === "document" && !about?.code.trim() && !about?.title.trim()) throw new AegisError("Choose the document it changes, or give the title of the new one. AEGIS makes its request from what is written here.");
     return tx(db, () => {
       const at = nowIso();
-      tell(db, actorOf(user), id, "Not a change", `${where}. ${why}`, { state: "rejected", reason: why }, at);
-      endRecord(db, user, r, "rejected", `${where}. ${why}`, today, at);
+      // CC-12: nobody writes it again. Whoever proposed the change is the one who asks for the document.
+      const asked = route === "document" ? requestFromChange(db, user, { id, opened_by: r.opened_by, department: r.department, title: r.title, why: `${r.details}\n${c.reason}`.slice(0, 2000) }, about!, today) : null;
+      const goes = `${where}. ${asked ? `It goes on as ${asked.number}. ` : ""}${why}`;
+      tell(db, actorOf(user), id, "Not a change", goes, { state: "rejected", reason: why, ...(asked ? { after: { request: asked.number } } : {}) }, at);
+      endRecord(db, user, r, "rejected", goes, today, at);
       tellIssue(db, user, r.issue_id, `${r.number} was not accepted as a change`, at);
     });
   }
@@ -284,7 +293,7 @@ export function decideChange(db: Db, user: User, id: number, input: DecisionInpu
     if (c.in_effect_on) throw new AegisError("This change is already in effect, as an emergency. Going back to the old way is a change of its own.");
     return tx(db, () => {
       const at = nowIso();
-      withdrawAll(db, r, why);
+      withdrawAll(db, user, r, why);
       tell(db, actorOf(user), id, "Change not approved", why, { state: "rejected", reason: why }, at);
       endRecord(db, user, r, "rejected", why, today, at);
       tellIssue(db, user, r.issue_id, `${r.number} was not approved`, at);
@@ -302,6 +311,7 @@ export function decideChange(db: Db, user: User, id: number, input: DecisionInpu
     const reviewOn = made && c.class === "major" ? addMonths(made, 3) : made;
     db.prepare("UPDATE cc_changes SET decided_on = ?, decided_by = ?, decision = ?, conditions = ?, takes_effect = ?, authority = ?, review_on = ? WHERE record_id = ?").run(today, user.id, why, conditions, takesEffect, authority, reviewOn, id);
     db.prepare("UPDATE qa_actions SET status = 'open' WHERE record_id = ? AND status = 'draft'").run(id);
+    requestsFromActions(db, user, id, today);
     setState(db, id, made ? "effect" : "doing");
     tell(db, actorOf(user), id, conditions ? "Change approved with conditions" : "Change approved", `${why}${conditions ? ` Conditions: ${conditions}` : ""} Takes effect: ${takesEffect}. The Authority: ${AUTHORITY[authority]}.`, { after: { conditions, takesEffect, authority: AUTHORITY[authority] }, reason: why }, at);
   });
@@ -447,7 +457,7 @@ export function withdrawChange(db: Db, user: User, id: number, reason: string, t
   const why = requireReason(reason);
   tx(db, () => {
     const at = nowIso();
-    withdrawAll(db, r, why);
+    withdrawAll(db, user, r, why);
     tell(db, actorOf(user), id, "Change withdrawn", why, { state: "withdrawn", reason: why }, at);
     endRecord(db, user, r, "withdrawn", why, today, at);
     tellIssue(db, user, r.issue_id, `${r.number} was withdrawn`, at);

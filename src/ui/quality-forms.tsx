@@ -19,6 +19,7 @@ import { ActionForm } from "./client";
 import { AttachFields, Optional, Pick, Reason, type Option } from "./issue-forms";
 import { JournalList } from "./journal";
 import { RefreshButton } from "./refresh";
+import { SopChoice, ThroughSop, waitsForSop } from "./sop-choice";
 import { Table, Tag } from "./ui";
 
 /** What the screens of CAPA, change control, recalls, complaints and audits share. Server components: no script reaches the browser from here. */
@@ -260,7 +261,7 @@ const KIND_HINT = {
   deviation: "",
 } as const;
 
-function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?: QaAction; dueHint?: string }) {
+function ActionFields({ store, user, r, now, dueHint }: { store: Db; user: User; r: QaRecord; now?: QaAction; dueHint?: string }) {
   const kinds = KINDS_OF[r.kind].filter((k) => r.state !== "effect" || k !== "before");
   return (
     <>
@@ -271,10 +272,11 @@ function ActionFields({ store, r, now, dueHint }: { store: Db; r: QaRecord; now?
         <Pick name="owner" label="Who does it" hint="One person." value={now?.owner_id ?? null} options={people(store)} required />
         <Short name="due" type="date" label="Due" hint={dueHint} value={now?.due_on} required />
       </div>
+      <SopChoice store={store} user={user} now={now?.id} label="Does it change an SOP?" none="No" hint="Then its request makes itself once this is approved, and AEGIS brings the proof here when the new issue is in use and signed." />
       {r.kind === "change" ? (
         <Pick name="area" label="For the effect on" value={now?.area ?? null} empty="No effect in particular" options={options(AREAS)} hint="Every effect the assessment finds needs an action of its own." />
       ) : (
-        <Short name="changeRef" label="Done through a change" hint="Its number, such as CC-2026-001, when the action alters how work is done. Or QAS001-F01, when it is a document only." value={now?.change_ref} max={40} />
+        <Short name="changeRef" label="Done through a change" hint="Its number, such as CC-2026-001, when the action alters how work is done." value={now?.change_ref} max={40} />
       )}
     </>
   );
@@ -314,6 +316,7 @@ export function ActionsPart({ store, user, r, actions, today, dueHint }: { store
                     {a.area ? `, for ${AREAS[a.area as Area].toLowerCase()}` : ""}
                     {a.change_ref ? `, through ${a.change_ref}` : ""}
                   </div>
+                  <ThroughSop store={store} actionId={a.id} today={today} />
                   <div className="small">Evidence: {a.evidence ? <EvidenceFor a={a} /> : a.proof}</div>
                   {a.status !== "reported" && a.note ? <div className="small">{a.note}</div> : null}
                   <Change a={a} />
@@ -349,14 +352,16 @@ export function ActionsPart({ store, user, r, actions, today, dueHint }: { store
         <Section key={`m${a.id}`} title={`With You: C${a.no}`} count={<Day on={a.due_on} late={a.due_on < today} />}>
           <p><Lines>{a.text}</Lines></p>
           <Missing title="Quality sent it back" items={a.note ? [a.note] : []} />
-          <ActionForm action={reportActionAction.bind(null, a.id)}>
-            <Long name="report" label="What was done" rows={3} max={2000} required />
-            <p>
-              <b>The evidence the plan asks for:</b> {a.proof}
-            </p>
-            <AttachFields />
-            <Send>Report it done</Send>
-          </ActionForm>
+          {waitsForSop(store, a.id, today) ? <p className="note">{waitsForSop(store, a.id, today)}. Nothing is asked of you now.</p> : (
+            <ActionForm action={reportActionAction.bind(null, a.id)}>
+              <Long name="report" label="What was done" rows={3} max={2000} required />
+              <p>
+                <b>The evidence the plan asks for:</b> {a.proof}
+              </p>
+              <AttachFields />
+              <Send>Report it done</Send>
+            </ActionForm>
+          )}
           {a.asked_id ? (
             <p className="muted">More time was asked for, to {showDate(a.asked_to)}. A Quality Approver answers.</p>
           ) : a.due_on >= today ? (
@@ -408,7 +413,7 @@ export function ActionsPart({ store, user, r, actions, today, dueHint }: { store
       {mayAdd ? (
         <Section title="Add an Action">
           <ActionForm action={planActionAction.bind(null, r.kind, r.id, null)}>
-            <ActionFields store={store} r={r} dueHint={dueHint} />
+            <ActionFields store={store} user={user} r={r} dueHint={dueHint} />
             {writing ? null : <Reason hint="It was approved without this action, so the reason goes into the journal." />}
             <Send>Add the action</Send>
           </ActionForm>
@@ -451,7 +456,7 @@ export function ActionsPart({ store, user, r, actions, today, dueHint }: { store
           {draft ? (
             <ActionForm action={planActionAction.bind(null, r.kind, r.id, a.id)}>
               <Fragment key={JSON.stringify(a)}>
-                <ActionFields store={store} r={r} now={a} dueHint={dueHint} />
+                <ActionFields store={store} user={user} r={r} now={a} dueHint={dueHint} />
               </Fragment>
               <Send small>Save the action</Send>
             </ActionForm>

@@ -440,7 +440,7 @@ describe("PC-08 reviewed with no change", () => {
     const c = await inUse(w, issue.id, "Stores", w.rep);
     const waiting = give(w, issue.id, "Office", w.dm);
     expect(needsReviewStamp(read(w, c))).toBe(false);
-    recordPeriodicReview(w.db, w.approver, issue.id, "no_change", "Still correct.", day(2));
+    recordPeriodicReview(w.db, w.approver, issue.id, "Still correct.", day(2));
     expect([c, waiting].map((x) => needsReviewStamp(read(w, x)))).toEqual([true, false]);
     expect(tasks(w, w.controller, day(2))).toContain("pc-stamp Reviewed with no change. Stamp 1 printed copy");
     const stamp = (u: User, on = day(3)) => stampReviewed(w.db, u, [c.id], on, at(4));
@@ -451,8 +451,9 @@ describe("PC-08 reviewed with no change", () => {
     expect(() => stamp(w.controller)).toThrow(/needs no Reviewed stamp/);
     recordCopyPrint(w.db, w.controller, waiting.id, "", at(4));
     expect(needsReviewStamp(read(w, waiting))).toBe(false);
-    recordPeriodicReview(w.db, w.approver, issue.id, "no_change", "Still correct.", day(9));
-    expect([c, waiting].map((x) => needsReviewStamp(read(w, x)))).toEqual([true, true]);
+    // DC-48: at its next review it is issued again, so no paper is ever stamped Reviewed twice.
+    expect(() => recordPeriodicReview(w.db, w.approver, issue.id, "Still correct.", day(9))).toThrow(/asks for a new issue/);
+    expect([c, waiting].map((x) => needsReviewStamp(read(w, x)))).toEqual([false, false]);
   });
 });
 

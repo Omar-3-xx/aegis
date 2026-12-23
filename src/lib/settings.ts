@@ -20,6 +20,7 @@ export const PARAMETERS = {
   "P-08": { key: "staff_hold_percent", label: "Staff-link safety hold", unit: "% of active users", value: 10, min: 1, max: 100 },
   "P-09": { key: "copy_return_days", label: "Old printed copies handed back", unit: "working days", value: 5, min: 1, max: 30 },
   "P-10": { key: "access_review_months", label: "Access review interval", unit: "months", value: 6, min: 1, max: 12 },
+  "P-11": { key: "request_signed_in_aegis", label: "Requests for an SOP (QAS001-F01) signed in AEGIS", unit: "1 signed here, 0 on the signed paper with its scan", value: 0, min: 0, max: 1 },
 } as const;
 
 export type ParamId = keyof typeof PARAMETERS;

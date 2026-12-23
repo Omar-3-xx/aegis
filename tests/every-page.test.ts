@@ -53,6 +53,7 @@ const recordsOf = (kind: string) => `SELECT number AS v FROM qa_records WHERE ki
 const RECORDS: Record<string, string> = {
   "documents/copies/[id]": "SELECT id AS v FROM pc_copies",
   "documents/[code]": "SELECT code AS v FROM documents",
+  "documents/requests/[number]": "SELECT number AS v FROM sop_requests",
   "navigator/audits/[number]": recordsOf("audit"), "navigator/capa/[number]": recordsOf("capa"), "navigator/change-control/[number]": recordsOf("change"), "navigator/complaints/[number]": recordsOf("complaint"),
   "navigator/deviations/[number]": recordsOf("deviation"), "navigator/nonconformance/[number]": recordsOf("nonconformance"), "navigator/recall/[number]": recordsOf("recall"), "navigator/release/[number]": recordsOf("release"),
   "navigator/document/[code]": "SELECT code AS v FROM documents",
@@ -68,6 +69,8 @@ const RECORDS: Record<string, string> = {
 const ASKED: Record<string, string> = {
   "navigator/feedback": "SELECT 'doc=' || code AS v FROM documents UNION ALL SELECT 'id=' || id FROM feedback",
   "navigator/link": "SELECT 'folder=' || id AS v FROM nav_folders",
+  "documents/ask": "SELECT 'code=' || code AS v FROM documents UNION ALL SELECT 'end=1&code=' || code FROM documents",
+  "documents/requests": "SELECT 'all=1' AS v",
   "opening": "SELECT 'link=/documents/' || code || '/paper' AS v FROM documents LIMIT 1",
 };
 /** Old addresses that only lead to the screen that took their place, so nobody is ever shown them. */

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { confirmSignature, decideEffect } from "@/lib/effect-day";
@@ -261,18 +261,11 @@ export async function revisionAction(code: string, _: ActState, form: FormData):
   });
 }
 
+/** DC-13, DC-48: reviewed, and right as it is. A change is asked for with a request, and that answers the review. */
 export async function periodicAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(page(code), (store, user) => {
-    const revise = text(form, "outcome") === "revise";
-    recordPeriodicReview(store, user, issueId, revise ? "revise" : "no_change", text(form, "note"));
-    return revise ? "Recorded. A new issue is open as Draft for the changes." : "Recorded: reviewed, no change. The next review date moved on.";
-  });
-}
-
-export async function cancelAction(code: string, _: ActState, form: FormData): Promise<ActState> {
-  return act(page(code), (store, user) => {
-    cancelDocument(store, user, code, text(form, "request"), text(form, "justification"));
-    return `${code} is cancelled. Its code is retired and will never be given again.`;
+    recordPeriodicReview(store, user, issueId, text(form, "note"));
+    return "Recorded: reviewed, no change. The next review date moved on.";
   });
 }
 

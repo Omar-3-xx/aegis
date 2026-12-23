@@ -169,7 +169,7 @@ export function plainTitle(typed: string): string {
   return title.replace(/\s+/g, " ").trim();
 }
 
-function documentTitle(typed: string): string {
+export function documentTitle(typed: string): string {
   const title = plainTitle(typed);
   if (title.length < 3) throw new AegisError("Please give the document's title.");
   if (title.length > 200) throw new AegisError("The title is longer than 200 characters.");
@@ -546,13 +546,21 @@ export function approveOne(db: Db, controller: User, issueId: number, a: Approva
   });
 }
 
-/** DC-13: the outcome of a periodic review. */
-export function recordPeriodicReview(db: Db, approver: User, issueId: number, outcome: "no_change" | "revise", note: string, today = cairoDay()): IssueRow | null {
+/** DC-48: the day this issue was already found right as it is, or null. QAS001 allows that once: at the review after it, the document is issued again. */
+export const reviewedOnce = (issue: Pick<IssueRow, "last_reviewed_on">): string | null => issue.last_reviewed_on;
+
+/**
+ * DC-13, DC-48: the Quality Approver records that the issue in use stays as it is. It is said of an issue once: at its next
+ * review the document is issued again, with a new number and date (QAS001). A change is asked for with a request
+ * (sop-requests.ts), and leaves this review open until it is answered.
+ */
+export function recordPeriodicReview(db: Db, approver: User, issueId: number, note: string, today = cairoDay()) {
   assertCan(approver, "approveQuality");
   const why = requireReason(note);
   const { issue, doc } = needIssue(db, issueId);
   if (issue.status !== "effective") throw new AegisError("Only the Effective issue is reviewed.");
-  if (outcome === "revise") return openRevision(db, approver, doc.code, approver.id, why);
+  const once = reviewedOnce(issue);
+  if (once) throw new AegisError(`${issueLabel(doc, issue)} was already reviewed with no change on ${showDate(once)}. At the second review QAS001 asks for a new issue, with a new number and date.`);
   const next = addMonths(today, num(db, "P-03"));
   tx(db, () => {
     db.prepare("UPDATE issues SET last_reviewed_on = ?, next_review_date = ? WHERE id = ?").run(today, next, issueId);
@@ -562,7 +570,6 @@ export function recordPeriodicReview(db: Db, approver: User, issueId: number, ou
       before: { nextReview: issue.next_review_date }, after: { reviewedOn: today, nextReview: next }, reason: why,
     });
   });
-  return null;
 }
 
 export function dueForReview(db: Db, today = cairoDay(), withinDays = 60) {
@@ -572,48 +579,88 @@ export function dueForReview(db: Db, today = cairoDay(), withinDays = 60) {
   ).all(addDays(today, withinDays)) as { code: string; title: string; type: DocType; issue_id: number; issue_no: number; next_review_date: string }[];
 }
 
-/** The forms and appendices of a document that are still in the master list. */
-export function stillUnder(db: Db, documentId: number): DocumentRow[] {
-  return db.prepare("SELECT * FROM documents WHERE parent_id = ? AND cancelled = 0 ORDER BY type DESC, seq").all(documentId) as DocumentRow[];
+/** DC-49: the other SOPs, policies and manuals, in use or on their way, whose words name this form or appendix. */
+export function worksWith(db: Db, form: Pick<DocumentRow, "code" | "parent_id">): string[] {
+  const like = `%${form.code}%`;
+  const rows = db.prepare(
+    `SELECT DISTINCT d.code, (SELECT t.content FROM sop_texts t WHERE t.issue_id = i.id ORDER BY t.id DESC LIMIT 1) AS written, f.content AS printed
+     FROM documents d JOIN issues i ON i.document_id = d.id AND i.status IN ('effective', 'approved', 'in_review', 'draft')
+     LEFT JOIN file_texts f ON f.sha256 = COALESCE(i.effective_sha256, i.file_sha256)
+     WHERE d.cancelled = 0 AND d.parent_id IS NULL AND d.id IS NOT ? AND (written LIKE ? OR printed LIKE ?) ORDER BY d.code`,
+  ).all(form.parent_id, like, like) as { code: string; written: string | null; printed: string | null }[];
+  const named = new RegExp(`${form.code}(?!\\d)`, "i"); // QAM001-A1 is not QAM001-A10
+  return [...new Set(rows.filter((r) => named.test(r.written ?? "") || named.test(r.printed ?? "")).map((r) => r.code))];
 }
 
+/** DC-49: which SOP a form stays in use for, after its own was cancelled. */
+export function keptFor(db: Db, formId: number): { code: string; title: string } | null {
+  return (db.prepare("SELECT d.code, d.title FROM forms_kept k JOIN documents d ON d.id = k.for_id WHERE k.form_id = ?").get(formId) as { code: string; title: string } | undefined) ?? null;
+}
+
+/** DC-49: what becomes of each form of a cancelled SOP: "" goes with it, or the code of the SOP it stays in use for. */
+export type FormsAfter = Readonly<Record<string, string>>;
+
 /**
- * DC-14: cancellation needs a QAS001-F01 request, a justification and Quality's approval. The open issue is
- * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03). Its forms and appendices are cancelled
- * first, each with its own justification, so none stays in use without it.
+ * DC-14, DC-49: cancellation needs a QAS001-F01 request, a justification and Quality's approval. The open issue is
+ * Cancelled, the Effective one Obsolete, and the code is retired for ever (DC-03). Its forms and appendices go with it, with
+ * the training still open on them and their printed copies asked back; one that another SOP names is asked about first.
  */
-export function cancelDocument(db: Db, approver: User, code: string, requestRef: string, justification: string, today = cairoDay()) {
+export function cancelDocument(db: Db, approver: User, code: string, requestRef: string, justification: string, today = cairoDay(), after: FormsAfter = {}) {
   assertCan(approver, "approveQuality");
   const why = requireReason(justification);
   if (!requestRef.trim()) throw new AegisError("Please give the QAS001-F01 request reference.");
   const doc = getDocument(db, code);
   if (!doc) throw new AegisError("Unknown document.");
   if (doc.cancelled) throw new AegisError("This document is already cancelled.");
-  const under = stillUnder(db, doc.id);
-  if (under.length) throw new AegisError(`Cancel what belongs to ${doc.code} first: ${under.map((d) => d.code).join(", ")}.`);
+  const own = needsParent(doc.type) ? [] : formsAndAppendicesOf(db, doc.id);
+  const stays = new Map<number, DocumentRow>();
+  for (const form of own) {
+    const said = after[form.code]?.trim().toUpperCase();
+    if (said) {
+      const home = getDocument(db, said);
+      if (!home || home.cancelled || home.id === doc.id || needsParent(home.type)) throw new AegisError(`Choose the SOP, policy or manual that ${form.code} stays in use for.`);
+      if (!effectiveIssue(db, form.id)) throw new AegisError(`${form.code} is not in use yet, so it goes with ${doc.code}.`);
+      stays.set(form.id, home);
+    } else if (said === undefined) {
+      const others = worksWith(db, form);
+      if (others.length) throw new AegisError(`${form.code} is also named in ${others.join(", ")}. Say whether it goes with ${doc.code}, or stays in use for another SOP.`);
+    }
+  }
+  const gone = [doc, ...own.filter((f) => !stays.has(f.id))];
   const at = nowIso();
   // DC-31: a form cancelled while its SOP is under review changes what is reviewed: its reviewers are asked again.
   const parent = doc.parent_id ? openIssue(db, doc.parent_id) : null;
   const work = () => {
-    for (const issue of issuesOf(db, doc.id)) {
-      if (issue.status === "draft" || issue.status === "in_review") {
-        db.prepare("UPDATE issues SET status = 'cancelled' WHERE id = ?").run(issue.id);
-      } else if (issue.status === "effective") {
-        db.prepare("UPDATE issues SET status = 'obsolete', obsolete_on = ? WHERE id = ?").run(today, issue.id);
-        supersedeOpenTraining(db, issue.id);
-      } else if (issue.status === "approved") {
-        throw new AegisError("An approved issue is waiting for its effective date. Cancel after it becomes Effective.");
+    for (const d of gone) {
+      for (const issue of issuesOf(db, d.id)) {
+        if (issue.status === "draft" || issue.status === "in_review") {
+          db.prepare("UPDATE issues SET status = 'cancelled' WHERE id = ?").run(issue.id);
+        } else if (issue.status === "effective") {
+          db.prepare("UPDATE issues SET status = 'obsolete', obsolete_on = ? WHERE id = ?").run(today, issue.id);
+          supersedeOpenTraining(db, issue.id);
+        } else if (issue.status === "approved") {
+          throw new AegisError(`${d.id === doc.id ? "An approved issue" : `An approved issue of ${d.code}`} is waiting for its effective date. Cancel after it becomes Effective.`);
+        }
       }
+      db.prepare("UPDATE documents SET cancelled = 1 WHERE id = ?").run(d.id);
+      audit(db, actorOf(approver), {
+        action: "Document cancelled", entity: "document", ref: d.code,
+        summary: `${d.code} ${d.title} cancelled${d.id === doc.id ? "" : ` with ${doc.code}`} (request ${requestRef.trim()}). The code is retired.`,
+        after: { cancelled: true, request: requestRef.trim() }, reason: why,
+      }, at);
     }
-    db.prepare("UPDATE documents SET cancelled = 1 WHERE id = ?").run(doc.id);
-    audit(db, actorOf(approver), {
-      action: "Document cancelled", entity: "document", ref: doc.code,
-      summary: `${doc.code} ${doc.title} cancelled (request ${requestRef.trim()}). The code is retired.`,
-      after: { cancelled: true, request: requestRef.trim() }, reason: why,
-    }, at);
+    for (const [formId, home] of stays) {
+      const form = getDocumentById(db, formId)!;
+      db.prepare("INSERT INTO forms_kept (form_id, cancelled_id, for_id, by_id, at) VALUES (?, ?, ?, ?, ?)").run(formId, doc.id, home.id, approver.id, at);
+      audit(db, actorOf(approver), {
+        action: "Form kept in use", entity: "document", ref: form.code,
+        summary: `${doc.code} is cancelled. ${form.code} ${form.title} stays in use, for ${home.code} ${home.title}.`, after: { keptFor: home.code }, reason: why,
+      }, at);
+    }
   };
   if (parent) changing(db, actorOf(approver), parent.id, `${doc.code} was cancelled`, work);
   else tx(db, work);
+  return { gone: gone.map((d) => d.code), kept: [...stays].map(([id, home]) => ({ code: getDocumentById(db, id)!.code, for: home.code })) };
 }
 
 /** A document none of whose issues was ever approved: it is still a draft as a whole (DC-22, DC-24). */

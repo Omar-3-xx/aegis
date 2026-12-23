@@ -3,14 +3,15 @@
 import { signed } from "@/lib/signature";
 import { redirect } from "next/navigation";
 import { AegisError } from "@/lib/audit";
-import { approvePlan, cancelCapa, closeCapa, editCapa, openCapa, recordCheck, returnPlan, savePlan, setPsmfNote, submitPlan } from "@/lib/capa";
+import { saveSopAction } from "@/lib/action-links";
+import { approvePlan, cancelCapa, closeCapa, editCapa, openCapa, putOffCheck, recordCheck, returnPlan, savePlan, setPsmfNote, submitPlan } from "@/lib/capa";
 import {
   approveEmergency, AREAS, askAssessment, assess, classifyChange, closeChange, confirmReady, decideChange, editChange, proposeChange, reclassify, recordAuthority, recordCeoTold, reviewChange, saveRisk, screenChange, submitChange,
   takeEffect, withdrawChange, type Area,
 } from "@/lib/change-control";
-import { answerExtension, askExtension, changeOwner, passAction, reportAction, saveAction, verifyAction, withdrawAction, writeNote, type Kind } from "@/lib/quality-record";
+import { answerExtension, askExtension, changeOwner, passAction, reportAction, verifyAction, withdrawAction, writeNote, type Kind } from "@/lib/quality-record";
 import { joinTeam, leaveTeam } from "@/lib/quality-steps";
-import { cairoDay } from "@/lib/time";
+import { cairoDay, showDate } from "@/lib/time";
 import { act, id, text, type ActState } from "@/server/act";
 import { draftedWith } from "@/server/drafted";
 import { documentOf } from "@/server/attach";
@@ -44,6 +45,13 @@ export async function attachEvidenceAction(kind: Kind, record: number, _: ActSta
   });
 }
 
+/** CA-10, CC-12: the document a form names: one in use, by its code, or a new one, by its title. */
+const sopOf = (form: FormData) => {
+  const code = text(form, "sop");
+  if (code === "new" && !text(form, "newSop").trim()) throw new AegisError("Give the title of the new SOP.");
+  return code === "new" ? { code: "", newTitle: text(form, "newSop") } : { code, newTitle: "" };
+};
+
 /** The team of a recall or of a complaint. */
 export async function joinAction(record: number, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
@@ -61,9 +69,9 @@ export async function leaveAction(record: number, member: number, _: ActState, f
 
 export async function planActionAction(kind: Kind, record: number, actionId: number | null, _: ActState, form: FormData): Promise<ActState> {
   return act(HERE, (store, user) => {
-    saveAction(store, user, kind, record, actionId, {
+    saveSopAction(store, user, kind, record, actionId, {
       kind: text(form, "kind"), area: text(form, "area"), text: text(form, "text"), proof: text(form, "proof"), changeRef: text(form, "changeRef"), ownerId: id(form, "owner"), dueOn: text(form, "due"),
-    }, text(form, "reason"));
+    }, text(form, "reason"), sopOf(form));
     return actionId ? "The action is saved." : "The action was added.";
   });
 }
@@ -192,6 +200,11 @@ export async function psmfAction(record: number, to: "open" | "removed", _: ActS
   });
 }
 
+/** CA-11: too little was done since to judge it. */
+export async function putOffCheckAction(record: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(HERE, (store, user) => `Its check is put off to ${showDate(putOffCheck(store, user, record, text(form, "reason"), cairoDay()))}, once.`);
+}
+
 // ── Change control ──
 
 const changeInput = (form: FormData) => ({ ...recordInput(form), type: text(form, "type"), todayIs: text(form, "todayIs"), reason: text(form, "why"), external: form.has("external"), wantedOn: text(form, "wantedOn"), number: text(form, "number") });
@@ -214,8 +227,9 @@ export async function screenAction(record: number, _: ActState, form: FormData):
   return act(HERE, (store, user) => {
     const route = text(form, "route");
     if (!route) throw new AegisError("Please say whether it is a change.");
-    screenChange(store, user, record, route === "change" ? "" : route, text(form, "note"), cairoDay());
-    return route === "change" ? "It is a change. A Quality Approver now classifies it." : "It is ended, with where it belongs.";
+    const about = route === "document" ? sopOf(form) : null;
+    screenChange(store, user, record, route === "change" ? "" : route, text(form, "note"), cairoDay(), about && { code: about.code, title: about.newTitle });
+    return route === "change" ? "It is a change. A Quality Approver now classifies it." : route === "document" ? "It is ended here, and its request for the document is made. Nothing is written twice." : "It is ended, with where it belongs.";
   });
 }
 

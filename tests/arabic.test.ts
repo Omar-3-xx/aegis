@@ -30,7 +30,8 @@ const { hasArabic } = await import("../src/lib/users.ts");
 const { issueCopy, recordCopyPrint } = await import("../src/lib/copy-work.ts");
 const { attachDraftFile, createDocument, sendForReview } = await import("../src/lib/documents.ts");
 const { openDeviation } = await import("../src/lib/deviation-work.ts");
-const { cairoMinute } = await import("../src/lib/time.ts");
+const { ask, decideRequest } = await import("../src/lib/sop-requests.ts");
+const { cairoDay, cairoMinute } = await import("../src/lib/time.ts");
 const { sendReport } = await import("../src/lib/report.ts");
 const { sortReport } = await import("../src/lib/report-sort.ts");
 const { addReminder, todoFor } = await import("../src/lib/todo.ts");
@@ -44,6 +45,13 @@ const reportOf = (w: World, u: User, which: (typeof SENT)[number]) => {
   const all = (id: number) => w.db.prepare("SELECT number FROM reports WHERE by_id = ? ORDER BY id").all(id) as { number: string }[];
   const own = all(u.id);
   return { number: (own.length ? own : all(w.rep.id))[SENT.indexOf(which)].number };
+};
+
+/** The three requests of each of them: one that waits, one that was agreed and one that was not needed; whoever asked for none opens those of the representative. */
+const requestOf = (w: World, u: User, n: 0 | 1 | 2) => {
+  const all = (id: number) => w.db.prepare("SELECT number FROM sop_requests WHERE asked_by = ? ORDER BY id").all(id) as { number: string }[];
+  const own = all(u.id);
+  return (own.length ? own : all(w.rep.id))[n].number;
 };
 
 type Page = { default: (props: never) => Promise<unknown> };
@@ -64,6 +72,13 @@ const PAGES: Record<string, [() => Promise<Page>, (w: World, u: User) => { param
   Certificates: [() => import("../app/(app)/training/certificates/page.tsx") as Promise<Page>, () => ({})],
   Documents: [() => import("../app/(app)/documents/page.tsx") as Promise<Page>, () => ({})],
   "A document": [() => import("../app/(app)/documents/[code]/page.tsx") as Promise<Page>, () => ({ params: { code: "QAS001" } })],
+  "Ask for an SOP": [() => import("../app/(app)/documents/ask/page.tsx") as Promise<Page>, () => ({})],
+  "Ask for a change": [() => import("../app/(app)/documents/ask/page.tsx") as Promise<Page>, () => ({ searchParams: { code: "QAS001" } })],
+  "Ask for the end of a document": [() => import("../app/(app)/documents/ask/page.tsx") as Promise<Page>, () => ({ searchParams: { code: "QAS001", end: "1" } })],
+  "What was asked for": [() => import("../app/(app)/documents/requests/page.tsx") as Promise<Page>, () => ({ searchParams: { all: "1" } })],
+  "A request just sent": [() => import("../app/(app)/documents/requests/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: { number: requestOf(w, u, 0) }, searchParams: { sent: "1" } })],
+  "A request that was agreed": [() => import("../app/(app)/documents/requests/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: { number: requestOf(w, u, 1) } })],
+  "A request that was refused": [() => import("../app/(app)/documents/requests/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: { number: requestOf(w, u, 2) } })],
   Copies: [() => import("../app/(app)/documents/copies/page.tsx") as Promise<Page>, () => ({})],
   Account: [() => import("../app/(app)/account/page.tsx") as Promise<Page>, () => ({})],
   "How to": [() => import("../app/(app)/how-to/page.tsx") as Promise<Page>, () => ({})],
@@ -129,6 +144,12 @@ async function busy() {
     const closed = sort(ended, "complaint", "An open foil can let damp in.")!;
     stripProtection(w.db);
     w.db.prepare("UPDATE qa_records SET state = 'closed', closed_at = ?, closed_on = ?, closed_by = ?, conclusion = 'It was one pack.' WHERE id = ?").run(`${TODAY}T11:00:00.000Z`, TODAY, w.approver.id, closed.id);
+  }
+  // Three requests of each of them for a change to an SOP (DC-44).
+  for (const u of [w.rep, w.reviewer, w.dm]) {
+    const [, agreed, refused] = ["Step 4 names an old form.", "الخطوة الثالثة لم تعد تُنفَّذ.", "The fridge has a new number."].map((why) =>
+      ask(w.db, w.fresh(u), { kind: "change", title: "", code: document.code, why, who: [], soon: "normal", none: false, shown: [] }));
+    for (const [r, yes] of [[agreed, true], [refused, false]] as const) decideRequest(w.db, w.approver, r.id, { yes, reason: yes ? "" : "رقم الثلاجة موجود في الملحق.", paper: { signedOn: cairoDay(), scan: storePdf(w, `request ${r.number}`) } });
   }
   return w;
 }

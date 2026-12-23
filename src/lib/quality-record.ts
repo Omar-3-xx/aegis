@@ -1,6 +1,7 @@
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { getQualityIssue, mayWrite, note as issueNote, readyDocument, seenIssue, type DocumentInput, type ReadyDocument } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
+import { dropRequestsOf, notItsWriter, sopInUse } from "./request-links.ts";
 import { tx, type Db } from "./store/db.ts";
 import type { HandPart } from "./store/hands-schema.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
@@ -297,8 +298,8 @@ export type Evidence = { id: number; journal_id: number; action_id: number | nul
 
 export function evidenceOf(db: Db, id: number): Evidence[] {
   return db.prepare(
-    `SELECT a.id, a.journal_id, a.action_id, a.title, a.sha256, f.name AS file_name, f.mime, a.url, d.code, u.name AS added_by, a.added_at
-     FROM qa_documents a JOIN users u ON u.id = a.added_by LEFT JOIN files f ON f.sha256 = a.sha256 LEFT JOIN documents d ON d.id = a.document_id WHERE a.record_id = ? ORDER BY a.id DESC`,
+    `SELECT a.id, a.journal_id, a.action_id, a.title, a.sha256, f.name AS file_name, f.mime, a.url, d.code, CASE WHEN j.by_id IS NULL THEN j.by_name ELSE u.name END AS added_by, a.added_at
+     FROM qa_documents a JOIN qa_journal j ON j.id = a.journal_id JOIN users u ON u.id = a.added_by LEFT JOIN files f ON f.sha256 = a.sha256 LEFT JOIN documents d ON d.id = a.document_id WHERE a.record_id = ? ORDER BY a.id DESC`,
   ).all(id) as Evidence[];
 }
 
@@ -439,13 +440,15 @@ export function withdrawAction(db: Db, user: User, actionId: number, reason: str
     const at = nowIso();
     db.prepare("UPDATE qa_extensions SET granted = 0, decided_by = ?, decided_on = ?, answer = 'The action was withdrawn.' WHERE action_id = ? AND granted IS NULL AND asked_by <> ?").run(user.id, today, a.id, user.id);
     db.prepare("UPDATE qa_actions SET status = 'withdrawn', note = ? WHERE id = ?").run(why, a.id);
+    dropRequestsOf(db, user, [a.id], why);
     tell(db, actorOf(user), r.id, `Action C${a.no} withdrawn`, why, { before: { status: ACTION_STATES[a.status] }, after: { status: ACTION_STATES.withdrawn }, reason: why }, at);
     settle(db, r.id, at);
   });
 }
 
 /** Used when the record itself ends: what was still open ends with it. */
-export function withdrawAll(db: Db, r: QaRecord, why: string) {
+export function withdrawAll(db: Db, user: User, r: QaRecord, why: string) {
+  dropRequestsOf(db, user, actionsOfRecord(db, r.id).filter((a) => a.status !== "verified").map((a) => a.id), why);
   db.prepare("UPDATE qa_actions SET status = 'withdrawn', note = ? WHERE record_id = ? AND status IN ('draft', 'open', 'reported')").run(why, r.id);
 }
 
@@ -454,6 +457,7 @@ export function reportAction(db: Db, user: User, actionId: number, input: { repo
   const { r, a } = actionFor(db, user, actionId);
   if (a.owner_id !== user.id) throw new AegisError("Only the owner of an action reports it done.");
   if (a.status !== "open") throw new AegisError(`That action is ${ACTION_STATES[a.status].toLowerCase()}.`);
+  sopInUse(db, a.id);
   const report = lines(input.report, "what was done", 5, 2000);
   const doc = input.document ? readyDocument(db, user, input.document) : null;
   if (!doc && !a.evidence) throw new AegisError(`Please attach the evidence: ${a.proof}`);
@@ -475,6 +479,7 @@ export function verifyAction(db: Db, user: User, actionId: number, passed: boole
   const { r, a } = actionFor(db, user, actionId);
   if (a.status !== "reported") throw new AegisError("Its owner has not reported it done.");
   if (a.owner_id === user.id) throw new AegisError("Nobody verifies their own action.");
+  if (passed) notItsWriter(db, user, a.id);
   const why = passed ? note.trim() : requireReason(note);
   tx(db, () => {
     const at = nowIso();

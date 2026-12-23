@@ -290,6 +290,30 @@
       "method": "test",
       "meets": "The same page and the same paper as an SOP (src/lib/rich.ts, src/paper/rich-paper.ts, src/paper/pages.mjs, which knows both sides of the sheet); the tools Box, Space, Lines, Rule and Sideways, taller rows and hidden lines (src/ui/writing/commands.ts, src/ui/writing/tables.ts). formFromWord in src/lib/form-import.ts reads a Word form; richFrom in src/lib/rich.ts brings one written in boxes onto its pages."
     },
+    "DC-44": {
+      "method": "test",
+      "meets": "ask and withdrawRequest in src/lib/sop-requests.ts, nearTitles in src/lib/near-titles.ts; the page app/(app)/documents/ask and the printed form under app/(app)/documents/requests. Triggers of sop_requests refuse to rewrite or delete it (src/lib/store/request-schema.ts)."
+    },
+    "DC-45": {
+      "method": "test",
+      "meets": "decideRequest in src/lib/sop-requests.ts, with P-11 in src/lib/settings.ts; the database takes a decision only of a Quality Approver, with its signed form while the paper is the record, and never changes it."
+    },
+    "DC-46": {
+      "method": "test",
+      "meets": "startWith, startRequest and titlesAskedFor in src/lib/sop-requests.ts; the trigger sop_requests_start refuses to open anything that was not agreed."
+    },
+    "DC-47": {
+      "method": "test",
+      "meets": "startRequest adds the reason to the issue on its way; requestsOfIssue is shown on the page of the document (src/ui/periodic-review.tsx)."
+    },
+    "DC-48": {
+      "method": "test",
+      "meets": "ownerOf, reviewStands, answerPeriodic and askAtReview in src/lib/sop-requests.ts; recordPeriodicReview in src/lib/documents.ts refuses a second review with no change."
+    },
+    "DC-49": {
+      "method": "test",
+      "meets": "cancelDocument and worksWith in src/lib/documents.ts; which SOP a form was kept for is in forms_kept, which the database never changes."
+    },
     "TR-01": {
       "method": "test",
       "meets": "Training matrix by job title; each change audited with a reason (Training, Matrix)."
@@ -671,6 +695,14 @@
       "method": "test",
       "meets": "Check the plan against its cause (checkCapaPlan in src/lib/capa-check.ts; checkCapaPlanAction in src/server/claude-advice.ts; PlanCheck on the CAPA's Root Cause and Plan tab, at Send for approval and on the approver's page): only its owner and Quality, only while the plan is written or waits for approval, only once a root cause is saved; a result with no number, period or date said by AEGIS; a point about an action the plan does not have dropped; no person's name sent; each request in the audit trail, nothing saved."
     },
+    "CA-10": {
+      "method": "test",
+      "meets": "saveSopAction and proveActions in src/lib/action-links.ts, sopInUse and notItsWriter in src/lib/request-links.ts; the night runs the proof again (src/lib/night.ts), and the database takes no proof but the issue the action asked for, in use."
+    },
+    "CA-11": {
+      "method": "test",
+      "meets": "countProblem in src/lib/capa-count.ts, putOffCheck in src/lib/capa.ts; capa_counts and capa_waits are never changed."
+    },
     "CC-01": {
       "method": "test",
       "meets": "Opened by anyone signed in; numbered by the year (src/lib/change-control.ts)."
@@ -714,6 +746,14 @@
     "CC-11": {
       "method": "test",
       "meets": "sortChange and endChange in src/lib/small-path.ts, through the functions of the long path, in one transaction: when the class is refused the request is not screened either."
+    },
+    "CC-12": {
+      "method": "test",
+      "meets": "screenChange in src/lib/change-control.ts makes the request in the same transaction (requestFromChange in src/lib/sop-requests.ts)."
+    },
+    "CC-13": {
+      "method": "test",
+      "meets": "suggestedAssessors and sopsTouched in src/lib/change-names.ts, put on the form of src/ui/small-path-parts.tsx."
     },
     "RC-01": {
       "method": "test",

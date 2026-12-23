@@ -782,8 +782,12 @@ form:has(select[name="safety"] option:is([value=""], [value="none"]):checked) .i
 form:has(select[name="type"] option:not([value="excursion"]):checked) .if-excursion,
 form:has(select[name="origin"] option[value="internal"]:checked) .if-outside,
 form:has(select[name="jobTitle"] option:not([value="new"]):checked) .if-new-title,
+form:has(select[name="sop"] option:not([value="new"]):checked) .if-new-sop,
+form:has(input[name="route"]):not(:has(input[name="route"][value="document"]:checked)) .if-document,
 form:has(select[name="category"] option:not([value="people"]):checked) .if-people,
 form:not(:has(input[value="covered"]:checked)) .if-covered,
+form:not(:has(input[name="yes"][value="no"]:checked)) .if-no,
+form:not(:has(input[name="yes"][value="yes"]:checked)) .if-yes,
 form:not(:has(input[value="capa"]:checked)) .if-capa,
 form:not(:has(input[name="ended"]:checked)) .if-ended .then,
 form:not(:has(input[name="finished"]:checked)) .if-finished .then,
@@ -797,6 +801,8 @@ form:has(input[name="finished"]:checked) .to-save {
 /* What opens under an answer, or follows a paragraph, never touches what it stands under. */
 .if-capa,
 .if-covered,
+.if-no,
+.if-document,
 .if-finished > .then,
 .unless-no > .note + .fld,
 .rec p + form,
@@ -822,6 +828,9 @@ form:has(input[name="finished"]:checked) .to-save {
   font-weight: 400;
   font-size: 34px;
   line-height: 1.1;
+}
+.figs.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .fig b.sig {
   color: var(--sig);
@@ -2942,4 +2951,61 @@ form:has(input[name="answer"][value="no"]:checked) .if-not-case {
   border-top: 1px solid var(--ink);
   padding-top: 10px;
   margin: 0 0 18px;
+}
+
+/* The words of a person on a page of the other direction. */
+.own {
+  display: block;
+}
+/* An empty box has no words to take its direction from: it takes the page's, so an Arabic example reads as Arabic. */
+[dir="rtl"] :is(input, textarea):placeholder-shown {
+  direction: rtl;
+}
+/* DC-44: the documents near a title somebody asks for, before they go on. */
+.qq .fld + .fld {
+  margin-top: 14px;
+}
+.near {
+  margin: 4px 0 18px;
+  padding: 12px 16px;
+  border-inline-start: 2px solid var(--sig);
+  background: var(--white);
+}
+.near p {
+  margin: 0;
+}
+/* QAS001-F01 on paper: its boxes, and room for a signature by hand. */
+.f01-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+}
+.f01-boxes i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 4px;
+  border: 1px solid var(--ink);
+  vertical-align: -1px;
+}
+.f01-boxes [aria-checked="true"] i {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--white);
+}
+.f01-boxes [aria-checked="true"] {
+  font-weight: 700;
+}
+.f01-sign {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 40px;
+  margin-top: 18px;
+  break-inside: avoid;
+}
+.f01-sign p {
+  min-height: 1.5em;
+  margin: 2px 0 0;
+}
+.f01-sign small {
+  color: var(--grey);
 }

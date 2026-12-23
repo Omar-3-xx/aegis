@@ -23,6 +23,7 @@ const LINKS: [string, () => Promise<{ GET: unknown }>, Record<string, string>][]
   ["/files/3/file", () => import("../app/files/[issueId]/[what]/route.ts"), { issueId: "3", what: "file" }],
   ["/files/attached/4", () => import("../app/files/attached/[id]/route.ts"), { id: "4" }],
   ["/files/copies/5-6", () => import("../app/files/copies/[ids]/route.ts"), { ids: "5-6" }],
+  ["/files/request/REQ-2026-001", () => import("../app/files/request/[number]/route.ts"), { number: "REQ-2026-001" }],
   ["/files/evidence/7", () => import("../app/files/evidence/[id]/route.ts"), { id: "7" }],
   [`/files/report/${"a".repeat(64)}`, () => import("../app/files/report/[sha]/route.ts"), { sha: "a".repeat(64) }],
   ["/documents/QAS006/paper", () => import("../app/(app)/documents/[code]/paper/route.ts"), { code: "QAS006" }],

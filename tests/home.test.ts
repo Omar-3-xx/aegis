@@ -89,7 +89,7 @@ describe("GEN-06 what a person may start", () => {
     const names = (u: World["rep"], part: keyof ReturnType<typeof startsFor>) => startsFor(u)[part].map((s) => s.name);
     for (const u of [w.rep, w.reviewer, w.controller, w.approver, w.admin]) {
       expect(names(u, "report"), u.name).toEqual(["Report it"]);
-      expect(names(u, "ask"), u.name).toEqual(["Propose a change", "Ask to do it differently once"]);
+      expect(names(u, "ask"), u.name).toEqual(["Propose a change", "Ask to do it differently once", "Ask for an SOP"]);
       // GEN-16: an employee reads each of them in Arabic.
       for (const s of [...startsFor(u).report, ...startsFor(u).ask]) expect(s.ar?.name, s.name).toMatch(/[\u0600-\u06ff]/);
     }
@@ -213,8 +213,8 @@ describe("GEN-06 How to", () => {
   it("GEN-06 AC-07 a person is shown the tasks of their role", async () => {
     const w = await makeWorld();
     const ids = (u: World["rep"]) => howToFor(u).map((h) => h.id);
-    expect(ids(w.rep)).toEqual(["read", "not-mine", "find", "my-copy", "report", "forgot", "planned", "audit", "change"]);
-    expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "my-copy", "report", "forgot", "planned", "audit", "change"]);
+    expect(ids(w.rep)).toEqual(["read", "not-mine", "find", "ask-sop", "own-review", "my-copy", "report", "forgot", "planned", "audit", "change"]);
+    expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "ask-sop", "own-review", "my-copy", "report", "forgot", "planned", "audit", "change"]);
     // Every task there is belongs to somebody: Quality reads all but the answer of Pharmacovigilance, which is theirs alone (RP-06).
     expect(howToFor(w.controller, true).map((h) => h.id)).toEqual(HOW_TO.map((h) => h.id).filter((id) => id !== "safety"));
     expect(ids(w.reviewer)).not.toContain("answer");
