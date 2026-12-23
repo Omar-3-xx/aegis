@@ -317,6 +317,10 @@ span.wp-hint {
   grid-template-columns: repeat(8, 1fr);
   gap: 3px;
 }
+/* A form's register has up to eighteen rows: its squares are lower, so the chooser stays on the screen. */
+.wp-cells.many button {
+  height: 15px;
+}
 .wp-cells button {
   height: 22px;
   padding: 0;

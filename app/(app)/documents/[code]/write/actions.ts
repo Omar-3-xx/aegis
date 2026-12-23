@@ -3,63 +3,16 @@
 import { AegisError } from "@/lib/audit";
 import { getDocument, getIssue } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
-import { draftSource } from "@/lib/pack";
-import { formFromWord, sopInTemplate, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
+import { formFromWord } from "@/lib/form-import";
+import { sopInTemplate, wordFileName, type Imported, type ImportState } from "@/lib/sop-import";
 import { fileKind, readAnyDocument, startReading } from "@/lib/sop-reader";
-import { canWriteSop, makeSopPdf, saveSopText, writtenKind, type FileSource } from "@/lib/sop-text";
-import { dataDir, type Db } from "@/lib/store/db";
-import type { User } from "@/lib/users";
-import { paperOf } from "@/paper/paper";
-import { printPdf } from "@/paper/print";
-import { act, text, type ActState } from "@/server/act";
+import { canWriteSop, writtenKind } from "@/lib/sop-text";
 import { currentUser, db } from "@/server/context";
 
-const paths = (code: string) => [`/documents/${code}`, `/documents/${code}/write`, "/documents", "/"];
-
-function content(form: FormData): unknown {
-  try {
-    return JSON.parse(text(form, "content"));
-  } catch {
-    throw new AegisError("The form could not be read. Please try again.");
-  }
-}
-
-/** The Word file the text on the page was read from, until it is saved (DC-23). */
-function source(form: FormData): FileSource | undefined {
-  try {
-    const v = JSON.parse(text(form, "importedFrom") || "null") as FileSource | null;
-    return v && typeof v.file === "string" && typeof v.sha256 === "string" ? { file: v.file, sha256: v.sha256, ...(v.with === "Claude" ? { with: "Claude" as const } : {}) } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const remake = (store: Db, user: User, issueId: number) => makeSopPdf(store, user, issueId, dataDir(), paperOf, printPdf);
-
-/** Saves the text as a new version. Once the issue is in review its paper is made again with it, so the two never differ. */
-async function keep(store: Db, user: User, issueId: number, form: FormData): Promise<{ saved: boolean; missing: string[] }> {
-  const r = saveSopText(store, user, issueId, content(form), source(form));
-  const issue = getIssue(store, issueId)!;
-  if (issue.status === "in_review" && r.saved) {
-    if (r.missing.length) throw new AegisError(`Saved, but the paper under review still says what it said before. Please write: ${r.missing.join("; ")}.`);
-    if (draftSource(store, issue) === "text") await remake(store, user, issueId);
-  }
-  return r;
-}
-
-/** DC-25: saves a form's text as a new version (the audit trail records its fingerprint). An SOP is saved from its own page (DC-36, words/route.ts). */
-export async function saveSopAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {
-  return act(paths(code), async (store, user) => {
-    const r = await keep(store, user, issueId, form);
-    if (!r.saved) return r.missing.length ? `Nothing has changed since the last save. Still to write: ${r.missing.join("; ")}.` : "Nothing has changed since the last save. Every section is written.";
-    return r.missing.length ? `Saved. Still to write: ${r.missing.join("; ")}.` : `Saved. Every section is written: the next step is on ${code}'s page.`;
-  });
-}
-
 /**
- * AC-06: typing is activity. The writer sends this while the author types, so a session ends after 15 minutes with
- * no key pressed, never in the middle of writing. Nothing is recorded; it only says the session is still in use.
- * The 12-hour limit on any session is unchanged.
+ * AC-06: typing is activity. A page with a box to write in sends this while someone types, so a session ends after 15
+ * minutes with no key pressed, never in the middle of writing. Nothing is recorded; it only says the session is still in
+ * use. The 12-hour limit on any session is unchanged.
  */
 export async function stillWritingAction(): Promise<boolean> {
   return !!(await currentUser());
@@ -94,7 +47,8 @@ export async function importWordAction(code: string, issueId: number, _: ImportS
     }
     if (read) {
       const missing = read.notFound.length ? ` Not in the file: ${read.notFound.join(", ")}.` : "";
-      return { ok: true, message: `Read from ${name}: ${read.found.join(", ")}.${missing} Check each section, then press Save. Nothing is saved until you do.`, at, read };
+      const what = kind === "Form" ? "" : `: ${read.found.join(", ")}`;
+      return { ok: true, message: `Read from ${name}${what}.${missing} Check ${kind === "Form" ? "it against the file" : "each section"}, then press Save. Nothing is saved until you do.`, at, read };
     }
     const done = startReading(user.id);
     try {

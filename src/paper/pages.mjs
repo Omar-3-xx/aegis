@@ -5,22 +5,27 @@
  */
 /** One millimetre in the browser's own unit. */
 export const MM = 96 / 25.4;
-/** The height of a sheet, of the text on it (.body in paper.ts) and of the space between two sheets on the screen, in millimetres. */
-export const PAGE_MM = 297, BODY_MM = 232, GAP_MM = 8;
-const BODY = BODY_MM * MM, PITCH = (PAGE_MM + GAP_MM) * MM;
+/** The space between two sheets on the screen, in millimetres. */
+export const GAP_MM = 8;
+/**
+ * A sheet, and the text on it (.body in paper.ts), in millimetres: an A4 that stands, or one that lies on its side, as a form
+ * with many columns may (DC-43). What lies on its side wears the class `wide`.
+ */
+export const sheetOf = (wide) => (wide ? { w: 297, h: 210, text: 251, body: 145 } : { w: 210, h: 297, text: 164, body: 232 });
+const isWide = (el) => el.classList.contains("wide");
 
 // ── The sheet around the text ──
 
 /** The scale, the spine and the corner marks of one page. `look` holds the colours and the small print beside the spine. */
-export function chrome(look, frac, dark) {
+export function chrome(look, frac, dark, wide = false) {
   const { K, D, micro: words } = look, n = (v) => Number(v.toFixed(3));
   const ink = dark ? D.muted : K.ink2, hair = dark ? D.line : K.hair, sig = dark ? D.sig : K.sig, micro = dark ? D.line : "#8F959B";
-  const W = 210, H = 297, x0 = 12, x1 = 198, ry = 27.6, spine = 28;
+  const { w: W, h: H } = sheetOf(wide), x0 = 12, x1 = W - 12, ry = 27.6, spine = 28;
   let ticks = "";
-  for (let mm = 0; mm <= 186; mm += 2) { const h = mm % 50 === 0 ? 2.3 : mm % 10 === 0 ? 1.5 : 0.75; ticks += "M" + n(x0 + mm) + " " + ry + "V" + n(ry - h); }
-  const prog = x0 + 186 * frac;
+  for (let mm = 0; mm <= x1 - x0; mm += 2) { const h = mm % 50 === 0 ? 2.3 : mm % 10 === 0 ? 1.5 : 0.75; ticks += "M" + n(x0 + mm) + " " + ry + "V" + n(ry - h); }
+  const prog = x0 + (x1 - x0) * frac;
   const corner = (x, y, dx, dy) => "M" + (x + 5 * dx) + " " + y + "H" + x + "V" + (y + 5 * dy);
-  const top = 29.5, bottom = dark ? 283 : 272, mLen = 140, mStart = bottom - 10;
+  const top = 29.5, bottom = H - (dark ? 14 : 25), mLen = 140, mStart = bottom - 10;
   const reps = Math.round(mLen / (words.length * 0.6 * 1.05)) + 1;
   return '<path d="' + corner(6, 6, 1, 1) + corner(W - 6, 6, -1, 1) + corner(6, H - 6, 1, -1) + corner(W - 6, H - 6, -1, -1) + '" fill="none" stroke="' + ink + '" stroke-width=".2"/>' +
     '<path d="M' + x0 + " " + ry + "H" + x1 + '" stroke="' + hair + '" stroke-width=".18"/>' +
@@ -38,7 +43,9 @@ export function furnish(pg, look, { no, name, page, total, frac }) {
   pg.querySelector(".secname").textContent = name;
   pg.querySelector(".pn").textContent = String(page).padStart(2, "0");
   pg.querySelector(".pt").textContent = "/ " + total;
-  pg.querySelector(".chrome").innerHTML = chrome(look, frac, false);
+  const drawn = pg.querySelector(".chrome"), wide = isWide(pg), s = sheetOf(wide);
+  drawn.setAttribute("viewBox", "0 0 " + s.w + " " + s.h);
+  drawn.innerHTML = chrome(look, frac, false, wide);
 }
 
 // ── Blocks placed one after the other: the control page, a form, and a text written in the boxes of before ──
@@ -114,6 +121,7 @@ const kids = (el) => Array.from(el.children).filter((c) => !c.matches(ASIDE));
  *   tall     what is taller than a page by itself, so its end would be cut
  */
 export function measure(root, zoom = 1) {
+  const sheet = sheetOf(isWide(root)), BODY = sheet.body * MM, PITCH = (sheet.h + GAP_MM) * MM;
   const base = root.getBoundingClientRect().top;
   const gaps = Array.from(root.querySelectorAll(".gap"), (e) => { const r = e.getBoundingClientRect(); return { t: (r.top - base) / zoom, h: r.height / zoom }; });
   // Where something would stand if the paper had no page ends at all.
@@ -129,15 +137,20 @@ export function measure(root, zoom = 1) {
   const block = (el, before) => {
     if (el.tagName === "OL" || el.tagName === "UL") return kids(el).forEach((li, i) => kids(li).forEach((c, j) => block(c, j ? c : i ? li : before)));
     if (el.classList.contains("tw")) {
-      const rows = kids(el.querySelector("tbody")), first = Array.from(rows[0]?.cells ?? []);
-      const heading = rows.length > 1 && first.length > 0 && first.every((c) => c.tagName === "TH");
-      let deep = 0, headH = 0;
+      const rows = kids(el.querySelector("tbody"));
+      // The heading of a table is every row of headings it begins with. It is said again on the next page, unless a merged
+      // cell runs out of it into the rows below, or it takes half the page.
+      let top = 0;
+      while (top < rows.length && rows[top].cells.length && Array.from(rows[top].cells).every((c) => c.tagName === "TH")) top++;
+      const lead = top < rows.length && rows.slice(0, top).every((tr, r) => Array.from(tr.cells).every((c) => r + c.rowSpan <= top)) ? rows.slice(0, top) : [];
+      const headH = lead.reduce((h, tr) => { const b = tr.getBoundingClientRect(); return h + at(b.bottom) - at(b.top); }, 0);
+      const head = headH < BODY / 2 ? lead.map((tr) => tr.innerHTML) : [];
+      let deep = 0;
       rows.forEach((tr, r) => {
         // A row a merged cell runs through stays with the row above it.
-        const stay = r > 0 && r < deep;
+        const stay = r > 0 && r < deep, again = r >= lead.length ? head : [];
         for (const c of tr.cells) deep = Math.max(deep, r + c.rowSpan);
-        if (!r && heading) { const b = tr.getBoundingClientRect(); headH = at(b.bottom) - at(b.top); }
-        add(tr, { before: r ? tr : before, kind: r ? "row" : "block", keep: !r && heading, stay, head: r && heading ? rows[0].innerHTML : "", headH: r ? headH : 0 });
+        add(tr, { before: r ? tr : before, kind: r ? "row" : "block", keep: r < lead.length, stay, head: again, headH: again.length ? headH : 0 });
       });
       return;
     }
@@ -183,15 +196,15 @@ export function measure(root, zoom = 1) {
   const breaks = [], first = [0], tall = [];
   let start = units[0]?.top ?? 0, from = 0, force = false;
   const cut = (place, kind, top, u) => {
-    breaks.push({ ...place, kind, h: PITCH - (top - start), head: u?.head ?? "" });
-    start = top - (u?.head ? u.headH : 0);
+    breaks.push({ ...place, kind, h: PITCH - (top - start), head: u?.head ?? [] });
+    start = top - (u?.headH ?? 0);
   };
   const next = (i, u = units[i]) => { cut({ before: u.before }, u.kind, u.top, u); from = i; first.push(i); };
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
     if (u.tail) continue;
     // A page begun by hand opens with whatever comes next, a table with its rows without the heading said twice.
-    if (force && i > from) { force = false; next(i, { ...u, head: "" }); i--; continue; }
+    if (force && i > from) { force = false; next(i, { ...u, head: [], headH: 0 }); i--; continue; }
     if (u.force) { force = true; continue; }
     if (u.bottom - start > BODY + 0.75) {
       if (u.para) {
@@ -227,7 +240,7 @@ export function space(kind, h) {
   if (kind === "row") { const td = el.insertCell(); td.colSpan = 100; td.style.height = h + "px"; } else el.style.height = h + "px";
   return el;
 }
-/** The heading of a table that goes on, said again at the head of the next page. */
+/** One row of the heading of a table that goes on, said again at the head of the next page. */
 export function headAgain(html) {
   const tr = document.createElement("tr");
   tr.className = "gap rep";
@@ -240,7 +253,7 @@ export function open(breaks) {
   for (const b of [...breaks].reverse()) {
     const gap = space(b.kind, b.h);
     if (b.text) { const r = document.createRange(); r.setStart(b.text, b.offset); r.insertNode(gap); } else b.before.before(gap);
-    if (b.head) gap.after(headAgain(b.head));
+    gap.after(...b.head.map(headAgain));
   }
 }
 
@@ -278,7 +291,8 @@ export function cutPages(root) {
 export function layPaper(look, cover) {
   const root = document.getElementById("pages"), flow = document.getElementById("flow"), text = document.getElementById("rich");
   const blank = () => root.appendChild(document.getElementById("tpl").content.firstElementChild.cloneNode(true));
-  const pages = flowPages(Array.from(flow.children), blank);
+  // A form written on its pages has nothing before its text.
+  const pages = flow.children.length ? flowPages(Array.from(flow.children), blank) : [];
   if (text) {
     const m = measure(text);
     open(m.breaks);

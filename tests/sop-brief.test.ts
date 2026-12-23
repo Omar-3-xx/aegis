@@ -8,7 +8,8 @@ import { journalOf } from "../src/lib/journal.ts";
 import {
   assertReady, createWithForms, draftSource, onTheirWay, packOf, recordPackApproval, recordPackReview, requestSigned, sendPack, stageOf, stillToDo, writtenForms,
 } from "../src/lib/pack.ts";
-import { formFromWord, saysNothing, sopFromWord, sopInTemplate, wordFileName } from "../src/lib/sop-import.ts";
+import { formFromWord } from "../src/lib/form-import.ts";
+import { saysNothing, sopFromWord, sopInTemplate, wordFileName } from "../src/lib/sop-import.ts";
 import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, type SopText } from "../src/lib/sop-text.ts";
 import { typedDay, typedOf } from "../src/lib/time.ts";
 import { zipRead, zipWrite } from "../src/lib/word.ts";
@@ -133,11 +134,11 @@ describe("an SOP read from a Word file (DC-23)", () => {
     expect(html).toContain("&lt;b&gt;once&lt;/b&gt;");
   });
 
-  it("DC-23 a form read from Word becomes one part under the form's title, its lines and its table kept", () => {
+  it("DC-23 DC-43 a form read from Word becomes one part, its lines and its table kept, its title printed once at its head", () => {
     const read = formFromWord(FORM_DOCX, "F01.docx", "Change request form");
     expect(read.text.appendices).toHaveLength(1);
-    expect(read.text.appendices[0].title).toBe("Change request form");
-    expect(read.text.appendices[0].text).toContain("Requested by: ________");
+    expect(read.text.appendices[0].title).toBe("");
+    expect(read.text.appendices[0].text).toMatch(/^Requested by: ______$/m);
     expect(read.text.appendices[0].text).toContain("| Item | Yes | No |");
     expect(read.text.appendices[0].text).toContain("| Impact assessed |");
     expect(missingParts(read.text, "Form")).toEqual([]);

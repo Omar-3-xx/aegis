@@ -7,14 +7,14 @@ import { headAgain, measure, space, type Measured, type PageEnd } from "@/paper/
  * DC-38: real pages while the author writes. The text is one document; it is measured as the browser has laid it out, by
  * the same file that cuts the paper (pages.mjs), and a space is put where each page ends.
  */
-type End = { pos: number; kind: PageEnd["kind"]; h: number; head: string };
+type End = { pos: number; kind: PageEnd["kind"]; h: number; head: string[] };
 type Shown = { set: DecorationSet; sig: string };
 export const PAGES = new PluginKey<Shown>("pages");
 
 const decorate = (doc: Node, ends: End[]) => DecorationSet.create(doc, ends.flatMap((b) => {
   const out = [Decoration.widget(b.pos, () => space(b.kind, b.h), { side: -2, key: `gap-${b.kind}-${b.h.toFixed(1)}`, ignoreSelection: true })];
-  // A table that goes on: its heading row is printed again at the head of the next page.
-  if (b.head) out.push(Decoration.widget(b.pos, () => headAgain(b.head), { side: -1, key: `rep-${b.head}`, ignoreSelection: true }));
+  // A table that goes on: its heading rows are printed again at the head of the next page.
+  b.head.forEach((h, i) => out.push(Decoration.widget(b.pos, () => headAgain(h), { side: -1 + i / 100, key: `rep-${i}-${h}`, ignoreSelection: true })));
   return out;
 }));
 
@@ -54,8 +54,8 @@ export function endPages(view: EditorView, zoom: number, follow: boolean, inAuto
     if (section && section !== b.before) auto.get(section)!.push(b);
     else ends.push({ pos: placeOf(view, b), kind: b.kind, h: b.h, head: b.head });
   }
-  const said = (b: PageEnd) => `${b.kind}:${b.h.toFixed(1)}:${b.head.length}:${b.before ? rowOf(b.before) : 0}`;
-  const sig = [...ends.map((b) => `${b.pos}:${b.kind}:${b.h.toFixed(1)}:${b.head.length}`), ...[...auto.values()].map((l) => l.map(said).join())].join("|");
+  const said = (b: PageEnd) => `${b.kind}:${b.h.toFixed(1)}:${b.head.join().length}:${b.before ? rowOf(b.before) : 0}`;
+  const sig = [...ends.map((b) => `${b.pos}:${b.kind}:${b.h.toFixed(1)}:${b.head.join().length}`), ...[...auto.values()].map((l) => l.map(said).join())].join("|");
   if (sig !== PAGES.getState(view.state)!.sig) {
     for (const [section, list] of auto) inAuto(section, list);
     const tr = view.state.tr.setMeta(PAGES, { ends, sig }).setMeta("addToHistory", false);

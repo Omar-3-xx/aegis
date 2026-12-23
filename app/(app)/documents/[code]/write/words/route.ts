@@ -48,8 +48,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
       return answer({});
     }
     if (what === "version") {
-      const kind = writtenKind(doc.type), text = textVersion(store, issueId, Number(body.no));
-      return text && kind !== "Form" ? answer({ text: onItsPages(text, kind) }) : answer({ why: "refused", message: "That version is not here." }, 404);
+      const text = textVersion(store, issueId, Number(body.no));
+      return text ? answer({ text: onItsPages(text, writtenKind(doc.type), doc.title) }) : answer({ why: "refused", message: "That version is not here." }, 404);
     }
     if (what === "save") {
       const r = saveWords(store, user, issueId, { tab: body.tab, revision: body.revision, base: body.base, text: body.text, source: sourceOf(body.source) });

@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { docOf, numbersOf, SOP_SECTIONS } from "../lib/rich.ts";
-import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "../lib/sop-format.ts";
+import { BULLET, isWriteSpace, NUMBERED, SEPARATOR, TABLE_ROW, tableOf, writingLines } from "../lib/sop-format.ts";
 import type { MakePaper, SopFacts, SopText } from "../lib/sop-text.ts";
 import { showTime } from "../lib/time.ts";
 import type { Look } from "./pages.d.mts";
-import { autoHtml, cell, contentsHtml, esc, RICH_CSS, richHtml, sectionHead } from "./rich-paper.ts";
+import { autoHtml, cell, contentsHtml, esc, RICH_CSS, richHtml, sectionHead, type Auto } from "./rich-paper.ts";
 
 export { esc };
 
@@ -114,7 +114,7 @@ export function prose(text: string, form = false): string[] {
       if (form && SEPARATOR.test(line)) {
         flushRun();
         out.push(`<hr class="fsep">`);
-      } else if (form && WRITE_SPACE.test(line) && line.trim().length >= 10) {
+      } else if (form && isWriteSpace(line)) {
         flushRun();
         for (let i = writingLines(line); i > 0; i--) out.push(`<div class="wl"></div>`);
       } else if (form && !BULLET.test(line) && !NUMBERED.test(line)) {
@@ -134,20 +134,6 @@ export function prose(text: string, form = false): string[] {
     flushRows();
   }
   return out;
-}
-
-/** On a form, a line that only separates ("=====", as Quality's F1 has before the QA decision) prints as a rule. */
-const SEPARATOR = /^\s*[=~*#-]{5,}\s*$/;
-/** On a form, a line that is only a space to write in ("......" or "______") prints as ruled lines to write on. */
-const WRITE_SPACE = /^[\s.…_·]+$/;
-
-/**
- * How many lines to write on a run of dots or underscores stands for: a line of the page holds about 170 dots or 85
- * underscores, as in Word, so a justification Quality gave six lines in Word keeps six.
- */
-function writingLines(line: string): number {
-  const units = [...line].reduce((n, c) => n + (c === "." || c === "·" ? 1 : c === "…" ? 3 : c === "_" ? 2 : 0), 0);
-  return Math.max(1, Math.round(units / 170));
 }
 
 /**
@@ -273,7 +259,8 @@ function controlBlocks(f: SopFacts, savedOn: string, toc: readonly string[] = SO
 /**
  * DC-25: a form written in AEGIS, as the paper people fill in. No cover and no signature page: a form is approved on
  * the signed original of its SOP (DC-21). Its head names the form, its SOP, its code and its issue; then how to fill it
- * in, then its parts, each a heading and its lines, tables and blanks to fill in.
+ * in, then its parts, each a heading and its lines, tables and blanks to fill in. Since DC-43 a form is written on its pages
+ * and rich-paper.ts makes its paper; this one is of a form saved before, so what was approved is printed as it was.
  */
 function formBlocks(f: SopFacts, t: SopText, savedOn: string): string[] {
   const ctl = (items: [string, string][]) =>
@@ -303,7 +290,8 @@ const CSS = `
     .cover { background: ${D.ground}; } .screen-note { display: block; width: 210mm; margin: 0 auto 6mm; font: 600 9pt ${TECH}; letter-spacing: 1.2pt; text-transform: uppercase; color: ${K.grey}; } }
   .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; page-break-after: always; break-after: page; }
   .page:last-child { page-break-after: auto; break-after: auto; }
-  .chrome { position: absolute; inset: 0; width: 210mm; height: 297mm; z-index: 2; pointer-events: none; }
+  .chrome { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .page.wide { width: 297mm; height: 210mm; }
   .wm { position: absolute; right: 15mm; bottom: 33mm; width: 104mm; opacity: .045; }
   .tech { font-family: ${TECH}; font-weight: 600; text-transform: uppercase; letter-spacing: 1.3pt; }
   .hd { position: absolute; left: 12mm; right: 12mm; top: 11mm; height: 11mm; display: flex; align-items: center; justify-content: space-between; }
@@ -320,6 +308,7 @@ const CSS = `
   .rail i { display: block; width: 6mm; margin: 2.6mm 0 4mm; border-top: 1.2pt solid ${K.sig}; }
   .rail .ct { display: block; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 6.8pt; color: ${K.ink2}; letter-spacing: 1.7pt; white-space: nowrap; }
   .body { position: absolute; left: 34mm; right: 12mm; top: 33mm; height: 232mm; overflow: hidden; }
+  .wide > .body { height: 145mm; }
   .s { position: relative; display: flex; align-items: baseline; gap: 3.2mm; margin: 7mm 0 0; padding-bottom: 2.4mm; border-bottom: .7pt solid ${K.ink};
     font-family: ${SERIF}; font-weight: 400; font-size: 17pt; line-height: 1.1; color: ${K.ink}; break-inside: avoid; }
   .s .no { font-family: ${TECH}; font-weight: 300; font-size: 17pt; color: ${K.sig}; }
@@ -408,7 +397,8 @@ const CSS = `
   .cv-tb .k { display: block; font-size: 5.6pt; color: ${D.muted}; letter-spacing: 1.2pt; }
   .cv-tb .v { display: block; margin-top: 1mm; font-size: 9pt; color: ${D.text}; line-height: 1.3; overflow-wrap: anywhere; }
   .cv-tb .v small { display: block; font-size: 7.4pt; color: ${D.soft}; }
-  #flow, #rich { position: absolute; left: -9999mm; top: 0; width: 164mm; }
+  #flow, #rich { position: absolute; left: -9999mm; top: 0; }
+  #flow { width: 164mm; }
   .form-paper .t.wt td { height: 8.5mm; }
   .form-paper .s.fh { font-size: 19pt; }
   .form-paper .s.fh .no { font-size: 19pt; }
@@ -430,8 +420,8 @@ const lookOf = (f: SopFacts): Look => ({
   micro: `AEGIS · SATO QUALITY MANAGEMENT SYSTEM · ${f.code} · ISSUE ${f.issueNo} · CONTROLLED IN AEGIS · INDEPENDENT · TRACEABLE · SECURE · INSPECTION-READY · `,
 });
 
-/** The dark cover, and the empty sheet each page of the text stands on: its head, its rail and its title block. */
-function sheets(f: SopFacts, a: Assets): { cover: string; sheet: string } {
+/** The dark cover, and the empty sheet each page of the text stands on: its head, its rail and its title block. `wide`: it lies on its side. */
+function sheets(f: SopFacts, a: Assets, wide = false): { cover: string; sheet: string } {
   const docType = typeName(f);
   const reviewers = f.signatories.filter((s) => s.step === "Reviewed by");
   const approver = f.signatories.find((s) => s.step === "Approved by")!;
@@ -466,9 +456,9 @@ function sheets(f: SopFacts, a: Assets): { cover: string; sheet: string } {
   <div class="stamp-wrap">${stamp(D.sig)}</div>
   <div class="cv-tb">${coverCells.map(([k, v, s]) => `<div><span class="k tech">${esc(k)}</span><span class="v">${v}<small>${s}</small></span></div>`).join("")}</div>
 </section>`;
-  const sheet = `<section class="page">
+  const sheet = `<section class="page${wide ? " wide" : ""}">
   <img class="wm" src="${a.arabicInk}" alt="">
-  <svg class="chrome" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg"></svg>
+  <svg class="chrome" xmlns="http://www.w3.org/2000/svg"></svg>
   ${head}
   <aside class="rail"><span class="cn"></span><i></i><span class="ct tech"></span></aside>
   <main class="body"></main>
@@ -477,10 +467,11 @@ function sheets(f: SopFacts, a: Assets): { cover: string; sheet: string } {
   return { cover, sheet };
 }
 
-/** What the writing page needs of the paper: its rules, its cover, its control page and an empty sheet (DC-38). */
-export type PaperPieces = { css: string; cover: string; control: string; sheet: string; look: Look; auto: { forms: string; history: string } };
+/** What the writing page needs of the paper: its rules, its cover, its control page and an empty sheet (DC-38). A form has neither of the two. */
+export type PaperPieces = { css: string; cover: string; control: string; sheet: string; look: Look; auto: Auto };
 export function paperPieces(f: SopFacts, names: string[], savedOn: string, root = process.cwd()): PaperPieces {
-  return { css: CSS + RICH_CSS, ...sheets(f, assets(root)), control: controlBlocks(f, savedOn, names).slice(0, -1).join("\n"), look: lookOf(f), auto: autoHtml(f) };
+  const { cover, sheet } = sheets(f, assets(root)), form = f.kind === "Form";
+  return { css: CSS + RICH_CSS, cover: form ? "" : cover, sheet, control: form ? "" : controlBlocks(f, savedOn, names).slice(0, -1).join("\n"), look: lookOf(f), auto: autoHtml(f) };
 }
 
 /** The paper as every place of AEGIS makes it: when it is sent for review, corrected, approved, or in the night. */
@@ -492,22 +483,22 @@ export const paperOf: MakePaper = (facts, text, savedAt, picture) => sopPaperHtm
  */
 export function sopPaperHtml(f: SopFacts, t: SopText, savedOn: string, root = process.cwd(), screenNote?: string, picture: (sha: string) => string = () => ""): string {
   const a = assets(root);
-  const form = f.kind === "Form", doc = docOf(t);
+  const form = f.kind === "Form", doc = docOf(t), wide = !!doc?.attrs.wide;
   const n = doc && numbersOf(doc, !!f.forms.length), names = n && n.parts.map((p) => p.name);
   const flow = (
-    form ? formBlocks(f, t, savedOn)
+    form ? (doc ? [] : formBlocks(f, t, savedOn)) // a form written on its pages has its head in its text
       : names ? controlBlocks(f, savedOn, names).slice(0, -1) // the text begins on a page of its own
         : f.kind === "Document" ? [...controlBlocks(f, savedOn, documentParts(f, t).map((p) => p.name)), ...documentBlocks(f, t)]
           : [...controlBlocks(f, savedOn), ...contentBlocks(f, t)]
   ).join("\n");
-  const { cover, sheet } = sheets(f, a);
+  const { cover, sheet } = sheets(f, a, wide);
   const look = JSON.stringify(lookOf(f)).replace(/</g, "\\u003c");
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(f.code)} ${esc(f.title)}</title><style>${a.fonts}${CSS}${doc ? RICH_CSS : ""}</style>${
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(f.code)} ${esc(f.title)}</title><style>${a.fonts}${CSS}${doc ? RICH_CSS : ""}${wide ? "@page { size: A4 landscape; }" : ""}</style>${
     // DC-11: a preview is never a printed copy. Only the PDF, stamped with the reader's name, is printed.
     screenNote ? `<style>@media print { body > * { display: none !important; } body::before { content: "This preview is not for printing. Open the PDF in AEGIS: it carries your name and the time."; font: 12pt ${TECH}; } }</style>` : ""
   }</head>
-<body${form ? ' class="form-paper"' : ""}>
+<body${form && !doc ? ' class="form-paper"' : ""}>
 ${screenNote ? `<p class="screen-note">${esc(screenNote)}</p>` : ""}
 ${form ? "" : cover}
 <div id="pages"></div>

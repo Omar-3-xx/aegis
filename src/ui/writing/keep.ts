@@ -1,4 +1,4 @@
-import { richFrom, type Rich, type RichKind } from "@/lib/rich";
+import { asRich, richFrom, type Rich, type RichKind } from "@/lib/rich";
 import { beforeText, type KeptBefore } from "./before";
 import type { TextSource, TextVersion } from "@/lib/sop-text";
 import type { Held, Opened } from "@/lib/sop-writing";
@@ -24,6 +24,7 @@ export type Offered = { at: number; text: Rich };
 export type Saved = { saved: boolean; missing: string[]; version: number; versions: TextVersion[]; paper: string };
 type Setup = {
   code: string;
+  title: string;
   issueId: number;
   userId: number;
   kind: RichKind;
@@ -160,7 +161,7 @@ export function openKeeper(s: Setup): Keeper {
     }
     const old = read<KeptBefore>(before);
     if (!old?.text) return;
-    const text = store(() => richFrom(beforeText(old), s.kind).toJSON() as Rich, null);
+    const text = store(() => asRich(richFrom(beforeText(old), s.kind, s.title)), null);
     if (text && JSON.stringify(text) !== now) s.offer({ at: old.at, text });
     else forget(before);
   }

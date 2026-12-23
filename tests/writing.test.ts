@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { history, undo } from "prosemirror-history";
+import { undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { splitListItem } from "prosemirror-schema-list";
-import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
-import { tableEditing } from "prosemirror-tables";
+import { TextSelection, type Transaction } from "prosemirror-state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { compareIssues, writtenParas } from "../src/lib/compare.ts";
 import { getIssue, latestRound, openRevision, recordReview } from "../src/lib/documents.ts";
@@ -22,8 +21,9 @@ import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
 import { paperOf, sopPaperHtml } from "../src/paper/paper.ts";
 import {
-  followWords, guard, indent, insertTable, linkedFirst, linking, linkLine, moveBy, nameStep, numbering, putAt, startSection, type Place, stepsToName, underHeading } from "../src/ui/writing/commands.ts";
+  followWords, indent, insertTable, linkedFirst, linkLine, moveBy, nameStep, putAt, startSection, type Place, stepsToName, underHeading } from "../src/ui/writing/commands.ts";
 import { column, fitWidths, widthsOf } from "../src/ui/writing/tables.ts";
+import { handOn } from "./hand.ts";
 import { approve, auditActions, beforeSchema25, lastAudit, makeWorld, pdfBytes, shapeOf, TODAY, type World } from "./helpers.ts";
 
 /**
@@ -316,30 +316,6 @@ describe("a text written in the boxes of before comes onto its pages word for wo
   });
 });
 
-/** A hand on a text, as the writing page has it, without a screen. */
-function handOn(doc: Node, mayWrite = true) {
-  const said: string[] = [];
-  const h = {
-    said,
-    state: EditorState.create({ doc, plugins: [history(), tableEditing(), guard({ mayWrite: () => mayWrite, say: (t) => said.push(t) }), numbering(() => true), linking()] }),
-    dispatch(tr: Transaction) { h.state = h.state.apply(tr); },
-    /** Puts the cursor at these words, or right after them. */
-    to(words: string, after = false) {
-      let pos = -1;
-      h.state.doc.descendants((n, p) => {
-        if (pos < 0 && n.isText && n.text!.includes(words)) pos = p + n.text!.indexOf(words) + (after ? words.length : 0);
-        return true;
-      });
-      if (pos < 0) throw new Error(`"${words}" is not in the text.`);
-      h.dispatch(h.state.tr.setSelection(TextSelection.create(h.state.doc, pos)));
-      return h;
-    },
-    type(words: string) { h.dispatch(h.state.tr.insertText(words)); return h; },
-    steps: () => plainOf(h.state.doc).procedure.map((s) => [s.heading, s.text]),
-  };
-  return h;
-}
-
 describe("AEGIS writes every number, and a line that names a step follows it (DC-37)", () => {
   it("DC-37 a step moved up or down takes its lines with it, and every number and every line that names one follows", () => {
     const h = handOn(richFrom(FULL, "SOP")).to("Telling Quality");
@@ -393,6 +369,7 @@ describe("AEGIS writes every number, and a line that names a step follows it (DC
     back.to("Close it.");
     expect(refs(back)).toBe(before + 1);
     undo(back.state, back.dispatch);
+    expect(back.steps()[2][1]).toBe("7.3.1. Clean the fridge. See step 7.2.1");
     back.to("Clean the fridge.").to("Close it.");
     expect(refs(back)).toBe(before);
     // Its own line moves while it is being written: the number still means the step it meant.

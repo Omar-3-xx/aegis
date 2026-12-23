@@ -4,19 +4,20 @@ import { gapCursor } from "prosemirror-gapcursor";
 import { closeHistory, history, redo, redoDepth, undo, undoDepth } from "prosemirror-history";
 import { inputRules, undoInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
-import { DOMParser as Reader, DOMSerializer, type Node } from "prosemirror-model";
+import { DOMParser as Reader, DOMSerializer, Fragment, Slice, type Node } from "prosemirror-model";
 import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Selection, type Command } from "prosemirror-state";
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
 import { follow as followLines, lineAt, linesIn, wordsOf } from "@/lib/lines";
-import { idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
-import { chrome, flowPages, furnish, GAP_MM, MM, PAGE_MM, type Measured } from "@/paper/pages.mjs";
+import { asForm, asRich, idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
+import { chrome, flowPages, furnish, GAP_MM, MM, sheetOf, type Measured } from "@/paper/pages.mjs";
 import type { PaperPieces } from "@/paper/paper";
-import { contentsHtml } from "@/paper/rich-paper";
+import { contentsHtml, sheetClass } from "@/paper/rich-paper";
 import {
-  align, alignedTo, bold, clearAcross, dropNumber, followWords, guard, indent, inNode, insertBreak, insertTable, italic, lastCell, lineEnd, linkedFirst, linking, linkLine, listAt, M, marked, moveBy, N, nameStep,
-  nextCell, numbering, numbersIn, NUMBERS, outdent, putAt, putBlock, sectionAt, selectSection, startSection, stepsToName, sub, sup, toggleList, toggleNote, toggleStep, typed, underHeading, underline, type Place,
+  align, alignedTo, bold, clearAcross, dropNumber, followWords, guard, indent, inNode, insertBox, insertBreak, insertLines, insertRule, insertSpace, insertTable, isForm, italic, lastCell, lineEnd, linkedFirst, linking,
+  linkLine, listAt, M, marked, moreLines, moveBy, N, nameStep, nextCell, numbering, numbersIn, NUMBERS, outdent, putAt, putBlock, sectionAt, selectSection, sizeSpace, startSection, stepsToName, sub, sup, toggleList,
+  toggleNote, toggleStep, turnSheet, typeAfter, typed, underHeading, underline, type Place,
 } from "./commands";
 import { el, hasWords } from "./dom";
 import { look } from "./look";
@@ -24,8 +25,8 @@ import { goNear, marksIn, marksPlugin, putMarks, readerHand, spotsOn, type Mark,
 import { endPages, PAGES, pagesPlugin } from "./pages-plugin";
 import { lose, readPaste, type KeepPicture, type Struck } from "./paste";
 import { printable } from "../picture";
-import { column, columnDrag, evenColumns, headingRow, isHeading, roomForWords, rowLess, tablesIn, TableView } from "./tables";
-import { AutoView, PictureView, RefView, SectionView, type Fills } from "./views";
+import { column, columnDrag, evenColumns, headingRow, hideLines, isHeading, roomForWords, rowHeight, rowLess, tablesIn, TableView } from "./tables";
+import { AutoView, LinesView, PictureView, RefView, SectionView, type Fills } from "./views";
 
 /**
  * DC-36 to DC-38: the text of a document, written on the pages it is printed on. This file holds the text and the paper
@@ -40,6 +41,8 @@ export type Part = { no: string; name: string; key: string; page: number };
 export type Seen = {
   step: boolean; strong: boolean; em: boolean; underline: boolean; sup: boolean; sub: boolean; ol: boolean; ul: boolean; note: boolean;
   inList: boolean; inTable: boolean; picture: boolean; merge: boolean; split: boolean; heading: boolean; align: string | null; undo: boolean; redo: boolean;
+  /** On a form: the paper lies on its side, the table prints no lines, and the space or the lines to write on that are chosen. */
+  wide: boolean; bare: boolean; space: boolean; lines: number;
   at: string; page: number; pages: number; parts: Part[]; zoom: number;
 };
 export type Setup = {
@@ -109,10 +112,10 @@ export type Editor = {
 };
 export type Act =
   | "undo" | "redo" | "step" | "bold" | "italic" | "underline" | "sup" | "sub" | "numbers" | "bullets" | "in" | "out" | "left" | "center" | "right" | "note" | "page" | "up" | "down"
-  | "rowAbove" | "rowBelow" | "rowLess" | "columnLeft" | "columnRight" | "columnLess" | "merge" | "split" | "heading" | "even" | "tableLess" | "larger" | "smaller" | "pictureLess";
+  | "rowAbove" | "rowBelow" | "rowLess" | "columnLeft" | "columnRight" | "columnLess" | "merge" | "split" | "heading" | "even" | "tableLess" | "larger" | "smaller" | "less"
+  | "box" | "space" | "lines" | "rule" | "turn" | "spaceLonger" | "spaceShorter" | "spaceToEnd" | "moreLines" | "fewerLines" | "taller" | "shorter" | "bare";
 
 const FACES = ["300 17pt 'Barlow Semi Condensed'", "400 10pt 'Barlow Semi Condensed'", "600 9pt 'Barlow Semi Condensed'", "400 9.6pt 'Source Serif 4'", "italic 400 9.6pt 'Source Serif 4'", "600 10.5pt 'Source Serif 4'"];
-const PITCH = (PAGE_MM + GAP_MM) * MM;
 /** The room a desk keeps around its paper. */
 const EDGE = 28;
 
@@ -121,6 +124,8 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
   const from = `${setup.code}:${setup.issueId}`;
   let { pieces, forms } = setup, writing = setup.mayWrite, closed = false;
+  /** The sheet the text stands on now: a form may lie on its side (DC-43). */
+  const wide = () => !!view.state.doc.attrs.wide, sheet = () => sheetOf(wide()), pitch = () => sheet().h + GAP_MM;
   root.innerHTML = "";
   root.append(el("style", "", look(pieces.css)));
   const room = root.appendChild(el("div", "room")), sizer = room.appendChild(el("div", "sizer")), scale = sizer.appendChild(el("div", "scale"));
@@ -187,13 +192,15 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
 
   const view: EditorView = new EditorView(place, {
     state: stateOf(richSchema.nodeFromJSON(setup.text)),
-    attributes: () => ({ class: `wr ${kind() === "SOP" ? "sop" : "doc"}${setup.notes?.pick ? " rv" : ""}`, spellcheck: setup.notes?.pick ? "false" : "true", lang: "en", role: "textbox", "aria-multiline": "true", "aria-label": `The text of ${setup.code}`, ...(setup.notes?.pick ? { tabindex: "0", "aria-readonly": "true" } : {}) }),
+    attributes: (s) => ({ class: `wr ${sheetClass(s.doc)}${setup.notes?.pick ? " rv" : ""}`, spellcheck: setup.notes?.pick ? "false" : "true", lang: "en", role: "textbox", "aria-multiline": "true", "aria-label": `The text of ${setup.code}`, ...(setup.notes?.pick ? { tabindex: "0", "aria-readonly": "true" } : {}) }),
     nodeViews: {
       section: (n, _v, _g, deco) => new SectionView(n, deco, fills),
+      head: (n, _v, _g, deco) => auto(new AutoView(n, deco, fills)),
       forms: (n, _v, _g, deco) => auto(new AutoView(n, deco, fills)),
       history: (n, _v, _g, deco) => auto(new AutoView(n, deco, fills)),
       table: (n) => new TableView(n),
       image: (n, v, g) => new PictureView(n, v, g, fills),
+      lines: (n) => new LinesView(n),
       ref: (n, _v, _g, deco) => new RefView(n, deco),
     },
     scrollMargin: { top: 40, bottom: 60, left: 0, right: 0 }, scrollThreshold: { top: 40, bottom: 60, left: 0, right: 0 },
@@ -210,6 +217,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       if (!tr.getMeta(PAGES)) show();
     },
     handleTextInput(v, _from, _to, text) {
+      if (typeAfter(v, text)) return true;
       if (v.state.selection.empty || !clearAcross(v.state)) return false;
       clearAcross(v.state, v.dispatch);
       v.dispatch(v.state.tr.insertText(text));
@@ -243,6 +251,12 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
         return true;
       },
     },
+    // The dots and the boxes of a form that is pasted are spaces to write in and boxes to tick, as in one that is read from a file.
+    transformPasted(slice, v) {
+      if (!isForm(v.state) || !slice.content.firstChild?.isBlock) return slice;
+      const list = asForm(slice.content.content as Node[], true);
+      return new Slice(Fragment.from(list), list[0].isLeaf ? 0 : slice.openStart, list.at(-1)!.isLeaf ? 0 : slice.openEnd);
+    },
     transformPastedHTML: (html) => (/data-pm-slice/.test(html) ? ownWords(html) : html),
     clipboardSerializer: copier(),
     // A picture by itself.
@@ -263,15 +277,13 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       return true;
     },
   });
-  function kind(): string {
-    return setup.text.attrs?.kind === "Document" ? "Document" : "SOP";
-  }
   function auto(v: AutoView): AutoView {
     autos.set(v.dom, v);
     return v;
   }
 
   // ── The pages ──
+  /** `fronts` counts the pages before the text: the cover and the control page. A form has none. */
   let measured: Measured | null = null, fit = true, zoom = 1, sized = 1, fronts = 0, names = "", around = "", tallSaid = 0;
   function dirty(byTyping = false) {
     if (byTyping) follow = true;
@@ -304,7 +316,9 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   const blankSheet = () => {
     const t = el("template");
     t.innerHTML = pieces.sheet;
-    return t.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    const pg = t.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    pg.classList.remove("wide");
+    return pg;
   };
   /** The cover and the control page, which AEGIS fills in. The contents follow the headings of the text. */
   function frontPages() {
@@ -317,33 +331,36 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     control.innerHTML = pieces.control;
     const toc = control.querySelector("nav.toc");
     if (toc) toc.outerHTML = contentsHtml(now);
-    front.replaceChildren(cover.content.firstElementChild!);
-    front.querySelector(".cv-chrome")!.innerHTML = chrome(pieces.look, 0, true);
-    const pages = flowPages(Array.from(control.children), () => front.appendChild(blankSheet()));
-    fronts = pages.length;
-    pages.forEach((pg) => (pg.dataset.no = pg._sec.no));
+    front.replaceChildren(...cover.content.children);
+    const drawn = front.querySelector(".cv-chrome");
+    if (drawn) drawn.innerHTML = chrome(pieces.look, 0, true);
+    if (control.children.length) flowPages(Array.from(control.children), () => front.appendChild(blankSheet())).forEach((pg) => (pg.dataset.no = pg._sec.no));
+    fronts = front.children.length;
   }
   function putSheets(m: Measured) {
-    const total = m.pages + fronts + 1, sig = JSON.stringify([total, m.starts]);
+    const total = m.pages + fronts, side = wide(), sig = JSON.stringify([total, m.starts, side]);
     if (sig !== around) {
       around = sig;
       while (sheets.children.length > m.pages) sheets.lastElementChild!.remove();
-      while (sheets.children.length < m.pages) {
-        const pg = blankSheet();
-        pg.style.top = `${sheets.children.length * (PAGE_MM + GAP_MM)}mm`;
-        sheets.append(pg);
-      }
-      const all = [...Array.from(front.querySelectorAll(":scope > .page:not(.cover)"), () => ({ no: "00", name: "Document control" })), ...m.starts];
-      [...front.querySelectorAll(":scope > .page:not(.cover)"), ...sheets.children].forEach((pg, i) => furnish(pg, pieces.look, { ...all[i], page: i + 2, total, frac: (i + 1) / all.length }));
-      paper.style.height = `${m.pages * (PAGE_MM + GAP_MM) - GAP_MM}mm`;
+      while (sheets.children.length < m.pages) sheets.append(blankSheet());
+      Array.from(sheets.children as HTMLCollectionOf<HTMLElement>).forEach((pg, i) => {
+        pg.classList.toggle("wide", side);
+        pg.style.top = `${i * pitch()}mm`;
+      });
+      const control = [...front.querySelectorAll(":scope > .page:not(.cover)")], first = total - m.pages - control.length + 1;
+      const all = [...control.map(() => ({ no: "00", name: "Document control" })), ...m.starts];
+      [...control, ...sheets.children].forEach((pg, i) => furnish(pg, pieces.look, { ...all[i], page: i + first, total, frac: (i + 1) / all.length }));
+      paper.style.height = `${m.pages * pitch() - GAP_MM}mm`;
       size();
     }
-    for (const a of front.querySelectorAll<HTMLElement>(".tp")) a.textContent = String((m.pageOf.get(a.dataset.for!) ?? 0) + fronts + 2).padStart(2, "0");
+    for (const a of front.querySelectorAll<HTMLElement>(".tp")) a.textContent = String((m.pageOf.get(a.dataset.for!) ?? 0) + fronts + 1).padStart(2, "0");
   }
   function size() {
-    if (fit) zoom = Math.max(0.3, Math.min(1.3, (desk.clientWidth - (setup.notes?.side() ?? 0) - EDGE) / (210 * MM)));
+    const { w } = sheet();
+    if (fit) zoom = Math.max(0.3, Math.min(1.3, (desk.clientWidth - (setup.notes?.side() ?? 0) - EDGE) / (w * MM)));
+    scale.style.width = `${w}mm`;
     scale.style.transform = `scale(${zoom})`;
-    sizer.style.width = `${210 * MM * zoom}px`;
+    sizer.style.width = `${w * MM * zoom}px`;
     sizer.style.height = `${scale.offsetHeight * zoom}px`;
     // The line you were reading stays where it was when the page gets larger or smaller.
     if (zoom !== sized) desk.scrollTop *= zoom / sized;
@@ -364,29 +381,29 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     });
   }
   function seenNow(): Seen {
-    const s = view.state, table = isInTable(s), list = listAt(s)?.node.type, pageOf = measured?.pageOf;
+    const s = view.state, table = isInTable(s), list = listAt(s)?.node.type, pageOf = measured?.pageOf, chosen = s.selection instanceof NodeSelection ? s.selection.node : null;
     const pages = measured?.pages ?? 1, read = writing ? null : readNow();
     let page = 0;
     try {
-      if (!read) page = Math.floor((view.coordsAtPos(s.selection.head).top - paper.getBoundingClientRect().top) / zoom / PITCH);
+      if (!read) page = Math.floor((view.coordsAtPos(s.selection.head).top - paper.getBoundingClientRect().top) / zoom / (pitch() * MM));
     } catch {
       // The cursor stands nowhere yet.
     }
     return {
       step: inNode(s, N.step), strong: marked(s, M.strong), em: marked(s, M.em), underline: marked(s, M.underline), sup: marked(s, M.sup), sub: marked(s, M.sub),
       ol: list === N.ordered_list, ul: list === N.bullet_list, note: inNode(s, N.note), inList: !!list, inTable: table,
-      picture: s.selection instanceof NodeSelection && s.selection.node.type === N.image,
+      picture: chosen?.type === N.image, space: chosen?.type === N.blank, lines: chosen?.type === N.lines ? chosen.attrs.n : 0, wide: wide(), bare: table && !!selectedRect(s).table.attrs.bare,
       merge: table && mergeCells(s), split: table && splitCell(s), heading: table && isHeading(selectedRect(s).table),
       align: alignedTo(s), undo: undoDepth(s) > 0, redo: redoDepth(s) > 0,
       at: read ? read.at : (numbersIn(s).parts.findLast((p) => p.pos <= s.selection.from)?.no ?? ""),
-      page: read ? read.page : Math.max(0, Math.min(pages - 1, page)) + fronts + 2, pages: pages + fronts + 1,
-      parts: numbersIn(s).parts.map((p) => ({ no: p.no, name: p.name, key: p.key, page: (pageOf?.get(p.no) ?? 0) + fronts + 2 })), zoom: Math.round(zoom * 100),
+      page: read ? read.page : Math.max(0, Math.min(pages - 1, page)) + fronts + 1, pages: pages + fronts,
+      parts: numbersIn(s).parts.map((p) => ({ no: p.no, name: p.name, key: p.key, page: (pageOf?.get(p.no) ?? 0) + fronts + 1 })), zoom: Math.round(zoom * 100),
     };
   }
   /** Whoever only reads has no cursor: the page and the section are those the desk stands at. */
   function readNow(): { page: number; at: string } {
     const y = desk.getBoundingClientRect().top + desk.clientHeight * 0.4, above = (e: Element) => e.getBoundingClientRect().top <= y;
-    return { page: Math.max(1, [...front.children, ...sheets.children].filter(above).length), at: Array.from(view.dom.querySelectorAll<HTMLElement>("h2.s")).findLast(above)?.dataset.sec ?? "" };
+    return { page: Math.max(1, [...front.children, ...sheets.children].filter(above).length), at: Array.from(view.dom.querySelectorAll<HTMLElement>("[data-sec]")).findLast(above)?.dataset.sec ?? "" };
   }
   const scrolled = () => {
     if (!writing) show();
@@ -412,7 +429,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   // ── Pictures ──
   async function keepOne(blob: Blob): Promise<{ sha: string; r: number; w: number }> {
     const { blob: small, width, height } = await printable(blob), got = await setup.sendPicture(small);
-    return { sha: got.sha, r: Number((got.width / got.height || width / height).toFixed(5)), w: Math.max(15, Math.min(100, Math.round((width / (164 * MM)) * 100))) };
+    return { sha: got.sha, r: Number((got.width / got.height || width / height).toFixed(5)), w: Math.max(15, Math.min(100, Math.round((width / (sheet().text * MM)) * 100))) };
   }
   const keepOrNull: KeepPicture = async (blob) => {
     try {
@@ -547,6 +564,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   }
   function replaceWhole(doc: Node) {
     const tr = closeHistory(view.state.tr).replaceWith(0, view.state.doc.content.size, doc.content);
+    if (doc.attrs.wide !== view.state.doc.attrs.wide) tr.setDocAttribute("wide", doc.attrs.wide);
     view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(1), 1)));
     const fixed = fixTables(view.state);
     if (fixed) view.dispatch(fixed);
@@ -578,6 +596,12 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     const tr = view.state.tr.setNodeAttribute(selection.from, "w", Math.max(8, Math.min(100, selection.node.attrs.w + by)));
     view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
   });
+  /** The room a chosen space has to the end of its line, in percent of the line: a longer one would fall to the next line. */
+  const roomOf = (): number => {
+    const e = view.nodeDOM(view.state.selection.from), line = e instanceof Element ? e.closest("p")?.getBoundingClientRect() : null;
+    return line ? ((line.right - (e as Element).getBoundingClientRect().left) / line.width) * 100 : 100;
+  };
+  const spaceBy = (by: 1 | -1 | 0) => use(() => sizeSpace(view, by, roomOf()));
   const tools: Record<Act, () => void> = {
     undo: command(undo), redo: command(redo), step: use(() => (linkLine(view), toggleStep(view))), bold: command(bold), italic: command(italic), underline: command(underline), sup: command(sup), sub: command(sub),
     numbers: use(() => toggleList(view, N.ordered_list)), bullets: use(() => toggleList(view, N.bullet_list)), in: command(linkedFirst(indent)), out: command(linkedFirst(outdent)),
@@ -585,7 +609,10 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     up: use(() => moveBy(view, -1)), down: use(() => moveBy(view, 1)),
     rowAbove: command(addRowBefore), rowBelow: command(addRowAfter), rowLess: command(rowLess), columnLeft: command(column("before")), columnRight: command(column("after")), columnLess: command(column("less")),
     merge: command(mergeCells), split: command(splitCell), heading: command(headingRow), even: command(evenColumns), tableLess: command(deleteTable),
-    larger: wider(10), smaller: wider(-10), pictureLess: use(() => view.dispatch(view.state.tr.deleteSelection())),
+    larger: wider(10), smaller: wider(-10), less: use(() => view.dispatch(view.state.tr.deleteSelection())),
+    box: use(() => insertBox(view)), space: use(() => insertSpace(view)), lines: use(() => insertLines(view)), rule: use(() => insertRule(view)), turn: use(() => turnSheet(view)),
+    spaceLonger: spaceBy(1), spaceShorter: spaceBy(-1), spaceToEnd: spaceBy(0), moreLines: use(() => moreLines(view, 1)), fewerLines: use(() => moreLines(view, -1)),
+    taller: command(rowHeight(1)), shorter: command(rowHeight(-1)), bare: command(hideLines),
   };
   const paperTop = () => paper.getBoundingClientRect().top - desk.getBoundingClientRect().top + desk.scrollTop - EDGE / 2;
   function goTo(pos: number) {
@@ -620,7 +647,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
   void Promise.all(FACES.map((f) => document.fonts.load(f))).then(() => dirty(), () => undefined);
 
   return {
-    text: () => withTall().toJSON() as Rich,
+    text: () => asRich(withTall()),
     load(text, byAuthor = false) {
       const doc = richSchema.nodeFromJSON(text);
       if (byAuthor) replaceWhole(doc);
@@ -660,7 +687,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       const part = numbersIn(view.state).parts.find((p) => p.no === no);
       if (!part) return;
       const at = Selection.near(view.state.doc.resolve(part.pos + 1), 1);
-      if (part.key !== "forms" && part.key !== "history") view.dispatch(view.state.tr.setSelection(at));
+      if (!view.state.doc.nodeAt(part.pos)?.isAtom) view.dispatch(view.state.tr.setSelection(at));
       view.focus();
       view.dom.querySelector(`[data-sec="${no}"]`)?.scrollIntoView({ block: "start" });
     },

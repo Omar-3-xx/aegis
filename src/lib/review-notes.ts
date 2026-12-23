@@ -3,7 +3,7 @@ import { answerBefore, isSettled, reviewedTogether, type Reviewed } from "./revi
 import { getDocumentById, getIssue, latestRound, openIssue, opensDocument, recordPrint, reviewsOf, type DocumentRow, type ReviewRow } from "./documents.ts";
 import { follow, lineAt, linesIn, placeIn, wordsOf, type Line, type Span } from "./lines.ts";
 import { draftSource } from "./pack.ts";
-import { numbersOf, richSchema, type Numbers, type Rich, type RichKind } from "./rich.ts";
+import { numbersOf, richSchema, type Numbers, type Rich } from "./rich.ts";
 import { latestSopText, storedText, writtenKind } from "./sop-text.ts";
 import { onItsPages } from "./sop-writing.ts";
 import type { NoteAnswerKind } from "./store/note-schema.ts";
@@ -55,7 +55,7 @@ export function sentNotes(db: Db, issueId: number): Map<number, Note[]> {
 /** The words of an issue as they are read under review: the last saved text on its pages, or null for an uploaded PDF. */
 export function pagesOf(db: Db, item: Reviewed): { text: Rich; sha256: string; saved_at: string } | null {
   const saved = latestSopText(db, item.issue.id);
-  return saved && draftSource(db, item.issue) === "text" ? { text: onItsPages(saved.text, writtenKind(item.doc.type) as RichKind), sha256: saved.sha256, saved_at: saved.saved_at } : null;
+  return saved && draftSource(db, item.issue) === "text" ? { text: onItsPages(saved.text, writtenKind(item.doc.type), item.doc.title), sha256: saved.sha256, saved_at: saved.saved_at } : null;
 }
 type Read = { lines: Line[]; n: Numbers };
 export function readLines(text: Rich): Read {
@@ -63,12 +63,12 @@ export function readLines(text: Rich): Read {
   return { lines: linesIn(doc, n), n };
 }
 /** Every saved text the comments were written on, read once. */
-function textsOf(db: Db, issueId: number, kind: RichKind): (sha: string) => Read | null {
+function textsOf(db: Db, { doc, issue }: Reviewed): (sha: string) => Read | null {
   const known = new Map<string, Read | null>();
   return (sha) => {
     if (!known.has(sha)) {
-      const row = db.prepare("SELECT content FROM sop_texts WHERE issue_id = ? AND content_sha256 = ? LIMIT 1").get(issueId, sha) as { content: string } | undefined;
-      known.set(sha, row ? readLines(onItsPages(storedText(row.content), kind)) : null);
+      const row = db.prepare("SELECT content FROM sop_texts WHERE issue_id = ? AND content_sha256 = ? LIMIT 1").get(issue.id, sha) as { content: string } | undefined;
+      known.set(sha, row ? readLines(onItsPages(storedText(row.content), writtenKind(doc.type), doc.title)) : null);
     }
     return known.get(sha)!;
   };
@@ -80,7 +80,7 @@ function textsOf(db: Db, issueId: number, kind: RichKind): (sha: string) => Read
  * no longer says them is looked for again by the words.
  */
 export function placeNotes(db: Db, item: Reviewed, notes: Note[], text: Rich): Map<number, Span | null> {
-  const now = readLines(text), textOf = textsOf(db, item.issue.id, writtenKind(item.doc.type) as RichKind), out = new Map<number, Span | null>();
+  const now = readLines(text), textOf = textsOf(db, item), out = new Map<number, Span | null>();
   for (const [sha, some] of Map.groupBy(notes.filter((n) => n.from_pos !== null), (n) => n.text_sha256!)) {
     const then = textOf(sha);
     const at = some.map((n): Span => ({ from: n.from_pos!, to: n.to_pos! }));
@@ -238,7 +238,7 @@ export function settledNotes(db: Db, item: Reviewed, reviewerId: number): Settle
   const notes = before && !before.ended ? notesOf(db, before.id) : [];
   if (!notes.length) return [];
   const at = pages ? placeNotes(db, item, notes, pages.text) : new Map<number, Span | null>(), lines = pages ? readLines(pages.text).lines : [];
-  const textOf = textsOf(db, item.issue.id, writtenKind(item.doc.type) as RichKind);
+  const textOf = textsOf(db, item);
   return notes.map((n) => {
     const is = at.get(n.id) ?? null, then = n.from_pos === null ? null : textOf(n.text_sha256!);
     return { ...n, was: (then && lineAt(then.lines, n.from_pos!, n.to_pos!)?.text) ?? n.said, at: is, now: is ? (lineAt(lines, is.from, is.to)?.text ?? null) : null };

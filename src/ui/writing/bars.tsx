@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { RichKind } from "@/lib/rich";
 import type { Act, Editor, Seen } from "./editor";
 
 /** DC-36: the tools of the writing page, as buttons with their words. Each bar is one stop of the Tab key; the arrows go from button to button inside it. */
@@ -34,6 +35,15 @@ const ICON = {
   ),
   note: <I d="M3 3v10M6 5h8M6 8h8M6 11h5" />,
   page: <I d="M4 1.5v4.5h8V1.5M4 14.5V10h8v4.5M1 8h2M5 8h2M9 8h2M13 8h2" />,
+  box: <I d="M3 3h10v10H3z" />,
+  space: <I d="M1.5 12.5h13M3 9.5l1.8-5.5h.9L7.5 9.5M3.6 7.8h3.3" />,
+  lines: <I d="M2 4h12M2 8h12M2 12h12" />,
+  rule: (
+    <I d="M4 3.5h8M4 12.5h8">
+      <path d="M1.5 8h13" strokeWidth="2.2" />
+    </I>
+  ),
+  side: <I d="M1.5 4h13v8.5h-13zM4 7h8M4 9.5h5" />,
 };
 
 type ButtonProps = { title: string; on?: boolean; off?: boolean; act: () => void; children: ReactNode; opens?: boolean };
@@ -86,8 +96,8 @@ function Pop({ close, children, label }: { close: () => void; children: ReactNod
   );
 }
 
-const COLS = 8, ROWS = 7;
-function TableSize({ choose }: { choose: (rows: number, cols: number) => void }) {
+const COLS = 8;
+function TableSize({ rows, choose }: { rows: number; choose: (rows: number, cols: number) => void }) {
   const [size, setSize] = useState([1, 1]), grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
     grid.current?.querySelector("button")?.focus();
@@ -102,8 +112,8 @@ function TableSize({ choose }: { choose: (rows: number, cols: number) => void })
   const said = (r: number, c: number) => `${r} ${r === 1 ? "row" : "rows"}, ${c} ${c === 1 ? "column" : "columns"}`;
   return (
     <>
-      <div className="wp-cells" ref={grid} onKeyDown={keys}>
-        {Array.from({ length: ROWS * COLS }, (_, i) => {
+      <div className={rows > 9 ? "wp-cells many" : "wp-cells"} ref={grid} onKeyDown={keys}>
+        {Array.from({ length: rows * COLS }, (_, i) => {
           const r = Math.floor(i / COLS) + 1, c = (i % COLS) + 1;
           return <button key={i} type="button" tabIndex={i ? -1 : 0} aria-label={said(r, c)} className={r <= size[0] && c <= size[1] ? "on" : undefined} onMouseEnter={() => setSize([r, c])} onFocus={() => setSize([r, c])} onClick={() => choose(r, c)} />;
         })}
@@ -144,9 +154,10 @@ function StepList({ steps, choose }: { steps: { pos: number; label: string; text
   );
 }
 
-export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; editor: () => Editor | null; off: boolean; pickPicture: () => void }) {
+/** `kind` says how the headings are numbered, and gives a form the tools of what is left for the pen (DC-43). */
+export function Bars({ kind, seen, editor, off, pickPicture }: { kind: RichKind; seen: Seen | null; editor: () => Editor | null; off: boolean; pickPicture: () => void }) {
   const [open, setOpen] = useState<"table" | "step" | null>(null);
-  const s = seen, act = (a: Act) => () => editor()?.do[a]();
+  const s = seen, form = kind === "Form", act = (a: Act) => () => editor()?.do[a]();
   const shut = () => setOpen(null);
   const escape = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
@@ -163,7 +174,7 @@ export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; ed
         </div>
         <div className="wp-grp">
           <B title="Heading. Makes this line a numbered heading (Ctrl+Alt+1)" on={!!s?.step} act={act("step")}>
-            <b className="wp-n">7.1</b>
+            <b className="wp-n">{kind === "SOP" ? "7.1" : "01"}</b>
             <span>Heading</span>
           </B>
         </div>
@@ -175,7 +186,7 @@ export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; ed
           <B title="Lowered, as in H₂O" on={!!s?.sub} act={act("sub")}><em>x<sub>2</sub></em></B>
         </div>
         <div className="wp-grp">
-          <B title="Numbers. AEGIS writes 7.1.1, 7.1.2 and keeps them right" on={!!s?.ol} act={act("numbers")}>{ICON.numbers}<span>Numbers</span></B>
+          <B title={kind === "SOP" ? "Numbers. AEGIS writes 7.1.1, 7.1.2 and keeps them right" : `Numbers. AEGIS writes ${form ? "1, 2, 3" : "1.1, 1.2"} and keeps them right`} on={!!s?.ol} act={act("numbers")}>{ICON.numbers}<span>Numbers</span></B>
           <B title="Bullets" on={!!s?.ul} act={act("bullets")}>{ICON.bullets}<span>Bullets</span></B>
           <B title="One level in (Tab)" off={!s?.inList} act={act("in")}>{ICON.in}</B>
           <B title="One level out (Shift+Tab)" off={!s?.inList} act={act("out")}>{ICON.out}</B>
@@ -189,18 +200,27 @@ export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; ed
           <B title="Align to the centre" on={s?.align === "center"} act={act("center")}>{ICON.center}</B>
           <B title="Align to the right" on={s?.align === "right"} act={act("right")}>{ICON.right}</B>
         </div>
+        {form ? (
+          <div className="wp-grp">
+            <B title="Box to tick" act={act("box")}>{ICON.box}<span>Box</span></B>
+            <B title="Space to write in. It goes to the end of its line; words written after it make it short" act={act("space")}>{ICON.space}<span>Space</span></B>
+            <B title="Lines to write on" act={act("lines")}>{ICON.lines}<span>Lines</span></B>
+            <B title="Rule. A line across the page, between two parts" act={act("rule")}>{ICON.rule}</B>
+            <B title="Sideways. The paper lies on its side, for a table with many columns" on={!!s?.wide} act={act("turn")}>{ICON.side}<span>Sideways</span></B>
+          </div>
+        ) : null}
         <div className="wp-grp">
           <span className="wp-under">
             <B title="Table. Choose its rows and columns" opens on={open === "table"} act={() => setOpen(open === "table" ? null : "table")}>{ICON.table}<span>Table</span></B>
             {open === "table" ? (
               <Pop close={shut} label="The size of the table">
-                <TableSize choose={(r, c) => (shut(), editor()?.table(r, c))} />
+                <TableSize rows={form ? 18 : 7} choose={(r, c) => (shut(), editor()?.table(r, c))} />
               </Pop>
             ) : null}
           </span>
           <B title="Picture. You can also paste it, or drop it on the page" act={pickPicture}>{ICON.picture}<span>Picture</span></B>
           <B title="Note. It stands out, with a red line beside it" on={!!s?.note} act={act("note")}>{ICON.note}<span>Note</span></B>
-          <span className="wp-under">
+          <span className="wp-under" hidden={form}>
             <B title="Step number. Names another step, and AEGIS keeps the number right" opens on={open === "step"} act={() => setOpen(open === "step" ? null : "step")}><b className="wp-n">see 7.2</b><span>Step number</span></B>
             {open === "step" ? (
               <Pop close={shut} label="The step to name">
@@ -229,9 +249,35 @@ export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; ed
             <B title="Split cell" off={!s.split} act={act("split")}>Split cell</B>
           </div>
           <div className="wp-grp">
-            <B title="Heading row. The first row is the heading of the table" on={s.heading} act={act("heading")}>Heading row</B>
+            <B title="Heading row. The first row is the heading of the table; for more, choose them first" on={s.heading} act={act("heading")}>Heading row</B>
             <B title="Even widths" act={act("even")}>Even widths</B>
             <B title="Remove table" act={act("tableLess")}>Remove table</B>
+          </div>
+          {form ? (
+            <div className="wp-grp">
+              <B title="Taller rows, with more room to write" act={act("taller")}>Taller rows</B>
+              <B title="Shorter rows" act={act("shorter")}>Shorter rows</B>
+              <B title="Hide the lines. They are not printed, and stay dashed here" on={s.bare} act={act("bare")}>Hide the lines</B>
+            </div>
+          ) : null}
+        </Bar>
+      ) : s?.space && !off ? (
+        <Bar label="Tools of the space to write in" off={off} className="wp-second">
+          <b className="wp-of">Space to write in</b>
+          <div className="wp-grp">
+            <B title="Longer" act={act("spaceLonger")}>Longer</B>
+            <B title="Shorter" act={act("spaceShorter")}>Shorter</B>
+            <B title="To the end of the line" act={act("spaceToEnd")}>To the end of the line</B>
+            <B title="Remove it" act={act("less")}>Remove it</B>
+          </div>
+        </Bar>
+      ) : s?.lines && !off ? (
+        <Bar label="Tools of the lines to write on" off={off} className="wp-second">
+          <b className="wp-of">{s.lines === 1 ? "1 line" : `${s.lines} lines`} to write on</b>
+          <div className="wp-grp">
+            <B title="One more line" act={act("moreLines")}>One more</B>
+            <B title="One line fewer" off={s.lines === 1} act={act("fewerLines")}>One fewer</B>
+            <B title="Remove them" act={act("less")}>Remove them</B>
           </div>
         </Bar>
       ) : s?.picture && !off ? (
@@ -240,7 +286,7 @@ export function Bars({ seen, editor, off, pickPicture }: { seen: Seen | null; ed
           <div className="wp-grp">
             <B title="Larger" act={act("larger")}>Larger</B>
             <B title="Smaller" act={act("smaller")}>Smaller</B>
-            <B title="Remove picture" act={act("pictureLess")}>Remove picture</B>
+            <B title="Remove picture" act={act("less")}>Remove picture</B>
           </div>
           <span className="wp-hint">Drag its corner to size it, or drag the picture to another line.</span>
         </Bar>

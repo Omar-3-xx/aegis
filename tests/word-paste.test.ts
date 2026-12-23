@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { EMPTY_SOP_TEXT, LOST, richFrom } from "../src/lib/rich.ts";
-import { latestSopText, saveSopText, sopFacts } from "../src/lib/sop-text.ts";
+import { openIssue } from "../src/lib/documents.ts";
+import { asRich, EMPTY_SOP_TEXT, formOf, LOST, richFrom, richSchema, ROW_MM } from "../src/lib/rich.ts";
+import { latestSopText, normaliseSopText, saveSopText, sopFacts } from "../src/lib/sop-text.ts";
 import { createWithForms, requestSigned } from "../src/lib/pack.ts";
 import { sopPaperHtml } from "../src/paper/paper.ts";
 import { findChrome } from "../src/paper/print.ts";
@@ -42,7 +43,7 @@ type Out = Omit<Pasted, "parts" | "wore"> & { parts: Record<string, string> | nu
 /** Pastes each one of these, as the writing page does, into a section of that key. */
 function paste(list: { html: string; rtf?: string; into: string }[]): Out[] {
   const code = stripTypeScriptTypes(readFileSync(join(import.meta.dirname, "../src/ui/writing/paste.ts"), "utf8"), { mode: "transform" })
-    .replace(/^import .*$/m, `const LOST = ${JSON.stringify(LOST)};`).replace(/^export /gm, "");
+    .replace(/^import .*$/m, `const LOST = ${JSON.stringify(LOST)}, ROW_MM = ${JSON.stringify(ROW_MM)};`).replace(/^export /gm, "");
   return inBrowser<Out[]>(`<!doctype html><meta charset="utf-8"><body><script type="module">${SAY}
 ${code}
 const out = [];
@@ -124,6 +125,20 @@ describe("what a paste from Word becomes (DC-37)", () => {
     expect([lost.kept, lost.lost]).toEqual([0, 1]);
     expect(lost.html).toBe(`<p>Before.</p><p class="lostpic"><b>${LOST}</b></p><p>After.</p>`);
   });
+
+  it("DC-43 a form copied from Word keeps its two rows of headings and the height of its rows, and a row of small boxes is a choice", () => {
+    const lined = "style='border:solid windowtext 1.0pt'", none = "style='border:none'", b = (s: string) => `<p class=MsoNormal><b>${s}</b></p>`;
+    const choice = `<table><tr><td width=100 ${none}>${p("New")}</td><td width=20 ${lined}>${p("&nbsp;")}</td><td width=40 ${none}>${p("&nbsp;")}</td><td width=100 ${none}>${p("Change")}</td><td width=20 ${lined}>${p("&nbsp;")}</td></tr></table>`;
+    const row = `<tr style='height:28.35pt'>${`<td width=100>${p("&nbsp;")}</td>`.repeat(3)}</tr>`;
+    const log = `<table><tr><td width=100 rowspan=2>${b("Fridge")}</td><td width=200 colspan=2>${b("Reading")}</td></tr><tr><td width=100>${b("Morning")}</td><td width=100>${b("Evening")}</td></tr>${row.repeat(3)}</table>`;
+    const [form, sop] = paste([{ into: "form", html: page(choice + log) }, { into: "scope", html: page(choice + log) }]);
+    expect(form.html).toMatch(/^<p>New ☐ {8}Change ☐<\/p><table/);
+    expect(form.html).toContain('data-high="10"');
+    expect(form.html.match(/<th/g)).toHaveLength(4);
+    expect(form.html).toMatch(/<th rowspan="2"><p><b>Fridge<\/b><\/p><\/th><th colspan="2">/);
+    // In an SOP a table is a table: no boxes, no height, one row of headings.
+    expect([sop.html.match(/<table/g)!.length, sop.html.match(/<th[ >]/g)!.length, /☐|data-high/.test(sop.html)]).toEqual([2, 2, false]);
+  });
 });
 
 describe("where the pages of a paper end (DC-38)", () => {
@@ -153,5 +168,28 @@ say([...document.querySelectorAll(".page .body")].map((b) => ({ over: b.scrollHe
     for (const x of table.slice(1)) expect(x.text).toMatch(/^fridge what is done Fridge \d+/i);
     // A heading is never left alone at the foot of a page, nor with the heading row of its table.
     for (const x of pages) expect(x.text).not.toMatch(/Fridges( Fridge What is done)?$/i);
+  });
+
+  it("DC-43 a form that lies on its side goes on over sideways sheets, no row cut, with both rows of its headings on each", async () => {
+    const w = await makeWorld(), N = richSchema.nodes;
+    const { forms } = createWithForms(w.db, w.controller, { type: "SOP", department: "QA", title: "Cold storage", processOwner: "Quality Manager", retention: "standard", authorId: w.author.id, requestRef: requestSigned(TODAY, TODAY) }, ["Fridge log"]);
+    const cell = (words: string, type = N.table_cell, attrs = {}) => type.create(attrs, N.paragraph.create(null, words ? richSchema.text(words) : null)), H = N.table_header;
+    const rows = [
+      N.table_row.create(null, [cell("Fridge", H, { rowspan: 2 }), cell("Reading", H, { colspan: 2 })]), N.table_row.create(null, [cell("Morning", H), cell("Evening", H)]),
+      ...Array.from({ length: 50 }, (_, i) => N.table_row.create(null, [cell(`Row ${i + 1}.`), cell(""), cell("")])),
+    ];
+    const text = normaliseSopText({ rich: asRich(formOf([N.table.create({ high: 10, cols: [40, 30, 30] }, rows)], true)) });
+    const html = sopPaperHtml(sopFacts(w.db, openIssue(w.db, forms[0].id)!.id), text, "now", process.cwd(), "");
+    const pages = inBrowser<{ over: number; w: number; h: number; text: string; row: number }[]>(html.replace("</body>", () => `<script type="module">${SAY}
+await document.fonts.ready;
+await new Promise((r) => setTimeout(r, 1500));
+const mm = (px) => Math.round(px / 96 * 25.4);
+say([...document.querySelectorAll(".page")].map((pg) => { const b = pg.querySelector(".body"), r = pg.getBoundingClientRect(); return { over: b.scrollHeight - b.clientHeight, w: mm(r.width), h: mm(r.height), text: b.innerText.replace(/\\s+/g, " ").trim(), row: mm(b.querySelector("td").getBoundingClientRect().height) }; }));
+</script></body>`));
+    expect(pages.length).toBeGreaterThan(3);
+    for (const x of pages) expect(x).toMatchObject({ w: 297, h: 210, row: 10 });
+    expect(Math.max(...pages.map((x) => x.over))).toBeLessThan(2);
+    expect([...pages.map((x) => x.text).join(" ").matchAll(/Row (\d+)\./g)].map((m) => Number(m[1]))).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
+    for (const x of pages.slice(1)) expect(x.text).toMatch(/^Fridge Reading Morning Evening Row \d+\./i);
   });
 });

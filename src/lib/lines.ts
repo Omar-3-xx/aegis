@@ -1,5 +1,5 @@
 import type { Node } from "prosemirror-model";
-import { hasTail, isEmpty, NOTHING, numbersOf, richSchema, textOf, type Numbers } from "./rich.ts";
+import { hasTail, isEmpty, linesMark, NOTHING, numbersOf, richSchema, textOf, type Numbers } from "./rich.ts";
 
 /**
  * The lines of a text and what became of each one. The comparison of two issues (DC-28), what changed since a reviewer
@@ -113,7 +113,7 @@ export function compareParas<P extends Para>(a: P[], b: P[]): Row<P>[] {
 
 const N = richSchema.nodes;
 /**
- * One line as it is read on the page: a sentence, a heading, a numbered line, the words of a cell, a picture. `from` and `to`
+ * One line as it is read on the page: a sentence, a heading, a numbered line, the words of a cell, a picture, a space to write. `from` and `to`
  * are where it starts and ends in the text, `place` is how a person names it: "7.1.2", "under 7.2", "a table in 7.2", "Scope".
  */
 export type Line = Para & { from: number; to: number; place: string; node: Node };
@@ -124,13 +124,14 @@ export function linesIn(doc: Node, n: Numbers = numbersOf(doc)): Line[] {
   const parts = new Map(n.parts.map((p) => [p.pos, p]));
   doc.forEach((sec, off) => {
     if (sec.type !== N.section) return;
-    const key = String(sec.attrs.key), name = parts.get(off)?.name ?? "the text";
+    const key = String(sec.attrs.key), name = parts.get(off)?.name ?? (key === "form" ? "the form" : "the text");
     let near = name, sentence = name;
     const put = (node: Node, pos: number, text: string, place: string, no?: string, heading = false) => {
       if (text) out.push({ text, heading, from: pos, to: pos + node.nodeSize, place, node, ...(no ? { no } : {}) });
     };
     const walk = (node: Node, pos: number, cell: boolean) => {
       if (node.type === N.image) return put(node, pos, "A picture", `a picture in ${near}`);
+      if (node.type === N.lines) return put(node, pos, linesMark(node.attrs.n), `the lines to write on in ${near}`);
       if (node.type === N.step) {
         const no = n.at.get(pos)!, words = textOf(node, n).trim(), part = parts.get(pos);
         near = part ? `${no} ${words}`.trim() : no;

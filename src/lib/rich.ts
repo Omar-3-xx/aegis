@@ -1,5 +1,5 @@
 import { Fragment, Schema, type Node } from "prosemirror-model";
-import { BULLET, NUMBERED, TABLE_ROW, tableOf } from "./sop-format.ts";
+import { BULLET, dotUnits, isWriteSpace, LINE_UNITS, NUMBERED, SEPARATOR, TABLE_ROW, tableOf, writingLines } from "./sop-format.ts";
 import type { SopText, WrittenKind } from "./sop-text.ts";
 
 /**
@@ -9,8 +9,11 @@ import type { SopText, WrittenKind } from "./sop-text.ts";
  *
  * AEGIS writes every number (DC-37). Nobody types one, so none is ever wrong; a line that names another step points at the
  * step itself, and prints the number it has now.
+ *
+ * DC-43: a form is written on the same pages: its head, which AEGIS fills in, then one part of its own, with boxes to tick,
+ * spaces and lines to write on, and tables to fill in. Its paper may lie on its side.
  */
-export type RichKind = Exclude<WrittenKind, "Form">;
+export type RichKind = WrittenKind;
 /** The text as it is kept: the JSON of the tree below. */
 export type Rich = { type: string; attrs?: Record<string, unknown>; content?: Rich[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
 
@@ -19,7 +22,9 @@ export const SOP_SECTIONS = [
   "Purpose", "Scope", "Abbreviations", "Definitions", "Responsibilities", "Forms", "Procedure", "References", "Appendices", "Change history",
 ] as const;
 export const SOP_KEYS = ["purpose", "scope", "abbreviations", "definitions", "responsibilities", "forms", "procedure", "references", "appendices", "history"] as const;
-const SHAPE: Record<RichKind, readonly string[]> = { SOP: SOP_KEYS, Document: ["body", "forms", "history"] };
+const SHAPE: Record<RichKind, readonly string[]> = { SOP: SOP_KEYS, Document: ["body", "forms", "history"], Form: ["head", "form"] };
+/** The one part of a text that its author divides: its headings are its sections, 01, 02 and on. */
+const isOwn = (key: string) => key === "body" || key === "form";
 const sopPart = (key: string) => {
   const i = (SOP_KEYS as readonly string[]).indexOf(key);
   return { no: String(i + 1).padStart(2, "0"), name: SOP_SECTIONS[i] as string };
@@ -74,16 +79,22 @@ const cell = (d: HTMLElement) => {
 const cellDom = (tag: string) => (n: Node): [string, Record<string, string>, 0] =>
   [tag, { ...(n.attrs.colspan !== 1 ? { colspan: String(n.attrs.colspan) } : {}), ...(n.attrs.rowspan !== 1 ? { rowspan: String(n.attrs.rowspan) } : {}) }, 0];
 const CELL = "(paragraph | bullet_list | ordered_list | image)+";
+/** The most lines to write on in one place, and how short and how tall a row of a form may stand, in millimetres. */
+export const MAX_LINES = 30, ROW_MM = [5, 60] as const;
+/** A box to tick and a space to write in, as every page that reads only words says them. */
+export const BOX = "☐", BLANK = "______";
 const cellAttrs = { colspan: span, rowspan: span, colwidth: { default: null, validate: must((v) => v === null) } };
 
 export const richSchema = new Schema({
   nodes: {
     doc: {
-      content: "(section | forms | history)+",
+      content: "(section | head | forms | history)+",
       attrs: {
-        kind: { default: "SOP", validate: must((v) => v === "SOP" || v === "Document") },
+        kind: { default: "SOP", validate: must((v) => v === "SOP" || v === "Document" || v === "Form") },
         // How many rows or pictures are taller than a page, as the writing page measured it: the end of each would be cut.
         tall: { default: 0, validate: must((v) => Number.isInteger(v) && (v as number) >= 0) },
+        // A form whose paper lies on its side.
+        wide: { default: false, validate: must((v) => typeof v === "boolean") },
       },
     },
     // A section of the template: its number and its name are fixed; what is inside is free.
@@ -91,7 +102,9 @@ export const richSchema = new Schema({
       content: "block+", attrs: { key: { validate: "string" } }, isolating: true, defining: true, selectable: false, draggable: false,
       toDOM: (n) => ["section", { class: "sec", "data-key": n.attrs.key }, 0],
     },
-    // The two sections AEGIS writes by itself. The text holds their place only: what they say is read from the record.
+    // The parts AEGIS writes by itself: the head of a form, the forms of an SOP, the change history. The text holds their
+    // place only: what they say is read from the record.
+    head: { atom: true, selectable: false, draggable: false, toDOM: () => ["section", { class: "sec auto", "data-key": "head" }] },
     forms: { atom: true, selectable: false, draggable: false, toDOM: () => ["section", { class: "sec auto", "data-key": "forms" }] },
     history: { atom: true, selectable: false, draggable: false, toDOM: () => ["section", { class: "sec auto", "data-key": "history" }] },
 
@@ -108,7 +121,7 @@ export const richSchema = new Schema({
     ordered_list: { content: "list_item+", group: "block", parseDOM: [{ tag: "ol" }], toDOM: () => ["ol", { class: "nl" }, 0] },
     bullet_list: { content: "list_item+", group: "block", parseDOM: [{ tag: "ul" }], toDOM: () => ["ul", { class: "bl" }, 0] },
     list_item: {
-      content: "paragraph (paragraph | ordered_list | bullet_list | image)*", defining: true, attrs: { id },
+      content: "paragraph (paragraph | ordered_list | bullet_list | image | lines)*", defining: true, attrs: { id },
       parseDOM: [{ tag: "li", getAttrs: (d) => ({ id: idOf(d) }) }], toDOM: (n) => ["li", n.attrs.id ? { "data-id": n.attrs.id } : {}, 0],
     },
     note: { content: "paragraph+", group: "block", defining: true, parseDOM: [{ tag: "div.nt" }], toDOM: () => ["div", { class: "nt" }, 0] },
@@ -132,18 +145,32 @@ export const richSchema = new Schema({
       toDOM: (n) => ["img", { "data-sha": n.attrs.sha, "data-w": String(n.attrs.w), "data-r": String(n.attrs.r), "data-align": n.attrs.align, alt: "" }],
     },
     page_break: { group: "block", atom: true, parseDOM: [{ tag: "hr.pb" }], toDOM: () => ["hr", { class: "pb" }] },
+    // What a form leaves for the pen: ruled lines to write on, and a rule between two parts of the paper.
+    lines: {
+      group: "block", atom: true, attrs: { n: { default: 3, validate: must((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_LINES) } },
+      parseDOM: [{ tag: "div.wls", getAttrs: (d) => ({ n: Math.max(1, Math.min(MAX_LINES, Math.round(Number(d.getAttribute("data-n"))) || 3)) }) }],
+      toDOM: (n) => ["div", { class: "wls", "data-n": String(n.attrs.n) }],
+    },
+    rule: { group: "block", atom: true, parseDOM: [{ tag: "hr.ru" }], toDOM: () => ["hr", { class: "ru" }] },
     // The widths of the columns live on the table, in percent, so a table is always exactly as wide as the page.
     table: {
       content: "table_row+", tableRole: "table", isolating: true, group: "block",
-      attrs: { cols: { default: null, validate: must((v) => v === null || (Array.isArray(v) && v.length <= 100 && v.every((c) => typeof c === "number" && c > 0 && c <= 100))) } },
+      attrs: {
+        cols: { default: null, validate: must((v) => v === null || (Array.isArray(v) && v.length <= 100 && v.every((c) => typeof c === "number" && c > 0 && c <= 100))) },
+        // On a form: how tall a row stands at least, in millimetres, for the hand that fills it in; and whether its lines are printed.
+        high: { default: null, validate: must((v) => v === null || (typeof v === "number" && v >= ROW_MM[0] && v <= ROW_MM[1])) },
+        bare: { default: false, validate: must((v) => typeof v === "boolean") },
+      },
       parseDOM: [{
         tag: "table",
         getAttrs: (d) => {
-          const c = (d.getAttribute("data-cols") ?? "").split(",").map(Number).filter((n) => n > 0 && n <= 100);
-          return { cols: c.length ? c : null };
+          const c = (d.getAttribute("data-cols") ?? "").split(",").map(Number).filter((n) => n > 0 && n <= 100), high = Number(d.getAttribute("data-high"));
+          return { cols: c.length ? c : null, high: high >= ROW_MM[0] && high <= ROW_MM[1] ? high : null, bare: d.hasAttribute("data-bare") };
         },
       }],
-      toDOM: (n) => ["table", n.attrs.cols ? { "data-cols": (n.attrs.cols as number[]).map((c) => c.toFixed(2)).join(",") } : {}, ["tbody", 0]],
+      toDOM: (n) => ["table", {
+        ...(n.attrs.cols ? { "data-cols": (n.attrs.cols as number[]).map((c) => c.toFixed(2)).join(",") } : {}), ...(n.attrs.high ? { "data-high": String(n.attrs.high) } : {}), ...(n.attrs.bare ? { "data-bare": "" } : {}),
+      }, ["tbody", 0]],
     },
     table_row: { content: "(table_cell | table_header)*", tableRole: "row", parseDOM: [{ tag: "tr" }], toDOM: () => ["tr", 0] },
     table_cell: { content: CELL, tableRole: "cell", isolating: true, attrs: cellAttrs, parseDOM: [{ tag: "td", getAttrs: cell }], toDOM: cellDom("td") },
@@ -156,6 +183,14 @@ export const richSchema = new Schema({
       inline: true, group: "inline", atom: true, selectable: true, attrs: { to: { validate: must((v) => typeof v === "string" && ID.test(v)) } },
       parseDOM: [{ tag: "span.ref[data-to]", getAttrs: (d) => (ID.test(d.getAttribute("data-to") ?? "") ? { to: d.getAttribute("data-to") } : false) }],
       toDOM: (n) => ["span", { class: "ref", "data-to": n.attrs.to }],
+    },
+    // A box to tick, and a space to write in on the line: as wide as its share of the page, or (0) to the end of its line.
+    box: { inline: true, group: "inline", atom: true, selectable: true, leafText: () => BOX, parseDOM: [{ tag: "span.bx" }], toDOM: () => ["span", { class: "bx" }] },
+    blank: {
+      inline: true, group: "inline", atom: true, selectable: true, leafText: () => BLANK,
+      attrs: { w: { default: 0, validate: must((v) => v === 0 || (typeof v === "number" && v >= 5 && v <= 100)) } },
+      parseDOM: [{ tag: "span.bk", getAttrs: (d) => { const w = Number(d.getAttribute("data-w")) || 0; return { w: w ? Math.max(5, Math.min(100, w)) : 0 }; } }],
+      toDOM: (n) => ["span", { class: "bk", "data-w": String(n.attrs.w) }],
     },
   },
   marks: {
@@ -188,8 +223,11 @@ const MAX_RICH = 4_000_000;
 const MAX_DEPTH = 40;
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
-/** A text as plain data. The editor's own objects have no prototype, and a screen is refused an object of that kind. */
-export const asRich = (doc: Node): Rich => JSON.parse(JSON.stringify(doc.toJSON())) as Rich;
+/**
+ * A text as plain data. The editor's own objects have no prototype, and a screen is refused an object of that kind. What only
+ * a form can have is said only where it is used, so a text written before forms were keeps the fingerprint it was saved with.
+ */
+export const asRich = (doc: Node): Rich => JSON.parse(JSON.stringify(doc.toJSON(), (k, v) => (((k === "wide" || k === "bare") && v === false) || (k === "high" && v === null) ? undefined : v))) as Rich;
 
 /** Reads a text that came from a browser or from the store. Anything that is not this template's shape is refused whole. */
 export function readRich(value: unknown, kind: RichKind): Node {
@@ -206,11 +244,11 @@ export function readRich(value: unknown, kind: RichKind): Node {
   doc.descendants((_, pos) => {
     deep = Math.max(deep, doc.resolve(pos).depth);
   });
-  if (doc.type !== N.doc || doc.attrs.kind !== kind || shapeOf(doc) !== SHAPE[kind].join() || deep > MAX_DEPTH) throw new RichError("The text does not have the sections of its template. Load the page again.");
+  if (doc.type !== N.doc || doc.attrs.kind !== kind || shapeOf(doc) !== SHAPE[kind].join() || (doc.attrs.wide && kind !== "Form") || deep > MAX_DEPTH) throw new RichError("The text does not have the sections of its template. Load the page again.");
   return doc;
 }
 
-/** The pages of a text, or null for one written in the boxes of before and for a form. Read once for each text. */
+/** The pages of a text, or null for one written in the boxes of before. Read once for each text. */
 export function docOf(text: SopText): Node | null {
   if (!text.rich) return null;
   let doc = trees.get(text.rich);
@@ -239,13 +277,15 @@ export function startTable(key: string): Node {
   return N.table.create({ cols }, [row(N.table_header, heads), row(N.table_cell, ["", ""]), row(N.table_cell, ["", ""])]);
 }
 
-/** The empty template. An SOP opens on the table of who does what; the sections it may not need stay one line. */
+/** The empty template. An SOP opens on the table of who does what; the sections it may not need, and a form, stay one line. */
 export function emptyRich(kind: RichKind): Node {
   return build(kind, (key) => (key === "responsibilities" ? [startTable(key), p()] : key === "body" ? [N.step.create(), p()] : [p()]));
 }
 function build(kind: RichKind, blocks: (key: string) => Node[]): Node {
-  return N.doc.create({ kind }, SHAPE[kind].map((key) => (key === "forms" ? N.forms.create() : key === "history" ? N.history.create() : N.section.create({ key }, closed(blocks(key))))));
+  return N.doc.create({ kind }, SHAPE[kind].map((key) => (key === "forms" || key === "history" || key === "head" ? N[key].create() : N.section.create({ key }, closed(blocks(key))))));
 }
+/** A form made of its blocks, as a file gives them (src/lib/form-import.ts). */
+export const formOf = (blocks: Node[], wide: boolean): Node => N.doc.create({ kind: "Form", wide }, [N.head.create(), N.section.create({ key: "form" }, closed(blocks))]);
 /** Every section ends with a line to write on, so nobody is shut in a table or a picture. */
 const OPEN_END = new Set(["paragraph", "step", "ordered_list", "bullet_list"]);
 const closed = (blocks: Node[]) => (blocks.length && OPEN_END.has(blocks[blocks.length - 1].type.name) ? blocks : [...blocks, p()]);
@@ -301,6 +341,7 @@ export function numbersOf(doc: Node, hasForms = true): Numbers {
     const key = sec.type === N.section ? String(sec.attrs.key) : sec.type.name;
     const sop = doc.attrs.kind === "SOP";
     if (sop) out.parts.push({ ...sopPart(key), pos: off, key });
+    else if (key === "head") out.parts.push({ no: "00", name: "Form", pos: off, key });
     else if (key === "history" || (key === "forms" && hasForms)) out.parts.push({ no: String(++heads).padStart(2, "0"), name: key === "forms" ? "Forms" : "Change history", pos: off, key });
     if (sec.type !== N.section) return;
     let step = 0, line = 0;
@@ -309,18 +350,18 @@ export function numbersOf(doc: Node, hasForms = true): Numbers {
       if (b.type === N.step) {
         step += 1;
         line = 0;
-        if (key === "body") {
+        if (isOwn(key)) {
           const no = String(++heads).padStart(2, "0");
           name(b, at, no, String(heads));
           out.parts.push({ no, name: textOf(b, out).trim() || "Section", pos: at, key });
         } else name(b, at, key === "appendices" ? `Appendix ${roman(step)}` : `${Number(sopPart(key).no)}.${step}`);
       } else if (b.type === N.ordered_list) {
-        // The lines of a step go on counting past a table, a picture or a sentence: 7.2.1, 7.2.2 … Elsewhere a sentence
-        // between two lists starts the second one again at 1.
+        // The lines of a step go on counting past a table, a picture or a sentence: 7.2.1, 7.2.2 … On a form they count 1, 2,
+        // 3 under each heading. Elsewhere a sentence between two lists starts the second one again at 1.
         list(b, at, step && key === "procedure" ? `7.${step}.` : step && key === "body" ? `${step}.` : "", line);
         line += b.childCount;
       } else if (b.type === N.paragraph) {
-        if (!(step && (key === "procedure" || key === "body")) && b.content.size) line = 0;
+        if (!(step && (key === "procedure" || isOwn(key))) && b.content.size) line = 0;
       } else if (!b.isTextblock && !b.isAtom) inside(b, at, "");
     });
   });
@@ -334,9 +375,20 @@ export function textOf(node: Node, n: Numbers, br = " "): string {
     if (c.isText) out += c.text;
     else if (c.type === N.hard_break) out += br;
     else if (c.type === N.ref) out += n.of.get(c.attrs.to) ?? "?";
+    else if (c.type === N.box || c.type === N.blank) out += c.type.spec.leafText!(c);
     return true;
   });
   return out;
+}
+
+/** A space to the end of its line has nothing after it there. One with words after it stands as a short space instead. */
+export function endsLine(line: Node, i: number): boolean {
+  for (let k = i + 1; k < line.childCount; k += 1) {
+    const c = line.child(k);
+    if (c.type === N.hard_break) return true;
+    if (!c.isText || c.text!.trim()) return false;
+  }
+  return true;
 }
 
 // ── The plain text beside it ──
@@ -365,6 +417,7 @@ const isHeading = (row: Node) => {
   return all;
 };
 export const pictureMark = (sha: string) => `[Picture ${sha.slice(0, 8)}]`;
+export const linesMark = (n: number) => `[Space to write, ${n === 1 ? "1 line" : `${n} lines`}]`;
 
 /** Blocks as the lines the rest of AEGIS reads: "7.2.1. …", "- …", "| … | … |" (src/lib/sop-format.ts). */
 function linesOf(blocks: { node: Node; pos: number }[], n: Numbers): string {
@@ -389,6 +442,7 @@ function linesOf(blocks: { node: Node; pos: number }[], n: Numbers): string {
     else if (b.type === N.step) put(textOf(b, n).trim(), true);
     else if (b.type === N.ordered_list || b.type === N.bullet_list) list(b, pos);
     else if (b.type === N.image) put(pictureMark(b.attrs.sha));
+    else if (b.type === N.lines) put(linesMark(b.attrs.n));
     else if (b.type === N.table) for (const row of gridOf(b)) put(`| ${row.map((c) => (c ? cellText(c, n).replace(/\s*\n\s*/g, " / ").replace(/\|/g, "/") : "")).join(" | ")} |`);
     else if (!b.isAtom) b.forEach((c, o) => walk(c, pos + 1 + o));
   };
@@ -433,7 +487,7 @@ export function plainOf(doc: Node, n = numbersOf(doc)): SopText {
         else cuts[cuts.length - 1].blocks.push(b);
       }
       const steps = cuts.map((c) => ({ heading: c.heading, text: linesOf(c.blocks, n) })).filter((c, i) => i > 0 || c.text);
-      if (key === "appendices") out.appendices = steps.map((s) => ({ title: s.heading, text: s.text }));
+      if (key === "appendices" || key === "form") out.appendices = steps.map((s) => ({ title: s.heading, text: s.text }));
       else out.procedure = steps;
     }
   });
@@ -458,6 +512,10 @@ function pairsOf(blocks: { node: Node; pos: number }[], n: Numbers): [string, st
   return out;
 }
 
+/** The number of a part of a form written on its pages, as its paper prints it; none for one that has no heading, or is no form. */
+export const partNo = (t: SopText, i: number): string | undefined =>
+  (t.rich?.attrs?.kind === "Form" && t.appendices[i].title ? String(t.appendices.slice(0, i + 1).filter((a) => a.title).length).padStart(2, "0") : undefined);
+
 /** The number of a step of the Procedure, or of a section of a policy or a manual written on its pages, as the paper prints it. */
 export function headingNo(t: SopText, i: number): string {
   const n = t.procedure.slice(0, i + 1).filter((s) => s.heading).length;
@@ -478,7 +536,7 @@ export type ToFinish = {
   /** It keeps the document from going for review; the others are only shown. */
   blocks: boolean;
 };
-const REQUIRED = new Set(["purpose", "scope", "responsibilities", "procedure", "body"]);
+const REQUIRED = new Set(["purpose", "scope", "responsibilities", "procedure", "body", "form"]);
 const isBare = (n: Node) => !n.textContent.trim() && !hasInside(n, (c) => c.type === N.image || c.type === N.ref);
 function hasInside(n: Node, is: (c: Node) => boolean): boolean {
   let found = false;
@@ -494,9 +552,9 @@ export function toFinish(doc: Node, own: { code?: string; forms?: string[] } = {
   const out: ToFinish[] = [];
   doc.forEach((sec, off) => {
     if (sec.type !== N.section) return;
-    const key = String(sec.attrs.key), mine: ToFinish[] = [];
-    const name = key === "body" ? "" : sopPart(key).name;
-    let where = key === "body" ? "Start" : `${sopPart(key).no} ${name}`, near = name || "the text";
+    const key = String(sec.attrs.key), mine: ToFinish[] = [], form = key === "form";
+    const name = isOwn(key) ? "" : sopPart(key).name;
+    let where = form ? "The form" : key === "body" ? "Start" : `${sopPart(key).no} ${name}`, near = name || (form ? "the form" : "the text");
     const add = (pos: number, what: string, say: string, blocks = true) => mine.push({ where, key, what, say, pos, blocks });
     let written = false, underHead: { pos: number; label: string } | null = null, steps = 0;
     const seen = new Set<string>();
@@ -507,15 +565,16 @@ export function toFinish(doc: Node, own: { code?: string; forms?: string[] } = {
         const label = key === "appendices" ? n.at.get(at)! : `heading ${n.at.get(at)}`;
         steps += 1;
         near = label;
-        if (key === "body") where = `${n.at.get(at)} ${textOf(b, n).trim() || "Section"}`;
+        if (isOwn(key)) where = `${n.at.get(at)} ${textOf(b, n).trim() || "Section"}`;
         if (isBare(b)) add(at + 1, `the words of ${label}`, `${label[0].toUpperCase()}${label.slice(1)} has no words.`);
         underHead = { pos: at + 1, label };
-      } else if (b.type !== N.page_break && !(b.isTextblock && isBare(b))) underHead = null;
-      if (b.type === N.table && isBare2(b)) add(at + 3, `the words of the table in ${near}`, "This table has no words. Fill it in, or remove it.");
+      } else if (b.type !== N.page_break && b.type !== N.rule && !(b.isTextblock && isBare(b))) underHead = null;
+      // The empty cells of a form are what it is for.
+      if (b.type === N.table && isBare2(b) && !form) add(at + 3, `the words of the table in ${near}`, "This table has no words. Fill it in, or remove it.");
       else if (b.type === N.table && COLUMNS[key]) pairRows(b, at, key, add);
       const walk = (node: Node, pos: number, up: Node | null) => {
-        if (node.type === N.table_header) return;
-        if (node.type === N.image || (node.isTextblock && !isBare(node))) written = true;
+        if (node.type === N.table_header && !form) return;
+        if (node.type === N.image || node.type === N.lines || (node.isTextblock && !isBare(node))) written = true;
         if (node.type === N.list_item && isBare(node.firstChild!) && node.maybeChild(1)?.type !== N.image) {
           const line = up?.type === N.ordered_list ? `line ${n.at.get(pos)}` : `a bullet in ${near}`;
           add(pos + 2, `the words of ${line}`, up?.type === N.ordered_list ? `Line ${n.at.get(pos)} has no words.` : "A bullet has no words.");
@@ -536,7 +595,7 @@ export function toFinish(doc: Node, own: { code?: string; forms?: string[] } = {
     if (written || !REQUIRED.has(key)) {
       if (key === "procedure" && !steps) add(off + 1, "a step heading in Procedure", "There is no step heading yet, so its lines are not numbered 7.1.", false);
       out.push(...mine);
-    } else out.push({ where: key === "body" ? "The text" : where, key, what: name || "its sections", say: "Nothing is written here yet.", pos: off + 1, blocks: true });
+    } else out.push({ where: key === "body" ? "The text" : where, key, what: name || (form ? "the form itself" : "its sections"), say: "Nothing is written here yet.", pos: off + 1, blocks: true });
   });
   if (doc.attrs.tall) out.push({ where: "The pages", key: "", what: "one row or picture that is taller than a page", say: "One row or picture is taller than a page, so its end would be cut. Make it smaller, or split it.", pos: 0, blocks: true });
   return out;
@@ -571,7 +630,7 @@ function pairRows(table: Node, at: number, key: string, add: (pos: number, what:
 export function targetsOf(doc: Node, n = numbersOf(doc)): { pos: number; label: string; text: string; id: string | null }[] {
   const out: { pos: number; label: string; text: string; id: string | null }[] = [];
   doc.descendants((node, pos) => {
-    if (node.type === N.table || node.type === N.forms || node.type === N.history) return false;
+    if (node.type === N.table || node.isAtom) return false;
     const label = n.at.get(pos);
     // Only a number that is the only one of its kind can be named: 7.2, 7.2.1, Appendix II, a section of a manual.
     if (label && (node.type === N.step || /^\d+\.\d/.test(label))) out.push({ pos, label: node.type === N.step && /^\d+$/.test(label) ? String(Number(label)) : label, text: textOf(node.isTextblock ? node : node.firstChild!, n).trim(), id: node.attrs.id });
@@ -660,8 +719,98 @@ export function linkSteps(doc: Node, typed?: Map<string, number>, whole = false)
   return again(doc, -1);
 }
 
-/** Lines of written text (src/lib/sop-format.ts) as blocks. `typed` collects the number each line was given by hand. */
-function blocksFrom(text: string, typed: { node: Node; label: string }[]): Node[] {
+/** The signs a form uses for a box to tick. */
+const BOXES = "☐□▢❏❐❑❒⬜◻";
+const FOR_THE_PEN = new RegExp(String.raw`[.…_·]+|[${BOXES}]|\[ {1,3}\]`, "gu");
+/**
+ * The words of one line of a form, with what they leave for the pen: a run of dots or underscores is a space to write in, as
+ * wide as it was, and one that ends its line goes to the end of it; the sign of a box is a box. The short runs of a date
+ * ("../../....") are spaces too. `room` is how many dots fill the place the line stands in.
+ */
+export function forThePen(line: Node, room = LINE_UNITS): Node {
+  const kids: Node[] = [];
+  let found = false;
+  line.forEach((c, _, i) => {
+    if (!c.isText) return void kids.push(c);
+    const text = c.text!;
+    let done = 0;
+    for (const m of text.matchAll(FOR_THE_PEN)) {
+      const end = m.index + m[0].length, units = dotUnits(m[0]);
+      const date = units > 1 && (/\/\s?$/.test(text.slice(0, m.index)) || /^\s?\//.test(text.slice(end)));
+      if (units && units < 5 && !date) continue;
+      const last = !text.slice(end).trim() && (i === line.childCount - 1 || line.child(i + 1).type === N.hard_break);
+      if (m.index > done) kids.push(c.cut(done, m.index));
+      kids.push(units ? N.blank.create({ w: last && units >= room / 4 ? 0 : Math.max(5, Math.min(100, Math.round((units / room) * 100))) }) : N.box.create());
+      done = end;
+      found = true;
+    }
+    if (done < text.length) kids.push(done ? c.cut(done) : c);
+  });
+  return found ? line.copy(Fragment.from(kids)) : line;
+}
+/** A line of names and empty cells is a choice to tick: each name with one box, however many empty cells followed it. */
+export function ticks(row: Node): Node | null {
+  const cells: string[] = [];
+  let plain = true;
+  row.forEach((c) => {
+    plain &&= c.childCount === 1 && c.firstChild!.isTextblock && c.attrs.colspan === 1;
+    cells.push(c.textContent.trim());
+  });
+  if (!plain || cells.every(Boolean) || !cells.some(Boolean)) return null;
+  const kids: Node[] = [];
+  cells.forEach((c, i) => {
+    if (c) kids.push(richSchema.text(`${kids.length ? "        " : ""}${c}`));
+    else if (!i || cells[i - 1]) kids.push(...(kids.length ? [richSchema.text("  ")] : []), N.box.create());
+  });
+  return p(...kids);
+}
+/**
+ * The blocks of a form read from plain words (DC-43): a line only of dots is lines to write on, "=====" is a rule, one row of
+ * names and empty cells is a choice to tick, and every other line has its spaces and its boxes. `full` is how many dots fill
+ * a line of the page the words came from.
+ */
+export function asForm(blocks: Node[], keepRows = false, full = LINE_UNITS): Node[] {
+  const out: Node[] = [], rooms = new Map<Node, number>();
+  const again = (b: Node, top: boolean, room: number): Node[] => {
+    if (b.type === N.paragraph) {
+      const text = b.textContent;
+      if (top && isWriteSpace(text)) return [N.lines.create({ n: Math.min(MAX_LINES, writingLines(text, room)) })];
+      if (top && SEPARATOR.test(text)) return [N.rule.create()];
+      return [forThePen(b, room)];
+    }
+    if (b.type === N.table && b.childCount === 1 && !keepRows) {
+      const line = ticks(b.firstChild!);
+      if (line) return [line];
+    }
+    if (b.isTextblock || b.isLeaf) return [b];
+    if (b.type === N.table) for (const [c, share] of sharesOf(b)) rooms.set(c, full * share);
+    const kids: Node[] = [];
+    b.forEach((c) => kids.push(...join(again(c, b.type === N.list_item && kids.length > 0, rooms.get(c) ?? room), kids)));
+    return [b.copy(Fragment.from(kids))];
+  };
+  // Lines to write on right under one another are one place to write.
+  const join = (now: Node[], before: Node[]) => {
+    const last = before.at(-1);
+    if (now[0]?.type !== N.lines || last?.type !== N.lines) return now;
+    before[before.length - 1] = N.lines.create({ n: Math.min(MAX_LINES, last.attrs.n + now[0].attrs.n) });
+    return now.slice(1);
+  };
+  for (const b of blocks) out.push(...join(again(b, true, full), out));
+  return out;
+}
+/** How much of the width of the page each cell of a table takes, from 0 to 1. */
+function sharesOf(table: Node): Map<Node, number> {
+  const grid = gridOf(table), width = Math.max(...grid.map((r) => r.length)), out = new Map<Node, number>();
+  const cols = table.attrs.cols?.length === width ? (table.attrs.cols as number[]) : Array<number>(width).fill(100 / width);
+  for (const row of grid) row.forEach((c, i) => c && out.set(c, cols.slice(i, i + c.attrs.colspan).reduce((a, b) => a + b, 0) / 100));
+  return out;
+}
+
+/**
+ * Lines of written text (src/lib/sop-format.ts) as blocks. `typed` collects the number each line was given by hand. On a
+ * `form` every line is a line of its own.
+ */
+function blocksFrom(text: string, typed: { node: Node; label: string }[], form = false): Node[] {
   const all = text.split("\n");
   // The shortest number of the text is its first level: 7.1.1 under a step, 1 elsewhere.
   const least = Math.min(9, ...all.map((l) => NUMBERED.exec(l)?.[1].split(".").length ?? 9));
@@ -728,6 +877,7 @@ function blocksFrom(text: string, typed: { node: Node; label: string }[]): Node[
       if (rows.length) flush();
       if (blank) shut();
       run.push(line);
+      if (form) flush();
     }
     blank = false;
   }
@@ -738,9 +888,10 @@ function blocksFrom(text: string, typed: { node: Node; label: string }[]): Node[
 
 /**
  * A text written in the boxes of before, or read from a file, brought onto the pages with every word it has. Its typed
- * numbers go, since AEGIS writes them; a line that names a step by its old number now points at that step.
+ * numbers go, since AEGIS writes them; a line that names a step by its old number now points at that step. `title` is the
+ * document's own: a form of one part named as the form prints its title once, at its head.
  */
-export function richFrom(text: SopText, kind: RichKind): Node {
+export function richFrom(text: SopText, kind: RichKind, title = ""): Node {
   const typed: { node: Node; label: string }[] = [];
   const blocks = (s: string) => blocksFrom(s, typed);
   const head = (s: string) => N.step.create(null, words(s.replace(/\s+/g, " ").trim()));
@@ -769,6 +920,15 @@ export function richFrom(text: SopText, kind: RichKind): Node {
       ...(refs.length ? [head("References"), ...refs] : []),
       ...text.appendices.flatMap((a, i) => [head(`Appendix ${roman(i + 1)}: ${a.title}`), ...blocks(a.text)]),
     ],
+    form: () => {
+      const part = (s: string) => asForm(blocksFrom(s, typed, true));
+      const same = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+      const sole = !text.purpose && text.appendices.length === 1 && same(text.appendices[0].title) === same(title);
+      return [
+        ...(text.purpose ? [head("How to fill it in"), ...part(text.purpose)] : []),
+        ...text.appendices.flatMap((a) => [...(sole || !a.title ? [] : [head(a.title)]), ...part(a.text)]),
+      ];
+    },
   };
   const doc = build(kind, (key) => { const b = of[key](); return b.length ? b : key === "body" ? [N.step.create(), p()] : [p()]; });
   const byNode = new Map(typed.filter((t) => t.label.includes(".")).map((t) => [t.node, t.label]));

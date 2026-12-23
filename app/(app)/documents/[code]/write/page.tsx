@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { canDeleteDraft, effectiveIssue, formsOf, getDocument, neverApproved, openIssue, pad, STATUS_LABELS, type DocumentRow, type IssueRow } from "@/lib/documents";
+import { canDeleteDraft, effectiveIssue, formsOf, getDocument, neverApproved, openIssue, pad, type DocumentRow, type IssueRow } from "@/lib/documents";
 import { askedFor, canSendBack, draftSource, needsReply } from "@/lib/pack";
 import { commentsTogether, placeNotes } from "@/lib/review-notes";
 import { isSettled } from "@/lib/review-round";
 import { numbersOf, richSchema, type Rich } from "@/lib/rich";
-import { canWriteSop, isWritten, latestSopText, sopFacts, sopTextVersions, startingText, textVersions, typeWord, writtenKind, type SopFacts } from "@/lib/sop-text";
+import { canWriteSop, isWritten, latestSopText, sopFacts, textVersions, typeWord, writtenKind, type SopFacts } from "@/lib/sop-text";
 import { answersThatEnd, openText } from "@/lib/sop-writing";
 import type { Db } from "@/lib/store/db";
 import { showTime } from "@/lib/time";
@@ -19,12 +18,11 @@ import { draftSummaryAction } from "@/server/claude-draft";
 import { ClaudeCheck } from "@/ui/claude-advice";
 import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
-import { SopWriter } from "@/ui/sop-writer";
-import { Facts, PageHead, Tag } from "@/ui/ui";
+import { Facts } from "@/ui/ui";
 import type { CameBack } from "@/ui/writing/answers";
 import { WritingPage, type FormLine } from "@/ui/writing/writing-page";
 import { addFormAction, changeSummaryAction, correctTitleAction, deleteDraftAction } from "../../actions";
-import { importWordAction, saveSopAction, stillWritingAction } from "./actions";
+import { importWordAction } from "./actions";
 
 /** DC-29 and TR-21: what the check of an SOP reads, said beside its button. */
 const SOP_CHECK =
@@ -35,9 +33,9 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 }
 
 /**
- * DC-36: an SOP, a policy, a manual, a report or an appendix is written on its own pages, over the whole window; AEGIS
- * writes the rest (the cover, the codes, the names, the numbers, the forms and the change history). DC-25: a form is
- * written in its parts, on a page of AEGIS. DC-22 and DC-20: the title and this issue's line in the change history are
+ * DC-36, DC-43: an SOP, a policy, a manual, a report, an appendix or a form is written on its own pages, over the whole
+ * window; AEGIS writes the rest (the cover, the head of a form, the codes, the names, the numbers, the forms and the change
+ * history). DC-22 and DC-20: the title and this issue's line in the change history are
  * open to correction from here; DC-23 and DC-26: the text can be read from a file; DC-24: a draft can be deleted.
  */
 export default async function WriteSopPage({ params }: { params: Promise<{ code: string }> }) {
@@ -49,7 +47,6 @@ export default async function WriteSopPage({ params }: { params: Promise<{ code:
   if (!issue || !canWriteSop(store, user, issue.id)) notFound();
   const kind = writtenKind(doc.type), word = typeWord(doc.type);
   const facts = sopFacts(store, issue.id), saved = latestSopText(store, issue.id);
-  if (kind === "Form") return <WriteForm store={store} user={user} doc={doc} issue={issue} facts={facts} />;
 
   const opened = openText(store, user, issue.id);
   const names = numbersOf(richSchema.nodeFromJSON(opened.text), facts.forms.length > 0).parts.map((p) => p.name);
@@ -214,52 +211,3 @@ function DeleteDraft({ doc, forms }: { doc: DocumentRow; forms: number }) {
   );
 }
 
-/** DC-25: a form of an SOP, written in its parts as people will fill it in. */
-function WriteForm({ store, user, doc, issue, facts }: { store: Db; user: User; doc: DocumentRow; issue: IssueRow; facts: SopFacts }) {
-  const saved = latestSopText(store, issue.id), { text, from } = startingText(store, issue);
-  const mayCorrect = can(user, "manageDocuments") || issue.author_id === user.id;
-  return (
-    <>
-      <PageHead
-        eyebrow={`Write the form · ${facts.department}`}
-        code={doc.code}
-        title={doc.title}
-        lead={`Write the form as people will fill it in, or read it from a Word file. AEGIS prints it with its code and issue, and it goes for review and approval with ${facts.parent?.code ?? "its SOP"}.`}
-      >
-        <p style={{ marginTop: 10 }}>
-          <Tag kind={issue.status}>{`Issue ${pad(issue.issue_no, 2)} · ${STATUS_LABELS[issue.status]}`}</Tag>
-          <span className="small muted" style={{ marginLeft: 14 }}>
-            {saved ? `Saved ${showTime(saved.saved_at)} by ${saved.saved_by} · version ${sopTextVersions(store, issue.id)}` : from === "previous" ? "Starts from the text of the issue before it. Nothing saved for this issue yet." : "Nothing saved yet."}
-          </span>
-        </p>
-        <p className="acts" style={{ marginTop: 12 }}>
-          <Link className="btn ghost small" href={`/documents/${doc.code}`}>
-            Back to {doc.code}
-          </Link>
-          {facts.parent ? (
-            <Link className="btn ghost small" href={`/documents/${facts.parent.code}`}>
-              Its {facts.parent.type === "SOP" ? "SOP" : facts.parent.type.toLowerCase()}, {facts.parent.code}
-            </Link>
-          ) : null}
-          {saved ? (
-            <a className="btn ghost small" href={`/documents/${doc.code}/paper`} target="_blank" rel="noopener">
-              Preview the paper
-            </a>
-          ) : null}
-        </p>
-        {canDeleteDraft(store, user, doc) ? <DeleteDraft doc={doc} forms={0} /> : null}
-      </PageHead>
-
-      <section className="sop-sec">
-        <h2 className="sop-h">
-          <span className="no">00</span>Document control
-          <span className="small muted">Filled in by AEGIS, printed at the head of every page of the form</span>
-        </h2>
-        <Facts items={factsOf(doc, facts)} />
-        {mayCorrect && neverApproved(store, doc.id) ? <CorrectTitle doc={doc} issue={issue} /> : null}
-      </section>
-
-      <SopWriter code={doc.code} issueId={issue.id} initial={text} save={saveSopAction.bind(null, doc.code, issue.id)} importWord={importWordAction.bind(null, doc.code, issue.id)} stillWriting={stillWritingAction} />
-    </>
-  );
-}

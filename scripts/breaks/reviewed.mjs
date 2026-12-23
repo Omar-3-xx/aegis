@@ -32,7 +32,7 @@ const B = [
   ["25 the report does not say who it waits for", RP, "STATUS_LABELS[r.status], r.author, who,", "STATUS_LABELS[r.status], r.author, \"\",", T, "DC-32"],
   ["26 comments stay in review until somebody notices", PA, "if (rows.every((r) => r.responded_at) && rows.some((r) => r.outcome === \"comments\")) for", "if (false) for", T, "DC-33"],
   ["27 an author sends back a form somebody else wrote", PA, ".every((i) => i.author_id === user.id);", ".some((i) => i.author_id === user.id);", T, "DC-33"],
-  ["28 it is sent back with no answer in writing", PA, "if (reply.trim().length < 5) throw", "if (false) throw", T, "DC-33"],
+  ["28 it is sent back with no answer in writing", PA, "if (words < 5 && (words || needsReply(db, issueId))) throw", "if (false) throw", T, "DC-33"],
   ["29 the comments are settled after one round", RR, "export const ROUNDS_BEFORE_SETTLING = 2;", "export const ROUNDS_BEFORE_SETTLING = 1;", T, "DC-33"],
   ["30 the comments are settled on a changed text", RR, "&& items.every((p) => latestRound(db, p.issue.id).every((r) => r.read_sha256 === whatIsRead(db, p)));", ";", T, "DC-33"],
   ["31 comments nobody settled carry an approval", RR, "if (rows.some((r) => r.outcome === \"comments\") && !isSettled(db, item.issue.id)) {", "if (false) {", T, "DC-33"],

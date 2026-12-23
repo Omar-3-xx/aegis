@@ -1,7 +1,7 @@
 import { AegisError } from "./audit.ts";
 import { aegis, askJson, clip, fromClaude, noteAsked, withClaude, type Advice, type Point } from "./claude-advice.ts";
 import { effectiveIssue, formsOf, getDocument, getDocumentById, getIssue, pad, wasDeleted } from "./documents.ts";
-import { headingNo } from "./rich.ts";
+import { headingNo, partNo } from "./rich.ts";
 import type { Ask } from "./sop-reader.ts";
 import { canWriteSop, latestSopText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
@@ -37,7 +37,7 @@ export function partsOf(t: SopText): Part[] {
     { where: "Responsibilities", text: t.responsibilities.map((d) => `${d.role}: ${d.duties}`).join("\n"), kind: "responsibilities" },
     ...t.procedure.map((s, i): Part => ({ where: clip(s.heading ? `${headingNo(t, i)} ${s.heading}` : t.rich ? "Procedure" : `7.${i + 1} `, 120), text: `${s.heading}\n${s.text}`, kind: "procedure" })),
     { where: "References", text: t.references.join("\n"), kind: "references" },
-    ...t.appendices.map((a, i): Part => ({ where: clip(`Appendix ${ROMAN[i] ?? i + 1}${a.title ? `: ${a.title}` : ""}`, 120), text: `${a.title}\n${a.text}`, kind: "appendix" })),
+    ...t.appendices.map((a, i): Part => ({ where: clip(t.rich?.attrs?.kind === "Form" ? (a.title ? `${partNo(t, i)} ${a.title}` : "The form") : `Appendix ${ROMAN[i] ?? i + 1}${a.title ? `: ${a.title}` : ""}`, 120), text: `${a.title}\n${a.text}`, kind: "appendix" })),
   ];
   return parts.filter((p) => p.text.trim());
 }

@@ -1070,105 +1070,6 @@ ul.sq li::before {
   margin: 8px 0 26px;
 }
 
-/* DC-19: writing an SOP. Each template section is a numbered block on the spine of the page; the save bar stays in view. */
-.sop-writer {
-  gap: 0;
-}
-.sop-sec {
-  display: grid;
-  gap: 10px;
-  padding: 18px 0 22px;
-  border-top: 1px solid var(--ink);
-}
-.sop-h {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 22px;
-  line-height: 1.15;
-}
-.sop-h .no {
-  font-family: var(--tech);
-  font-weight: 300;
-  font-size: 22px;
-  color: var(--sig);
-}
-.sop-sec > .small {
-  margin: 0;
-}
-.sop-row {
-  display: grid;
-  gap: 8px;
-  padding: 10px 0 12px;
-  border-top: 1px solid var(--hair-soft);
-}
-.sop-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.tech-label {
-  font-family: var(--tech);
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  color: var(--sig);
-}
-.sop-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
-  align-items: start;
-  gap: 12px 16px;
-}
-@media (max-width: 720px) {
-  .sop-pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-/* The buttons that write a numbered step, a bullet or a table into a long field. */
-.sop-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-/* Writing kept in the browser and not yet saved, offered back when the page opens. */
-.sop-kept {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-bottom: 14px;
-}
-.sop-kept p {
-  margin: 0;
-}
-.sop-import {
-  max-width: 760px;
-}
-.sop-import .fld small {
-  display: block;
-  max-width: 68ch;
-}
-/* DC-26: what to check before saving a text Claude placed: a ruled list, the signal colour on its left edge only. */
-.sop-checks {
-  max-width: 760px;
-  border-inline-start: 3px solid var(--sig);
-}
-.sop-checks p {
-  margin: 0 0 6px;
-}
-.sop-checks ul {
-  margin: 0 0 10px;
-  padding-inline-start: 18px;
-  display: grid;
-  gap: 6px;
-  max-width: 72ch;
-}
 /* DC-25: the forms of an SOP still to write, each with its own way in. */
 .form-todo {
   list-style: none;
@@ -1184,16 +1085,6 @@ ul.sq li::before {
   gap: 8px 16px;
   padding: 10px 0;
   border-top: 1px solid var(--hair-soft);
-}
-.sop-bar {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  display: grid;
-  gap: 8px;
-  padding: 12px 0 14px;
-  background: var(--paper);
-  border-top: 1px solid var(--ink);
 }
 .panel-plain {
   border-top: 1px solid var(--hair);
@@ -1686,14 +1577,6 @@ section.next {
   gap: 12px;
   max-width: 760px;
   margin-top: 12px;
-}
-.sop-sec.closed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 0;
 }
 details.fold {
   margin-top: 30px;

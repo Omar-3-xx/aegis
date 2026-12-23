@@ -21,8 +21,9 @@ import { actorOf, can, getUser, listUsers, ROLE_LABELS, type User } from "./user
  * PDF made from it records the same fingerprint, so a signed paper traces back to the exact text it came from.
  *
  * DC-25: a form of an SOP is written in AEGIS the same way (Quality, 19 December 2026), instead of being scanned and
- * uploaded. Its text is kept in the same shape: how it is filled in is `purpose`, and its parts (each a heading and
- * its lines, tables and blanks to fill in) are `appendices`. The rest stays empty. Its paper is the form itself.
+ * uploaded. Its parts (each a heading and its lines, tables and blanks to fill in) are `appendices`; the rest stays empty.
+ * Its paper is the form itself. Since DC-43 it is written on the same pages as an SOP; one saved in the boxes of before has how
+ * it is filled in as `purpose`.
  */
 export type Pair = { term: string; meaning: string };
 export type Duty = { role: string; duties: string };
@@ -100,7 +101,7 @@ export function normaliseSopText(input: unknown): SopText {
 
 /** DC-36: a text written on its pages, checked against the shape of its template; its plain parts are read from it here. */
 function onPages(rich: unknown): SopText {
-  const kind: RichKind = (rich as Rich).attrs?.kind === "Document" ? "Document" : "SOP";
+  const said = (rich as Rich).attrs?.kind, kind: RichKind = said === "Document" || said === "Form" ? said : "SOP";
   try {
     const doc = readRich(rich, kind);
     return { ...plainOf(doc), rich: asRich(doc) };

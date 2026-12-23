@@ -42,7 +42,7 @@ const MAX_PART = 40 * 1024 * 1024;
 
 // ── A small XML reader ──
 
-type El = { name: string; attrs: Record<string, string>; kids: Node[] };
+export type El = { name: string; attrs: Record<string, string>; kids: Node[] };
 type Node = El | string;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -82,13 +82,13 @@ export function parseXml(xml: string): El {
 }
 
 const isEl = (n: Node | undefined): n is El => !!n && typeof n !== "string";
-const kids = (el: El | undefined, name: string): El[] => (el ? el.kids.filter((k): k is El => isEl(k) && k.name === name) : []);
-const kid = (el: El | undefined, name: string): El | undefined => kids(el, name)[0];
-const val = (el: El | undefined) => el?.attrs["w:val"];
+export const kids = (el: El | undefined, name: string): El[] => (el ? el.kids.filter((k): k is El => isEl(k) && k.name === name) : []);
+export const kid = (el: El | undefined, name: string): El | undefined => kids(el, name)[0];
+export const val = (el: El | undefined) => el?.attrs["w:val"];
 /** A switch such as <w:b/> or <w:b w:val="0"/>: on unless it says 0 or false. */
-const on = (el: El | undefined) => !!el && !["0", "false", "off"].includes(val(el) ?? "");
+export const on = (el: El | undefined) => !!el && !["0", "false", "off"].includes(val(el) ?? "");
 
-function find(el: El, name: string): El | undefined {
+export function find(el: El, name: string): El | undefined {
   for (const k of el.kids) {
     if (!isEl(k)) continue;
     if (k.name === name) return k;
@@ -101,7 +101,7 @@ function find(el: El, name: string): El | undefined {
 // ── Styles and numbering ──
 
 type Style = { name: string; outline: number | null; basedOn?: string; bold: boolean; num?: { numId: string; ilvl: number } };
-type Level = { format: string; text: string };
+type Level = { format: string; text: string; start: number };
 
 function readStyles(xml: string | undefined): Map<string, Style> {
   const map = new Map<string, Style>();
@@ -124,7 +124,7 @@ function readStyles(xml: string | undefined): Map<string, Style> {
 }
 
 /** A style's heading level, read through the styles it is based on: Heading 1 is 0, Heading 2 is 1. */
-function headingLevel(styles: Map<string, Style>, id: string | undefined): number | null {
+export function headingLevel(styles: Map<string, Style>, id: string | undefined): number | null {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) {
     if (s.outline !== null) return s.outline;
     const h = s.name.match(/^heading (\d)$/);
@@ -134,12 +134,12 @@ function headingLevel(styles: Map<string, Style>, id: string | undefined): numbe
   return null;
 }
 
-function styleNum(styles: Map<string, Style>, id: string | undefined): Style["num"] {
+export function styleNum(styles: Map<string, Style>, id: string | undefined): Style["num"] {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.num) return s.num;
   return undefined;
 }
 
-function styleBold(styles: Map<string, Style>, id: string | undefined): boolean {
+export function styleBold(styles: Map<string, Style>, id: string | undefined): boolean {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.bold) return true;
   return false;
 }
@@ -152,7 +152,7 @@ function readNumbering(xml: string | undefined): { listOf: Map<string, string>; 
   const root = kid(parseXml(xml), "w:numbering");
   for (const a of kids(root, "w:abstractNum")) {
     const lv = new Map<number, Level>();
-    for (const l of kids(a, "w:lvl")) lv.set(Number(l.attrs["w:ilvl"] ?? 0), { format: val(kid(l, "w:numFmt")) ?? "decimal", text: val(kid(l, "w:lvlText")) ?? "" });
+    for (const l of kids(a, "w:lvl")) lv.set(Number(l.attrs["w:ilvl"] ?? 0), { format: val(kid(l, "w:numFmt")) ?? "decimal", text: val(kid(l, "w:lvlText")) ?? "", start: Number(val(kid(l, "w:start")) ?? 1) });
     levels.set(a.attrs["w:abstractNumId"] ?? "", lv);
   }
   for (const n of kids(root, "w:num")) listOf.set(n.attrs["w:numId"] ?? "", val(kid(n, "w:abstractNumId")) ?? "");
@@ -569,17 +569,6 @@ export function sopInTemplate(bytes: Uint8Array, fileName: string): Imported | n
 }
 
 /**
- * Reads a form written in Word. A form has no template sections: everything in it (its lines to fill in, its tables,
- * its tick boxes) becomes the one part of the form, under the form's title, to be split into parts on the page if wished.
- */
-export function formFromWord(bytes: Uint8Array, fileName: string, title: string): Imported {
-  const blocks = readWord(bytes);
-  if (!blocks.length) throw new AegisError("That Word file has no text AEGIS can read.");
-  const text: SopText = { ...structuredClone(EMPTY_SOP_TEXT), appendices: [{ title, text: written(blocks, "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null)) }] };
-  return { text: normaliseSopText(text), found: ["the form"], notFound: [], forms: [], file: { file: fileName, sha256: sha256(bytes) } };
-}
-
-/**
  * DC-26: the whole Word file as written text (numbered lines, "-" bullets, "|" table rows), for a Word file that is not
  * in Quality's template. Its tables stay tables, so whoever places the text in the template sees their rows and columns.
  */
@@ -587,7 +576,9 @@ export function wordAsText(bytes: Uint8Array): string {
   return written(readWord(bytes), "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null));
 }
 
-function readWord(bytes: Uint8Array): Block[] {
+/** A Word file, opened: its text, its styles and its numbering. */
+export type Word = { doc: El; styles: Map<string, Style>; numbering: ReturnType<typeof readNumbering> };
+export function openWord(bytes: Uint8Array): Word {
   if (bytes.length > MAX_FILE) throw new AegisError("That Word file is larger than 15 MB. Save it without its pictures and read it again.");
   let entries: ReturnType<typeof zipRead>;
   try {
@@ -600,7 +591,11 @@ function readWord(bytes: Uint8Array): Block[] {
   const parts = new Map(entries.map((e) => [e.name, e.data.toString("utf8")]));
   const doc = parts.get("word/document.xml");
   if (!doc) throw new AegisError("That file is not a Word (.docx) file. In Word, choose File, Save As, Word Document (.docx), and read that file.");
-  return readBody(parseXml(doc), readStyles(parts.get("word/styles.xml")), readNumbering(parts.get("word/numbering.xml")));
+  return { doc: parseXml(doc), styles: readStyles(parts.get("word/styles.xml")), numbering: readNumbering(parts.get("word/numbering.xml")) };
+}
+function readWord(bytes: Uint8Array): Block[] {
+  const { doc, styles, numbering } = openWord(bytes);
+  return readBody(doc, styles, numbering);
 }
 
 /** The Word file's name, as kept with the save: no path, at most 200 characters. */

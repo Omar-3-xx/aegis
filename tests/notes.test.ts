@@ -84,13 +84,13 @@ describe("the lines of a text (DC-40)", () => {
   it("DC-40 every line is known by its place, as a person names it", () => {
     expect(lines.map((l) => [l.place, l.text])).toEqual([
       ["Purpose", "To keep the samples cold."], ["Scope", "Every sample fridge."],
-      ["Definitions", expect.any(String)], ["Abbreviations", expect.any(String)],
-      ["Responsibilities", "QA Specialist"], ["Responsibilities", "Reads the fridge"], ["Responsibilities", "Tells the manager"],
-      ["7.1 Reading", "Reading"], ["7.1.1", "Read the fridge at 9:00."], ["7.1.2", "Write the reading in the log."],
-      ["a table in 7.1 Reading", "Time"], ["a table in 7.1 Reading", "Reading"], ["a table in 7.1 Reading", "9:00"], ["a table in 7.1 Reading", "4 C"],
-      ["7.1.3", "Close the door."], ["7.2 Telling Quality", "Telling Quality"], ["7.2.1", "Tell Quality at once when it is above 8 C."], ["under 7.2.1", "By phone, then in writing."],
-      ["References", expect.any(String)],
-    ].map((x) => (x[0] === "Responsibilities" ? [expect.stringContaining("esponsibilities"), x[1]] : x)));
+      ["Abbreviations", "This SOP uses no abbreviations."], ["Definitions", "No terms in this SOP need a definition."],
+      ...["Role", "Responsibilities", "QA Specialist", "Reads the fridge", "Tells the manager"].map((x) => ["a table in Responsibilities", x]),
+      ["7.1", "Reading"], ["7.1.1", "Read the fridge at 9:00."], ["7.1.2", "Write the reading in the log."],
+      ["a table in 7.1", "Time"], ["a table in 7.1", "Reading"], ["a table in 7.1", "9:00"], ["a table in 7.1", "4 C"],
+      ["7.1.3", "Close the door."], ["7.2", "Telling Quality"], ["7.2.1", "Tell Quality at once when it is above 8 C."], ["under 7.2.1", "By phone, then in writing."],
+      ["References", "None."], ["Appendices", "None."],
+    ]);
   });
 
   it("DC-40 a press is on the line, a drag on its words, and a drag over two lines on the first of them", () => {

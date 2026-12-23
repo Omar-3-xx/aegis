@@ -6,7 +6,7 @@ import { pdfWords } from "./sop-reader.ts";
 import { draftSource } from "./pack.ts";
 import { compareParas, type Para, type Row } from "./lines.ts";
 import { reviewedTogether, type Reviewed } from "./review-round.ts";
-import { headingNo } from "./rich.ts";
+import { headingNo, partNo } from "./rich.ts";
 import { NUMBERED } from "./sop-format.ts";
 import { approvedPaperText, latestSopText, storedText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
@@ -52,10 +52,11 @@ export function writtenParas(t: SopText): Para[] {
     });
   }
   if (t.references.length) (head("References"), t.references.forEach(lines));
-  for (const a of t.appendices) {
-    if (a.title) out.push({ text: a.title, heading: true });
+  t.appendices.forEach((a, i) => {
+    const no = partNo(t, i);
+    if (a.title) out.push({ text: a.title, heading: true, ...(no ? { no } : {}) });
     lines(a.text);
-  }
+  });
   return out;
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Rich } from "../src/lib/rich.ts";
 import type { Db } from "../src/lib/store/db.ts";
 import type { User } from "../src/lib/users.ts";
-import type { Rich } from "../src/lib/rich.ts";
 import type { Keeper, Offered, Where } from "../src/ui/writing/keep.ts";
 
 /**
@@ -15,7 +15,7 @@ vi.mock("../src/server/context.ts", () => ({ db: () => server.store, currentUser
 
 const { POST } = await import("../app/(app)/documents/[code]/write/words/route.ts");
 const { createWithForms, requestSigned } = await import("../src/lib/pack.ts");
-const { EMPTY_SOP_TEXT, plainOf, readRich, richFrom } = await import("../src/lib/rich.ts");
+const { asRich, EMPTY_SOP_TEXT, plainOf, readRich, richFrom } = await import("../src/lib/rich.ts");
 const { getIssue } = await import("../src/lib/documents.ts");
 const { hold, keepWords, leave, openText, SILENT_MINUTES, takeOver, unsavedWords } = await import("../src/lib/sop-writing.ts");
 const { makeWorld, TODAY } = await import("./helpers.ts");
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-const saying = (words: string): Rich => richFrom({ ...EMPTY_SOP_TEXT, purpose: words }, "SOP").toJSON() as Rich;
+const saying = (words: string): Rich => asRich(richFrom({ ...EMPTY_SOP_TEXT, purpose: words }, "SOP"));
 const purpose = (t: Rich | undefined) => (t ? plainOf(readRich(t, "SOP")).purpose : undefined);
 
 async function sop() {
@@ -93,7 +93,7 @@ async function sop() {
     vi.resetModules(); // each window runs its own copy of the page
     const { openKeeper } = await import("../src/ui/writing/keep.ts");
     win.keeper = openKeeper({
-      code: document.code, issueId: id, userId: user.id, kind: "SOP", status: getIssue(w.db, id)!.status as "draft", opened,
+      code: document.code, title: document.title, issueId: id, userId: user.id, kind: "SOP", status: getIssue(w.db, id)!.status as "draft", opened,
       text: () => win.text, load: (t) => ((win.text = t), (win.loads += 1)), tell: (now) => (win.where = now), say: (t) => win.said.push(t), offer: (o) => (win.offered = o),
     });
     await pass(1);

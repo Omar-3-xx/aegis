@@ -20,7 +20,9 @@ type Marks = { list: Held[]; on: string | null; near: number | null; set: Decora
 type Told = { list?: Mark[]; on?: string | null; near?: number | null };
 export const MARKS = new PluginKey<Marks>("marks");
 
-const isLine = (n: Node | null | undefined): n is Node => !!n && (n.isTextblock || n.type === N.image);
+/** A picture, or ruled lines to write on: a line of the text with no words of its own. */
+const isThing = (n: Node | null | undefined): n is Node => n?.type === N.image || n?.type === N.lines;
+const isLine = (n: Node | null | undefined): n is Node => !!n && (n.isTextblock || isThing(n));
 /** The line a place stands in, whole; null when it stands between two lines. */
 function lineOf(doc: Node, pos: number): Span | null {
   const $p = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)));
@@ -159,8 +161,8 @@ export function readerHand(view: EditorView, on: { pick: (at: Picked) => void; p
     if (target.closest(".auto")) return on.none("auto");
     const mark = target.closest("[data-nt]");
     if (mark) return on.press(mark.getAttribute("data-nt")!);
-    const picture = p.inside >= 0 && view.state.doc.nodeAt(p.inside)?.type === N.image;
-    choose(picture ? { from: p.inside, to: p.inside + 1 } : { from: p.pos, to: p.pos }, false);
+    const thing = p.inside >= 0 && isThing(view.state.doc.nodeAt(p.inside));
+    choose(thing ? { from: p.inside, to: p.inside + 1 } : { from: p.pos, to: p.pos }, false);
   };
   // The second press of two: the word under it, in place of the line the first one chose.
   const twice = (e: MouseEvent) => {

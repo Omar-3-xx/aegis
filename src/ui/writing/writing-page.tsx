@@ -138,7 +138,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         },
       }));
       keeper.current = openKeeper({
-        code, issueId, userId, kind, status, opened, text: e.text, load: (t) => e.load(t), tell: setWhere, say, offer: setOffered,
+        code, title, issueId, userId, kind, status, opened, text: e.text, load: (t) => e.load(t), tell: setWhere, say, offer: setOffered,
       });
     }).catch(() => setBroken(true));
     return () => {
@@ -348,7 +348,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         </div>
       ) : null}
 
-      {writing || where.mode === "opening" ? <Bars seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} /> : null}
+      {writing || where.mode === "opening" ? <Bars kind={kind} seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} /> : null}
       <input
         ref={pictureFile} type="file" accept={PICTURES} multiple hidden aria-label="Choose a picture"
         onChange={(e) => {
@@ -378,8 +378,8 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
             <FromFile
               kind={kind} word={word} off={!writing} importFile={importFile} checks={checks}
               put={async (r) => {
-                const { richFrom } = await import("@/lib/rich");
-                if (!(await replaceWith(`the text of ${r.file.file}`, richFrom(r.text, kind).toJSON() as Rich, r.file))) return false;
+                const { asRich, richFrom } = await import("@/lib/rich");
+                if (!(await replaceWith(`the text of ${r.file.file}`, r.text.rich ?? asRich(richFrom(r.text, kind, title)), r.file))) return false;
                 setChecks(r.checks ?? []);
                 setListed(r.forms.map((f) => f.title.replace(/\.$/, "")));
                 return true;
@@ -543,7 +543,9 @@ function FromFile({ kind, word, off, importFile, checks, put }: {
       <p>
         {kind === "SOP"
           ? "A Word file in Quality's template is read by AEGIS itself, word for word. Any other file (a PDF, a scan or a photograph, Excel, PowerPoint, another Word layout) is placed in the sections by Claude, and AEGIS lists what to check against the file."
-          : `Any file (Word, a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, which keeps the ${word}'s own sections in their order. AEGIS lists what to check against the file.`}
+          : kind === "Form"
+            ? "A Word file is read by AEGIS itself: its words, its tables with their widths and the height of their rows, its boxes to tick and its spaces to write in. Any other file (a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, and AEGIS lists what to check against the file."
+            : `Any file (Word, a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, which keeps the ${word}'s own sections in their order. AEGIS lists what to check against the file.`}
       </p>
       <p>Pictures do not come this way. To bring them too, open the file in Word, copy it all and paste it on the page.</p>
       <label className="wp-field">
