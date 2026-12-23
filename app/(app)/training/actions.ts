@@ -1,14 +1,26 @@
 "use server";
 
 import { addToMatrix, attachExternal, cellKey, changeMatrix, chosenTitle, completeByQuality, confirmRead, correctEntry, recordAssessment } from "@/lib/training";
+import { proveActions } from "@/lib/action-links";
 import { onLeave } from "@/lib/late-training";
+import type { Db } from "@/lib/store/db";
 import { showDate } from "@/lib/time";
 import { act, id, text, upload, type ActState } from "@/server/act";
 import { keepUpload } from "@/server/files";
 
+/** CA-10: the last signature of an issue may be the proof an action waits for. The night looks again, and says so when it cannot. */
+function proved(store: Db) {
+  try {
+    proveActions(store);
+  } catch (error) {
+    console.error("The proof of actions is left to the night:", error);
+  }
+}
+
 export async function confirmReadAction(trainingId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(["/training", "/"], async (store, user) => {
     const row = await confirmRead(store, user, trainingId, text(form, "password"));
+    proved(store);
     return `Signed: ${row.statement}`;
   });
 }
@@ -37,6 +49,7 @@ export async function saveMatrixAction(_: ActState, form: FormData): Promise<Act
 export async function assessmentAction(trainingId: number, _: ActState, form: FormData): Promise<ActState> {
   return act(["/training", "/training/record/[hrId]"], (store, user) => {
     recordAssessment(store, user, trainingId, Number(text(form, "score")));
+    proved(store);
     return "Score recorded against the pass mark.";
   });
 }
@@ -45,6 +58,7 @@ export async function completeAction(trainingId: number, _: ActState, form: Form
   return act(["/training", "/training/record/[hrId]"], async (store, user) => {
     const scan = upload(form, "scan");
     completeByQuality(store, user, trainingId, text(form, "heldOn"), scan ? await keepUpload(store, scan, "pdf-or-image") : null, text(form, "note"));
+    proved(store);
     return "Recorded as completed.";
   });
 }

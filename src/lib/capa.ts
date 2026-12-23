@@ -1,12 +1,14 @@
 import { signature } from "./signature.ts";
 import { AegisError, requireReason } from "./audit.ts";
 import { draftedAfter, withDrafted } from "./claude-draft.ts";
+import { countProblem, countSaid, keepCount, type ProblemCount } from "./capa-count.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, worker } from "./issue-setup.ts";
 import {
-  actionsOfRecord, addHand, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, seenRecord, setState, tell,
+  actionsOfRecord, addHand, addRecord, approverOf, checkRecord, endRecord, getRecord, inState, isQuality, keepEvidence, quarterEnd, keptNumber, listRecords, nextAction, nextIs, nextNumber, openRecordFor, recordByNumber, runs, seenRecord, setState, tell,
   tellIssue, waitsFor, withdrawAll, APPROVER, QUALITY, type Next, type QaAction, type QaRecord, type RecordFilter, type RecordInput,
 } from "./quality-record.ts";
+import { requestsFromActions } from "./sop-requests.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addDays, addMonths, addWorkingDays, isDay, nowIso, showDate } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
@@ -282,6 +284,7 @@ export function approvePlan(db: Db, user: User, id: number, input: Approval, tod
     tell(db, actorOf(user), id, "Plan approved", `${CAPA_PRIORITIES[priority]}. ${why}${consulted ? ` Consulted: ${consulted}` : ""}${longReason ? ` Longer dates: ${longReason}` : ""}`, {
       before: { priority: CAPA_PRIORITIES[c.priority] }, after: { priority: CAPA_PRIORITIES[priority], actions: actions.map((a) => `C${a.no} ${a.owner}, due ${a.due_on}`) }, reason: why,
     }, at);
+    requestsFromActions(db, user, id, today);
   });
 }
 
@@ -298,6 +301,39 @@ export function whyNotCheck(db: Db, user: User, r: QaRecord, today: string): str
   return null;
 }
 
+/** CA-11: how often its problem happened before it was found and after its last action, as AEGIS counts it today. */
+export function countOfCapa(db: Db, r: Pick<QaRecord, "id">, today: string): ProblemCount | null {
+  const c = capaOf(db, r.id);
+  return countProblem(db, c, ofRev(db, r.id, c.rev).map((a) => a.reported_on ?? "").sort().at(-1) || null, today);
+}
+
+export type CheckWait = { from_on: string; to_on: string; reason: string; by_name: string; at: string };
+export const waitOf = (db: Db, id: number, rev: number): CheckWait | null =>
+  (db.prepare("SELECT w.from_on, w.to_on, w.reason, u.name AS by_name, w.at FROM capa_waits w JOIN users u ON u.id = w.by_id WHERE w.record_id = ? AND w.rev = ?").get(id, rev) as CheckWait | undefined) ?? null;
+
+/** CA-11: too little work was done since to judge it. The check is put off once, by whoever would record it, with why. */
+export function putOffCheck(db: Db, user: User, id: number, reason: string, today: string): string {
+  const r = openRecordFor(db, user, "capa", id);
+  const no = whyNotCheck(db, user, r, today);
+  if (no) throw new AegisError(no);
+  const c = capaOf(db, id), p = plansOf(db, id)[0];
+  const once = waitOf(db, id, c.rev);
+  if (once) throw new AegisError(`It was already put off once, on ${showDate(once.from_on)}. It is checked now, on what there is.`);
+  const why = requireReason(reason);
+  const from = p.check_on as string, later = from > today ? from : today;
+  // One quarter, however late it is put off: the next quarter's end that is still to come.
+  let quarter = quarterEnd(addDays(from, 1));
+  while (quarter <= today) quarter = quarterEnd(addDays(quarter, 1));
+  const to = c.priority === "minor" ? quarter : addMonths(later, 3);
+  tx(db, () => {
+    const at = nowIso();
+    db.prepare("INSERT INTO capa_waits (record_id, rev, from_on, to_on, reason, by_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, c.rev, from, to, why, user.id, at);
+    db.prepare("UPDATE ca_plans SET check_on = ? WHERE record_id = ? AND rev = ?").run(to, id, c.rev);
+    tell(db, actorOf(user), id, `Its check is put off to ${showDate(to)}`, why, { before: { check: from }, after: { check: to }, reason: why }, at);
+  });
+  return to;
+}
+
 export function recordCheck(db: Db, user: User, id: number, input: { effective: boolean; result: string; document: DocumentInput | null }, today: string) {
   const r = openRecordFor(db, user, "capa", id);
   const no = whyNotCheck(db, user, r, today);
@@ -305,10 +341,13 @@ export function recordCheck(db: Db, user: User, id: number, input: { effective: 
   const result = lines(input.result, "what the check found, against the measure in the plan", 5, 4000);
   const doc = input.document ? readyDocument(db, user, input.document) : null;
   const { rev } = capaOf(db, id);
+  const count = countOfCapa(db, r, today);
   tx(db, () => {
     const at = nowIso();
     db.prepare("UPDATE ca_plans SET checked_on = ?, checked_by = ?, effective = ?, result = ? WHERE record_id = ? AND rev = ?").run(today, user.id, input.effective ? 1 : 0, result, id, rev);
-    const entry = tell(db, actorOf(user), id, input.effective ? "Checked: it worked" : "Checked: it did not work", result, { after: { effective: input.effective, revision: rev } }, at);
+    if (count) keepCount(db, id, rev, count, at);
+    const counts = count ? { counted: count.counted, before: count.before.numbers, after: count.after.numbers, days: count.days, notYetKnown: [...count.before.open, ...count.after.open] } : {};
+    const entry = tell(db, actorOf(user), id, input.effective ? "Checked: it worked" : "Checked: it did not work", `${result}${count ? ` AEGIS counted: ${countSaid(count)}` : ""}`, { after: { effective: input.effective, revision: rev, ...counts } }, at);
     if (doc) keepEvidence(db, user, id, null, doc, entry, at);
     if (input.effective) return setState(db, id, "close");
     const due = addDays(today, PLAN_DAYS);
@@ -347,7 +386,7 @@ export function cancelCapa(db: Db, user: User, id: number, reason: string, today
   const why = requireReason(reason);
   tx(db, () => {
     const at = nowIso();
-    withdrawAll(db, r, why);
+    withdrawAll(db, user, r, why);
     tell(db, actorOf(user), id, "CAPA cancelled", why, { state: "cancelled", reason: why }, at);
     endRecord(db, user, r, "cancelled", why, today, at);
   });

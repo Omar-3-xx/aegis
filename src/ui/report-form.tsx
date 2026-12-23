@@ -7,6 +7,7 @@ import { inside, sayIn, type Lang, type Say } from "@/lib/arabic";
 import { harmWord } from "@/lib/harm-words";
 import type { AddState, SendState } from "../../app/(app)/report/actions";
 import { printable } from "./picture";
+import { Question } from "./question";
 
 /** What is kept on the device until the report is sent. Who was hurt, whom to call and the photo are never among it. */
 type Kept = { draft: string; words: string; harm: Harm | ""; product: string; batch: string; none: boolean; day: string; place: string };
@@ -42,26 +43,6 @@ function leave(me: number, is: Kept | null): boolean {
   } catch {
     return false;
   }
-}
-
-function Question({ no, title, hint, miss, children }: { no: number; title: string; hint?: string; miss?: string; children: ReactNode }) {
-  return (
-    <section className={miss ? "qq bad" : "qq"} id={`q${no}`}>
-      <span className="no" aria-hidden="true">
-        {no}
-      </span>
-      <div>
-        <h2>{title}</h2>
-        {hint ? <p className="h">{hint}</p> : null}
-        {children}
-        {miss ? (
-          <p className="miss" role="alert">
-            {miss}
-          </p>
-        ) : null}
-      </div>
-    </section>
-  );
 }
 
 /** One photo of what they saw, made small enough for a phone's line before it is sent. */

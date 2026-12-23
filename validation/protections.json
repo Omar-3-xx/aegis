@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.72.0",
-  "commit": "f040d449ee0e8090b80b0e6c8fb32d5bc4e42aea",
-  "ranAt": "2026-12-23T07:00:43.597Z",
-  "total": 1024,
-  "proven": 1024,
+  "release": "1.75.0",
+  "commit": "2145342a5030a8be21621a0aac40d7c1fe9f760d",
+  "ranAt": "2026-12-23T13:26:29.300Z",
+  "total": 1289,
+  "proven": 1289,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -72,12 +72,12 @@
         {
           "protection": "A confirmation is signed with the person's own password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "The close is signed with the person's own password",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "Another System Administrator records what was done about one's own access",
@@ -328,6 +328,186 @@
           "protection": "9 coming changes hidden",
           "result": "its test failed, as it must",
           "tests": "1 failed | 35 skipped (36)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/audit-path.mjs",
+      "breaks": [
+        {
+          "protection": "1 the notice goes though its auditor never said that they are independent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "2 the notice asks for no papers",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "3 the head of the area is not given the notice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "4 a third party is told nobody knows how",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "5 the QPPV is not told of an audit of pharmacovigilance",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "6 whoever was told of the audit reads what it finds",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "7 the papers asked for forget the last audit",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "8 half of a refused day is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "9 a day is written after the closing meeting",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "10 a day with nothing in it is written",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "11 half of a refused report is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "12 the approval gives the report to nobody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "13 the management responsible is forgotten",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "14 somebody of the office is taken for the Chief Executive Officer",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "15 who was given the report cannot open it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "16 who was given it is deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "17 the hour it was opened is changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "18 a paper not opened yet is not in the list of its reader",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "19 the Chief Executive Officer is said to have it with no account",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "20 the database gives the report before its approval",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "21 a finding is answered with nothing done",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "22 an action is due in the past",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "23 Quality is asked for a CAPA that the answer opens",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "24 whoever answered accepts it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "25 whoever wrote the answer may approve its plan",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "26 the actions of the answer are lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "27 an accepted answer is written again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "28 it is sent back with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "29 an answer that was sent back is still taken as answered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "30 the database takes the acceptance of who wrote it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "31 the database accepts an answer that says nothing of what is done",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "32 what was offered is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "33 the QPPV is given the plans before the last answer is accepted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "34 an audit is ended while a CAPA is open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "35 half of a refused end is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
         }
       ]
     },
@@ -807,6 +987,206 @@
       ]
     },
     {
+      "script": "scripts/breaks/complaint-path.mjs",
+      "breaks": [
+        {
+          "protection": "1 the history that was read is not kept with the class",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "2 the history is written twice when it is classified again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "3 the class is kept though its history was refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "4 AEGIS leaves out the records of the same batch",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "5 AEGIS leaves out the records of the same medicine",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "6 half of the findings stay when the end is refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "7 findings that were saved before cannot be finished",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "8 an answer taken out of the form is finished as it was",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "9 it is decided though nobody said which CAPA",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "10 the decision stays though its CAPA was refused",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "11 the CAPA opens without the cause that was found",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "12 the CAPA does not name the complaint as its source",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "13 Quality is told that a CAPA is there when it is not",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "14 a complaint that is not justified is given a CAPA",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "15 the signature does not say that a CAPA was opened with it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 10 skipped (11)"
+        },
+        {
+          "protection": "17 the result for the others is lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "18 the others are said to be told though nobody wrote it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "19 the letter names who complained",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "20 a number given before the complaint is opened acknowledges nothing",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "21 a number given afterwards acknowledges nothing",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "22 somebody else says that the number was given",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "23 the second number of one complaint acknowledges the first",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "24 it is written a second time",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "25 a person who left stops the sorting of their report",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "26 the store takes it from anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "27 the hour it was given is replaced",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "28 the hour it was given is changed or deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "29 a defect that came back hides the question of its CAPA",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "30 the page asks for the decision and not for its CAPA",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "31 the history AEGIS found is not in the form of the class",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "16 everybody who reads the report is asked whether they gave its number",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "32 a CAPA that was not shown is called a different problem",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 39 skipped (40)"
+        },
+        {
+          "protection": "33 the decision on a complaint says it of one nobody showed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "34 the decision on a deviation says it of one nobody showed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 passed | 10 skipped (18)"
+        },
+        {
+          "protection": "35 the acceptance of an answer says it of one nobody showed",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 18 skipped (20)"
+        },
+        {
+          "protection": "36 an auditor reads the name of a CAPA they may not open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 skipped (20)"
+        },
+        {
+          "protection": "37 somebody who may not open the earlier ones is told that there is none",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 15 skipped (16)"
+        },
+        {
+          "protection": "38 the approver signs without the findings before them",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "39 the page does not show the CAPA that looks like it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        }
+      ]
+    },
+    {
       "script": "scripts/breaks/copy-scan.mjs",
       "breaks": [
         {
@@ -925,12 +1305,12 @@
           "tests": "1 failed | 24 skipped (25)"
         },
         {
-          "protection": "The Clock sends the approver to the Approval tab",
+          "protection": "The approver has the decision open on the page itself",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
         },
         {
-          "protection": "The Clock holds no half of the decision",
+          "protection": "The decision stands on the page once",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
         },
@@ -1872,12 +2252,12 @@
         {
           "protection": "60 a line manager reads their team's news in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "61 AEGIS names its news in English to whoever reads Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "62 a passkey is taken for the password of Phoenix",
@@ -2472,17 +2852,17 @@
         {
           "protection": "24 Quality reads its records in Arabic",
           "result": "its test failed, as it must",
-          "tests": "18 failed | 27 passed (45)"
+          "tests": "25 failed | 34 passed (59)"
         },
         {
           "protection": "25 the choice of English is not kept to",
           "result": "its test failed, as it must",
-          "tests": "18 failed | 27 passed (45)"
+          "tests": "25 failed | 34 passed (59)"
         },
         {
           "protection": "26 any word is kept as a language",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "27 an employee is offered what only Quality opens",
@@ -2547,17 +2927,17 @@
         {
           "protection": "39 a line is half in Arabic and half in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 passed (45)"
+          "tests": "1 failed | 58 passed (59)"
         },
         {
           "protection": "40 a note stands on the wrong side of its line in Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "41 who has the work and its day are one run of words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "42 a reason written in Arabic is mixed with the English around it",
@@ -2792,17 +3172,17 @@
         {
           "protection": "45 a reviewer who reads Arabic is told in English where the document stands",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "46 the changes are named in English to a reviewer who reads Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "47 what changed beside the lines has no Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "48 a review that was given back sends Quality to the reviewer's own page",
@@ -3087,12 +3467,12 @@
         {
           "protection": "50 the page of a report is in English for an employee",
           "result": "its test failed, as it must",
-          "tests": "3 failed | 2 passed | 40 skipped (45)"
+          "tests": "3 failed | 2 passed | 54 skipped (59)"
         },
         {
           "protection": "51 what they remember later is asked in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "52 a report of harm waits for Quality to sort it",
@@ -3282,7 +3662,7 @@
         {
           "protection": "90 what was not said is English on an Arabic page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "91 Arabic words beside a number lose their order",
@@ -3297,7 +3677,7 @@
         {
           "protection": "100 a report kept with another says that it came back",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 44 skipped (45)"
+          "tests": "1 failed | 58 skipped (59)"
         },
         {
           "protection": "99 harm is kept under a report nobody was asked about",
@@ -3743,6 +4123,781 @@
           "protection": "Retraining is shown until its attempt is taken",
           "result": "its test failed, as it must",
           "tests": "1 failed | 31 skipped (32)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/requests.mjs",
+      "breaks": [
+        {
+          "protection": "1 anybody asks for a new SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "2 the Inspector asks",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "3 it is sent with nobody who will work by it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "4 a new one is sent with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "5 a document still being written is changed by a request",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "6 the end of one document is asked for twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "7 the documents near a title are not answered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "8 the answer holds for a document the person was never shown",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "9 two people ask for the same SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "10 a word every title has makes two documents near",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "11 the numbers go on from one year to the next",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "12 its day counts the days off",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "13 what was asked for is rewritten",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "14 a request is deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "15 it is withdrawn with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "16 it is withdrawn while it is being written",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "17 the database takes that back too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "18 everybody reads what was asked for",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "19 the Inspector hears of what is still on its way",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "20 it is decided without its signed form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "21 a day before it was asked for, or still to come, is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "22 a no has no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "23 it is decided twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "24 whoever asked never reads why not",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "25 Document Control decides in its own name",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "26 one scan stands for two requests",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "27 a System Administrator decides",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "28 the database takes the decision of anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "29 the database takes a decision with no form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "30 a decision is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "31 the signed form is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "32 the database takes one scan for two requests",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "33 somebody records a decision that is signed in AEGIS",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "34 it is started before anybody agreed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "35 the database takes that too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "36 its department is asked again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "37 the document does not name its request",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "38 people who left are ticked for its training",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "39 whoever decides is put forward to write",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "40 a draft nobody writes is never said",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "41 a second issue is opened beside the first",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "42 the document does not say that it has one more reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "43 a signed issue takes another reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "44 the owner is asked too early",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "45 somebody else answers for the owner",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "46 the owner answers twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "47 the approver does not hear when the owner is silent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "48 the approver does not read what the owner said",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "49 the review is asked for though its new issue was asked for",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "50 the new issue is asked for twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "51 what the owner said is changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "52 an answer is kept for another review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "53 no change is said twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "54 an owner is guessed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "55 whoever only reads owns a review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "56 a form another SOP names ends with nobody asked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "57 F01 is read inside F011",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "58 a form is kept for another form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "59 its forms stay in use without it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "60 half of a refused cancellation is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "61 the training on its forms stays open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "62 which SOP a form was kept for is deleted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "63 an action names a document that is not in use",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "64 its request is made before the plan is approved",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "65 it is started without its signed form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "66 the record does not say that its SOP was opened",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "67 the SOP of an approved action is changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "68 its owner reports it before the SOP is in use",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "69 its owner is asked for what AEGIS brings",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "70 the proof comes while somebody still has to sign",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "71 somebody in their first weeks holds it up",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "72 the night does not bring it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "73 whoever wrote the SOP verifies the action",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "74 the database takes that too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "75 another issue is taken as the proof",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "76 a draft is taken as the proof",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "77 the request stays when its action is withdrawn",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "78 the request goes and its action stays",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "79 an action added later never asks for its SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "80 what happened before its last action counts as after it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "81 another kind of cause is counted with it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "82 the count is not kept with the check",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "83 a count is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "84 the check is put off twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "85 the database takes that too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "86 it is put off with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "87 somebody else puts it off",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "88 a document only is sent with no document",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "89 the document it names is not in use",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "90 it goes on in the name of whoever sorted it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "91 people who do not work by the SOP are counted",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "92 the owner of the SOP it names is not put forward",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "93 a request opens for anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "94 its form opens for anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "95 its scan opens for anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "96 its scan opens with nobody signed in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 skipped (3)"
+        },
+        {
+          "protection": "106 the link of a scan is lost at sign-in",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 skipped (3)"
+        },
+        {
+          "protection": "97 whoever decides is thanked for asking",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "98 a person is told that they read their own reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "99 the new SOP is not named to whoever asked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "100 Document Control is told to open an issue that is open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "101 a cancellation says twice that it is done",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "102 the owner does not read their own answer",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "103 somebody else reads it as theirs",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "104 the request of a change leaves its page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "107 a record with no cause yet is left out in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "108 the journal does not say that the count may rise",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "109 a planned deviation is counted among the others",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "110 a complaint with no class yet is left out in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "111 another defect is counted with it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "112 a form stays for a document that is not in use",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "113 the database takes that too",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "114 a form that was kept is forgotten when its new home ends",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "115 it says the first home of a form, not the last",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "116 a code written with another hyphen is missed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "117 a document nobody could read is not named",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "118 the cancellation does not keep which ones",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "119 what waited to change a cancelled document waits for ever",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "120 whoever asked is not told that it was withdrawn",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "121 whoever asked is not told that its draft ended",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "122 a second reason stays out of the change history",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "123 a line longer than its place is written",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "124 the author never hears of a second reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "125 the first reason is news to its author",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "126 a reason is added under the eyes of the reviewers",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "127 Document Control is told to start what it cannot",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "128 no change is signed over an owner who has time",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "129 no change is signed beside the request",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "130 an owner answers before the review is near",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "154 an owner answers after the new issue was asked for",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "131 the proof does not say who is still new",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "132 an action whose SOP ended waits for ever",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "133 its owner is not given it back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "134 the CAPA does not say that its SOP ended",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "135 it is said again every night",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "136 the day it ended is changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "137 a plan is approved on an SOP that ended",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "138 the night does not give an action back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "139 a request nobody signed for counts as agreed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "140 a request that was refused holds its action up",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "141 To Do gives the verification to whoever wrote the SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "142 a minor check is put off by two quarters",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "143 a minor check is put off to a day that has passed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "144 whoever only reads withdraws a request",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 43 skipped (44)"
+        },
+        {
+          "protection": "145 the page lets Document Control decide what is signed in AEGIS",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "146 the page starts what is under review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "147 the paper names the next issue, not the one that was opened",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "148 the paper of a cancellation says issue 01",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "149 a draft is offered as the new home of a form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "150 the approver is not told what could not be read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "151 the number of a CAPA is read by whoever may not open it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "152 the page lets the writer verify",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "153 a record somebody may not open is named beside the count",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 13 skipped (14)"
+        },
+        {
+          "protection": "105 one finding in the middle hides the others",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
         }
       ]
     },
@@ -4412,6 +5567,196 @@
       ]
     },
     {
+      "script": "scripts/breaks/small-path.mjs",
+      "breaks": [
+        {
+          "protection": "1 a major deviation is written on the short form",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "2 a major deviation is closed in one act",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "3 somebody outside Quality checks their own report",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "4 the check is written though nobody said that they checked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "5 half of a refused decision is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "6 it is closed with no reason why no CAPA is needed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "7 it goes back with no question",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "8 what was sent stays sent when it goes back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "9 a repeat is closed and nobody is asked",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "10 a repeat of the same cause stays minor",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "11 another cause is said with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "12 AEGIS does not look for earlier ones",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "13 the database takes the answer of anybody",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "14 the answer about a repeat is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "15 a falsified product is decided in one act",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "16 half of a refused decision is kept",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "17 a count that is no whole number is taken",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "18 a difference closes in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "19 the difference is not said",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "20 a count is changed afterwards",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "21 a request whose class is refused is screened all the same",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "22 a person reads that a record they may not open exists",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "23 the notice to the Authority leaves out the batches",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "24 the summary leaves out how long it took",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "25 the approver hears of the Authority's last day only when it has passed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "26 everybody is told of the Authority's last day",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "30 somebody reads the cause of a record they may not open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 skipped (18)"
+        },
+        {
+          "protection": "31 whoever is audited reads the findings before the closing meeting",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "27 the page asks somebody for what waits for another",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "28 the part of the turn stands on the page twice",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "29 every part of the page stands open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "32 an approver is told that it is their turn before the investigation is finished",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "33 the page names the decision while the investigation is what waits",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "34 To Do asks for a decision that cannot be taken yet",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "35 the last day of the decision passes with nobody told",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "36 whoever is asked does not read what it is about",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        },
+        {
+          "protection": "37 the end of a long story cannot be reached from its start",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 8 skipped (9)"
+        }
+      ]
+    },
+    {
       "script": "scripts/breaks/tabs.mjs",
       "breaks": [
         {
@@ -4457,32 +5802,32 @@
         {
           "protection": "1 the signature no longer refuses overdue training",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "2 training on its due day counts as overdue",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "3 completed training still blocks",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "4 the CAPA steps are checked against another SOP",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "5 overdue training on any SOP blocks every step",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "6 the sign field no longer names the overdue training",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 9 skipped (10)"
+          "tests": "1 failed | 10 skipped (11)"
         },
         {
           "protection": "7 the CAPA page does not pass the overdue training",

@@ -105,7 +105,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
     if (kind === "follow" && r.followUps.length) return <p>It is work on another record: <Records store={store} user={user} kind="audit" path={AUDITS} numbers={r.followUps.map((u) => u.number)} />.</p>;
     return f && ["answer", "accept", "check"].includes(kind) ? One({ f, writes: false }) : null;
   };
-  const turn = turnOf(waits, (w) => short(w.key) ?? (w.tab === "steps" ? Steps({ only: [w.key.split(":")[0]] }) : body[w.tab as keyof typeof body]?.() ?? null));
+  const turn = turnOf(waits, (w) => short(w.key) ?? (w.tab === "steps" ? Steps({ only: [w.key.split(":")[0]] }) : body[w.tab as keyof typeof body]?.() ?? null), (w) => short(w.key) ? null : w.tab);
   return (
     <>
     {unread(user, r).length ? <Opens tell={openGivenAction.bind(null, r.id)} /> : null}

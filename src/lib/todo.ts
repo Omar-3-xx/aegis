@@ -1,11 +1,15 @@
 import { AegisError } from "./audit.ts";
 import { changesToMake, linesOf, nextReviewDue, openAccessReview, startDetail, waitingOn, whyNotClose as accessLeft } from "./access-review.ts";
-import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, waits, type DocType } from "./documents.ts";
+import { codeWithVersion, getDocument, getIssue, myReviews, waits, type DocType } from "./documents.ts";
 import { copyTasks } from "./copies.ts";
 import { beforeTheDay, decidesEffect, signerGone } from "./effect-day.ts";
 import { askedFor, stageOf, travelsWith } from "./pack.ts";
 import { commentsTogether, unsentNotes } from "./review-notes.ts";
 import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
+import { sopOfAction } from "./request-links.ts";
+import { periodicLines, requestLines, throughSop } from "./requests-todo.ts";
+import { isBegun } from "./sop-writing.ts";
+import { QUIET_DAYS, requestsOfIssue } from "./sop-requests.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, issueNumber, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
@@ -163,7 +167,9 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
         else if (controller) add({ ...base, since, key: `await-reply:${i.id}`, group: "outgoing", detail: `With ${i.author}, to answer the comments of ${who}`, due: null });
         continue;
       }
-      if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: "Your draft to finish", due: null, sender: hands });
+      // DC-46: two weeks after it was agreed, with nothing written: whoever asked for it may not need it any more.
+      const quiet = mine && !ready && cairoDay(i.created_at) <= addDays(today, -QUIET_DAYS) && !isBegun(db, i.id) && requestsOfIssue(db, i.id).length > 0;
+      if (mine && !ready) add({ ...base, key: `draft:${i.id}`, group: "incoming", detail: quiet ? "Nothing is written after two weeks. Write it, or delete the draft if nobody needs it" : "Your draft to finish", due: null, sender: hands });
       else if (controller && ready) add({ ...base, key: `send:${i.id}`, group: "incoming", detail: "Draft ready to send for review", due: null, hands });
       else if (controller) add({ ...base, key: `await-draft:${i.id}`, group: "outgoing", detail: `Draft being written by ${i.author}`, due: null });
       else if (mine) add({ ...base, key: `await-send:${i.id}`, group: "outgoing", due: null, hands, ...withWhom(`send:${i.id}`, "Document Control", "to send for review") });
@@ -208,11 +214,7 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
     else if (w.people.length || w.signature) add({ ...base, key: `await-effect:${w.issue.id}`, group: "outgoing", detail: w.people.length ? `${waitsForThem}. It waits for them${w.decided ? "" : ", or for the Quality Approver's word"}` : "With the person who signed it, to confirm the signature" });
   }
 
-  if (approver) {
-    for (const r of dueForReview(db, today)) {
-      add({ key: `periodic:${r.issue_id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: "Periodic review due", href: `/documents/${r.code}`, due: r.next_review_date, since: `${addDays(r.next_review_date, -60)}T00:00:00.000Z`, hands: { right: "approveQuality", on: ["document", r.code] } });
-    }
-  }
+  for (const l of [...requestLines(db, user, today), ...periodicLines(db, user, today)]) add({ ...l, module: "Documents" });
   if (controller) {
     for (const f of waitingFeedback(db)) add({ key: `feedback:${f.id}`, group: "incoming", module: "Documents", title: `${f.code} ${f.title}`, detail: `Feedback from ${f.from_name} to answer`, href: `/navigator/feedback?id=${f.id}`, due: f.due_on, since: f.given_at, hands: control(f.code) });
   }
@@ -736,10 +738,15 @@ function recordsToDo(db: Db, user: User, kind: Kind, today: string, add: Add) {
     const work = { ...base, href: recordHref(r, "actions") };
     for (const a of line.actions.filter(isOpenAction)) {
       if (a.status === "reported") {
-        if (quality && a.owner_id !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since, hands: { ...runsIt, when: (u) => u.id !== a.owner_id } });
+        // CA-10: whoever wrote the SOP of an action does not verify it, so it is never put to them.
+        const writer = sopOfAction(db, a.id, today)?.author_id;
+        if (quality && a.owner_id !== user.id && writer !== user.id) add({ ...work, key: `qa-verify:${a.id}`, group: "incoming", detail: `Verify the evidence of C${a.no}`, due: addWorkingDays(a.reported_on as string, 5), since, hands: { ...runsIt, when: (u) => u.id !== a.owner_id && u.id !== writer } });
         continue;
       }
-      if (a.owner_id === user.id) add({ ...work, key: `qa-action:${a.id}`, group: "incoming", detail: `C${a.no}: ${a.text}`, due: a.due_on, since, sender: follower(user, r) });
+      // CA-10: an action done through an SOP is reported by AEGIS once that is in use, so until then its owner only follows it.
+      const waits = a.owner_id === user.id ? throughSop(db, a.id, today) : null;
+      if (waits) add({ ...work, key: `qa-through:${a.id}`, group: "outgoing", detail: `C${a.no}: ${waits}`, due: a.due_on, since });
+      else if (a.owner_id === user.id) add({ ...work, key: `qa-action:${a.id}`, group: "incoming", detail: `C${a.no}: ${a.text}`, due: a.due_on, since, sender: follower(user, r) });
       else if (r.owner_id === user.id) add({ ...work, key: `qa-await:${a.id}`, group: "outgoing", detail: `C${a.no}, with ${a.owner}: ${a.text}`, due: a.due_on, since });
       if (a.asked_id && approver && a.asked_by !== user.id) add({ ...work, key: `qa-time:${a.asked_id}`, group: "incoming", detail: `More time asked for C${a.no}, to ${showDate(a.asked_to)}`, due: a.due_on, since, hands: { right: "approveQuality", when: (u) => u.id !== a.asked_by, on: base.on } });
       if (quality && !a.owner_active) add({ ...work, key: `qa-left:${a.id}`, group: "incoming", detail: `${a.owner} has left. Give C${a.no} to another person`, due: a.due_on, since, urgent: true, hands: runsIt });

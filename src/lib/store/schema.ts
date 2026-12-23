@@ -17,6 +17,7 @@ import { PV_ROLES, REPORTS, userRolesTable } from "./report-schema.ts";
 import { NOTES } from "./note-schema.ts";
 import { TEST_WRITERS, WRITERS_SO_FAR } from "./writer-schema.ts";
 import { PASSES } from "./pass-schema.ts";
+import { REQUESTS } from "./request-schema.ts";
 import { SMALL_PATH } from "./small-path-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
@@ -25,7 +26,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export const ROLES = [
   "system_admin",
@@ -646,6 +647,8 @@ ${NOTES}
 ${SMALL_PATH}
 
 ${TEST_WRITERS}
+
+${REQUESTS}
 `;
 
 /**
@@ -816,4 +819,9 @@ ${TEST_WRITERS}
 ${WRITERS_SO_FAR}
 ${replaceTriggers(ACCESS_REVIEWS, ["ar_lines_answer_by"])}
 `,
+  // 32: DC-44 to DC-49, CA-10, CA-11, from the cause to the SOP to the training. Six new tables: what is asked for on
+  // QAS001-F01, the SOP an action changes, what an owner says at a review, a form kept for another SOP, and the count and the
+  // wait of a CAPA's check; and one rule more on verifying an action. No record is touched: a code written by hand in an
+  // earlier action stays written.
+  32: REQUESTS,
 };

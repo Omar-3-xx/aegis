@@ -8,6 +8,7 @@ import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { NOTES } from "../src/lib/store/note-schema.ts";
+import { REQUESTS } from "../src/lib/store/request-schema.ts";
 import { TEST_WRITERS } from "../src/lib/store/writer-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
 import { PASSES } from "../src/lib/store/pass-schema.ts";
@@ -34,9 +35,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 32: nobody asked for an SOP in AEGIS, and no action was tied to one (DC-44 to DC-49, CA-10, CA-11). */
+export function beforeSchema32(sql: string): string {
+  const out = sql.replace(REQUESTS, "");
+  if (out.includes("sop_requests") || out.includes("capa_counts")) throw new Error("beforeSchema32 left part of schema 32 behind.");
+  return out;
+}
+
 /** The schema as it was before 31: only the last person to save a question of a training test was kept (TR-14, TR-15). */
 export function beforeSchema31(sql: string): string {
-  const out = sql.replace(TEST_WRITERS, "");
+  const out = beforeSchema32(sql).replace(TEST_WRITERS, "");
   if (out.includes("tt_writers")) throw new Error("beforeSchema31 left part of schema 31 behind.");
   return out;
 }

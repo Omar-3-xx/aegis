@@ -3,6 +3,9 @@
 // what it saw in validation/protections.json, with the release and the commit it was run on.
 // Run it from a clean clone of the committed code, never in a working folder: node scripts/breaks/run.mjs
 // node scripts/breaks/run.mjs 3 shares the scripts between three copies of the same commit, which run at the same time.
+// On several machines: node scripts/breaks/run.mjs share 2 12 runs the second of twelve shares and keeps what it saw in
+// breaks-share-2.json; node scripts/breaks/run.mjs join <folder> makes the record of all of them, only when they are of
+// this very commit and every script is among them.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -50,22 +53,46 @@ async function inCopy(folder, scripts) {
   return areas;
 }
 
-const copies = Math.min(Math.max(Number(process.argv[2] ?? 1), 1), every.length);
-let areas = [];
-if (copies === 1) {
-  for (const script of every) {
-    const r = spawnSync("node", [join(here, script)], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env });
-    areas.push(readBreaks(script, r.stdout + r.stderr));
-  }
-} else {
-  // The longest scripts are handed out first, each to the copy with the least to do.
+/** The longest scripts are handed out first, each to the share with the least to do. */
+function sharesOf(n) {
   const long = (f) => (readFileSync(join(here, f), "utf8").match(/^ {2}\["/gm) ?? []).length;
-  const shares = Array.from({ length: copies }, (_, i) => ({ folder: resolve("..", `breaks-${process.pid}-${i + 1}`), scripts: [], n: 0 }));
+  const shares = Array.from({ length: n }, () => ({ scripts: [], n: 0 }));
   for (const f of [...every].sort((a, b) => long(b) - long(a))) {
     const share = shares.reduce((least, s) => (s.n < least.n ? s : least));
     share.scripts.push(f);
     share.n += long(f);
   }
+  return shares.map((s) => s.scripts);
+}
+const ran = (scripts) => scripts.map((script) => {
+  const r = spawnSync("node", [join(here, script)], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env });
+  return readBreaks(script, r.stdout + r.stderr);
+});
+const tooLate = () => (existsSync(late) ? readFileSync(late, "utf8").trim().split("\n") : []);
+
+const [how, one, other] = process.argv.slice(2);
+if (how === "share") {
+  const seen = { release, commit: git("rev-parse", "HEAD"), areas: ran(sharesOf(Number(other))[Number(one) - 1]) };
+  if (git("status", "--porcelain")) throw new Error("A break script left a file changed. Nothing is recorded.");
+  writeFileSync(`breaks-share-${one}.json`, JSON.stringify({ ...seen, outOfTime: tooLate() }));
+  process.exit(0);
+}
+
+const copies = how === "join" ? 0 : Math.min(Math.max(Number(how ?? 1), 1), every.length);
+let areas = [], outOfTime = [];
+if (how === "join") {
+  for (const f of readdirSync(one, { recursive: true }).map(String).filter((x) => /breaks-share-\d+\.json$/.test(x))) {
+    const s = JSON.parse(readFileSync(join(one, f), "utf8"));
+    if (s.commit !== git("rev-parse", "HEAD") || s.release !== release) throw new Error(`${f} is of ${s.commit.slice(0, 7)}, not of this commit. Nothing is recorded.`);
+    areas.push(...s.areas);
+    outOfTime.push(...s.outOfTime);
+  }
+  areas.sort((a, b) => (a.script < b.script ? -1 : 1));
+  if (new Set(areas.map((a) => a.script)).size !== areas.length) throw new Error("A script is there twice. Nothing is recorded.");
+} else if (copies === 1) {
+  areas = ran(every);
+} else {
+  const shares = sharesOf(copies).map((scripts, i) => ({ folder: resolve("..", `breaks-${process.pid}-${i + 1}`), scripts }));
   try {
     areas = (await Promise.all(shares.map((s) => inCopy(s.folder, s.scripts)))).flat().sort((a, b) => (a.script < b.script ? -1 : 1));
   } finally {
@@ -79,7 +106,7 @@ if (areas.length !== every.length) throw new Error("Not every script was run. No
 if (git("status", "--porcelain")) throw new Error("A break script left a file changed. Nothing is recorded.");
 const all = areas.flatMap((a) => a.breaks);
 const proven = provenIn(all);
-const outOfTime = existsSync(late) ? readFileSync(late, "utf8").trim().split("\n") : [];
+if (how !== "join") outOfTime = tooLate();
 writeFileSync("validation/protections.json", JSON.stringify({
   document: "The protections, each broken on purpose",
   release, commit: git("rev-parse", "HEAD"), ranAt: new Date().toISOString(),

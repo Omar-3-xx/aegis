@@ -39,7 +39,7 @@ const B = [
   ["32 an SOP is approved for nobody", DO, "if (needsJobTitles(doc.type) && !jobTitlesOf(db, doc.id).length && !newTitles(db, doc.id, a).length) {", "if (false) {", T, "DC-34"],
   ["33 whoever takes the job in between is not given it", ED, "  assignForIssue(db, issue.id, addDays(today, num(db, \"P-05\")));", "", T, "DC-34"],
   ["34 the author's own scan needs no word from the signer", ED, "some((p) => p.issue.approval_recorded_by === p.issue.author_id &&", "some((p) => false &&", T, "AC-08"],
-  ["35 anyone confirms the signature", ED, "if (items.some((p) => p.issue.approver_id !== approver.id)) throw", "if (false) throw", T, "AC-08"],
+  ["35 anyone confirms the signature", ED, "if (other && !items.every((p) => signerGone(db, p.issue))) throw", "if (false) throw", T, "AC-08"],
   ["36 it takes effect with people still to sign", ED, "return signature || people.length ? { people, signature } : null;", "return signature ? { people, signature } : null;", T, "DC-35"],
   ["37 nobody asks the Quality Approver before the day", ED, "const DAYS_ASKED_BEFORE = 2;", "const DAYS_ASKED_BEFORE = 0;", T, "DC-35"],
   ["38 it takes effect with no reason written", ED, "const why = choice === \"go\" ? requireReason(reason) : reason.trim();", "const why = choice === \"go\" ? reason.trim() || \"no reason\" : reason.trim();", T, "DC-35"],

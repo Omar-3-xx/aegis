@@ -19,7 +19,7 @@ const B = [
   ["What the review kept is never changed", DB, `WHEN \${moved("review_id", "user_id", "name", "job_title", "department", "roles", "last_sign_in_at", "confirmer_id")}\n  OR`, "WHEN", A],
   ["A review is never deleted", DB, "BEGIN SELECT RAISE(ABORT, 'An access review is never deleted.'); END;", "BEGIN SELECT 1; END;", A],
   ["Nobody confirms their own access", L, "!l.answer && l.user_id !== user.id && (", "!l.answer && (", A],
-  ["The database lets only the named confirmer, or Quality, confirm", DB, "WHEN NEW.answered_by IS NOT NULL AND ((OLD.confirmer_id IS NOT NULL AND NEW.answered_by IS NOT OLD.confirmer_id) OR", "WHEN NEW.answered_by IS NOT NULL AND (0 OR", A],
+  ["The database lets only the named confirmer, or Quality, confirm", DB, "WHEN NEW.answered_by IS NOT NULL AND NEW.answered_by IS NOT OLD.confirmer_id", "WHEN 0 AND NEW.answered_by IS NOT NULL AND NEW.answered_by IS NOT OLD.confirmer_id", A],
   ["A confirmation is never changed", DB, "BEGIN SELECT RAISE(ABORT, 'A confirmation in an access review is never changed.'); END;", "BEGIN SELECT 1; END;", A],
   ["A change asked says what must change", L, `const change = a.answer === "change" ? words(a.change, \`what must change in the access of \${l.name}\`) : null;`, `const change = a.answer === "change" ? a.change || "-" : null;`, A],
   ["A confirmation is signed with the person's own password", L, "  sign(\"access review\", r.number, `confirmation of the access of ${countOf(mine.length, \"person\", \"people\")} in ${r.number}`);\n", "", S],

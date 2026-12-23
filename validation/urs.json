@@ -608,7 +608,7 @@
     {
       "id": "DC-13",
       "group": "Document control",
-      "text": "The system shall list documents due for periodic review at the interval set by the SOP of SOPs (P-03) and record the outcome: \"Reviewed, no change\" with the review date and next review date, or \"Revise\", which opens a new draft issue.",
+      "text": "The system shall list documents due for periodic review at the interval set by the SOP of SOPs (P-03) and record the outcome: \"Reviewed, no change\" with the review date and next review date, or the request for a new issue (DC-48), which answers the review.",
       "source": "QAS001 periodic review",
       "criticality": "Medium",
       "depth": "Scripted",
@@ -950,6 +950,77 @@
       "depth": "Full",
       "risks": [
         "R-04"
+      ]
+    },
+    {
+      "id": "DC-44",
+      "group": "Document control",
+      "text": "Whoever leads people, and Quality, shall be able to ask in AEGIS for a new SOP or for the cancellation of a document, and everybody who works by a document for a change to it, in three questions at most. AEGIS shall fill in form QAS001-F01 from the answers, give the request the next number of its year and print the form for signature. A new title shall be read against the documents in use and on their way: those near it shall be shown, and the request shall go only once the person has said that none of the ones shown covers it. What was asked for shall never be rewritten or deleted; whoever asked, and Quality, shall be able to withdraw it with a reason until the writing starts.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001, QAS001-F01",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-32",
+        "R-42"
+      ]
+    },
+    {
+      "id": "DC-45",
+      "group": "Document control",
+      "text": "A Quality Approver, who is not a System Administrator, shall decide a request within the working days of P-01, once, with a reason when the answer is no; whoever asked shall read the answer. While the signed paper is the record, the decision shall need the scan of the signed form and the day it was signed, Document Control may record it in the name of the approver who signed, and one scan shall serve one request. Quality shall be able to choose, with P-11, that the decision is signed in AEGIS instead: then only the approver decides, with their own password. A decision shall never be changed.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001, QAS001-F01; AC-12",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-06",
+        "R-47"
+      ]
+    },
+    {
+      "id": "DC-46",
+      "group": "Document control",
+      "text": "Document Control shall start an agreed request with everything AEGIS knows filled in: the title, the department, the process owner, the author, the retention and the line in the change history. A new SOP shall get its code and its first issue then, with its forms, and nothing shall be opened from a request that was not agreed or whose signed form is missing. The job titles of the people it was asked for shall be ready for its approval, as the staff list has them that day. An author who has written nothing after two weeks shall be told.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-13",
+        "R-43"
+      ]
+    },
+    {
+      "id": "DC-47",
+      "group": "Document control",
+      "text": "A request for a change shall open the next issue of its document. When a draft is already on its way, the request shall be added to it as one more reason, and to its line in the change history while there is room; its author shall be told, and a document shall have one issue at a time. Nothing shall be added to an issue its reviewers are reading, or to one that is signed and waits for its day. Every issue shall say which requests it was opened for, with the CAPA, the change or the review each one came from; the number of a record shall be shown to whoever may open it.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (modification)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-42"
+      ]
+    },
+    {
+      "id": "DC-48",
+      "group": "Document control",
+      "text": "From sixty days before the periodic review of a document, the owner of its work shall be asked whether it is still done that way; when there is no answer thirty days before, or no owner in AEGIS, the review shall go to a Quality Approver as it is. An owner who says that something changed shall ask for the new issue by it, and that answers the review. \"Reviewed, no change\" shall not be recorded while the owner still has time to answer, or while a new issue is asked for, and shall be recorded once for an issue: at the review after it, a new issue shall be asked for, with a new number and date.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (periodic review)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43"
+      ]
+    },
+    {
+      "id": "DC-49",
+      "group": "Document control",
+      "text": "The forms and appendices of a document shall be cancelled with it, their open training shall end and their printed copies shall be asked back. A form or appendix that another document names shall be asked about first: it goes too, or it stays in use for a document in use that a Quality Approver names, and AEGIS shall say on its page which one; it shall be asked about again when that one is cancelled. The documents whose words AEGIS could not read shall be named before the decision and kept with it. A request that still waits to change what is cancelled shall end with it, and whoever asked shall be told. Nothing shall be cancelled while an approved issue of any of them waits for its day.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS001 (cancellation)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-70"
       ]
     },
     {
@@ -1515,6 +1586,30 @@
       ]
     },
     {
+      "id": "CA-10",
+      "group": "CAPA",
+      "text": "An action of a CAPA or a change shall name the SOP it changes, chosen from the documents in use, or the new one it needs. When the plan or the change is approved, and at once for an action added later, AEGIS shall make its request, agreed with it (DC-46). Its owner shall not report it by hand before that issue is in use; once it is, and nobody has still to sign that they read it, AEGIS shall put the issue, its day, the number who signed and the number still in their first weeks on the action and report it done. When that SOP will not come any more, the action shall go back to its owner, who reports it by hand with the evidence, and the record shall say so. Once decisions are signed in AEGIS (P-11), the request of an action added after the approval shall wait for its own decision. Neither the owner of the action nor the author of the issue shall verify it, or be asked to. The request of an action that is withdrawn before the writing starts shall be withdrawn with it.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS007, QAS008",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-40",
+        "R-41"
+      ]
+    },
+    {
+      "id": "CA-11",
+      "group": "CAPA",
+      "text": "At the check of a CAPA that came from a deviation, a complaint or a non-conformance, AEGIS shall count the records of the same problem over the same number of days before it was found and after its last action was done, show both with their numbers, and keep them with the check; a record that has no cause or no class yet shall be named beside the count. Where there is nothing it can count, it shall say so. The person who checks says whether it worked. When too little was done since to judge it, they shall be able to put the check off once, by one quarter, with the reason; the check of a minor CAPA moves to the next quarter's end still to come.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS007 (effectiveness check)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-41",
+        "R-68"
+      ]
+    },
+    {
       "id": "CC-01",
       "group": "Change control",
       "text": "Any employee shall be able to propose a change, saying what is done today, what is proposed and why. AEGIS shall give it the next number of the year and send it to Quality.",
@@ -1636,6 +1731,28 @@
       "risks": [
         "R-45",
         "R-46"
+      ]
+    },
+    {
+      "id": "CC-12",
+      "group": "Change control",
+      "text": "A request that is screened as a document only shall go on as a request for that document, in the name of whoever proposed it and with the words already written, and its record shall say its number. Quality shall name the document in use, or give the title of the new one.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS008 (screening)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-32"
+      ]
+    },
+    {
+      "id": "CC-13",
+      "group": "Change control",
+      "text": "When a change is classified, AEGIS shall put a name beside each part its kind is always assessed for, and say why: whoever holds the role or leads the department, and for documents and training whoever owns, and leads the people who work by, the SOPs the request names, read from the training matrix. It shall leave a part empty when the staff list does not say whose it is. The Quality Approver shall be able to change every name, and nobody shall be asked before the form is sent.",
+      "source": "Owner's request, 23/12/2026 (\"start step 8\"); step 8 of the approved design of 22 December 2026; QAS008 (assessment)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-45"
       ]
     },
     {
@@ -1876,8 +1993,10 @@
       "criticality": "High",
       "depth": "Full",
       "risks": [
-        "R-76",
-        "R-78"
+        "R-42",
+        "R-62",
+        "R-65",
+        "R-67"
       ]
     },
     {
@@ -2354,6 +2473,7 @@
       "depth": "Full",
       "risks": [
         "R-98",
+        "R-99",
         "R-103"
       ]
     },
@@ -2365,8 +2485,10 @@
       "criticality": "High",
       "depth": "Full",
       "risks": [
+        "R-34",
         "R-43",
-        "R-94"
+        "R-64",
+        "R-100"
       ]
     },
     {
@@ -3055,6 +3177,12 @@
       "name": "Access review interval",
       "sop": "Every 6 months (the AEGIS computer-systems SOP, Stage 1 draft)",
       "proposal": "Every 6 months"
+    },
+    {
+      "id": "P-11",
+      "name": "Requests for an SOP signed in AEGIS",
+      "sop": "QAS001-F01 is signed by hand (QAS001)",
+      "proposal": "0: on the signed paper, with its scan, until Quality chooses otherwise"
     }
   ]
 }

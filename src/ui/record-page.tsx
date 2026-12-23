@@ -19,12 +19,12 @@ import { clock } from "./step-parts";
 export type RecordPart = { id: string; label: string; body: ReactNode };
 /** One thing that waits for the person reading, and the part of the page it is done in. */
 export type Wait = { key: string; what: string; tab: string; due: string | null; late: boolean };
-export type Turn = { of: Wait; /** Its form, or null where it has none of its own. */ body: ReactNode | null; after: Wait[] };
+export type Turn = { of: Wait; /** Its form, or null where it has none of its own. */ body: ReactNode | null; /** The part of the page its form is the whole of, which is then not folded below as well; null when it is only a piece of one. */ part: string | null; after: Wait[] };
 
-/** What waits for this person, the nearest day first: the first is their turn, the others are named after it. */
-export function turnOf(waits: Wait[], body: (w: Wait) => ReactNode): Turn | null {
+/** What waits for this person, the nearest day first: the first is their turn, the others are named after it. A page whose form is not the part it is done in says which part it is, so nothing else in that part is lost. */
+export function turnOf(waits: Wait[], body: (w: Wait) => ReactNode, part: (w: Wait) => string | null = (w) => w.tab): Turn | null {
   const [of, ...after] = [...waits].sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
-  return of ? { of, body: body(of), after } : null;
+  return of ? { of, body: body(of), part: part(of), after } : null;
 }
 /** Whoever had a hand in a record never approves it (AC-08), so its approval is never called their turn. */
 export const waitsOf = <D extends { key: string; what: string; tab: string; due: string | null; done: string | null; late: boolean; part?: string }>(user: User, r: QaRecord, duties: D[], mine: (d: D) => boolean): Wait[] => duties.filter((d) => !d.done && mine(d) && !(d.part === "approver" && hadHand(r, user.id))).map((d) => ({ key: d.key, what: d.what, tab: d.tab, due: d.due ? cairoDay(d.due) : null, late: d.late }));
@@ -65,7 +65,7 @@ export function RecordPage({ store, user, r, kind, road, next, turn, parts, open
   const story = journalOfRecord(store, r.id);
   const near = recordsLike(store, user, r, about);
   // The part that is their turn stands open in the middle, so it is not folded below as well.
-  const kept = turn?.body ? parts.filter((p) => p.id !== turn.of.tab || turn.of.tab === "steps") : parts;
+  const kept = turn?.body ? parts.filter((p) => p.id !== turn.part || turn.part === "steps") : parts;
   const shown = kept.some((p) => p.id === open) ? open : undefined;
   return (
     <>

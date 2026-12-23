@@ -5,6 +5,7 @@ import { parseQuery, searchDocuments } from "@/lib/doc-search";
 import { codeWithVersion, getDocument, myDocuments, registerFor, STATUS_LABELS, wasDeleted } from "@/lib/documents";
 import { onTheirWay, STAGE_LABELS, type Stage } from "@/lib/pack";
 import { departments } from "@/lib/settings";
+import { listRequests, mayAsk } from "@/lib/sop-requests";
 import { canWriteSop, isWritten } from "@/lib/sop-text";
 import { isBegun } from "@/lib/sop-writing";
 import { showDate } from "@/lib/time";
@@ -38,6 +39,7 @@ export default async function Documents({ searchParams }: { searchParams: Promis
       )
     : [];
   const printList = recordListPrint.bind(null, "master list");
+  const requests = listRequests(store, user);
   const goneDoc = deleted ? getDocument(store, deleted) : null;
   const gone = goneDoc && wasDeleted(store, goneDoc) ? goneDoc : null;
 
@@ -53,11 +55,19 @@ export default async function Documents({ searchParams }: { searchParams: Promis
           </>
         }
       >
-        {can(user, "manageDocuments") ? (
+        {can(user, "manageDocuments") || mayAsk(store, user, "change") ? (
           <p className="acts noprint" style={{ marginTop: 14 }}>
-            <Link className="btn" href="/documents/new">
-              New document
-            </Link>
+            {can(user, "manageDocuments") ? (
+              <Link className="btn" href="/documents/new">
+                New document
+              </Link>
+            ) : null}
+            {mayAsk(store, user, "change") ? (
+              <Link className="btn ghost" href={mayAsk(store, user, "new") ? "/documents/ask" : "/documents/ask?code=choose"}>
+                {mayAsk(store, user, "new") ? say("Ask for an SOP", "طلب SOP") : say("Ask for a change", "طلب تعديل")}
+              </Link>
+            ) : null}
+            {requests.length ? <Link href="/documents/requests">{say(`What was asked for (${requests.length})`, `الطلبات (${requests.length})`)}</Link> : null}
           </p>
         ) : null}
       </PageHead>

@@ -11,6 +11,7 @@ import { commentsTogether, unsentNotes } from "@/lib/review-notes";
 import { answerBefore, answeredBefore, canSettle } from "@/lib/review-round";
 import { whatHolds } from "@/lib/effect-day";
 import { num } from "@/lib/settings";
+import { titlesAskedFor } from "@/lib/sop-requests";
 import { canWriteSop, isWritten, latestSopText, typeWord } from "@/lib/sop-text";
 import { isBegun, unsavedWords } from "@/lib/sop-writing";
 import type { Db } from "@/lib/store/db";
@@ -471,7 +472,7 @@ function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow
             <small>Within {num(store, "P-02")} days of signing. Until then its people read it and sign.</small>
           </label>
         </div>
-        {needsJobTitles(doc.type) ? <WhoNeedsIt store={store} doc={doc} /> : null}
+        {needsJobTitles(doc.type) ? <WhoNeedsIt store={store} doc={doc} issue={issue} /> : null}
         <button className="btn" type="submit">
           Record the approval
         </button>
@@ -480,15 +481,19 @@ function Sign({ store, doc, issue, people, pack }: { store: Db; doc: DocumentRow
   );
 }
 
-/** DC-34: an approved document is for somebody. The job titles that need it go into the training matrix with the approval. */
-function WhoNeedsIt({ store, doc }: { store: Db; doc: DocumentRow }) {
+/**
+ * DC-34: an approved document is for somebody. The job titles that need it go into the training matrix with the approval. DC-46:
+ * those of the people it was asked for are ticked already, and whoever records the approval may change them.
+ */
+function WhoNeedsIt({ store, doc, issue }: { store: Db; doc: DocumentRow; issue: IssueRow }) {
+  const asked = new Set(titlesAskedFor(store, issue.id));
   const have = jobTitlesOf(store, doc.id);
   const others = jobTitles(store).filter((t) => !have.some((h) => h.toLowerCase() === t.toLowerCase()));
   const list = (
     <div className="checks">
       {others.map((t) => (
         <label className="check" key={t}>
-          <input type="checkbox" name="jobTitle" value={t} />
+          <input type="checkbox" name="jobTitle" value={t} defaultChecked={asked.has(t)} />
           <span>{t}</span>
         </label>
       ))}
@@ -501,7 +506,7 @@ function WhoNeedsIt({ store, doc }: { store: Db; doc: DocumentRow }) {
         <b>Who needs it:</b> {have.join(", ")}.
       </p>
       {others.length ? (
-        <details className="panel">
+        <details className="panel" open={others.some((t) => asked.has(t))}>
           <summary>Add a job title</summary>
           {list}
         </details>
@@ -510,7 +515,7 @@ function WhoNeedsIt({ store, doc }: { store: Db; doc: DocumentRow }) {
   ) : (
     <div data-no-fill="">
       <p className="small">
-        <b>Who needs it.</b> Tick each job title. Its people are asked to read it and sign before its date.
+        <b>Who needs it.</b> {asked.size ? "The job titles of the people it was asked for are ticked. Change them if you need to." : "Tick each job title."} Its people are asked to read it and sign before its date.
       </p>
       {list}
     </div>

@@ -455,7 +455,7 @@ describe("NV-07 what changed", () => {
     const w = await makeWorld();
     const first = effectiveDocument(w, { title: "Procedure one" });
     const second = effectiveDocument(w, { title: "Procedure two" });
-    recordPeriodicReview(w.db, w.approver, first.issue.id, "no_change", "Still correct.", TODAY);
+    recordPeriodicReview(w.db, w.approver, first.issue.id, "Still correct.", TODAY);
     cancelDocument(w.db, w.approver, second.document.code, "R-9", "No longer needed.", TODAY);
     const { issue } = documentInReview(w, { title: "Procedure three" });
     recordApproval(w.db, w.controller, issue.id, { approverId: w.approver.id, approvedOn: TODAY, scanHash: storePdf(w, "signed three"), effectiveDate: "2026-12-30", jobTitles: [NOBODYS_JOB] }, TODAY);

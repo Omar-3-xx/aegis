@@ -20,6 +20,7 @@ import { Pick, Reason } from "@/ui/issue-forms";
 import { ActionsPart, Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, people, Send, Short, Tick } from "@/ui/quality-forms";
 import { RecordPage, turnOf, nextWaits } from "@/ui/record-page";
 import { ChangeEnd, ChangeSort } from "@/ui/small-path-parts";
+import { SopChoice } from "@/ui/sop-choice";
 import { RefreshButton } from "@/ui/refresh";
 import { Facts, Table, Tag } from "@/ui/ui";
 import {
@@ -68,7 +69,9 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     documents: () => (<EvidencePart store={store} user={user} r={r} actions={r.actions} />),
     journal: () => (<JournalPart store={store} user={user} r={r} adding={asked.add === "1"} />),
   };
-  const turn = turnOf(ended ? [] : nextWaits(user, r, r.next), (w) => r.state === "screen" && approver ? body.impact() : body[w.tab as keyof typeof body]?.() ?? null);
+  // An approver screens and classifies it in one, so what stands open is Impact; the request, where it is said to be no change, stays below.
+  const inOne = r.state === "screen" && approver;
+  const turn = turnOf(ended ? [] : nextWaits(user, r, r.next), (w) => inOne ? body.impact() : body[w.tab as keyof typeof body]?.() ?? null, (w) => inOne ? "impact" : w.tab);
   return (
     <RecordPage
       store={store} user={user} r={r} kind={c.class ? CLASSES[c.class] : "Not classified yet"} road={r.state === "rejected" || r.state === "withdrawn" ? [] : steps()} next={r.next} turn={turn}
@@ -122,6 +125,9 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
           <Section title="Screen It: Is It a Change?">
             <ActionForm action={screenAction.bind(null, r.id)}>
               <Choose name="route" label="What it is" options={[{ value: "change", label: "A change: it goes on to be classified" }, ...options(ROUTES)]} required />
+              <div className="if-document">
+                <SopChoice store={store} user={user} label="Which document?" none="Choose" hint="AEGIS makes its request from what is written here, in the name of whoever proposed this." />
+              </div>
               <Short name="note" label="Note" hint="Needed when it is not a change: the reason, and where it was sent." max={500} />
               <Send>Record the answer</Send>
             </ActionForm>
@@ -166,7 +172,11 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
     if (!c.class) {
       return (
         <Section title="Classify It, and Choose Who Assesses It">
-          {approver ? <ChangeSort store={store} id={r.id} type={c.type} /> : r.state === "screen" ? <p className="muted">Quality screens the request first.</p> : <p className="muted">A Quality Approver who does not own it classifies it, and chooses who assesses what it would do.</p>}
+          {approver ? (
+            <ChangeSort store={store} r={r} type={c.type}>
+              {r.state === "screen" ? <p className="small"><Link href={recordHref(r, "request")}>It is not a change, or only a document changes</Link></p> : null}
+            </ChangeSort>
+          ) : r.state === "screen" ? <p className="muted">Quality screens the request first.</p> : <p className="muted">A Quality Approver who does not own it classifies it, and chooses who assesses what it would do.</p>}
         </Section>
       );
     }

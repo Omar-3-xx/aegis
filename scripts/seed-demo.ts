@@ -54,7 +54,10 @@ import {
 } from "../src/lib/deviation-work.ts";
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { checkReceipt, decideRelease, finishChecklist, intoStock, nameDelegate, openRelease, recordStep as releaseStep, saveChecklist, type ReleaseInput } from "../src/lib/release-work.ts";
-import { createFolder, linkDocument, setFavourite, setPreset } from "../src/lib/navigator.ts";
+import { createFolder, linkDocument, setFavourite, setPreset, visibleDocuments } from "../src/lib/navigator.ts";
+import { nearTitles } from "../src/lib/near-titles.ts";
+import { saveSopAction } from "../src/lib/action-links.ts";
+import { ask, decideRequest, getRequest, startRequest, startWith } from "../src/lib/sop-requests.ts";
 import { recordPackReview } from "../src/lib/pack.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { dataDir, getDb } from "../src/lib/store/db.ts";
@@ -949,8 +952,28 @@ loseCopy(db, nadia, oldCopies[3], cairoDay(addHours(changedAt, 6)), "Not in the 
 const trainingCopy = issueCopy(db, nadia, issueInUse(qas002), { department: "HR", place: "Training room", holderId: dina.id }, daysAgo(12));
 recordCopyPrint(db, nadia, trainingCopy.id, "", daysAgo(12));
 await signFor(trainingCopy.id, "DEMO-011", daysAgo(11));
-recordPeriodicReview(db, hossam, issueInUse(qas002), "no_change", "Read again after the first month of use. Nothing to change.", addDays(today, -1));
+recordPeriodicReview(db, hossam, issueInUse(qas002), "Read again after the first month of use. Nothing to change.", addDays(today, -1));
 issueCopy(db, nadia, issueInUse(pvs001), { department: "PV", place: "Safety desk", holderId: laila.id }, addHours(clockNow, -2));
+
+// ── What people asked for on QAS001-F01: one to decide, one to start, one being written and one that was not needed ──
+const wants = (u: User, title: string, why: string, who: string[], soon = "normal") => {
+  const shown = nearTitles(title, visibleDocuments(db, u).filter((d) => d.type !== "Form" && d.type !== "Appendix")).map((d) => d.code);
+  return ask(db, u, { kind: "new", title, code: "", why, who, soon, none: shown.length > 0, shown }, today);
+};
+const signedForm = async (n: string) => ({ signedOn: today, scan: await pdf("QAS001-F01", n, `Request ${n}`, [["Decision", "Signed by hand."]], hossam.name) });
+wants(district, "Return of samples from the field", "Each representative sends them back in their own way, and two boxes had no list with them.", ["Sales", "Quality Assurance"]);
+const newStep = ask(db, who("DEMO-008"), { kind: "change", title: "", code: sas001, why: "The SOP names a paper list. We count the samples on the phone since October.", who: [], soon: "normal", none: false, shown: [] }, today);
+decideRequest(db, hossam, newStep.id, { yes: true, reason: "", paper: await signedForm("A") }, today);
+const handover = wants(district, "Handover of a territory", "When a representative moves, nobody knows which customers were promised a visit.", ["Sales"], "urgent");
+decideRequest(db, hossam, handover.id, { yes: true, reason: "", paper: await signedForm("B") }, today);
+const filledIn = startWith(db, nadia, getRequest(db, handover.id)!);
+startRequest(db, nadia, handover.id, { ...filledIn, forms: ["Handover List"], paper: null }, today);
+const cars = wants(nadia, "Parking of company cars", "People park where they like.", ["*"]);
+decideRequest(db, hossam, cars.id, { yes: false, reason: "It is not quality work. Human Resources may write a notice.", paper: await signedForm("C") }, today);
+// An action of a CAPA that is done through an SOP: its request made itself, and waits for its signed form (CA-10).
+saveSopAction(db, hossam, "capa", fridge, null, {
+  kind: "preventive", area: "", text: "Write into the SOP who reads the sample temperature log at the weekend", proof: "The new issue, in use and signed", changeRef: "", ownerId: nadia.id, dueOn: addDays(today, 40),
+}, "The duty list of one office does not bind the others.", { code: sas001, newTitle: "" }, today);
 
 // ── A staff-list file of the Phoenix feed's shape: everyone above, plus one joiner and one mover ──
 const feed = {

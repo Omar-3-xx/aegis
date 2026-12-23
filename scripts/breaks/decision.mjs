@@ -10,7 +10,7 @@ const B = [
   ["The decision is named for both halves", P, `<Section title="Approve or Refuse It">`, `<Section title="Approve It">`],
   ["The tab of a planned deviation is called Approval", P, `(t.id === "class" ? { ...t, label: "Approval" } : t)`, "t"],
   ["The approver has the decision open on the page itself", "src/ui/record-page.tsx", `{turn.body ?? <p>`, `{<p>`],
-  ["The decision stands on the page once", "src/ui/record-page.tsx", `const kept = turn?.body ? parts.filter((p) => p.id !== turn.of.tab || turn.of.tab === "steps") : parts;`, `const kept = parts;`],
+  ["The decision stands on the page once", "src/ui/record-page.tsx", `const kept = turn?.body ? parts.filter((p) => p.id !== turn.part || turn.part === "steps") : parts;`, `const kept = parts;`],
   ["Its owner reads who decides", P, `other("approves or refuses")`, `other("approves")`],
 ];
 let bad = 0;

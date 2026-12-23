@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.75.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "From the cause to the SOP to the training. Whoever leads people asks for a new SOP in three questions, and everybody asks for a change to one they work by; AEGIS fills in form QAS001-F01, shows the documents near it before the request goes, and prints it for signature (DC-44). A Quality Approver decides on the signed form, whose scan is kept, and whoever asked reads the answer; Quality may choose later that it is signed in AEGIS (DC-45, P-11). Document Control starts what was agreed with one button and everything filled in (DC-46), a second reason goes to the draft already on its way and never to an issue under review, and every issue says why it was opened (DC-47). The owner of the work is asked first at a periodic review, and no change is said once (DC-48). A document ends with its forms, and one that another SOP names is asked about (DC-49). An action of a CAPA or a change names the SOP it changes: its request makes itself, AEGIS brings the proof once the new issue is in use and everyone has signed, and the action goes back to its owner when that SOP will not come any more (CA-10). At the check of a CAPA AEGIS counts the same problem before and after, with those that have no cause yet beside it, and the check may be put off once (CA-11). A change that is a document only goes on as its request (CC-12), and a name stands beside each part a change is assessed for, with why (CC-13); whoever sorts a change has its request on the same page again, and can say there that it is no change. Schema 32: what is asked for, and what an action, a review and a check keep of it. No record is changed by the update. Step 8 of the approved design.",
+  },
+  {
     version: "1.74.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

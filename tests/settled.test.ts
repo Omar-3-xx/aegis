@@ -399,12 +399,10 @@ describe("the writers of a training test", () => {
 });
 
 describe("a document and what belongs to it", () => {
-  it("DC-14 DC-02 its forms are cancelled before it, and nothing new is written under a cancelled document", async () => {
+  it("DC-14 DC-49 DC-02 its forms are cancelled with it, and nothing new is written under a cancelled document", async () => {
     const w = await makeWorld(), { document } = effectiveDocument(w), form = effectiveDocument(w, { type: "Form", parentCode: document.code, title: "Fridge log" }).document;
     const cancel = (code: string) => cancelDocument(w.db, w.approver, code, "QAS001-F01 request 9", "No longer needed.", TODAY);
-    expect(() => cancel(document.code)).toThrow(new RegExp(`Cancel what belongs to ${document.code} first: ${form.code}`));
-    cancel(form.code);
-    cancel(document.code);
+    expect(cancel(document.code)).toEqual({ gone: [document.code, form.code], kept: [] });
     expect(w.db.prepare("SELECT COUNT(*) AS n FROM issues WHERE status = 'effective'").get()).toEqual({ n: 0 });
     expect(() => createDocument(w.db, w.controller, { type: "Form", department: "QA", parentCode: document.code, title: "Another log", processOwner: "Quality Assurance", retention: "standard", authorId: w.author.id, requestRef: "R-10" })).toThrow(/is cancelled/);
   });
