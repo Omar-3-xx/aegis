@@ -43,7 +43,7 @@ const B = [
   ["A result with no number, period or date is named", CC, "  if (p.effective_when.trim() && !COUNTED.test(p.effective_when)) own.push(", "  if (false) own.push(", T, "CA-09 AEGIS says when the result"],
   ["A number in words, or in Arabic figures, counts", CC, "const COUNTED = /\\p{Nd}|", "const COUNTED = /[0-9]/u; const NOT_USED = /\\p{Nd}|", T, "CA-09 a result with a number"],
   ["A point about an action the plan does not have is dropped", CC, "        if (action) points.push(fromClaude(actionName(r, action), text, recordHref(r, \"actions\")));", "        points.push(fromClaude(action ? actionName(r, action) : `C${no}`, text, recordHref(r, \"actions\")));", T, "CA-09 AEGIS says when the result"],
-  ["No person's name is sent", CC, "      `The root cause: ${p.cause}`,", "      `The root cause: ${p.cause}`, `Owner: ${r.owner}`,", T, "CA-09 AEGIS says when the result"],
+  ["No person's name is sent", CC, "].filter(Boolean).join(\"\\n\\n\"), knownNames(db));", "].filter(Boolean).join(\"\\n\\n\") + ` Owner: ${r.owner}`, []);", T, "CA-09 AEGIS says when the result"],
   ["Only its owner and Quality check the plan", CC, "  if (!(runs(user, r) || isQuality(user))) throw", "  if (false) throw", T, "CA-09 a result with a number"],
   ["Only while it is planned or waits for approval", CC, "  if (r.state !== \"plan\" && r.state !== \"approval\") throw", "  if (false) throw", T, "CA-09 a result with a number"],
   // GEN-09
