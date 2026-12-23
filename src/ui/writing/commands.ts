@@ -1,13 +1,14 @@
 import { lift, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import { isHistoryTransaction } from "prosemirror-history";
+import { closeHistory, isHistoryTransaction } from "prosemirror-history";
 import { InputRule, wrappingInputRule } from "prosemirror-inputrules";
-import type { Node, NodeType, ResolvedPos } from "prosemirror-model";
+import { Fragment, Slice, type Node, type NodeType, type ResolvedPos } from "prosemirror-model";
 import { liftListItem, sinkListItem, wrapInList } from "prosemirror-schema-list";
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { addRowAfter, goToNextCell, isInTable, TableMap } from "prosemirror-tables";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import {
-  COLUMNS, freshId, hasTail, idsIn, isEmpty, needsTail, NOTHING, numbersOf, printed, richSchema, shapeOf, startTable, stepNamed, stepsNamed, targetsOf, type Numbers, type PartOfPaper,
+  asForm, COLUMNS, endsLine, forThePen, freshId, hasTail, idsIn, isEmpty, MAX_LINES, needsTail, NOTHING, numbersOf, outOfForm, printed, richSchema, shapeOf, startTable, stepNamed, stepsNamed, targetsOf, type Numbers,
+  type PartOfPaper,
 } from "@/lib/rich";
 
 /**
@@ -30,8 +31,9 @@ const HINT: Record<string, string> = {
   scope: "What and who it applies to, and what it does not cover.",
   responsibilities: "Who does what. The button beside the heading brings the table back.",
   procedure: "Write the steps. “Heading” makes this line 7.1, and “Numbers” writes 7.1.1, 7.1.2 under it.",
+  form: "Write the form as people will fill it in: “Box” to tick, “Space” to write in, “Lines” and “Table”.",
 };
-const HEADING_HINT: Record<string, string> = { appendices: "Title of the appendix", body: "Heading of the section" };
+const HEADING_HINT: Record<string, string> = { appendices: "Title of the appendix", body: "Heading of the section", form: "Heading of this part" };
 
 function decorate(doc: Node, n: Numbers): DecorationSet {
   const out: Decoration[] = [];
@@ -43,7 +45,7 @@ function decorate(doc: Node, n: Numbers): DecorationSet {
     if (sec.type !== N.section) return;
     if (hasTail(sec)) out.push(Decoration.node(off + sec.nodeSize - 1 - sec.lastChild!.nodeSize, off + sec.nodeSize - 1, { class: "tail" }));
     if (isEmpty(sec) && (HINT[key] || NOTHING[key])) out.push(Decoration.node(off + 1, off + 1 + sec.firstChild!.nodeSize, { class: NOTHING[key] ? "ph said" : "ph", "data-ph": NOTHING[key] ?? HINT[key] }));
-    sec.descendants((c, o) => {
+    sec.descendants((c, o, up, i) => {
       const pos = off + 1 + o, label = n.at.get(pos);
       if (c.type === N.step) {
         const p = part.get(pos), bare = !c.content.size;
@@ -52,6 +54,7 @@ function decorate(doc: Node, n: Numbers): DecorationSet {
         }));
       } else if (label) out.push(Decoration.node(pos, pos + c.nodeSize, { "data-n": printed(label) }));
       else if (c.type === N.ref) out.push(Decoration.node(pos, pos + 1, {}, { says: n.of.get(c.attrs.to) ?? "" }));
+      else if (c.type === N.blank) out.push(Decoration.node(pos, pos + 1, c.attrs.w ? { style: `width:${c.attrs.w}%` } : { class: endsLine(up!, i) ? "end" : "mid" }));
       else if (c.type === N.table && COLUMNS[key]) {
         // Abbreviations, Definitions and Responsibilities: the first column wears the look the paper gives it.
         const map = TableMap.get(c);
@@ -77,6 +80,7 @@ export const numbering = (hasForms: () => boolean) => {
     props: { decorations: (s) => NUMBERS.getState(s)!.set },
   });
 };
+export const isForm = (s: EditorState) => s.doc.attrs.kind === "Form";
 export const partOf = (decorations: readonly Decoration[]): PartOfPaper | null => decorations.find((d) => "part" in d.spec)?.spec.part ?? null;
 
 // ── The template is fixed; what is inside a section is free ──
@@ -288,6 +292,18 @@ export const marked = (s: EditorState, mark: (typeof M)[string]) => {
 };
 export const bold = toggleMark(M.strong), italic = toggleMark(M.em), underline = toggleMark(M.underline), sup = toggleMark(M.sup), sub = toggleMark(M.sub);
 
+const isHeadRow = (row: Node) => {
+  let all = row.childCount > 0;
+  row.forEach((c) => (all &&= c.type === N.table_header));
+  return all;
+};
+/** How many rows of headings a table begins with: they are printed again at the head of each page it goes on to. */
+export const headRows = (table: Node): number => {
+  let n = 0;
+  while (n < table.childCount && isHeadRow(table.child(n))) n += 1;
+  return n;
+};
+
 // ── Moving a step, a line or a row (DC-37): every number follows it ──
 
 /**
@@ -315,11 +331,11 @@ export function moveBy(h: Hand, by: 1 | -1): string | void {
     return by < 0 ? swap(x.pos - x.other.nodeSize, x.pos, x.pos + x.node.nodeSize) : swap(x.pos, x.pos + x.node.nodeSize, x.pos + x.node.nodeSize + x.other.nodeSize);
   }
   if (cell) {
-    const row = cell - 1, table = $f.node(row - 1), x = beside(row), heading = (n: Node) => n.firstChild?.type === N.table_header && n.lastChild?.type === N.table_header;
-    if (heading($f.node(row))) return "The heading of a table stays at its head.";
-    if (!x || heading(x.other)) return by < 0 ? "This is the first row of its table." : "This is the last row of its table.";
+    const row = cell - 1, table = $f.node(row - 1), x = beside(row), heads = headRows(table);
+    if ($f.index(row - 1) < heads) return "The heading of a table stays at its head.";
+    if (!x || x.i + by < heads) return by < 0 ? "This is the first row of its table." : "This is the last row of its table.";
     let merged = false;
-    table.forEach((r) => r.forEach((c) => { if (c.attrs.rowspan > 1) merged = true; }));
+    table.forEach((r, _, i) => r.forEach((c) => { if (c.attrs.rowspan > 1 && i + c.attrs.rowspan > heads) merged = true; }));
     if (merged) return "This table has cells merged over its rows. Split them first, then move the row.";
     return by < 0 ? swap(x.pos - x.other.nodeSize, x.pos, x.pos + x.node.nodeSize) : swap(x.pos, x.pos + x.node.nodeSize, x.pos + x.node.nodeSize + x.other.nodeSize);
   }
@@ -353,7 +369,7 @@ export function putBlock(state: EditorState, node: Node, into = false, $f = stat
     at = $f.before(d);
     if (here.type === N.paragraph && !here.content.size) return { tr: tr.replaceWith(at, at + here.nodeSize, node), at };
     const list = here.type === N.ordered_list || here.type === N.bullet_list;
-    if (list && node.type === N.image) at = $f.after($f.depth);
+    if (list && (node.type === N.image || node.type === N.lines)) at = $f.after($f.depth);
     else if (list && $f.index(d) < here.childCount - 1) {
       // Under the line the cursor is on: the list is cut there and its numbers go on after the table.
       at = $f.after(d + 1);
@@ -380,13 +396,91 @@ export function startSection(h: Hand, key: string): void {
     h.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(off + 2 + table.firstChild!.nodeSize + 3))).scrollIntoView());
   });
 }
-export function insertBreak(h: Hand): string | void {
+export const insertBreak = (h: Hand) => putAcross(h, N.page_break.create());
+export const insertRule = (h: Hand) => putAcross(h, N.rule.create());
+/** What runs over the whole page, and the cursor waits on the line under it. */
+function putAcross(h: Hand, node: Node): string | void {
   if (isInTable(h.state)) return "Put the cursor outside the table first.";
-  const put = putBlock(h.state, N.page_break.create());
+  const put = putBlock(h.state, node);
   if (!put) return;
   const { tr, at } = put;
   if (!tr.doc.resolve(at + 1).nodeAfter?.isTextblock) tr.insert(at + 1, N.paragraph.create());
   h.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(at + 2))).scrollIntoView());
+}
+
+// ── What a form leaves for the pen (DC-43) ──
+
+/** Puts something on the line where the cursor is. A box or a space that is chosen stays, and this comes after it. */
+function putInLine(h: Hand, make: (before: string, after: string) => Node[]): string | void {
+  const { state } = h, sel = state.selection, line = sel.$from.parent;
+  if (!line.inlineContent || line.type === N.step) return "Put the cursor in a line of text first.";
+  const tr = sel instanceof NodeSelection ? state.tr.setSelection(TextSelection.create(state.doc, sel.to)) : state.tr.deleteSelection();
+  const { $from } = tr.selection, at = $from.parentOffset, here = $from.parent;
+  const near = (a: number) => (a < 0 || a >= here.content.size ? "" : here.textBetween(a, a + 1, null, "\ufffc"));
+  const kids = make(near(at - 1), near(at));
+  tr.insert($from.pos, kids);
+  h.dispatch(tr.setSelection(TextSelection.create(tr.doc, $from.pos + kids.reduce((n, k) => n + k.nodeSize, 0))).scrollIntoView());
+}
+const gapIf = (is: boolean) => (is ? [richSchema.text(" ")] : []);
+export const insertBox = (h: Hand) => putInLine(h, (before, after) => [...gapIf(/\S/.test(before)), N.box.create(), ...gapIf(!/\s/.test(after))]);
+/** A space to write in goes to the end of its line; words written after it make it a short one. */
+export const insertSpace = (h: Hand) => putInLine(h, (before, after) => [...gapIf(/\S/.test(before)), N.blank.create(), ...gapIf(/\S/.test(after))]);
+export function insertLines(h: Hand): string | void {
+  if (isInTable(h.state)) return "Put the cursor outside the table first. In a table, “Taller rows” gives room to write.";
+  const put = putBlock(h.state, N.lines.create());
+  if (put) h.dispatch(put.tr.setSelection(NodeSelection.create(put.tr.doc, put.at)).scrollIntoView());
+}
+const chosen = (s: EditorState, type: NodeType) => (s.selection instanceof NodeSelection && s.selection.node.type === type ? { node: s.selection.node, pos: s.selection.from } : null);
+const setOn = (h: Hand, pos: number, attr: string, value: unknown) => {
+  const tr = h.state.tr.setNodeAttribute(pos, attr, value);
+  h.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+};
+export function moreLines(h: Hand, by: 1 | -1): void {
+  const at = chosen(h.state, N.lines);
+  if (at) setOn(h, at.pos, "n", Math.max(1, Math.min(MAX_LINES, at.node.attrs.n + by)));
+}
+const WIDTHS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
+/** The chosen space made longer or shorter, or (0) to go to the end of its line. `room` is what the line has for it. */
+export function sizeSpace(h: Hand, by: 1 | -1 | 0, room: number): void {
+  const at = chosen(h.state, N.blank);
+  if (!at) return;
+  const $p = h.state.doc.resolve(at.pos), now = at.node.attrs.w || (endsLine($p.parent, $p.index()) ? room : 30);
+  setOn(h, at.pos, "w", !by ? 0 : (by > 0 ? WIDTHS.find((w) => w > now + 0.5) : WIDTHS.findLast((w) => w < now - 0.5)) ?? at.node.attrs.w);
+}
+/** The paper of a form lies on its side, or stands again. */
+export const turnSheet = (h: Hand) => h.dispatch(h.state.tr.setDocAttribute("wide", !h.state.doc.attrs.wide).scrollIntoView());
+/** Typing never takes away what is chosen: a picture, a box, a space or the lines to write on stay, and the words go after them. */
+export function typeAfter(h: Hand, text: string): boolean {
+  const { selection: sel, tr } = h.state;
+  if (!(sel instanceof NodeSelection)) return false;
+  let at = sel.to;
+  if (sel.node.isBlock) {
+    const next = tr.doc.resolve(at).nodeAfter;
+    if (next?.type !== N.paragraph || next.content.size) tr.insert(at, N.paragraph.create());
+    at += 1;
+  }
+  tr.insert(at, richSchema.text(text));
+  h.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + text.length)).scrollIntoView());
+  return true;
+}
+/** On a form, dots or underscores typed by habit become a space to write in, and a line only of them ruled lines, once their author leaves the line. */
+function penIn(s: EditorState, at: number): Transaction | null {
+  const $a = s.doc.resolve(at), line = $a.parent;
+  if (!isForm(s) || line.type !== N.paragraph) return null;
+  const made = $a.depth === 2 ? asForm([line]) : [forThePen(line)];
+  return made.length === 1 && made[0] === line ? null : s.tr.replaceWith($a.before(), $a.after(), made);
+}
+
+/**
+ * What is pasted, for the document it is pasted in. The dots and the boxes of a form are spaces to write in and boxes to tick,
+ * as in one that is read from a file; in any other document they are the signs of them (DC-43).
+ */
+export function pastedIn(s: EditorState, slice: Slice): Slice {
+  const all = slice.content.content as Node[];
+  if (!isForm(s)) return new Slice(Fragment.from(outOfForm(all)), slice.openStart, slice.openEnd);
+  if (!all[0]?.isBlock) return slice;
+  const list = asForm(all, true);
+  return new Slice(Fragment.from(list), list[0].isLeaf ? 0 : slice.openStart, list.at(-1)!.isLeaf ? 0 : slice.openEnd);
 }
 
 // ── A line that names another step points at the step itself (DC-37) ──
@@ -418,7 +512,7 @@ function linkIn(s: EditorState, at: number): Transaction | null {
 }
 /** The line somebody wrote in last, until they leave it. */
 const WRITTEN = new PluginKey<number | null>("written");
-/** A line is read for the steps it names when its author leaves it, so no number is taken half written. Undo takes it back for good. */
+/** A line is read for the steps it names, and on a form for its dots, when its author leaves it, so nothing is taken half written. Undo takes it back for good. */
 export const linking = () => new Plugin<number | null>({
   key: WRITTEN,
   state: {
@@ -433,7 +527,9 @@ export const linking = () => new Plugin<number | null>({
     if (at === null || trs.some(isHistoryTransaction)) return null;
     for (const tr of trs) at = tr.mapping.map(at, -1);
     const { $head } = s.selection;
-    return $head.parent.inlineContent && $head.start() === at ? null : linkIn(s, at);
+    // It is a step of its own to Undo: the words stay as they were typed.
+    const made = $head.parent.inlineContent && $head.start() === at ? null : (penIn(s, at) ?? linkIn(s, at));
+    return made && closeHistory(made);
   },
 });
 /** The same at once, before the numbers change under the line that is being written. */

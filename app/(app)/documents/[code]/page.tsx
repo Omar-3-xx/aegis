@@ -9,13 +9,12 @@ import {
   reviewsOf, STATUS_LABELS, type IssueRow,
 } from "@/lib/documents";
 import { canGiveFeedback } from "@/lib/feedback";
-import { changedSince } from "@/lib/compare";
-import { fileInfo, filesDir } from "@/lib/files";
+import { fileInfo } from "@/lib/files";
 import { travelsWith } from "@/lib/pack";
 import { approvedPaperText, canWriteSop, isWritten, needsEffectiveCopy } from "@/lib/sop-text";
-import { answerBefore, decisionsOf } from "@/lib/review-round";
+import { sentNotes } from "@/lib/review-notes";
+import { decisionsOf } from "@/lib/review-round";
 import { REVIEW_ENDS, type IssueDecision } from "@/lib/store/review-schema";
-import { dataDir } from "@/lib/store/db";
 import { departments } from "@/lib/settings";
 import { cairoDay, showDate, showTime, datesIn } from "@/lib/time";
 import { accessText, folderAccess, folderPath, seenDocument } from "@/lib/navigator";
@@ -27,6 +26,7 @@ import { ClaudeDraft } from "@/ui/claude-draft";
 import { ActionForm } from "@/ui/client";
 import { CopyTable } from "@/ui/copy-parts";
 import { FormsOf, NextStep } from "@/ui/next-step";
+import { NoteList } from "@/ui/review-parts";
 import { FavouriteButton, Reader } from "@/ui/viewer";
 import { Facts, InLang, PageHead, Section, Table, Tag } from "@/ui/ui";
 import {
@@ -87,9 +87,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const issues = readAll ? seen : [];
   const reviews = open && seeOpen ? reviewsOf(store, open.id) : [];
   const decided = open && seeOpen ? decisionsOf(store, open.id) : [];
-  // DC-31: a reviewer who is asked again sees what changed since they answered.
-  const before = open && seeOpen ? answerBefore(store, open.id, user.id) : null;
-  const since = open && before ? await changedSince(store, filesDir(dataDir()), open.id, before) : [];
+  // DC-40: the comments on its lines, once their review is sent.
+  const notes = open && seeOpen ? sentNotes(store, open.id) : null;
   const today = cairoDay();
   const status = doc.cancelled ? "cancelled" : eff ? "effective" : open?.status ?? "draft";
   const history = can(user, "readAudit") ? searchAudit(store, { ref: doc.code, limit: 200 }).filter((a) => a.entity_ref === doc.code || a.entity_ref.startsWith(`${doc.code}/`)).slice(0, 40) : [];
@@ -258,7 +257,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </p>
       ) : null}
 
-      {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} since={since} lang={lang} /> : null}
+      {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} lang={lang} /> : null}
 
       {eff ? (
         <Section title={say("The working version", "الإصدار المعمول به")}>
@@ -479,6 +478,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                           <>
                             <Tag kind={r.outcome === "comments" ? "open" : "done"}>{r.outcome === "comments" ? "Comments" : "No comments"}</Tag>
                             {r.comments ? <div className="small" style={{ whiteSpace: "pre-line", marginTop: 4 }}>{r.comments}</div> : null}
+                            <NoteList notes={notes?.get(r.id) ?? []} />
                             <div className="small muted">
                               {showTime(r.responded_at)}
                               {r.ended ? `, ${REVIEW_ENDS[r.ended]} on ${showTime(r.ended_at)}` : ""}

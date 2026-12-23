@@ -77,20 +77,20 @@ async function open(w: World, u: User, page: string, lang?: "en" | "ar"): Promis
   return renderToStaticMarkup((await Screen({ params: Promise.resolve(params), searchParams: Promise.resolve(searchParams) } as never)) as Parameters<typeof renderToStaticMarkup>[0]);
 }
 
-/** What a page says that is not marked as English, as somebody's own words, or as one choice of a list. */
+/** What a page says that is not marked as English, as somebody's own words, or as one choice of a list. What is marked as Arabic is read wherever it stands. */
 function said(html: string): string {
   const alone = /^(br|hr|img|input|meta|link|path|circle|rect|line|use|col|wbr)$/;
   const stack: boolean[] = [];
   let out = "";
   let at = 0;
   for (const m of html.matchAll(/<(\/?)([a-z0-9]+)\b([^>]*?)(\/?)>/gi)) {
-    if (!stack.includes(true)) out += `${html.slice(at, m.index)} `;
+    if (!stack.at(-1)) out += `${html.slice(at, m.index)} `;
     at = m.index + m[0].length;
     if (m[1]) stack.pop();
-    else if (!m[4] && !alone.test(m[2])) stack.push(/^(bdi|option|style|script)$/.test(m[2]) || /\slang="en"/.test(m[3]));
+    else if (!m[4] && !alone.test(m[2])) stack.push(/^(bdi|option|style|script)$/.test(m[2]) || /\slang="en"/.test(m[3]) || (!/\slang="ar"/.test(m[3]) && !!stack.at(-1)));
   }
   // A code (QAS001, QAS001-F02) is no word: it is read as it is printed.
-  return (stack.includes(true) ? out : out + html.slice(at)).replace(/\b[A-Z]{3}\d{3}[A-Z\d-]*/g, " ").replace(/\u2068[^\u2069]*\u2069/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  return (stack.at(-1) ? out : out + html.slice(at)).replace(/\b[A-Z]{3}\d{3}[A-Z\d-]*/g, " ").replace(/\u2068[^\u2069]*\u2069/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
 }
 /** The English words left in what an Arabic page says: the names of AEGIS, of its kinds of paper and of codes are not words. */
 const english = (html: string) => [...new Set((said(html).match(/[A-Za-z][A-Za-z'-]*[A-Za-z]/g) ?? []).filter((x) => !/^(AEGIS|Phoenix|SOP|SOPs|CAPA|PDF|Word)$/.test(x)))];
@@ -214,6 +214,94 @@ describe("GEN-16 an employee's own pages are in Arabic", () => {
     const html = await open(w, w.rep, "Training");
     expect(html).toContain('<div class="small muted" lang="en"><bdi>I have read and understood QAS001 issue 01.');
     expect(english(html)).toEqual([]);
+  });
+});
+
+describe("GEN-16 a review in Arabic, from the first reading to the signature (DC-40, DC-42)", () => {
+  const text = {
+    purpose: "To keep the samples cold.", scope: "Every sample fridge.", definitions: [], abbreviations: [], references: [], appendices: [], responsibilities: [{ role: "QA Specialist", duties: "- Reads the fridge" }],
+    procedure: [{ heading: "Reading", text: "7.1.1. Read the fridge at 9:00.\n7.1.2. Write the reading in the log.\n7.1.3. Close the door.\n| Time | Reading |\n| 9:00 | 4 C |" }],
+  };
+  /** An SOP and its form with two reviewers. */
+  async function review() {
+    const w = await makeWorld();
+    const { grantRole } = await import("../src/lib/users.ts");
+    grantRole(w.db, w.admin, w.dm.id, "reviewer", "Reviews for the test suite.");
+    await givePassword(w, w.dm);
+    const { createWithForms, recordPackReview, requestSigned, sendBack, sendPack } = await import("../src/lib/pack.ts");
+    const { answerNote, pagesOf, readLines, writeNote } = await import("../src/lib/review-notes.ts");
+    const { latestRound, openIssue } = await import("../src/lib/documents.ts");
+    const { reviewedTogether, whatIsReadTogether } = await import("../src/lib/review-round.ts");
+    const { makeSopPdf, saveSopText } = await import("../src/lib/sop-text.ts");
+    const { cairoDay } = await import("../src/lib/time.ts");
+    const { pdfBytes } = await import("./helpers.ts");
+    const made = createWithForms(w.db, w.controller, { type: "SOP", department: "QA", title: "Cold storage of samples", processOwner: "Quality Manager", retention: "standard", authorId: w.author.id, requestRef: requestSigned(TODAY, TODAY) }, ["Fridge log"]);
+    const id = made.issue.id, form = openIssue(w.db, made.forms[0].id)!, ids = [w.reviewer.id, w.dm.id];
+    const papers = async (by: User) => {
+      for (const i of [id, form.id]) await makeSopPdf(w.db, by, i, w.dataDir, () => "paper", async () => pdfBytes(`paper ${Math.random()}`), ids);
+    };
+    saveSopText(w.db, w.author, id, text as Parameters<typeof saveSopText>[3]);
+    saveSopText(w.db, w.author, form.id, { ...text, purpose: "", scope: "", responsibilities: [], procedure: [], appendices: [{ title: "Reading", text: "Date\nReading" }] } as Parameters<typeof saveSopText>[3]);
+    await papers(w.controller);
+    sendPack(w.db, w.controller, id, ids, cairoDay());
+    const code = made.document.code;
+    return {
+      w, code, form: made.forms[0].code,
+      note(words: string, comment: string) {
+        const item = reviewedTogether(w.db, id)[0], page = pagesOf(w.db, item)!, line = readLines(page.text).lines.find((l) => l.text.includes(words))!;
+        return writeNote(w.db, w.reviewer, id, { text: page.sha256, from: line.from + 1, to: line.from + 1, comment });
+      },
+      says: (by: User, outcome: "comments" | "no_comments") => recordPackReview(w.db, by, latestRound(w.db, id).find((r) => r.reviewer_id === by.id)!.id, outcome, "", whatIsReadTogether(w.db, id)),
+      write: (procedure: string) => saveSopText(w.db, w.author, id, { ...text, procedure: [{ heading: "Reading", text: procedure }] } as Parameters<typeof saveSopText>[3]),
+      answer: (n: number, kind: "changed" | "no_change", words: string) => answerNote(w.db, w.author, n, kind, words),
+      async back() {
+        await papers(w.author);
+        sendBack(w.db, w.author, id, "", cairoDay());
+      },
+      async read(screen: "document" | "review", at = code) {
+        Object.assign(signedIn, { store: w.db, user: w.fresh(w.reviewer), lang: undefined });
+        const { default: Screen } = (await (screen === "review" ? import("../app/(app)/documents/[code]/review/page.tsx") : import("../app/(app)/documents/[code]/page.tsx"))) as unknown as Page;
+        const html = renderToStaticMarkup((await Screen({ params: Promise.resolve({ code: at }), searchParams: Promise.resolve({}) } as never)) as Parameters<typeof renderToStaticMarkup>[0]);
+        // A name and a comment are read in the words they were written in.
+        const own = [...listed(w), "It is read at 8:00.", "Name the log.", "It is named in section 5."].reduce((s, x) => s.replaceAll(`>${x}<`, "><"), html);
+        expect(english(own), `${screen} ${at}`).toEqual([]);
+        const spoken = [...own.matchAll(/ (?:aria-label|placeholder)="([^"]*[A-Za-z]{2}[^"]*)"/g)].map((m) => m[1]);
+        expect(spoken.filter((s) => !ARABIC.test(s)), `${screen} ${at}`).toEqual([]);
+        return html.replace(/<[^>]+>/g, " ").replace(/[\u2068\u2069]/g, "").replace(/\s+/g, " ");
+      },
+    };
+  }
+  const listed = (w: World) => (w.db.prepare("SELECT name FROM users").all() as { name: string }[]).map((u) => u.name);
+
+  it("GEN-16 DC-40 DC-42 no English word is left in the first reading, in the second, or in where the document stands between them and after", async () => {
+    const r = await review();
+    expect(await r.read("review")).toContain("اضغط على أي سطر لكتابة ملاحظة عليه");
+    const a = r.note("9:00.", "It is read at 8:00."), b = r.note("log", "Name the log.");
+    r.says(r.w.reviewer, "comments");
+    expect(await r.read("document")).toContain(`في انتظار رد ${r.w.dm.name}`);
+    expect(await r.read("document", r.form)).toContain(`تمر بخطواتها مع ${r.code}`);
+    r.says(r.w.dm, "no_comments");
+    r.write("7.1.1. Read the fridge at 8:00.\n7.1.2. Write the reading in the log.\n7.1.4. Lock the door.\n| Time | Reading | |\n| 9:00 | 4 C | |");
+    r.answer(a.id, "changed", "");
+    r.answer(b.id, "no_change", "It is named in section 5.");
+    await r.back();
+    const second = await r.read("review");
+    for (const said of ["ملاحظاتك (2)، وما تم فيها", "تم التعديل", "بلا تعديل", "السطر قبل وبعد:", "السطر كما كان:", "تغيّر", "في الجدول الآن 3 أعمدة. كان العدد 2."]) expect(second).toContain(said);
+    r.says(r.w.reviewer, "no_comments");
+    r.says(r.w.dm, "no_comments");
+    expect(await r.read("document")).toContain("انتهت مراجعتها، والخطوة التالية هي التوقيع");
+  });
+
+  it("GEN-16 DC-42 what changed beside the lines is said in Arabic too, with the words of the document as they are", async () => {
+    const { arabicOf } = await import("../src/lib/arabic.ts");
+    const said = (en: string) => arabicOf(en)?.replace(/[\u2068\u2069]/g, "");
+    expect(said("Its title was “Cold rooms”. It is “Cold storage” now.")).toBe("كان عنوانها «Cold rooms»، وأصبح «Cold storage».");
+    expect(said("Its line in the change history was “First issue.”. It is “First issue of it.” now.")).toBe("كان سطرها في سجل التغييرات «First issue.»، وأصبح «First issue of it.».");
+    // Every fixed sentence of that list, read from where it is written.
+    const written = readFileSync(new URL("../src/lib/compare.ts", import.meta.url), "utf8");
+    const fixed = [...written.matchAll(/also: \["([^"]+)"\]|also\.push\("([^"]+)"\)|why: a && b \? null : "([^"]+)"/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+    expect(fixed).toHaveLength(3);
+    expect(fixed.map(said).filter((ar) => !ar || !ARABIC.test(ar))).toEqual([]);
   });
 });
 

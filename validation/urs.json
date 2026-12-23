@@ -717,7 +717,7 @@
     {
       "id": "DC-23",
       "group": "Document control",
-      "text": "An SOP or a form already written in Word (.docx) shall be readable into AEGIS: the SOP's sections found by their headings, with their numbering, bullets and tables, and the forms it lists shown for Document Control to add. Reading the file shall save nothing: the author checks the text and saves it, and the save shall record the file's name and fingerprint. A file that is not a Word file, is damaged or is too large shall be refused in plain words.",
+      "text": "An SOP or a form already written in Word (.docx) shall be readable into AEGIS: the SOP's sections found by their headings, with their numbering, bullets, tables and the signs Word keeps in its picture fonts, and the forms it lists shown for Document Control to add. A sign that is not known shall be marked in its place and told, and footnotes shall be told. Reading the file shall save nothing: the author checks the text and saves it, and the save shall record the file's name and fingerprint. A file that is not a Word file, is damaged or is too large shall be refused in plain words.",
       "source": "Quality request (Dr Nour El-Din), 19/12/2026",
       "criticality": "Medium",
       "depth": "Full",
@@ -901,6 +901,52 @@
       "text": "AEGIS shall say what is not finished in a text and where it is: a section it must have with nothing in it, a line, a heading or a table with no words, a term without its meaning or a role without its duties, a picture that did not arrive, a step named that is no longer there, and a row or a picture taller than a page. A document shall not go for review while one of these stands, nor while its last words are not saved, which the database shall refuse as well. An empty row, a heading with nothing under it and a form named that does not exist shall be shown and shall not stop it.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 3)",
       "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-40",
+      "group": "Document control",
+      "text": "A reviewer shall write a comment on the line it is about, or on words of the line, or on the document as a whole, on the pages of its text and of each form written in AEGIS that goes with it. AEGIS shall keep with each comment its place, the words it is on and the fingerprint of the text it was written on. Until the review is sent a comment shall be its writer's own to change and delete, and nobody else shall see it; once sent, it shall be part of the answer and of the audit trail and shall never be changed or deleted, which the database shall refuse as well. When the text changes meanwhile, a comment shall stand on its line as the line is now, and one whose line is gone shall keep the words it was on. No comment shall be lost when an answer stops counting (DC-31) or the document returns to Draft, and none shall ever pass to another reviewer. A review with comments written shall not be sent as one with no comments.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 9)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-06"
+      ]
+    },
+    {
+      "id": "DC-41",
+      "group": "Document control",
+      "text": "The author, or Document Control, shall answer each comment beside its line: changed, or not changed and why. Whoever wrote a comment shall not answer it. While any comment of the last round has no answer, the document shall not go back to its reviewers, whoever sends it, and the database shall refuse it as well. Once the document went back, the answers shall be fixed, and the comments with their answers shall be in the audit trail. A reply in words shall be asked for only when a reviewer wrote on the document as a whole in the box of the answer. Comments a Quality Approver settled (DC-33) shall need no answer.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 9)",
+      "criticality": "High",
+      "depth": "Full",
+      "risks": [
+        "R-04",
+        "R-43"
+      ]
+    },
+    {
+      "id": "DC-42",
+      "group": "Document control",
+      "text": "A reviewer who is asked again shall read first what became of each of their own comments: the comment, its answer, what the line said and what it says now, or that the line was taken out; and with it what else changed since they answered. The whole text shall be one press away.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 9)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-04"
+      ]
+    },
+    {
+      "id": "DC-43",
+      "group": "Document control",
+      "text": "A form shall be written on the pages it is printed on, as an SOP is: its head filled in by AEGIS, then its headings, words, lists and tables, with boxes to tick, spaces and lines to write on by hand, rows as tall as a hand needs and tables with no lines, on a paper that stands or lies on its side. A form in Word shall be read as it stands on its own paper: its side, its tables with their merged cells, widths and heights, its two rows of headings, its boxes and its spaces, the signs Word keeps in its picture fonts, and what is there for the pen at the head and the foot of its pages; what is left out or cannot be read shall be told, a sign that is not known shall be marked in its place, and nothing shall be saved by reading. What belongs to the pages of a form shall not come into the text of an SOP by pasting. An empty form shall not go for review; the empty cells of a form shall not stop it. A form written in the boxes of before shall come onto its pages with every word, and what was saved shall keep its fingerprint.",
+      "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 9)",
+      "criticality": "Medium",
       "depth": "Full",
       "risks": [
         "R-04"

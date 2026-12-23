@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.72.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Comments on the line itself, and forms on their own pages. A reviewer reads the text on the pages that will be printed and presses a line, or drags over its words, to write beside it; the forms that go with it are read the same way, and one answer goes for all of it (DC-40). A comment is its writer's own until the review is sent, and from then on it is never changed or deleted. When the text changes meanwhile the comment follows its line, and no comment is lost when a review is asked again. The author reads each comment beside its line and answers it there, changed or not changed and why; nobody answers their own comment, and the document does not go back while one has no answer, which the database refuses as well; the answers are in the audit trail (DC-41). A reply in words is asked for only when somebody wrote on the document as a whole. Whoever is asked again reads first what became of each of their comments, with the line as it was and as it is now (DC-42). A form is written on the pages it is printed on, with boxes to tick, spaces and lines to write on, taller rows, tables with no lines, and a paper that may lie on its side (DC-43). A form in Word is read as it stands on its own paper, with its merged cells, its two rows of headings and the line for its signatures, and AEGIS tells what it left out. The signs Word keeps in its picture fonts, such as at most, degrees and micro, are read in a form and in an SOP; one that is not known is marked [?] in its place and told, and so is a footnote, where until now both were left out without a word (DC-23). A form written in the boxes of before opens on its pages with every word it has, and what was saved stays as it was saved. Step 9 of the approved design. Schema 29 adds the comments and the answers to them; no record, text or signature is changed. Not in this release: ready-made changes inside a comment, and writing a document back out to Word.",
+  },
+  {
     version: "1.71.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

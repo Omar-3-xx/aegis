@@ -2,28 +2,34 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Rich, RichKind, ToFinish } from "@/lib/rich";
 import type { ImportState } from "@/lib/sop-import";
 import type { TextSource, TextVersion } from "@/lib/sop-text";
 import type { Opened } from "@/lib/sop-writing";
 import { showTime } from "@/lib/time";
+import { countOf } from "@/lib/words";
 import type { PaperPieces } from "@/paper/paper";
 import type { ActState } from "@/server/act";
 import { asJpeg } from "../picture";
+import { sendBackAction } from "../../../app/(app)/documents/actions";
+import { useAnswers, type CameBack } from "./answers";
 import { Bars } from "./bars";
-import type { Editor, Question, Seen } from "./editor";
+import { Beside, NARROW, SIDE } from "./cards";
+import type { Editor, Seen } from "./editor";
 import type { Keeper, Offered, Where } from "./keep";
+import type { Spot } from "./marks";
+import { Foot, Parts, useAsk, useToast, useWholeWindow } from "./shell";
 import "./writing.css";
 
 /**
  * DC-36 to DC-39: a document is written on the pages it is printed on, over the whole window. The text itself is editor.ts
  * and what is kept is keep.ts; here are the bars around the page, the panels beside it, and what the author is told: who
- * writes now, where the last words are, and what is still to finish before it goes for review.
+ * writes now, where the last words are, and what is still to finish before it goes for review. DC-41: when its reviewers
+ * asked for changes, each comment stands beside its line until it is answered, and the document goes back from here.
  */
 export type FormLine = { code: string; title: string; href: string; note: string };
 type Panel = "finish" | "file" | "versions" | "check" | "details";
-type Asked = Question & { id: number; done: (yes: boolean) => void };
 /** A text that came from a file or an earlier version. The save says so, unless its author took it back with Undo. */
 type Came = { from: TextSource; before: string; after: string; on: boolean };
 
@@ -37,7 +43,7 @@ const LEFT_WAITS = 2500;
 const START: Where = { mode: "opening", by: null, words: "none", note: "", ahead: false, saving: false };
 const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-export function WritingPage({ code, title, word, kind, issueId, issueNo, userId, status, opened, pieces, forms, versions: before, answered, reviewedWith, importFile, addForm, check, details }: {
+export function WritingPage({ code, title, word, kind, issueId, issueNo, userId, status, opened, pieces, forms, versions: before, answered, reviewedWith, came, importFile, addForm, check, details }: {
   code: string;
   title: string;
   /** The document's name in a sentence: "SOP", "policy", "manual", "report", "appendix". */
@@ -55,6 +61,8 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
   answered: string[];
   /** The document it goes with, when it is reviewed with another one. */
   reviewedWith: string | null;
+  /** The comments its reviewers sent, while they are to be answered. */
+  came: CameBack | null;
   importFile: (state: ImportState, form: FormData) => Promise<ImportState>;
   /** Only Document Control adds a form, and only while the document is a Draft. */
   addForm: ((state: ActState, form: FormData) => Promise<ActState>) | null;
@@ -63,28 +71,24 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
 }) {
   const router = useRouter(), home = `/documents/${code}`;
   const layer = useRef<HTMLDivElement>(null), desk = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
-  const editor = useRef<Editor | null>(null), keeper = useRef<Keeper | null>(null), came = useRef<Came | null>(null);
-  const pictureFile = useRef<HTMLInputElement>(null), side = useRef<HTMLElement>(null), asks = useRef(0);
+  const editor = useRef<Editor | null>(null), keeper = useRef<Keeper | null>(null), brought = useRef<Came | null>(null);
+  const pictureFile = useRef<HTMLInputElement>(null), side = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
   const [where, setWhere] = useState<Where>(START);
   const [left, setLeft] = useState<{ items: ToFinish[]; words: number }>({ items: [], words: 0 });
   const [offered, setOffered] = useState<Offered | null>(null);
-  const [question, setQuestion] = useState<Asked | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, say] = useToast(), [question, ask, askWords] = useAsk();
   const [problem, setProblem] = useState("");
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null), panelOpen = useRef(false);
+  panelOpen.current = !!panel;
   const [versions, setVersions] = useState(before);
   const [checks, setChecks] = useState<string[]>([]);
   const [listed, setListed] = useState<string[]>([]);
   const [broken, setBroken] = useState(false);
 
-  const say = useCallback((text: string) => setToast(text), []);
-  const ask = useCallback((q: Question) => new Promise<boolean>((done) => setQuestion({ ...q, id: (asks.current += 1), done })), []);
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(""), Math.max(5200, toast.length * 75));
-    return () => window.clearTimeout(t);
-  }, [toast]);
+  const [spots, setSpots] = useState<Spot[]>([]), [sending, setSending] = useState(false);
+  const answers = useAnswers(came, (id) => editor.current?.says(id) ?? null, say);
+  useWholeWindow(layer);
 
   const writing = where.mode === "writing", review = status === "in_review";
   const now = useRef(where);
@@ -99,9 +103,9 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
       return false;
     }
     try {
-      const r = await k.save(came.current?.on ? came.current.from : undefined);
+      const r = await k.save(brought.current?.on ? brought.current.from : undefined);
       if (!r) return false;
-      came.current = null;
+      brought.current = null;
       setVersions(r.versions);
       setChecks([]);
       setProblem(r.paper);
@@ -126,14 +130,15 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         code, issueId, pieces, forms: forms.map((f) => f.code), text: opened.text, mayWrite: false,
         sendPicture: (p) => keeper.current!.sendPicture(p), say, ask, listed: (titles) => (setListed(titles), setPanel("details")),
         seen: setSeen, changed: () => keeper.current?.touch(), save: () => void saveNow.current(),
+        ...(came ? { notes: { marks: answers.marks, side: () => (panelOpen.current || matchMedia(NARROW).matches ? 0 : SIDE), press: (id: string) => answers.choose(id), spots: setSpots } } : {}),
         settled(items, words) {
           setLeft({ items, words });
-          const c = came.current, text = c && JSON.stringify(e.text());
+          const c = brought.current, text = c && JSON.stringify(e.text());
           if (c && (text === c.before || text === c.after)) c.on = text === c.after;
         },
       }));
       keeper.current = openKeeper({
-        code, issueId, userId, kind, status, opened, text: e.text, load: (t) => e.load(t), tell: setWhere, say, offer: setOffered,
+        code, title, issueId, userId, kind, status, opened, text: e.text, load: (t) => e.load(t), tell: setWhere, say, offer: setOffered,
       });
     }).catch(() => setBroken(true));
     return () => {
@@ -154,28 +159,21 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
     editor.current?.setPieces(pieces, forms.map((f) => f.code));
   }, [pieces, forms]);
 
-  // The rest of AEGIS waits behind this page: it takes no key and no press while the text is open.
+  const { on } = answers;
   useEffect(() => {
-    const others: HTMLElement[] = [], root = document.documentElement;
-    for (let e: HTMLElement | null = layer.current; e && e !== document.body; e = e.parentElement)
-      for (const s of e.parentElement!.children) if (s !== e && s instanceof HTMLElement && !s.inert && !["SCRIPT", "STYLE", "LINK"].includes(s.tagName)) others.push(s);
-    for (const s of others) s.inert = true;
-    root.classList.add("wp-open");
-    return () => {
-      for (const s of others) s.inert = false;
-      root.classList.remove("wp-open");
-    };
-  }, []);
+    editor.current?.marks(undefined, on);
+    if (on && matchMedia(NARROW).matches) editor.current?.toMark(on);
+  }, [on]);
 
   /** Leaves with nothing lost: the last words reach AEGIS first, so the document's page shows them. */
-  async function goBack() {
+  async function goBack(to = home) {
     if (review && where.ahead && writing && !(await ask({
       title: "Go without saving your change?",
       text: `${code} is under review, so its paper changes only when you save. If you go now, your change stays in this browser and is offered to you here next time.`,
       no: "Stay here", yes: "Go without saving",
     }))) return;
     await Promise.race([keeper.current?.flush(), new Promise((r) => setTimeout(r, LEFT_WAITS))]);
-    router.push(home);
+    router.push(to);
   }
   async function changeText(): Promise<boolean> {
     if (answered.length && !(await ask({
@@ -218,8 +216,37 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
     }
     const e = editor.current!, was = JSON.stringify(e.text());
     e.load(text, true);
-    came.current = { from, before: was, after: JSON.stringify(e.text()), on: true };
+    brought.current = { from, before: was, after: JSON.stringify(e.text()), on: true };
     return true;
+  }
+
+  /** DC-33, DC-41: back to the same reviewers, saved first. AEGIS makes its paper again on the way. */
+  async function sendBack() {
+    const { back, others, names } = came!, open = answers.left[0];
+    if (open) {
+      setPanel(null);
+      answers.choose(open);
+      editor.current?.toMark(open);
+      return say(answers.left.length === 1 ? "This comment is still to answer." : `${countOf(answers.left.length, "comment")} are still to answer. This is one of them.`);
+    }
+    const rest = others.filter((o) => o.left);
+    if (rest.length) return say(`Answer the comments in ${list(rest.map((o) => o.code))} first.`);
+    if (where.ahead && !(await save())) return;
+    const q = { title: `Send ${code} back to ${names}?`, text: "It goes for review again. They read your answers, and what changed since they answered.", no: "Not yet", yes: "Send it back", go: true };
+    const reply = back!.needsReply ? await askWords({ ...q, write: { label: "What you did about the comments on the whole document, or why not", min: 5 } }) : (await ask(q)) ? "" : null;
+    if (reply === null) return;
+    setSending(true);
+    setProblem("");
+    try {
+      const form = new FormData();
+      form.append("reply", reply);
+      const r = await sendBackAction(back!.code, back!.issueId, null, form);
+      if (r?.ok) return router.push(`/documents/${back!.code}`);
+      setProblem(r?.message ?? "It was not sent back. Try again in a moment.");
+    } catch {
+      setProblem("AEGIS did not answer. Open the document's page to see whether it went back.");
+    }
+    setSending(false);
   }
 
   const blocking = left.items.filter((i) => i.blocks).length;
@@ -237,6 +264,13 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
       layer.current?.querySelector<HTMLElement>('.wp-main .wp-b[tabindex="0"]')?.focus();
     }
   };
+
+  /** The comments still to answer in each section. */
+  const counts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const s of spots) if (answers.left.includes(s.id)) out.set(s.part, (out.get(s.part) ?? 0) + 1);
+    return out;
+  }, [spots, answers.left.join()]);
 
   const last = versions.at(-1);
   const words = where.saving ? "Saving…"
@@ -260,7 +294,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         <div className="wp-name">
           <h1>{title}</h1>
           <p>
-            Issue {issueNo} · {review ? "In Review" : "Draft"} <span role="status">{words ? `· ${words}` : ""}</span>
+            {came ? <em>Changes asked for, issue {issueNo}</em> : <>Issue {issueNo} · {review ? "In Review" : "Draft"}</>} <span role="status">{words ? `· ${words}` : ""}</span>
           </p>
         </div>
         <nav className="wp-tabs" aria-label="Beside the text">
@@ -270,9 +304,14 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
           {check ? tab("check", "Check") : null}
           {tab("details", "Details")}
         </nav>
-        <button type="button" className="wp-act wp-go" disabled={!writing || !where.ahead || where.saving} onClick={() => void save()} title={`Saves the text as version ${versions.length + 1} of the record (Ctrl+S)`}>
+        <button type="button" className={came ? "wp-act" : "wp-act wp-go"} disabled={!writing || !where.ahead || where.saving} onClick={() => void save()} title={`Saves the text as version ${versions.length + 1} of the record (Ctrl+S)`}>
           {where.saving ? "Saving…" : "Save"}
         </button>
+        {came?.back ? (
+          <button type="button" className="wp-act wp-go" disabled={!writing || sending || where.saving} aria-busy={sending} onClick={() => void sendBack()}>
+            {sending ? "Sending it back…" : came.names.includes(" and ") ? "Send back to the reviewers" : "Send back to the reviewer"}
+          </button>
+        ) : null}
       </header>
 
       <Told where={where} code={code} word={word} review={review} reviewedWith={reviewedWith} keeper={keeper} change={() => void changeText()} />
@@ -290,7 +329,26 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         </div>
       ) : null}
 
-      {writing || where.mode === "opening" ? <Bars seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} /> : null}
+      {came ? (
+        <div className="wp-told" role="status">
+          <p>
+            {answers.left.length ? `${countOf(answers.count, "comment")}. Answer ${answers.count === 1 ? "it" : "each one"}${came.back ? ", then send it back" : ""}.` : answers.count ? "Every comment here is answered." : came.boxes.length ? "The comments are on the whole document. Answer them when you send it back." : "There are no comments on this one."}
+            {came.from ? `${where.ahead && !answers.left.length ? " Press Save: it" : " It"} goes back from the page of ${came.from}.` : came.back ? "" : " Document Control sends it back."}
+          </p>
+          {came.others.length ? (
+            <span className="nt-with">
+              {came.others.map((o) => (
+                <a key={o.code} href={o.href} onClick={(e) => (e.preventDefault(), void goBack(o.href))}>
+                  {o.code}
+                  {o.left ? <b className="nt-n"><i aria-hidden="true" />{o.left}</b> : null}
+                </a>
+              ))}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {writing || where.mode === "opening" ? <Bars kind={kind} seen={seen} editor={() => editor.current} off={!writing} pickPicture={() => pictureFile.current?.click()} /> : null}
       <input
         ref={pictureFile} type="file" accept={PICTURES} multiple hidden aria-label="Choose a picture"
         onChange={(e) => {
@@ -300,18 +358,13 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
       />
 
       <div className="wp-mid">
-        <nav className="wp-parts" aria-label={`Sections of the ${word}`}>
-          {seen?.parts.map((p) => (
-            <button key={`${p.no}${p.key}`} type="button" aria-current={p.no === seen.at ? "true" : undefined} onClick={() => editor.current?.goToPart(p.no)}>
-              <span className="n">{p.no}</span>
-              <span>{p.name}</span>
-              <span className="p">{p.page}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="wp-desk" ref={desk}>
+        <Parts seen={seen} label={`Sections of the ${word}`} go={(no) => editor.current?.goToPart(no)} counts={counts} />
+        <div className={came && !panel ? "wp-desk nt-desk" : "wp-desk"} ref={desk}>
           {broken ? <p className="wp-broken" role="alert">The writing page did not open. Check the connection and load the page again: nothing you wrote is lost.</p> : null}
           <div ref={host} />
+          {came && !panel ? (
+            <Beside desk={desk} head={answers.left.length ? `Comments, ${answers.left.length} left to answer` : "Comments"} cards={answers.cards} spots={spots} on={answers.on} choose={answers.choose} show="Show" hide="Hide" />
+          ) : null}
         </div>
         {/* A panel stays as it was while another one is read: a file goes on being read, and a check keeps what it found. */}
         <aside ref={side} tabIndex={-1} className="wp-panel" hidden={!panel} aria-label="Beside the text" onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && (setPanel(null), editor.current?.focus())}>
@@ -325,8 +378,8 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
             <FromFile
               kind={kind} word={word} off={!writing} importFile={importFile} checks={checks}
               put={async (r) => {
-                const { richFrom } = await import("@/lib/rich");
-                if (!(await replaceWith(`the text of ${r.file.file}`, richFrom(r.text, kind).toJSON() as Rich, r.file))) return false;
+                const { asRich, richFrom } = await import("@/lib/rich");
+                if (!(await replaceWith(`the text of ${r.file.file}`, r.text.rich ?? asRich(richFrom(r.text, kind, title)), r.file))) return false;
                 setChecks(r.checks ?? []);
                 setListed(r.forms.map((f) => f.title.replace(/\.$/, "")));
                 return true;
@@ -379,17 +432,12 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         </aside>
       </div>
 
-      <footer className="wp-foot">
-        <span className="at">{seen ? `Page ${seen.page} of ${seen.pages}` : ""}</span>
+      <Foot seen={seen} zoom={(by) => editor.current?.zoom(by)}>
         <span>{seen ? `${left.words.toLocaleString("en")} words` : ""}</span>
-        <span className="sp" />
-        <button type="button" aria-label="Smaller" title="Smaller" onClick={() => editor.current?.zoom(-1)}>−</button>
-        <button type="button" title="Fit the page to the window" onClick={() => editor.current?.zoom(0)}>{seen ? `${seen.zoom}%` : "100%"}</button>
-        <button type="button" aria-label="Larger" title="Larger" onClick={() => editor.current?.zoom(1)}>+</button>
-      </footer>
+      </Foot>
 
-      <div className="wp-toast" role="status" hidden={!toast}>{toast}</div>
-      {question ? <Ask key={question.id} q={question} close={() => setQuestion(null)} /> : null}
+      {toast}
+      {question}
       <p className="wp-print">This page is where {code} is written, and it is not printed. Its paper is printed from the document&rsquo;s own page, where AEGIS records each copy.</p>
     </div>
   );
@@ -495,7 +543,9 @@ function FromFile({ kind, word, off, importFile, checks, put }: {
       <p>
         {kind === "SOP"
           ? "A Word file in Quality's template is read by AEGIS itself, word for word. Any other file (a PDF, a scan or a photograph, Excel, PowerPoint, another Word layout) is placed in the sections by Claude, and AEGIS lists what to check against the file."
-          : `Any file (Word, a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, which keeps the ${word}'s own sections in their order. AEGIS lists what to check against the file.`}
+          : kind === "Form"
+            ? "A Word file is read by AEGIS itself: its words, its tables with their widths and the height of their rows, its boxes to tick and its spaces to write in. Any other file (a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, and AEGIS lists what to check against the file."
+            : `Any file (Word, a PDF, a scan or a photograph, Excel, PowerPoint) is read by Claude, which keeps the ${word}'s own sections in their order. AEGIS lists what to check against the file.`}
       </p>
       <p>Pictures do not come this way. To bring them too, open the file in Word, copy it all and paste it on the page.</p>
       <label className="wp-field">
@@ -589,31 +639,5 @@ function Forms({ code, word, forms, listed, addForm, added, say }: {
       ) : null}
       {bad ? <p className="wp-said bad" role="alert">{bad}</p> : null}
     </>
-  );
-}
-
-/** A question over the page. Escape and the first button leave everything as it is; the dark button is the one that loses nothing. */
-function Ask({ q, close }: { q: Asked; close: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!box.current?.open) box.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={box} className="wp-ask" aria-labelledby="wp-ask"
-      onClose={() => {
-        const yes = box.current?.returnValue === "yes";
-        close();
-        q.done(yes);
-      }}
-    >
-      <h2 id="wp-ask">{q.title}</h2>
-      {q.text ? <p>{q.text}</p> : null}
-      {q.items?.length ? <ul>{q.items.map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
-      <div className="wp-row">
-        {q.no ? <button type="button" className="wp-act wp-go" autoFocus onClick={() => box.current?.close("")}>{q.no}</button> : null}
-        <button type="button" className={q.no ? "wp-act" : "wp-act wp-go"} autoFocus={!q.no} onClick={() => box.current?.close("yes")}>{q.yes}</button>
-      </div>
-    </dialog>
   );
 }

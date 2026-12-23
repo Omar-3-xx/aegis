@@ -4,6 +4,7 @@ import { codeWithVersion, dueForReview, getDocument, getIssue, myReviews, waits,
 import { copyTasks } from "./copies.ts";
 import { beforeTheDay, decidesEffect } from "./effect-day.ts";
 import { askedFor, stageOf, travelsWith } from "./pack.ts";
+import { commentsTogether, unsentNotes } from "./review-notes.ts";
 import { answeredBefore, canSettle, papersToMake, silentReviews } from "./review-round.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, issueNumber, listIssues, missingToClear } from "./issue-manager.ts";
@@ -134,7 +135,8 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
     const assigned = db.prepare(
       "SELECT r.assigned_at, EXISTS (SELECT 1 FROM reviews b WHERE b.issue_id = r.issue_id AND b.reviewer_id = r.reviewer_id AND b.responded_at IS NOT NULL) AS again FROM reviews r WHERE r.id = ?",
     ).get(r.id) as { assigned_at: string; again: number };
-    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: assigned.again ? "Changed since you answered. Read what changed and answer again" : "Draft for your review", href: `/documents/${r.code}`, due: r.due_on, since: assigned.assigned_at, on: ["document", r.code], sender: control(r.code) });
+    const written = unsentNotes(db, r.issue_id, user.id).length;
+    add({ key: `review:${r.id}`, group: "incoming", module: "Documents", title: `${codeWithVersion(r, r.issue_no)} ${r.title}`, detail: assigned.again ? "Changed since you answered. Read what changed and answer again" : written ? `You wrote ${countOf(written, "comment")}. Read on, then send your answer` : "Draft for your review", href: `/documents/${r.code}/review`, due: r.due_on, since: assigned.assigned_at, on: ["document", r.code], sender: control(r.code) });
   }
 
   const controller = can(user, "manageDocuments");
@@ -155,9 +157,9 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
       const asked = askedFor(db, i.id);
       if (asked.length) {
         const who = asked.filter((r) => r.outcome === "comments").map((r) => r.reviewer_name).join(", ");
-        const since = asked.map((r) => r.responded_at ?? "").sort().at(-1)!;
+        const since = asked.map((r) => r.responded_at ?? "").sort().at(-1)!, left = commentsTogether(db, i.id).reduce((n, x) => n + x.left.length, 0);
         if (canSettle(db, user, i.id)) add({ ...base, since, key: `settle:${i.id}`, group: "incoming", detail: "Two rounds of comments. Decide, or leave it with its author", due: null, hands: { right: "approveQuality", when: (u) => canSettle(db, u, i.id), on: base.on } });
-        if (mine) add({ ...base, since, key: `comments:${i.id}`, group: "incoming", detail: `${who} asked for changes. Make them or answer, then send it back`, due: null, sender: hands });
+        if (mine) add({ ...base, since, key: `comments:${i.id}`, group: "incoming", detail: `${who} asked for changes. ${left ? `${countOf(left, "comment")} to answer` : "Make them or answer"}, then send it back`, due: null, sender: hands });
         else if (controller) add({ ...base, since, key: `await-reply:${i.id}`, group: "outgoing", detail: `With ${i.author}, to answer the comments of ${who}`, due: null });
         continue;
       }
@@ -308,7 +310,7 @@ export function todoFor(db: Db, user: User, today = cairoDay(), now = momentOf(t
     if (!holder) continue;
     const work = allWorkOf(db, holder, today, now).find((i) => i.key === p.item && i.group === "incoming" && !i.hands);
     if (!work || !desk.takes(work.sender, user.id, holder)) continue;
-    list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href, since: p.at, hands: undefined, sender: undefined });
+    list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href.replace(/\/review$/, ""), since: p.at, hands: undefined, sender: undefined });
   }
   return list;
 }

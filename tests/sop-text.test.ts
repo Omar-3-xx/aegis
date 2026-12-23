@@ -12,7 +12,6 @@ import {
 } from "../src/lib/sop-text.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { nextNumber, tableFromPaste } from "../src/lib/sop-format.ts";
 import { esc, prose, sopPaperHtml } from "../src/paper/paper.ts";
 import { findChrome, printPdf } from "../src/paper/print.ts";
 import { approve, auditActions, beforeSchema6, documentInReview, effectiveDocument, lastAudit, makeWorld, pdfBytes, storePdf, TODAY, type World } from "./helpers.ts";
@@ -179,13 +178,6 @@ describe("SOP writing", () => {
         "<tbody><tr><td>pH</td><td>6.5 &lt;b&gt;to&lt;/b&gt; 7.5</td></tr><tr><td>Colour</td><td></td></tr></tbody></table>",
     );
     expect(blocks[2]).toBe('<ul class="sq"><li>then sign</li></ul>');
-    // A table copied from Word or Excel arrives with tabs between its cells; it becomes table rows, a line with no tab stays.
-    expect(tableFromPaste("Item\tLimit\r\npH\t6.5 | 7.5\r\nNote")).toBe("| Item | Limit |\n| pH | 6.5 / 7.5 |\nNote");
-    expect(tableFromPaste("No tab here")).toBeNull();
-    // The numbered-step button follows the last number above the cursor.
-    expect(nextNumber("")).toBe("1");
-    expect(nextNumber("Intro\n1. first\n2. second\nmore")).toBe("3");
-    expect(nextNumber("7.2. one\n- a point")).toBe("7.3");
   });
 
   it("DC-19 the paper prints Abbreviations before Definitions, as Quality asked on 19 December 2026", async () => {

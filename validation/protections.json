@@ -1,10 +1,10 @@
 {
   "document": "The protections, each broken on purpose",
-  "release": "1.71.0",
-  "commit": "48801e25954be156fe260b81a8bfb6c2cfd4e816",
-  "ranAt": "2026-12-23T01:34:51.828Z",
-  "total": 938,
-  "proven": 938,
+  "release": "1.72.0",
+  "commit": "f040d449ee0e8090b80b0e6c8fb32d5bc4e42aea",
+  "ranAt": "2026-12-23T07:00:43.597Z",
+  "total": 1024,
+  "proven": 1024,
   "areas": [
     {
       "script": "scripts/breaks/access-review.mjs",
@@ -767,32 +767,32 @@
         {
           "protection": "1 unlike paragraphs are paired as changed",
           "result": "its test failed, as it must",
-          "tests": "2 failed | 2 passed (4)"
+          "tests": "3 failed | 4 passed (7)"
         },
         {
           "protection": "2 a heading is paired with a paragraph",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 passed (4)"
+          "tests": "1 failed | 6 passed (7)"
         },
         {
           "protection": "3 an issue the person may not read is offered",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 passed (4)"
+          "tests": "1 failed | 6 passed (7)"
         },
         {
           "protection": "4 the words of a changed paragraph are not joined",
           "result": "its test failed, as it must",
-          "tests": "2 failed | 2 passed (4)"
+          "tests": "3 failed | 4 passed (7)"
         },
         {
           "protection": "5 a section heading counts as a paragraph taken out",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 passed (4)"
+          "tests": "1 failed | 6 passed (7)"
         },
         {
           "protection": "6 the same issue is compared with itself",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 passed (4)"
+          "tests": "1 failed | 6 passed (7)"
         },
         {
           "protection": "7 the screen shows the whole text unasked",
@@ -1047,177 +1047,392 @@
         {
           "protection": "A draft is deleted only by its author, Document Control or the Quality Approver",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "Deleting a draft needs a reason",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A document approved once is never deleted",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A deleted draft leaves the master list",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A Word part is stopped at its limit",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A damaged Word file is refused in plain words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A form in AEGIS goes only once its text is complete",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A form changed after its paper stops the approval",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "The request date is never a later day",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A form title read from Word loses its closing full stop",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A choice on a form gets one box per label",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A line of dots on a form prints as lines to write on",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A line of ===== on a form prints as a rule",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "A form's title is printed once",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 14 skipped (15)"
+          "tests": "1 failed | 15 skipped (16)"
         },
         {
           "protection": "An older Office file is refused in plain words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "An iPhone photo (HEIC) is refused in plain words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A zip that is no Office file is refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A Word table reaches Claude as rows, never one cell a line",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "An empty Excel column is left out",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Slides are read in their own order",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Nothing that runs in a web page is read",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A PDF with no words is read as a scan",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Claude is told never to rephrase",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A line not word for word in the file is listed",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A figure not in the file is listed",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A web address not in the file is listed, never refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A scan says in one line that it cannot be compared",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A form keeps only how it is filled in and its parts",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "A file that is not a document is refused",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "With no key, reading says so plainly",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "One reading at a time for each person",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Twenty readings an hour",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "The audit trail names Claude when Claude placed the text",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Only Claude is recorded as Claude",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
         },
         {
           "protection": "Numbering and bullets are not differences",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 15 skipped (16)"
+          "tests": "1 failed | 16 skipped (17)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/form-pages.mjs",
+      "breaks": [
+        {
+          "protection": "1 an SOP lies on its side",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "2 a place to write on has no bounds",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "3 a text saved before has another fingerprint",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "4 an empty form goes for review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "5 the empty cells of a form keep it from going",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "6 a sheet on its side is read as one that stands",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 23 passed (25)"
+        },
+        {
+          "protection": "7 cells merged in Word come apart",
+          "result": "its test failed, as it must",
+          "tests": "3 failed | 22 passed (25)"
+        },
+        {
+          "protection": "8 the rows lose the height the hand needs",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 23 passed (25)"
+        },
+        {
+          "protection": "9 the second row of headings is a row to fill in",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 23 passed (25)"
+        },
+        {
+          "protection": "10 a table from right to left is not turned round",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "11 a picture that was not read is not told",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "12 the line for the signatures at the foot of Word's page is lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "13 what stood at the head of Word's page is left out in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "14 the head of the first page is not the one that is read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "15 the lines of a file made for Arabic change sides",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "16 names on one line run into each other",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "17 larger dots leave no more room than small ones",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "18 lines set side by side fall under each other",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "19 its paper prints upright",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "20 a draft of a form does not say it is one",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "21 a letter takes away the lines that are chosen",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "22 dots typed in an SOP become a space",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "23 the heading of a table is moved off its head",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "24 a form of one page goes over onto a second",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 4 skipped (7)"
+        },
+        {
+          "protection": "25 the words over lines to write on stay behind them",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 2 passed | 4 skipped (7)"
+        },
+        {
+          "protection": "26 the release before cannot open a form saved on its pages",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "27 a form whose last words are not saved is asked for as a form nobody wrote",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "28 what is copied from a form into an SOP stays what only a form has",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "29 the rows of a form's table stay tall in an SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "30 an SOP is saved with a box the release before cannot open",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "31 a sign of Word is dropped from a form",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 23 passed (25)"
+        },
+        {
+          "protection": "32 a sign of Word is dropped from an SOP",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 passed | 8 skipped (16)"
+        },
+        {
+          "protection": "33 a microgram is read as a milligram",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "34 a sign that is not known is passed over in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "35 a footnote is left out in silence",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "36 an SOP does not tell what was not read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 passed | 8 skipped (16)"
+        },
+        {
+          "protection": "37 what Claude placed does not tell what was not read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 16 passed (17)"
+        },
+        {
+          "protection": "38 a list has as many levels as a file says",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "39 letters of any size make a space of any length",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "40 a table as wide as a file says is read",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "41 a long run of dots holds the server",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 24 passed (25)"
+        },
+        {
+          "protection": "42 many small parts fill the memory together",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 7 passed | 8 skipped (16)"
         }
       ]
     },
@@ -1657,12 +1872,12 @@
         {
           "protection": "60 a line manager reads their team's news in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "61 AEGIS names its news in English to whoever reads Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "62 a passkey is taken for the password of Phoenix",
@@ -2257,17 +2472,17 @@
         {
           "protection": "24 Quality reads its records in Arabic",
           "result": "its test failed, as it must",
-          "tests": "18 failed | 25 passed (43)"
+          "tests": "18 failed | 27 passed (45)"
         },
         {
           "protection": "25 the choice of English is not kept to",
           "result": "its test failed, as it must",
-          "tests": "18 failed | 25 passed (43)"
+          "tests": "18 failed | 27 passed (45)"
         },
         {
           "protection": "26 any word is kept as a language",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "27 an employee is offered what only Quality opens",
@@ -2332,22 +2547,287 @@
         {
           "protection": "39 a line is half in Arabic and half in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 passed (43)"
+          "tests": "1 failed | 44 passed (45)"
         },
         {
           "protection": "40 a note stands on the wrong side of its line in Arabic",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "41 who has the work and its day are one run of words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "42 a reason written in Arabic is mixed with the English around it",
           "result": "its test failed, as it must",
           "tests": "1 failed | 24 skipped (25)"
+        }
+      ]
+    },
+    {
+      "script": "scripts/breaks/on-the-line.mjs",
+      "breaks": [
+        {
+          "protection": "1 someone who is not asked writes a comment",
+          "result": "its test failed, as it must",
+          "tests": "4 failed | 14 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "2 a comment is written on a text that changed meanwhile",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "3 another person changes or deletes a comment",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "4 a comment that was sent is changed",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 16 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "5 the database changes a comment that was sent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "6 the database deletes a comment that was sent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "7 the database adds a comment to an answer already given",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "8 a comment passes to another person",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "9 no comments is answered with comments written",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "10 a review with nothing written is taken as comments",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "11 the audit trail does not keep the comments",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "12 a comment stays at the place it had in an older text",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "13 the comments of an answer that a change ended are lost",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "14 comments not sent yet are lost when the document returns",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 16 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "15 a comment does not follow a line that was moved",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "16 a comment falls off a line whose words changed",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "17 a drag over two lines is on both",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "18 anyone answers a comment",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "19 whoever wrote a comment answers it",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "20 the database takes the writer's own answer",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "21 the database gives an answer to the writer of the comment",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "22 not changed is answered with no reason",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "23 it goes back with a comment unanswered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "24 the database sends it back with a comment unanswered",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "25 the author is shown a comment that was not sent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "26 an answer is changed after it went back",
+          "result": "its test failed, as it must",
+          "tests": "2 failed | 11 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "27 the database changes an answer after it went back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "28 the database deletes an answer after it went back",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "29 the database answers a comment nobody sent",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "30 a reply is asked for when every comment is answered",
+          "result": "its test failed, as it must",
+          "tests": "5 failed | 8 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "31 a comment on the whole of it goes back with no reply",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "32 the answers are not in the audit trail",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "33 comments the Quality Approver settled are asked again",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "34 the second reading does not say what the line says now",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 28 skipped (30)"
+        },
+        {
+          "protection": "35 the second reading shows a comment on a line that is gone as if it were there",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 19 passed | 10 skipped (30)"
+        },
+        {
+          "protection": "36 a reading is recorded each time the page is loaded",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "37 a reading of somebody who is not asked is recorded as a review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 29 skipped (30)"
+        },
+        {
+          "protection": "38 a comment falls off a line that was written again where it stands",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "39 a comment goes to another line that moved up into its place",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
+        },
+        {
+          "protection": "40 a column put in a table is a change in each of its rows",
+          "result": "its test failed, as it must",
+          "tests": "3 failed | 4 passed (7)"
+        },
+        {
+          "protection": "41 a word moved to another cell is hidden behind a new column",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 passed (7)"
+        },
+        {
+          "protection": "42 the rows of a table are compared with their bars",
+          "result": "its test failed, as it must",
+          "tests": "3 failed | 4 passed (7)"
+        },
+        {
+          "protection": "43 the count of the changes counts each row of the table",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 passed (7)"
+        },
+        {
+          "protection": "44 a changed row of a table is said to be nowhere on the page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 1 passed | 28 skipped (30)"
+        },
+        {
+          "protection": "45 a reviewer who reads Arabic is told in English where the document stands",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "46 the changes are named in English to a reviewer who reads Arabic",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "47 what changed beside the lines has no Arabic",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 44 skipped (45)"
+        },
+        {
+          "protection": "48 a review that was given back sends Quality to the reviewer's own page",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 6 passed | 5 skipped (12)"
+        },
+        {
+          "protection": "49 sent to other reviewers, the answers never reach the audit trail",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "50 settled, the answers given never reach the audit trail",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 12 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "51 a document sent for the first time says its comments were answered",
+          "result": "its test failed, as it must",
+          "tests": "12 failed | 1 passed | 17 skipped (30)"
+        },
+        {
+          "protection": "52 a comment that was sent is written over through another review",
+          "result": "its test failed, as it must",
+          "tests": "1 failed | 17 passed | 12 skipped (30)"
         }
       ]
     },
@@ -2607,12 +3087,12 @@
         {
           "protection": "50 the page of a report is in English for an employee",
           "result": "its test failed, as it must",
-          "tests": "3 failed | 2 passed | 38 skipped (43)"
+          "tests": "3 failed | 2 passed | 40 skipped (45)"
         },
         {
           "protection": "51 what they remember later is asked in English",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "52 a report of harm waits for Quality to sort it",
@@ -2802,7 +3282,7 @@
         {
           "protection": "90 what was not said is English on an Arabic page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "91 Arabic words beside a number lose their order",
@@ -2817,7 +3297,7 @@
         {
           "protection": "100 a report kept with another says that it came back",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 42 skipped (43)"
+          "tests": "1 failed | 44 skipped (45)"
         },
         {
           "protection": "99 harm is kept under a report nobody was asked about",
@@ -4722,37 +5202,37 @@
         {
           "protection": "32 words struck in Word come into the text",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "33 the author is not told what was struck",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "34 a picture that did not come leaves nothing",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "35 the numbers typed in Word stay in the words",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "36 a line at the end of a page is cut",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "37 a table goes on without its headings",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "38 a heading stays alone at the foot of a page",
           "result": "its test failed, as it must",
-          "tests": "1 failed | 3 skipped (4)"
+          "tests": "1 failed | 6 skipped (7)"
         },
         {
           "protection": "39 what an author types is read as part of the page",
@@ -4813,51 +5293,6 @@
           "protection": "50 words come in a new row while it is under review",
           "result": "its test failed, as it must",
           "tests": "1 failed | 28 skipped (29)"
-        }
-      ]
-    },
-    {
-      "script": "scripts/breaks/writing.mjs",
-      "breaks": [
-        {
-          "protection": "Enter in a numbered line starts the next number",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "Enter in a bulleted line starts the next bullet",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "Enter in an empty item ends the list",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "The items after a new one are numbered on",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "Numbering stops at the end of its list",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "Enter outside a list is an ordinary new line",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "Numbering on several lines numbers each",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
-        },
-        {
-          "protection": "A table row is never marked",
-          "result": "its test failed, as it must",
-          "tests": "1 failed | 7 skipped (8)"
         }
       ]
     }

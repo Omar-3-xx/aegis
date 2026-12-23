@@ -4,7 +4,8 @@ import {
   sendForReview, startReview, type Approval, type DocumentRow, type IssueRow, type NewDocument, type Retention,
 } from "./documents.ts";
 import { runEffectiveSwitch, waitsFor } from "./effect-day.ts";
-import { decisionsOf, isSettled, whyNotReviewer, writeDecision } from "./review-round.ts";
+import { answersOn, commentsTogether, leftToAnswer } from "./review-notes.ts";
+import { decisionsOf, isSettled, reviewedTogether, whyNotReviewer, writeDecision } from "./review-round.ts";
 import { approvedPaperText, latestSopText, missingParts, typeWord, writtenKind } from "./sop-text.ts";
 import { unsavedWords } from "./sop-writing.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -142,7 +143,13 @@ function assertComplete(db: Db, issueId: number, reviewerIds: number[]) {
   if (parent) throw new AegisError(`${doc.code} is sent with its ${parent.type === "SOP" ? "SOP" : parent.type.toLowerCase()}. Open ${parent.code} and send them together.`);
   const left = stillToDo(db, issueId);
   if (left.text.length) throw new AegisError(`Still to write in ${doc.code}: ${left.text.join("; ")}.`);
+  // Written, and changed since: it is not the form that is missing, only the last words in it are not saved.
+  const open = left.forms.filter((p) => unsavedWords(db, p.issue.id));
+  if (open.length) throw new AegisError(`The last words in ${open.map(nameOf).join(", ")} are not saved yet. Open ${open.length === 1 ? "it" : "each one"} and press Save first.`);
   if (left.forms.length) throw new AegisError(`Write ${left.forms.map(nameOf).join(", ")} in AEGIS, or attach its PDF, first. A form goes for review with its SOP.`);
+  // DC-41: whoever sends it, no comment goes unanswered.
+  const unanswered = leftToAnswer(db, issueId);
+  if (unanswered) throw new AegisError(unanswered);
   if (!reviewerIds.length) throw new AegisError("Name at least one reviewer.");
   for (const id of reviewerIds) {
     const person = getUser(db, id);
@@ -157,6 +164,12 @@ export function sendPack(db: Db, controller: User, issueId: number, reviewerIds:
   assertReady(db, controller, issueId, reviewerIds);
   const { doc } = need(db, issueId);
   return tx(db, () => {
+    // DC-41: the answers to the last round are fixed from here on, whoever is asked next, so they go into the audit trail first.
+    const answers = reviewedTogether(db, issueId).flatMap((p) => answersOn(db, p));
+    if (answers.length) {
+      const { round } = latestRound(db, issueId)[0];
+      audit(db, actorOf(controller), { action: "Comments answered", entity: "document", ref: doc.code, summary: `The comments of round ${round} on ${doc.code} were answered, and ${controller.name} sent it for review again.`, after: { round, answers } });
+    }
     sendForReview(db, controller, issueId, reviewerIds, today);
     const sent = packOf(db, doc.id).filter((p) => p.issue.status === "draft");
     for (const p of sent) sendForReview(db, controller, p.issue.id, reviewerIds, today);
@@ -177,10 +190,18 @@ export function canSendBack(db: Db, user: User, issueId: number): boolean {
   return can(user, "manageDocuments") || [issue, ...packOf(db, doc.id).map((p) => p.issue)].every((i) => i.author_id === user.id);
 }
 
+/** DC-33, DC-41: a comment on a line is answered on its line. A reply in words is asked for when a reviewer wrote on the whole of it in the box. */
+export function needsReply(db: Db, issueId: number): boolean {
+  const { doc } = need(db, issueId);
+  const boxes = [issueId, ...packOf(db, doc.id).map((p) => p.issue.id)].some((id) => askedFor(db, id).some((r) => r.comments));
+  return boxes || !commentsTogether(db, issueId).some((x) => x.notes.length);
+}
+
 /** What sending back asks for, before the paper is made. It returns the reviewers, who are those of the last round. */
 export function assertSendsBack(db: Db, user: User, issueId: number, reply: string): number[] {
   if (!canSendBack(db, user, issueId)) throw new AegisError("Only its author or Document Control sends it back, once its reviewers asked for changes.");
-  if (reply.trim().length < 5) throw new AegisError("Write what you did about the comments, or why you did not.");
+  const words = reply.trim().length;
+  if (words < 5 && (words || needsReply(db, issueId))) throw new AegisError("Write what you did about the comments, or why you did not.");
   const ids = askedFor(db, issueId).map((r) => r.reviewer_id);
   assertComplete(db, issueId, ids);
   return ids;
@@ -189,14 +210,18 @@ export function assertSendsBack(db: Db, user: User, issueId: number, reply: stri
 /**
  * DC-33: the author answers the comments in writing and sends the document back to the same reviewers, with no one's
  * help. The reply is kept with the round it answers, and each reviewer reads it beside what changed since they answered.
+ * When every comment was answered on its line (DC-41) there is nothing left to reply to, and AEGIS counts the answers itself.
  */
 export function sendBack(db: Db, user: User, issueId: number, reply: string, today = cairoDay()): PackItem[] {
   const ids = assertSendsBack(db, user, issueId, reply);
   const { doc } = need(db, issueId);
   const { round } = askedFor(db, issueId)[0];
   return tx(db, () => {
-    writeDecision(db, issueId, "reply", actorOf(user), reply.trim(), {}, round);
-    audit(db, actorOf(user), { action: "Comments answered", entity: "document", ref: doc.code, summary: `${user.name} answered the comments of round ${round} on ${doc.code} and sent it back to its reviewers.`, after: { reply: reply.trim(), round } });
+    const answered = reviewedTogether(db, issueId).flatMap((p) => answersOn(db, p));
+    const kept = answered.filter((a) => a.answer === "no_change").length;
+    const words = reply.trim() || `Each comment is answered on its line: ${[answered.length - kept ? `${answered.length - kept} changed` : "", kept ? `${kept} not changed, with the reason` : ""].filter(Boolean).join(", ")}.`;
+    writeDecision(db, issueId, "reply", actorOf(user), words, reply.trim() ? {} : { counted: true }, round);
+    audit(db, actorOf(user), { action: "Comments answered", entity: "document", ref: doc.code, summary: `${user.name} answered the comments of round ${round} on ${doc.code} and sent it back to its reviewers.`, after: { reply: words, round, ...(answered.length ? { answers: answered } : {}) } });
     startReview(db, user, issueId, ids, today);
     const sent = packOf(db, doc.id).filter((p) => p.issue.status === "draft");
     for (const p of sent) startReview(db, user, p.issue.id, ids, today);

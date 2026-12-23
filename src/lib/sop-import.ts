@@ -30,7 +30,7 @@ export type Imported = {
   forms: { code: string; title: string }[];
   /** The file it was read from, kept with the save that follows (the same shape the save takes). */
   file: FileSource;
-  /** DC-26: what the author must check before saving, when Claude placed the text (src/lib/sop-reader.ts). */
+  /** What the author must check before saving: what AEGIS could not read (DC-43), and when Claude placed the text, what is not as in the file (DC-26, src/lib/sop-reader.ts). */
   checks?: string[];
 };
 
@@ -42,7 +42,7 @@ const MAX_PART = 40 * 1024 * 1024;
 
 // ── A small XML reader ──
 
-type El = { name: string; attrs: Record<string, string>; kids: Node[] };
+export type El = { name: string; attrs: Record<string, string>; kids: Node[] };
 type Node = El | string;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -82,13 +82,13 @@ export function parseXml(xml: string): El {
 }
 
 const isEl = (n: Node | undefined): n is El => !!n && typeof n !== "string";
-const kids = (el: El | undefined, name: string): El[] => (el ? el.kids.filter((k): k is El => isEl(k) && k.name === name) : []);
-const kid = (el: El | undefined, name: string): El | undefined => kids(el, name)[0];
-const val = (el: El | undefined) => el?.attrs["w:val"];
+export const kids = (el: El | undefined, name: string): El[] => (el ? el.kids.filter((k): k is El => isEl(k) && k.name === name) : []);
+export const kid = (el: El | undefined, name: string): El | undefined => kids(el, name)[0];
+export const val = (el: El | undefined) => el?.attrs["w:val"];
 /** A switch such as <w:b/> or <w:b w:val="0"/>: on unless it says 0 or false. */
-const on = (el: El | undefined) => !!el && !["0", "false", "off"].includes(val(el) ?? "");
+export const on = (el: El | undefined) => !!el && !["0", "false", "off"].includes(val(el) ?? "");
 
-function find(el: El, name: string): El | undefined {
+export function find(el: El, name: string): El | undefined {
   for (const k of el.kids) {
     if (!isEl(k)) continue;
     if (k.name === name) return k;
@@ -100,9 +100,14 @@ function find(el: El, name: string): El | undefined {
 
 // ── Styles and numbering ──
 
-type Style = { name: string; outline: number | null; basedOn?: string; bold: boolean; num?: { numId: string; ilvl: number } };
-type Level = { format: string; text: string };
+type Style = { name: string; outline: number | null; basedOn?: string; bold: boolean; num?: { numId: string; ilvl: number }; rtl?: boolean };
+type Level = { format: string; text: string; start: number };
+/** Word has nine levels in a list, and counts to 32,767. */
+export const levelNo = (v: string | undefined) => Math.min(8, Math.max(0, Math.trunc(Number(v ?? 0)) || 0));
+const startNo = (v: string | undefined) => Math.min(32_767, Math.max(0, Math.trunc(Number(v ?? 1)) || 0));
 
+/** What a paragraph that names no style wears. */
+const DEFAULT_STYLE = " default";
 function readStyles(xml: string | undefined): Map<string, Style> {
   const map = new Map<string, Style>();
   if (!xml) return map;
@@ -112,19 +117,23 @@ function readStyles(xml: string | undefined): Map<string, Style> {
     const outline = val(kid(pPr, "w:outlineLvl"));
     const numPr = kid(pPr, "w:numPr");
     const numId = val(kid(numPr, "w:numId"));
-    map.set(s.attrs["w:styleId"] ?? "", {
+    const bidi = kid(pPr, "w:bidi");
+    const style: Style = {
       name: (val(kid(s, "w:name")) ?? "").toLowerCase(),
       outline: outline !== undefined && Number(outline) < 9 ? Number(outline) : null,
       basedOn: val(kid(s, "w:basedOn")),
       bold: on(kid(kid(s, "w:rPr"), "w:b")),
-      num: numId && numId !== "0" ? { numId, ilvl: Number(val(kid(numPr, "w:ilvl")) ?? 0) } : undefined,
-    });
+      num: numId && numId !== "0" ? { numId, ilvl: levelNo(val(kid(numPr, "w:ilvl"))) } : undefined,
+      rtl: bidi && on(bidi),
+    };
+    map.set(s.attrs["w:styleId"] ?? "", style);
+    if (/^(1|true|on)$/.test(s.attrs["w:default"] ?? "")) map.set(DEFAULT_STYLE, style);
   }
   return map;
 }
 
 /** A style's heading level, read through the styles it is based on: Heading 1 is 0, Heading 2 is 1. */
-function headingLevel(styles: Map<string, Style>, id: string | undefined): number | null {
+export function headingLevel(styles: Map<string, Style>, id: string | undefined): number | null {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) {
     if (s.outline !== null) return s.outline;
     const h = s.name.match(/^heading (\d)$/);
@@ -134,13 +143,19 @@ function headingLevel(styles: Map<string, Style>, id: string | undefined): numbe
   return null;
 }
 
-function styleNum(styles: Map<string, Style>, id: string | undefined): Style["num"] {
+export function styleNum(styles: Map<string, Style>, id: string | undefined): Style["num"] {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.num) return s.num;
   return undefined;
 }
 
-function styleBold(styles: Map<string, Style>, id: string | undefined): boolean {
+export function styleBold(styles: Map<string, Style>, id: string | undefined): boolean {
   for (let hop = 0, s = id ? styles.get(id) : undefined; s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.bold) return true;
+  return false;
+}
+
+/** Whether the paragraphs of a style run from right to left. Word made for Arabic has it on its default style, so most of its files do unless a paragraph says otherwise. */
+export function styleRtl(styles: Map<string, Style>, id: string | undefined): boolean {
+  for (let hop = 0, s = styles.get(id ?? DEFAULT_STYLE); s && hop < 6; hop++, s = s.basedOn ? styles.get(s.basedOn) : undefined) if (s.rtl !== undefined) return s.rtl;
   return false;
 }
 
@@ -152,7 +167,7 @@ function readNumbering(xml: string | undefined): { listOf: Map<string, string>; 
   const root = kid(parseXml(xml), "w:numbering");
   for (const a of kids(root, "w:abstractNum")) {
     const lv = new Map<number, Level>();
-    for (const l of kids(a, "w:lvl")) lv.set(Number(l.attrs["w:ilvl"] ?? 0), { format: val(kid(l, "w:numFmt")) ?? "decimal", text: val(kid(l, "w:lvlText")) ?? "" });
+    for (const l of kids(a, "w:lvl")) lv.set(levelNo(l.attrs["w:ilvl"]), { format: val(kid(l, "w:numFmt")) ?? "decimal", text: val(kid(l, "w:lvlText")) ?? "", start: startNo(val(kid(l, "w:start"))) });
     levels.set(a.attrs["w:abstractNumId"] ?? "", lv);
   }
   for (const n of kids(root, "w:num")) listOf.set(n.attrs["w:numId"] ?? "", val(kid(n, "w:abstractNumId")) ?? "");
@@ -175,6 +190,59 @@ type Line = {
 type Table = { kind: "table"; rows: string[][][]; headerRow: boolean };
 type Block = Line | Table;
 
+/**
+ * The picture fonts of Word: what is stored as a letter prints as a sign, "m" of Symbol as µ and its 0xA3 as ≤. A limit read
+ * without its sign is another limit, so each is read as the sign it prints, and one AEGIS does not know is marked and told.
+ */
+const from = (code: number, signs: string): [number, string][] => [...signs].flatMap((c, i) => (c === "¤" ? [] : [[code + i, c] as [number, string]]));
+const SIGNS: Record<string, Map<number, string>> = {
+  Symbol: new Map([
+    ...from(0x20, " !∀#∃%&∋()∗+,−./0123456789:;<=>?≅ΑΒΧΔΕΦΓΗΙϑΚΛΜΝΟΠΘΡΣΤΥςΩΞΨΖ[∴]⊥_¤αβχδεφγηιϕκλµνοπθρστυϖωξψζ{|}∼"),
+    ...from(0xa1, "ϒ′≤⁄∞ƒ♣♦♥♠↔←↑→↓°±″≥×∝∂•÷≠≡≈…¤¤↵ℵℑℜ℘⊗⊕∅∩∪⊃⊇⊄⊂⊆∈∉∠∇®©™∏√⋅¬∧∨⇔⇐⇑⇒⇓◊〈®©™∑"),
+  ]),
+  Wingdings: new Map([
+    [0x20, " "], [0x6c, "●"], [0x6e, "■"], [0x6f, "☐"], [0x70, "☐"], [0x71, "☐"], [0x72, "☐"], [0x9f, "•"], [0xa7, "▪"], [0xa8, "☐"], [0xd8, "➢"], [0xdf, "←"], [0xe0, "→"], [0xe1, "↑"], [0xe2, "↓"],
+    [0xe8, "➔"], [0xf0, "⇨"], [0xfb, "✗"], [0xfc, "✓"], [0xfd, "☒"], [0xfe, "☑"],
+  ]),
+  "Wingdings 2": new Map([[0x20, " "], [0x2a, "☐"], [0x30, "☐"], [0x4f, "✗"], [0x50, "✓"], [0x52, "☑"], [0x53, "☒"], [0x54, "☒"], [0xa3, "☐"]]),
+  Webdings: new Map([[0x20, " "], [0x61, "✓"], [0x63, "☐"], [0x72, "✗"]]),
+};
+/** Where a sign stood that AEGIS cannot read. */
+const UNREAD = "[?]";
+/** Word writes the letters of these fonts either as they are or from 0xF000 on. */
+const signIn = (font: string, code: number) => SIGNS[font]?.get(code >= 0xf000 && code <= 0xf0ff ? code - 0xf000 : code);
+/** The sign put in with Insert, Symbol. */
+export function signOf(sym: El): string {
+  const font = sym.attrs["w:font"] ?? "", code = parseInt(sym.attrs["w:char"] ?? "", 16);
+  if (!(code >= 0x20 && code <= 0xffff)) return UNREAD;
+  return known(font, code) ?? UNREAD;
+}
+/** A letter as it prints: the sign of its font, or itself where the font is none of these or has no such place. */
+const known = (font: string, code: number) => signIn(font, code) ?? (code >= 0xf000 && code <= 0xf0ff || (SIGNS[font] && code < 0x100) ? undefined : String.fromCharCode(code));
+/** The words of one w:t, in the font its run wears. */
+export function saidIn(run: El | undefined, t: El): string {
+  const s = t.kids.filter((x): x is string => typeof x === "string").join(""), fonts = kid(kid(run, "w:rPr"), "w:rFonts")?.attrs, font = fonts?.["w:ascii"] ?? fonts?.["w:hAnsi"] ?? "";
+  return SIGNS[font] ? s.replace(/[\u0020-\u00ff\uf020-\uf0ff]/g, (c) => known(font, c.charCodeAt(0)) ?? UNREAD) : s;
+}
+/** What a file has that AEGIS does not read, in words, for whoever compares it with the file. */
+export function notRead(body: El): string[] {
+  let signs = 0, notes = 0;
+  const walk = (el: El, run?: El) => {
+    for (const k of el.kids) {
+      if (!isEl(k) || ["w:del", "w:moveFrom", "mc:Fallback"].includes(k.name)) continue;
+      if (k.name === "w:sym") signs += Number(signOf(k) === UNREAD);
+      else if (k.name === "w:t") signs += saidIn(run, k).split(UNREAD).length - k.kids.join("").split(UNREAD).length;
+      else if (k.name === "w:footnoteReference" || k.name === "w:endnoteReference") notes += 1;
+      else walk(k, k.name === "w:r" ? k : run);
+    }
+  };
+  walk(body);
+  return [
+    ...(signs ? [`${signs === 1 ? "A sign" : `${signs} signs`} of a picture font could not be read. ${signs === 1 ? "Its place is" : "Their places are"} marked ${UNREAD}: write what the file shows there.`] : []),
+    ...(notes ? [`The file has ${notes === 1 ? "a footnote" : `${notes} footnotes`}. AEGIS does not read footnotes: write what ${notes === 1 ? "it says" : "they say"} where it belongs.`] : []),
+  ];
+}
+
 /** Parts of a paragraph that are not its text: its settings, deleted text, text boxes and drawings. */
 const SKIP = new Set(["w:pPr", "w:rPr", "w:del", "w:moveFrom", "w:txbxContent", "mc:Fallback", "w:drawing", "w:pict", "w:object", "w:instrText", "w:delText", "w:footnoteReference", "w:endnoteReference"]);
 
@@ -182,6 +250,12 @@ function paragraphText(p: El, styleBoldOn: boolean): { text: string; bold: boole
   let text = "";
   let shown = 0;
   let boldShown = 0;
+  const add = (t: string, bold: boolean) => {
+    text += t;
+    const chars = t.replace(/\s/g, "").length;
+    shown += chars;
+    if (bold) boldShown += chars;
+  };
   const walk = (el: El, bold: boolean) => {
     for (const k of el.kids) {
       if (!isEl(k)) continue;
@@ -191,13 +265,9 @@ function paragraphText(p: El, styleBoldOn: boolean): { text: string; bold: boole
         walk(k, rb ? on(rb) : bold);
         continue;
       }
-      if (k.name === "w:t") {
-        const t = k.kids.filter((x): x is string => typeof x === "string").join("");
-        text += t;
-        const chars = t.replace(/\s/g, "").length;
-        shown += chars;
-        if (bold) boldShown += chars;
-      } else if (k.name === "w:tab" || k.name === "w:ptab") text += "\t";
+      if (k.name === "w:t") add(saidIn(el, k), bold);
+      else if (k.name === "w:sym") add(signOf(k), bold);
+      else if (k.name === "w:tab" || k.name === "w:ptab") text += "\t";
       else if (k.name === "w:br" || k.name === "w:cr") text += "\n";
       else if (k.name === "w:noBreakHyphen") text += "-";
       else walk(k, bold);
@@ -218,7 +288,7 @@ function readBody(doc: El, styles: Map<string, Style>, numbering: ReturnType<typ
     const pPr = kid(p, "w:pPr");
     const styleId = val(kid(pPr, "w:pStyle"));
     const numPr = kid(pPr, "w:numPr");
-    const own = numPr ? { numId: val(kid(numPr, "w:numId")) ?? "0", ilvl: Number(val(kid(numPr, "w:ilvl")) ?? 0) } : undefined;
+    const own = numPr ? { numId: val(kid(numPr, "w:numId")) ?? "0", ilvl: levelNo(val(kid(numPr, "w:ilvl"))) } : undefined;
     // A paragraph's own numbering wins over its style's; numId 0 means its numbering was taken off.
     const num = own ?? styleNum(styles, styleId);
     const list = num && num.numId !== "0" ? numbering.listOf.get(num.numId) ?? `n${num.numId}` : null;
@@ -480,7 +550,7 @@ function outlineOf(r: Reader) {
 
 /** Reads an SOP written in Word into the sections of the template. */
 export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
-  const r = sections(readWord(bytes));
+  const word = openWord(bytes), r = sections(readBody(word.doc, word.styles, word.numbering)), checks = notRead(word.doc);
   if (!r.found.length) {
     throw new AegisError("AEGIS found none of the SOP's section headings (Purpose, Scope, Procedure …) in that Word file. Check that each section starts with its heading on a line of its own.");
   }
@@ -548,7 +618,7 @@ export function sopFromWord(bytes: Uint8Array, fileName: string): Imported {
 
   const found = r.found.map((k) => PAPER_NAMES[k]);
   const notFound = (["purpose", "scope", "abbreviations", "definitions", "responsibilities", "procedure", "references", "appendices"] as Key[]).filter((k) => !r.found.includes(k)).map((k) => PAPER_NAMES[k]);
-  return { text: normaliseSopText(text), found, notFound, forms, file: { file: fileName, sha256: sha256(bytes) } };
+  return { text: normaliseSopText(text), found, notFound, forms, file: { file: fileName, sha256: sha256(bytes) }, ...(checks.length ? { checks } : {}) };
 }
 
 /**
@@ -569,17 +639,6 @@ export function sopInTemplate(bytes: Uint8Array, fileName: string): Imported | n
 }
 
 /**
- * Reads a form written in Word. A form has no template sections: everything in it (its lines to fill in, its tables,
- * its tick boxes) becomes the one part of the form, under the form's title, to be split into parts on the page if wished.
- */
-export function formFromWord(bytes: Uint8Array, fileName: string, title: string): Imported {
-  const blocks = readWord(bytes);
-  if (!blocks.length) throw new AegisError("That Word file has no text AEGIS can read.");
-  const text: SopText = { ...structuredClone(EMPTY_SOP_TEXT), appendices: [{ title, text: written(blocks, "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null)) }] };
-  return { text: normaliseSopText(text), found: ["the form"], notFound: [], forms: [], file: { file: fileName, sha256: sha256(bytes) } };
-}
-
-/**
  * DC-26: the whole Word file as written text (numbered lines, "-" bullets, "|" table rows), for a Word file that is not
  * in Quality's template. Its tables stay tables, so whoever places the text in the template sees their rows and columns.
  */
@@ -587,11 +646,14 @@ export function wordAsText(bytes: Uint8Array): string {
   return written(readWord(bytes), "", (l) => (l.list !== null && !l.bullet ? l.ilvl : null));
 }
 
-function readWord(bytes: Uint8Array): Block[] {
+/** A Word file, opened: its text, its styles and its numbering, and what stands at the head and at the foot of its pages. */
+export type Word = { doc: El; styles: Map<string, Style>; numbering: ReturnType<typeof readNumbering>; head?: El; foot?: El };
+const RELS = "word/_rels/document.xml.rels";
+export function openWord(bytes: Uint8Array): Word {
   if (bytes.length > MAX_FILE) throw new AegisError("That Word file is larger than 15 MB. Save it without its pictures and read it again.");
   let entries: ReturnType<typeof zipRead>;
   try {
-    entries = zipRead(bytes, { only: (n) => ["word/document.xml", "word/styles.xml", "word/numbering.xml"].includes(n), maxBytes: MAX_PART });
+    entries = zipRead(bytes, { only: (n) => ["word/document.xml", "word/styles.xml", "word/numbering.xml", RELS].includes(n) || /^word\/(header|footer)\d*\.xml$/.test(n), maxBytes: MAX_PART });
   } catch (error) {
     // A cut or crafted file can point past its own end; that is a damaged file, said in plain words.
     if (error instanceof AegisError) throw error;
@@ -600,8 +662,23 @@ function readWord(bytes: Uint8Array): Block[] {
   const parts = new Map(entries.map((e) => [e.name, e.data.toString("utf8")]));
   const doc = parts.get("word/document.xml");
   if (!doc) throw new AegisError("That file is not a Word (.docx) file. In Word, choose File, Save As, Word Document (.docx), and read that file.");
-  return readBody(parseXml(doc), readStyles(parts.get("word/styles.xml")), readNumbering(parts.get("word/numbering.xml")));
+  const tree = parseXml(doc), rels = parts.has(RELS) ? kids(kid(parseXml(parts.get(RELS)!), "Relationships"), "Relationship") : [];
+  // The head and the foot of its pages: Word names them in the settings of its last part, those of the first page apart.
+  const around = (name: string) => {
+    const last = kids(find(tree, "w:body"), "w:sectPr").at(-1), of = (type: string) => kids(last, name).find((e) => e.attrs["w:type"] === type)?.attrs["r:id"];
+    const id = (on(kid(last, "w:titlePg")) && of("first")) || of("default");
+    const xml = id && parts.get(`word/${rels.find((e) => e.attrs.Id === id)?.attrs.Target?.replace(/^\/word\//, "")}`);
+    return xml ? parseXml(xml).kids.find(isEl) : undefined;
+  };
+  return { doc: tree, styles: readStyles(parts.get("word/styles.xml")), numbering: readNumbering(parts.get("word/numbering.xml")), head: around("w:headerReference"), foot: around("w:footerReference") };
 }
+function readWord(bytes: Uint8Array): Block[] {
+  const { doc, styles, numbering } = openWord(bytes);
+  return readBody(doc, styles, numbering);
+}
+
+/** What AEGIS does not read of a Word file, for whoever checks it. */
+export const wordNotRead = (bytes: Uint8Array): string[] => notRead(openWord(bytes).doc);
 
 /** The Word file's name, as kept with the save: no path, at most 200 characters. */
 export function wordFileName(name: string): string {

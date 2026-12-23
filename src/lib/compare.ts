@@ -4,8 +4,9 @@ import { readFile, sha256 } from "./files.ts";
 import { wordAsText } from "./sop-import.ts";
 import { pdfWords } from "./sop-reader.ts";
 import { draftSource } from "./pack.ts";
+import { compareParas, saidOnce, type Para, type Row } from "./lines.ts";
 import { reviewedTogether, type Reviewed } from "./review-round.ts";
-import { headingNo } from "./rich.ts";
+import { headingNo, partNo } from "./rich.ts";
 import { NUMBERED } from "./sop-format.ts";
 import { approvedPaperText, latestSopText, storedText, type SopText } from "./sop-text.ts";
 import type { Db } from "./store/db.ts";
@@ -25,11 +26,6 @@ export const FROM_LABEL: Record<TextFrom, string> = {
   pdf: "the words of its PDF",
 };
 
-/**
- * One paragraph of an issue; a heading is a section's name. `no` is the number of the line: it is shown, never compared,
- * because a step put in moves the number of every step under it, and none of those lines changed (DC-37).
- */
-export type Para = { text: string; heading: boolean; no?: string };
 /** `layout` is the fingerprint of how the text is laid out, for a text written on its pages. */
 export type IssueText = { from: TextFrom; paras: Para[]; layout?: string } | { from: null; why: string };
 
@@ -56,10 +52,11 @@ export function writtenParas(t: SopText): Para[] {
     });
   }
   if (t.references.length) (head("References"), t.references.forEach(lines));
-  for (const a of t.appendices) {
-    if (a.title) out.push({ text: a.title, heading: true });
+  t.appendices.forEach((a, i) => {
+    const no = partNo(t, i);
+    if (a.title) out.push({ text: a.title, heading: true, ...(no ? { no } : {}) });
     lines(a.text);
-  }
+  });
   return out;
 }
 
@@ -83,102 +80,6 @@ export async function issueText(db: Db, dir: string, issue: IssueRow): Promise<I
     return { from: null, why: `Issue ${pad(issue.issue_no, 2)} is a scan, with no words to compare.` };
   }
   return { from: null, why: `Issue ${pad(issue.issue_no, 2)} has no text or file yet.` };
-}
-
-// ── The comparison ──
-
-type Op<T> = { op: "same" | "del" | "ins"; a?: T; b?: T };
-
-/** The shortest edit from a to b (Myers, 1986): what stays, what goes and what comes, in order. */
-export function diff<T>(a: T[], b: T[], eq: (x: T, y: T) => boolean = (x, y) => x === y): Op<T>[] {
-  const n = a.length, m = b.length, max = n + m;
-  const v = new Map<number, number>([[1, 0]]);
-  const trace: Map<number, number>[] = [];
-  let found = false;
-  for (let d = 0; d <= max && !found; d += 1) {
-    trace.push(new Map(v));
-    for (let k = -d; k <= d; k += 2) {
-      let x = k === -d || (k !== d && (v.get(k - 1) ?? -1) < (v.get(k + 1) ?? -1)) ? v.get(k + 1)! : v.get(k - 1)! + 1;
-      let y = x - k;
-      while (x < n && y < m && eq(a[x], b[y])) (x += 1, y += 1);
-      v.set(k, x);
-      if (x >= n && y >= m) {
-        found = true;
-        break;
-      }
-    }
-  }
-  // Walk back from the end through the saved fronts.
-  const ops: Op<T>[] = [];
-  let x = n, y = m;
-  for (let d = trace.length - 1; d >= 0; d -= 1) {
-    const front = trace[d];
-    const k = x - y;
-    const prevK = k === -d || (k !== d && (front.get(k - 1) ?? -1) < (front.get(k + 1) ?? -1)) ? k + 1 : k - 1;
-    const prevX = front.get(prevK) ?? 0;
-    const prevY = prevX - prevK;
-    while (x > prevX && y > prevY) ops.push({ op: "same", a: a[(x -= 1)], b: b[(y -= 1)] });
-    if (d > 0) {
-      if (x === prevX) ops.push({ op: "ins", b: b[(y -= 1)] });
-      else ops.push({ op: "del", a: a[(x -= 1)] });
-    }
-  }
-  return ops.reverse();
-}
-
-/** A piece of a changed paragraph: words kept, taken out or put in. */
-export type Piece = { kind: "same" | "del" | "ins"; text: string };
-/** One row of the comparison. A changed paragraph carries its words; an added or removed one only its text. */
-export type Row =
-  | { kind: "same"; para: Para }
-  | { kind: "added"; para: Para }
-  | { kind: "removed"; para: Para }
-  | { kind: "changed"; from: Para; to: Para; pieces: Piece[] };
-
-const words = (s: string) => s.split(/(\s+)/).filter(Boolean);
-
-/** The words of two versions of one paragraph, joined where they agree. */
-export function wordPieces(from: string, to: string): Piece[] {
-  const out: Piece[] = [];
-  for (const o of diff(words(from), words(to))) {
-    const kind = o.op, text = (o.op === "ins" ? o.b : o.a)!;
-    const last = out[out.length - 1];
-    if (last && last.kind === kind) last.text += text;
-    else out.push({ kind, text });
-  }
-  return out;
-}
-
-/** How alike two paragraphs are, 0 to 1, by the words they share. */
-function likeness(a: string, b: string): number {
-  const x = words(a).filter((w) => w.trim()), y = words(b).filter((w) => w.trim());
-  if (!x.length || !y.length) return 0;
-  const same = diff(x, y).filter((o) => o.op === "same").length;
-  return (2 * same) / (x.length + y.length);
-}
-
-/** Paragraph by paragraph; a paragraph taken out where a like one comes in is shown as changed, word by word. */
-export function compareParas(a: Para[], b: Para[]): Row[] {
-  const ops = diff(a, b, (x, y) => x.text === y.text && x.heading === y.heading);
-  const rows: Row[] = [];
-  for (let i = 0; i < ops.length; ) {
-    if (ops[i].op === "same") {
-      rows.push({ kind: "same", para: ops[i].b! });
-      i += 1;
-      continue;
-    }
-    const dels: Para[] = [], ins: Para[] = [];
-    while (i < ops.length && ops[i].op !== "same") (ops[i].op === "del" ? dels.push(ops[i].a!) : ins.push(ops[i].b!), (i += 1));
-    // Paired in order while they are alike; the rest is removed or added.
-    let j = 0;
-    for (; j < Math.min(dels.length, ins.length); j += 1) {
-      if (dels[j].heading !== ins[j].heading || likeness(dels[j].text, ins[j].text) < 0.4) break;
-      rows.push({ kind: "changed", from: dels[j], to: ins[j], pieces: wordPieces(dels[j].text, ins[j].text) });
-    }
-    for (const p of dels.slice(j)) rows.push({ kind: "removed", para: p });
-    for (const p of ins.slice(j)) rows.push({ kind: "added", para: p });
-  }
-  return rows;
 }
 
 export type Comparison = {
@@ -209,7 +110,7 @@ export async function compareIssues(db: Db, dir: string, user: User, code: strin
   const [fromText, toText] = [await issueText(db, dir, from), await issueText(db, dir, to)];
   const rows = fromText.from && toText.from ? compareParas(fromText.paras, toText.paras) : [];
   const counts = {
-    changed: rows.filter((r) => r.kind === "changed" && !r.to.heading).length,
+    changed: saidOnce(rows).filter((r) => r.kind === "changed" && !r.to.heading).length,
     added: rows.filter((r) => r.kind === "added" && !r.para.heading).length,
     removed: rows.filter((r) => r.kind === "removed" && !r.para.heading).length,
   };

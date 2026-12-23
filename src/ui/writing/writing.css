@@ -13,13 +13,15 @@
   --told: #f7e4df;
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Over the places at the foot of a phone too: the foot of this page and its comments stand there. */
+  z-index: 51;
   display: flex;
   flex-direction: column;
   background: var(--white);
   color: var(--ink);
   font-family: var(--tech);
   font-size: 14.5px;
+  font-variant-numeric: lining-nums;
   line-height: 1.4;
 }
 .wp [hidden],
@@ -71,6 +73,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.wp-name em {
+  color: var(--sig);
+  font-style: normal;
+}
 .wp-name p {
   overflow: hidden;
   color: var(--grey);
@@ -99,6 +105,11 @@
 }
 .wp-tabs .wp-act + .wp-act {
   margin-left: -1px;
+}
+.wp-act[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--ink);
+  border-bottom: 3px solid var(--sig);
 }
 .wp-act b {
   color: var(--sig);
@@ -308,6 +319,10 @@ span.wp-hint {
   grid-template-columns: repeat(8, 1fr);
   gap: 3px;
 }
+/* A form's register has up to eighteen rows: its squares are lower, so the chooser stays on the screen. */
+.wp-cells.many button {
+  height: 15px;
+}
 .wp-cells button {
   height: 22px;
   padding: 0;
@@ -493,6 +508,323 @@ span.wp-hint {
   text-transform: none;
 }
 
+/* ── DC-40: the comments beside the paper. Each one stands at the height of its line and is joined to it ── */
+.nt-desk {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) 320px;
+}
+.nt-side {
+  position: sticky;
+  z-index: 1;
+  right: 0;
+  border-left: 1px solid var(--hair);
+  background: var(--white);
+}
+.nt-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--white);
+}
+.nt-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--tech);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.nt-head .wp-act {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 13.5px;
+}
+.nt-far,
+.nt-near {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.nt-far {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+.nt-near {
+  width: 16px;
+  height: 100%;
+}
+.nt-far path,
+.nt-near path {
+  fill: none;
+  stroke: var(--sig);
+  stroke-width: 1.3px;
+}
+.nt-card {
+  position: absolute;
+  scroll-margin-top: 44px;
+  right: 16px;
+  left: 16px;
+  padding: 11px 13px 12px;
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--sig);
+  background: var(--white);
+  cursor: pointer;
+}
+.nt-card.done {
+  border-left-color: var(--ink);
+}
+.nt-card.on {
+  z-index: 1;
+  border-color: var(--ink);
+  cursor: default;
+}
+.nt-card.on:not(.done) {
+  border-left-color: var(--sig);
+}
+.nt-by {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin-bottom: 3px;
+}
+.nt-by b,
+.nt-by span {
+  font-weight: 600;
+}
+.nt-by span {
+  text-align: end;
+}
+.nt-by .to {
+  color: var(--sig);
+  font-style: normal;
+}
+.nt-words {
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.nt-answer {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--hair);
+}
+.nt-card textarea {
+  display: block;
+  width: 100%;
+  min-height: 58px;
+  max-height: 40vh;
+  padding: 7px 9px;
+  border: 1px solid var(--ink);
+  background: var(--white);
+  field-sizing: content;
+  resize: vertical;
+}
+.nt-answer label > span {
+  display: block;
+  margin-bottom: 5px;
+}
+.nt-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 9px;
+}
+.nt-acts .wp-act {
+  min-height: 32px;
+}
+.nt-bad {
+  padding-top: 8px;
+  color: var(--sig);
+}
+/* The line a comment is on is joined to it here. Where there is no line to see, its words stand in the card. */
+.nt-card:not(.gone) .nt-said,
+.nt-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nt-said {
+  margin-bottom: 5px;
+  color: var(--grey);
+  font-size: 13.5px;
+}
+.nt-sheet {
+  display: none;
+}
+.nt-n {
+  color: var(--grey);
+  font-weight: 600;
+}
+.nt-n i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  background: var(--sig);
+}
+.wp-told .wp-tabs {
+  order: 0;
+  width: auto;
+}
+.nt-with {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.nt-with a {
+  color: var(--ink);
+  font-weight: 600;
+}
+.nt-with .nt-n {
+  margin-left: 7px;
+}
+.nt-with small {
+  margin-left: 7px;
+  color: var(--sig);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+/* A PDF stands still, and the comments beside it move by themselves. */
+.nt-desk:has(.nt-pdf) {
+  grid-template-rows: 100%;
+  overflow: hidden;
+}
+.nt-pdf {
+  height: 100%;
+  min-width: 0;
+}
+.nt-desk:has(.nt-pdf) {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.nt-pdf iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.nt-pdf .wp-act {
+  margin: 24px;
+}
+.nt-desk:has(.nt-pdf) .nt-side {
+  min-height: 0 !important;
+  overflow: auto;
+}
+
+/* ── DC-42: the second reading, laid over the text ── */
+.nt-second {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  padding: 26px 28px 60px;
+  overflow: auto;
+  background: var(--white);
+}
+.wp-parts ~ .nt-second {
+  left: 210px;
+}
+.nt-second > div {
+  max-width: 860px;
+  margin: 0 auto;
+  font-size: 16px;
+}
+.nt-second h2 {
+  margin: 0 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--ink);
+  font-family: var(--serif);
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.nt-second section {
+  margin-bottom: 32px;
+}
+.nt-second section > p {
+  margin-bottom: 8px;
+}
+.nt-second section > ol,
+.nt-second .cmp {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-second .cmp {
+  border-top: 0;
+}
+.nt-second .cmp .go {
+  display: block;
+  margin-top: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sig);
+  font-family: var(--tech);
+  font-size: 14.5px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.nt-old {
+  margin-bottom: 12px;
+  padding: 13px 16px 15px;
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--ink);
+}
+.nt-old .where {
+  color: var(--grey);
+  font-size: 14px;
+}
+.nt-old .where::first-letter,
+.nt-said::first-letter {
+  text-transform: uppercase;
+}
+.nt-old .wp-act {
+  margin-top: 11px;
+}
+.nt-second .nt-back {
+  margin-bottom: 26px;
+  padding-left: 12px;
+  border-left: 3px solid var(--sig);
+}
+.nt-second .nt-line {
+  margin-top: 11px;
+  color: var(--grey);
+  font-size: 14px;
+}
+.cmp-line {
+  font-family: var(--serif);
+  line-height: 1.5;
+}
+.cmp-line ins {
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--sig);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.cmp-line del {
+  color: var(--grey);
+}
+.cmp-line del + ins {
+  margin-inline-start: 5px;
+}
+
 /* ── The foot, a message and a question ── */
 .wp-foot {
   display: flex;
@@ -586,6 +918,10 @@ span.wp-hint {
   .wp-main .wp-b > svg + span {
     display: none;
   }
+  /* What only a form has: the first line of an empty form calls these by their names. */
+  .wp-main .wp-named .wp-b > svg + span {
+    display: inline;
+  }
 }
 @media (max-width: 980px) {
   .wp-top {
@@ -601,6 +937,9 @@ span.wp-hint {
   .wp-parts {
     display: none;
   }
+  .wp-parts ~ .nt-second {
+    left: 0;
+  }
 }
 @media (max-width: 860px) {
   .wp-panel {
@@ -612,8 +951,82 @@ span.wp-hint {
   .wp-top {
     padding: 8px 10px;
   }
+  .wp-top .wp-name {
+    flex: 1 1 60%;
+  }
+  /* The day an answer is due is read whole. */
+  .wp-name p {
+    white-space: normal;
+  }
+  /* The page and its size are what a hand needs at the foot of a phone. */
+  .wp-foot > span:not(.at):not(.sp),
+  .wp-foot:not(:has(.at)) {
+    display: none;
+  }
   p.wp-hint {
     display: none;
+  }
+  /* No room beside the paper: the comments are one list at the foot, opened with a press. */
+  .nt-desk,
+  .nt-desk:has(.nt-pdf) {
+    grid-template-columns: minmax(max-content, 1fr);
+    padding-bottom: 60px;
+  }
+  .nt-desk:has(.nt-pdf) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nt-far,
+  .nt-near {
+    display: none;
+  }
+  .nt-side {
+    position: fixed;
+    z-index: 8;
+    right: 0;
+    bottom: 33px;
+    left: 0;
+    min-height: 0 !important;
+    max-height: 56vh;
+    overflow: auto;
+    border-top: 1px solid var(--ink);
+    border-left: 0;
+  }
+  .nt-desk:has(.nt-pdf) .nt-side {
+    bottom: 0;
+  }
+  /* They are on the lines of the text, so what changed is read without them. */
+  .nt-desk[inert] .nt-side {
+    display: none;
+  }
+  .nt-side:not([data-open]) .nt-cards {
+    display: none;
+  }
+  .nt-cards {
+    display: grid;
+    gap: 10px;
+    padding: 12px 10px;
+  }
+  .nt-card {
+    position: relative;
+    top: auto !important;
+    right: 0;
+    left: 0;
+  }
+  .nt-card .nt-said,
+  .nt-card:not(.gone) .nt-said {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-bottom: 5px;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .nt-sheet {
+    display: inline-flex;
+  }
+  .nt-second {
+    padding: 18px 12px 60px;
   }
 }
 

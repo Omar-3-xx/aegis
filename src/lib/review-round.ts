@@ -4,6 +4,7 @@ import { sha256 } from "./files.ts";
 import { num } from "./settings.ts";
 import { givenBack } from "./one-owner.ts";
 import { draftSource } from "./pack.ts";
+import { answersOn, askReview } from "./review-notes.ts";
 import { formsListed, latestSopText, paperRecord } from "./sop-text.ts";
 import type { IssueDecision, ReviewEnd } from "./store/review-schema.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -109,7 +110,7 @@ function askAgain(db: Db, by: Actor, issueId: number, what: string) {
     const round = rows[0].round + 1;
     for (const r of rows) {
       endReview(db, r.id, r.responded_at ? "cancelled" : "carried", by, why, at);
-      db.prepare("INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on) VALUES (?, ?, ?, ?, ?)").run(p.issue.id, round, r.reviewer_id, at, r.responded_at ? due : r.due_on);
+      askReview(db, p.issue.id, round, r.reviewer_id, at, r.responded_at ? due : r.due_on);
     }
     const names = answered.map((r) => r.reviewer_name).join(", ");
     audit(db, by, {
@@ -220,7 +221,7 @@ export function replaceReviewer(db: Db, controller: User, reviewId: number, newR
       if (!own) continue;
       if (reviewsOf(db, p.issue.id).some((r) => r.round === own.round && r.reviewer_id === person.id)) throw new AegisError(`${person.name} is already a reviewer of ${p.doc.code} in this round.`);
       endReview(db, own.id, "replaced", actorOf(controller), why, at);
-      db.prepare("INSERT INTO reviews (issue_id, round, reviewer_id, assigned_at, due_on) VALUES (?, ?, ?, ?, ?)").run(p.issue.id, own.round, person.id, at, due);
+      askReview(db, p.issue.id, own.round, person.id, at, due);
       audit(db, actorOf(controller), {
         action: "Reviewer replaced", entity: "document", ref: p.doc.code,
         summary: `${why} ${person.name} reviews ${issueLabel(p.doc, p.issue)} instead, due ${due}. It stays in review.`,
@@ -276,13 +277,13 @@ export function settleComments(db: Db, approver: User, issueId: number, reason: 
   const at = nowIso();
   tx(db, () => {
     for (const p of reviewedTogether(db, issueId)) {
-      const rows = latestRound(db, p.issue.id);
+      const rows = latestRound(db, p.issue.id), answers = answersOn(db, p);
       writeDecision(db, p.issue.id, "settled", actorOf(approver), why, { reviewers: rows.map((r) => r.reviewer_name) }, rows[0]?.round ?? null, at);
       db.prepare("UPDATE issues SET status = 'in_review' WHERE id = ?").run(p.issue.id);
       audit(db, actorOf(approver), {
         action: "Comments settled", entity: "document", ref: p.doc.code,
         summary: `${approver.name} read the comments of ${rows.filter((r) => r.outcome === "comments").map((r) => r.reviewer_name).join(", ") || "the reviewers"} on ${issueLabel(p.doc, p.issue)} and sent it to the signature as it is.`,
-        before: { status: "draft" }, after: { status: "in_review", round: rows[0]?.round }, reason: why,
+        before: { status: "draft" }, after: { status: "in_review", round: rows[0]?.round, ...(answers.length ? { answers } : {}) }, reason: why,
       }, at);
     }
   });

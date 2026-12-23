@@ -1,6 +1,6 @@
 import { AegisError } from "./audit.ts";
 import { sha256 } from "./files.ts";
-import { parseXml, saysNothing, wordAsText, type Imported } from "./sop-import.ts";
+import { parseXml, saysNothing, wordAsText, wordNotRead, type Imported } from "./sop-import.ts";
 import { normaliseSopText, type SopText, type WrittenKind } from "./sop-text.ts";
 import { zipRead } from "./word.ts";
 
@@ -569,6 +569,7 @@ export async function readAnyDocument(bytes: Uint8Array, name: string, kind: Wri
   const unreadable = strings(answer.unreadable);
   const checks = [
     ...(unreadable.length ? [`Could not be read, marked [unreadable] on the page: ${unreadable.join("; ")}.`] : []),
+    ...(source.kind.kind === "docx" ? wordNotRead(bytes) : []),
     ...checksFor(text, kind, source),
     ...(leftOut.length ? [`Left out, as AEGIS prints it itself or it cannot be copied: ${leftOut.join("; ")}.`] : []),
   ];

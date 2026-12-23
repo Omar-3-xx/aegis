@@ -1,6 +1,7 @@
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
 import { describe, expect, it } from "vitest";
-import { comparable, compareIssues, compareParas, diff, wordPieces, writtenParas } from "../src/lib/compare.ts";
+import { comparable, compareIssues, writtenParas } from "../src/lib/compare.ts";
+import { compareParas, diff, readsAs, saidOnce, wordPieces } from "../src/lib/lines.ts";
 import { createDocument, getIssue, openRevision, recordReview, reviewsOf, sendForReview } from "../src/lib/documents.ts";
 import { filesDir } from "../src/lib/files.ts";
 import { makeSopPdf, saveSopText, type SopText } from "../src/lib/sop-text.ts";
@@ -55,6 +56,48 @@ describe("comparing two issues", () => {
     expect(rows.map((r) => r.kind)).toEqual(["same", "changed", "removed", "added"]);
     // A heading is never paired with a paragraph.
     expect(compareParas([p("Scope", true)], [p("Scope")]).map((r) => r.kind)).toEqual(["removed", "added"]);
+  });
+
+  it("DC-28 a column put in a table is told once, and never as a change in each of its rows", () => {
+    const p = (text: string) => ({ text, heading: false });
+    const was = ["| No | Copy | Taken by |", "| 1 | | |", "| 2 | | |", "| 3 | A | |", "After the table."].map(p);
+    const now = ["| No | Copy | Taken by and date | Signature |", "| 1 | | | |", "| 2 | | | |", "| 3 | A | | |", "After the table."].map(p);
+    const rows = compareParas(was, now);
+    // Every row is known by its words, so the one whose words changed is told word by word, with no bars between empty cells.
+    expect(rows.map((r) => (r.kind === "changed" ? (r.cells ?? r.pieces.map((x) => `${x.kind} ${x.text}`)) : r.kind))).toEqual([["same No | Copy | Taken by", "ins  and date | Signature"], [3, 4], [3, 4], [3, 4], "same"]);
+    expect(saidOnce(rows).map((r) => (r.kind === "changed" ? [r.to.text, !!r.table] : r.kind))).toEqual([["| No | Copy | Taken by and date | Signature |", false], ["| 1 | | | |", true], "same"]);
+    expect(readsAs("| 1 | | | A |")).toBe("1 | A");
+    expect(readsAs("1 | A")).toBe("1 | A");
+    // Another table that got a column too is another change.
+    const two = saidOnce(compareParas([...was, ...was], [...now, ...now]));
+    expect(two.filter((r) => r.kind === "changed" && r.table)).toHaveLength(2);
+  });
+
+  it("DC-28 words moved to another cell are told, in the rows of a new column too", () => {
+    const p = (text: string) => ({ text, heading: false });
+    const moved = saidOnce(compareParas([p("| 1 | A | |"), p("| 2 | B | |")], [p("| 1 | A | |"), p("| 2 | | B |")]));
+    expect(moved.map((r) => (r.kind === "changed" ? r.cells : r.kind))).toEqual(["same", [3, 3]]);
+    // One column more, and in the last row the word stands where the new column is.
+    const both = saidOnce(compareParas([p("| 1 | A |"), p("| 2 | B |"), p("| 3 | C |")], [p("| 1 | A | |"), p("| 2 | B | |"), p("| 3 | | C |")]));
+    expect(both.map((r) => r.kind === "changed" && [r.to.text, !!r.table])).toEqual([["| 1 | A | |", true], ["| 3 | | C |", false]]);
+  });
+
+  it("DC-28 the count of what changed says one for a column put in a table", async () => {
+    const w = await makeWorld();
+    const { code, second } = await twoIssues(w);
+    const table = (t: string): SopText => ({ ...SECOND, appendices: [{ title: "Log", text: t }] });
+    saveSopText(w.db, w.author, second.id, table("| Day | Reading |\n| 1 | |\n| 2 | |\n| 3 | |"));
+    const before = await compareIssues(w.db, filesDir(w.dataDir), w.controller, code, 1, 2);
+    await makeSopPdf(w.db, w.controller, second.id, w.dataDir, (f, t, at) => sopPaperHtml(f, t, at), print, [w.reviewer.id]);
+    sendForReview(w.db, w.controller, second.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, second.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, second.id));
+    approve(w, second.id);
+    const third = openRevision(w.db, w.controller, code, w.author.id, "One column more.");
+    saveSopText(w.db, w.author, third.id, table("| Day | Reading | |\n| 1 | | |\n| 2 | | |\n| 3 | | |"));
+    expect(before.counts.added).toBe(5);
+    const c = await compareIssues(w.db, filesDir(w.dataDir), w.controller, code, 2, 3);
+    expect(c.rows.filter((r) => r.kind === "changed")).toHaveLength(4);
+    expect([c.counts, c.laidOut]).toEqual([{ changed: 1, added: 0, removed: 0 }, false]);
   });
 
   it("DC-28 two issues written in AEGIS are compared section by section, from the text the signed paper was made from", async () => {

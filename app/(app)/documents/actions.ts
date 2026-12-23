@@ -3,13 +3,14 @@
 import { redirect } from "next/navigation";
 import { AegisError, recordEvent } from "@/lib/audit";
 import {
-  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, opensDocument, recordPeriodicReview,
+  attachDraftFile, attachEffectiveCopy, attachWordSource, cancelDocument, correctChangeSummary, correctTitle, deleteDraft, getIssue, openRevision, recordPeriodicReview,
   type DocType, type Retention,
 } from "@/lib/documents";
 import { confirmSignature, decideEffect } from "@/lib/effect-day";
 import {
-  addForm, assertReady, assertSendsBack, createWithForms, draftSource, packOf, recordPackApproval, recordPackReview, requestSigned, returnPack, sendBack, sendPack, stageOf, titlesOf, writtenForms,
+  addForm, assertReady, assertSendsBack, createWithForms, draftSource, packOf, recordPackApproval, requestSigned, returnPack, sendBack, sendPack, titlesOf, writtenForms,
 } from "@/lib/pack";
+import { answerNote } from "@/lib/review-notes";
 import { papersToMake, replaceReviewer, reviewedTogether, settleComments } from "@/lib/review-round";
 import { approvedPaperText, canWriteSop, isWritten, makeEffectiveCopy, makeMissingCopies, makeSopPdf } from "@/lib/sop-text";
 import { dataDir, type Db } from "@/lib/store/db";
@@ -196,18 +197,12 @@ export async function addFormAction(code: string, issueId: number, _: ActState, 
   });
 }
 
-export async function reviewAction(code: string, reviewId: number, _: ActState, form: FormData): Promise<ActState> {
-  let shut = false;
-  const state = await act(page(code), (store, user) => {
-    const outcome = text(form, "outcome") === "comments" ? "comments" : "no_comments";
-    const issue = recordPackReview(store, user, reviewId, outcome, text(form, "comments"), text(form, "read"));
-    shut = !opensDocument(store, user, issue.document_id);
-    const now = issue.status === "draft" ? "back" : stageOf(store, issue);
-    return `Your review is recorded.${now === "back" ? " Everyone has answered, and it went back to its author with the comments." : now === "sign" ? " Everyone has answered, and it goes to its signature." : ""}`;
+/** DC-41: a comment on an uploaded PDF is answered from the document's page. */
+export async function answerCommentAction(code: string, noteId: number, _: ActState, form: FormData): Promise<ActState> {
+  return act(page(code), (store, user) => {
+    answerNote(store, user, noteId, text(form, "kind"), text(form, "words"));
+    return "Your answer is saved.";
   });
-  // DC-09, DC-33: back in Draft, a first issue is not the reviewer's to see. Home says what happened, or they would be told it is not theirs.
-  if (state?.ok && shut) redirect(`/?reviewed=${encodeURIComponent(code)}`);
-  return state;
 }
 
 export async function returnAction(code: string, issueId: number, _: ActState, form: FormData): Promise<ActState> {

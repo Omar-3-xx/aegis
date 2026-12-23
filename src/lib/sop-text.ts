@@ -21,8 +21,9 @@ import { actorOf, can, getUser, listUsers, ROLE_LABELS, type User } from "./user
  * PDF made from it records the same fingerprint, so a signed paper traces back to the exact text it came from.
  *
  * DC-25: a form of an SOP is written in AEGIS the same way (Quality, 19 December 2026), instead of being scanned and
- * uploaded. Its text is kept in the same shape: how it is filled in is `purpose`, and its parts (each a heading and
- * its lines, tables and blanks to fill in) are `appendices`. The rest stays empty. Its paper is the form itself.
+ * uploaded. Its parts (each a heading and its lines, tables and blanks to fill in) are `appendices`; the rest stays empty.
+ * Its paper is the form itself. Since DC-43 it is written on the same pages as an SOP; one saved in the boxes of before has how
+ * it is filled in as `purpose`.
  */
 export type Pair = { term: string; meaning: string };
 export type Duty = { role: string; duties: string };
@@ -100,7 +101,7 @@ export function normaliseSopText(input: unknown): SopText {
 
 /** DC-36: a text written on its pages, checked against the shape of its template; its plain parts are read from it here. */
 function onPages(rich: unknown): SopText {
-  const kind: RichKind = (rich as Rich).attrs?.kind === "Document" ? "Document" : "SOP";
+  const said = (rich as Rich).attrs?.kind, kind: RichKind = said === "Document" || said === "Form" ? said : "SOP";
   try {
     const doc = readRich(rich, kind);
     return { ...plainOf(doc), rich: asRich(doc) };
@@ -112,9 +113,14 @@ function onPages(rich: unknown): SopText {
 
 /** A text as the store holds it. One written on its pages is given back exactly as it was kept, never read again. */
 export function storedText(content: string): SopText {
-  const v = JSON.parse(content) as SopText;
-  return v.rich ? v : normaliseSopText(v);
+  const { pages, ...v } = JSON.parse(content) as SopText & { pages?: Rich };
+  return pages ? { ...v, rich: pages } : v.rich ? v : normaliseSopText(v);
 }
+/**
+ * The other way: a text as the store keeps it. The pages of a form stand under a name of their own, because a release before
+ * DC-43 does not know them: after going back to one, it opens the form by its plain parts, with every word.
+ */
+const toStore = ({ rich, ...text }: SopText): string => JSON.stringify(rich?.attrs?.kind === "Form" ? { ...text, pages: rich } : rich ? { ...text, rich } : text);
 
 /**
  * What AEGIS writes: an SOP in Quality's template, a form of an SOP (DC-25), and since DC-27 any other document (a
@@ -252,7 +258,7 @@ export function saveSopText(db: Db, user: User, issueId: number, input: unknown,
   const at = nowIso();
   // DC-31: a text changed under review ends the answers given on the one before it.
   changing(db, actorOf(user), issueId, "Its text was changed", () => {
-    db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, JSON.stringify(text), hash, user.id, at);
+    db.prepare("INSERT INTO sop_texts (issue_id, content, content_sha256, saved_by, saved_at) VALUES (?, ?, ?, ?, ?)").run(issueId, toStore(text), hash, user.id, at);
     audit(db, actorOf(user), {
       action: "SOP text saved", entity: "document", ref: doc.code,
       summary: `Text of ${doc.code} issue ${pad(issue.issue_no, 2)} saved (version ${sopTextVersions(db, issueId)}, ${STATUS_LABELS[issue.status]})${from ? (from.with ? `, read from the file ${from.file} and placed in the template by Claude, then checked by its author` : `, read from the Word file ${from.file}`) : back ? `, brought back from version ${back.no}, saved ${showDate(cairoDay(back.saved_at))} by ${back.saved_by}` : ""}.`,

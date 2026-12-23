@@ -3,6 +3,7 @@ import { NodeSelection } from "prosemirror-state";
 import type { Decoration, EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import { open, type PageEnd } from "@/paper/pages.mjs";
 import { COLUMNS, isEmpty, type PartOfPaper } from "@/lib/rich";
+import type { Auto } from "@/paper/rich-paper";
 import { N, partOf } from "./commands";
 import { el } from "./dom";
 
@@ -11,8 +12,8 @@ import { el } from "./dom";
  * wear one set of rules and end their pages at the same line.
  */
 export type Fills = {
-  /** The two sections AEGIS fills in, as the paper prints them. */
-  auto: { forms: string; history: string };
+  /** What AEGIS fills in, as the paper prints it: the head of a form, the forms of a document, its change history. */
+  auto: Auto;
   /** The address of a picture, by its fingerprint. */
   picture: (sha: string) => string;
   /** Something changed its height by itself: a picture came. */
@@ -65,23 +66,23 @@ export class SectionView implements NodeView {
   }
 }
 
-/** Forms and Change history: AEGIS fills them in from the record. A page end inside one is put here, not in the text. */
+/** The head of a form, Forms and Change history: AEGIS fills them in from the record. A page end inside one is put here, not in the text. */
 export class AutoView implements NodeView {
   dom = el("section", "sec auto");
   private body: HTMLElement | null = null;
-  private key: "forms" | "history";
+  private key: keyof Auto;
   private no = "";
   private shown = "";
   private fills: Fills;
   constructor(node: Node, decorations: readonly Decoration[], fills: Fills) {
     this.fills = fills;
-    this.key = node.type === N.forms ? "forms" : "history";
+    this.key = node.type.name as keyof Auto;
     this.dom.dataset.key = this.key;
     this.dom.contentEditable = "false";
     this.update(node, decorations);
   }
   update(node: Node, decorations: readonly Decoration[]): boolean {
-    if (node.type !== (this.key === "forms" ? N.forms : N.history)) return false;
+    if (node.type !== N[this.key]) return false;
     // A policy or a manual without forms has no such section.
     const part = partOf(decorations), html = part ? this.fills.auto[this.key] : "";
     if ((part?.no ?? "") === this.no && html === this.shown) return true;
@@ -89,7 +90,10 @@ export class AutoView implements NodeView {
     this.shown = html;
     this.body = null;
     this.dom.replaceChildren();
-    if (part) {
+    if (this.key === "head") {
+      this.dom.innerHTML = html;
+      this.body = this.dom.querySelector<HTMLElement>(".in");
+    } else if (part) {
       this.dom.append(headOf(part));
       this.body = this.dom.appendChild(el("div", "in"));
       this.body.innerHTML = html;
@@ -100,6 +104,24 @@ export class AutoView implements NodeView {
   end(ends: PageEnd[]): void {
     this.body?.querySelectorAll(".gap").forEach((g) => g.remove());
     open(ends);
+  }
+  ignoreMutation(): boolean {
+    return true;
+  }
+}
+
+/** Ruled lines to write on (DC-43), drawn one by one as on the paper. */
+export class LinesView implements NodeView {
+  dom = el("div", "wls");
+  constructor(node: Node) {
+    this.dom.title = "Lines to write on. Press them to have more or fewer";
+    this.update(node);
+  }
+  update(node: Node): boolean {
+    if (node.type !== N.lines) return false;
+    while (this.dom.children.length > node.attrs.n) this.dom.lastElementChild!.remove();
+    while (this.dom.children.length < node.attrs.n) this.dom.append(el("i"));
+    return true;
   }
   ignoreMutation(): boolean {
     return true;

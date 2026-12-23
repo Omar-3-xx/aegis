@@ -4,7 +4,7 @@ import { Plugin, type Command } from "prosemirror-state";
 import { addColumnAfter, addColumnBefore, deleteColumn, deleteRow, deleteTable, isInTable, selectedRect, TableMap } from "prosemirror-tables";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { Transaction } from "prosemirror-state";
-import { N } from "./commands";
+import { headRows, N } from "./commands";
 import { el } from "./dom";
 
 /**
@@ -88,19 +88,35 @@ export const rowLess: Command = (state, dispatch) => {
   const r = selectedRect(state);
   return r.top === 0 && r.bottom === r.map.height ? deleteTable(state, dispatch) : deleteRow(state, dispatch);
 };
-/** The heading row is always the first one: it is printed again at the head of each page the table goes on to. */
-export const isHeading = (table: Node) => {
-  let all = true;
-  table.firstChild!.forEach((c) => (all &&= c.type === N.table_header));
-  return all;
-};
+/** The heading is always at the head of the table: it is printed again on each page the table goes on to. */
+export const isHeading = (table: Node) => headRows(table) > 0;
+/** The first row becomes the heading, with every row a merged cell of it runs through, or every row chosen down from it. */
 export const headingRow: Command = (state, dispatch) => {
   if (!isInTable(state)) return false;
-  const { table, tableStart } = selectedRect(state), type = isHeading(table) ? N.table_cell : N.table_header, { tr } = state;
-  table.firstChild!.forEach((c, o) => tr.setNodeMarkup(tableStart + 1 + o, type, c.attrs));
+  const { table, tableStart, top, bottom } = selectedRect(state), has = headRows(table), { tr } = state;
+  let rows = top === 0 ? bottom : 1;
+  for (let r = 0; r < rows && r < table.childCount; r += 1) table.child(r).forEach((c) => (rows = Math.max(rows, r + c.attrs.rowspan)));
+  const on = !has || (top === 0 && rows > has), type = on ? N.table_header : N.table_cell;
+  table.forEach((row, o, r) => {
+    if (r < (on ? rows : has)) row.forEach((c, o2) => tr.setNodeMarkup(tableStart + o + 1 + o2, type, c.attrs));
+  });
   dispatch?.(tr);
   return true;
 };
+/** How tall the rows of a form stand at least, for the hand that fills them in (DC-43). A row with more words is as tall as they need. */
+const USUAL = 8.5, TALL = [5, 6.5, USUAL, 10, 12, 15, 18, 22, 27, 33, 40, 50, 60];
+const onTable = (attr: "high" | "bare", next: (was: Node) => unknown): Command => (state, dispatch) => {
+  if (!isInTable(state)) return false;
+  const { table, tableStart } = selectedRect(state), to = next(table);
+  if (to !== undefined) dispatch?.(state.tr.setNodeAttribute(tableStart - 1, attr, to));
+  return true;
+};
+export const rowHeight = (by: 1 | -1) => onTable("high", (t) => {
+  const now = t.attrs.high ?? USUAL, to = by > 0 ? TALL.find((h) => h > now + 0.2) : TALL.findLast((h) => h < now - 0.2);
+  return to === USUAL ? null : to;
+});
+/** The lines of the table are not printed: what stands side by side in it is one line of the form. */
+export const hideLines = onTable("bare", (t) => !t.attrs.bare);
 export const evenColumns: Command = (state, dispatch, view) => {
   if (!isInTable(state)) return false;
   const r = selectedRect(state), pos = r.tableStart - 1;
@@ -112,15 +128,17 @@ export const evenColumns: Command = (state, dispatch, view) => {
 export class TableView implements NodeView {
   dom = el("div", "tw");
   contentDOM: HTMLElement;
+  private table = this.dom.appendChild(el("table", "t wt"));
   private cols: HTMLElement;
   constructor(node: Node) {
-    const table = this.dom.appendChild(el("table", "t wt"));
-    this.cols = table.appendChild(el("colgroup"));
-    this.contentDOM = table.appendChild(el("tbody"));
+    this.cols = this.table.appendChild(el("colgroup"));
+    this.contentDOM = this.table.appendChild(el("tbody"));
     this.update(node);
   }
   update(node: Node): boolean {
     if (node.type !== N.table) return false;
+    this.table.classList.toggle("bare", node.attrs.bare);
+    this.table.style.setProperty("--rh", node.attrs.high ? `${node.attrs.high}mm` : "");
     this.cols.replaceChildren(...widthsOf(node).map((c) => {
       const col = el("col");
       col.style.width = `${c}%`;

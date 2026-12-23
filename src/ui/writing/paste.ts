@@ -1,4 +1,4 @@
-import { LOST } from "@/lib/rich";
+import { LOST, ROW_MM } from "@/lib/rich";
 
 /**
  * What Word puts on the clipboard, made into plain HTML in the shape of the template (DC-36):
@@ -278,8 +278,10 @@ const allBold = (e: Element) => {
   return !!words && b === words;
 };
 
-/** The sections whose headings stand in the text, and how deep Word's level of a heading is there: 7.1 in an SOP, 1 in a manual. */
-const HEADED: Record<string, number> = { procedure: 2, appendices: 2, body: 1 };
+/** The sections whose headings stand in the text, and how deep Word's level of a heading is there: 7.1 in an SOP, 1 in a manual or a form. */
+const HEADED: Record<string, number> = { procedure: 2, appendices: 2, body: 1, form: 1 };
+/** The one section whose headings are its author's own: it has no titles to be cut at. */
+const isFree = (key: string) => key === "body" || key === "form";
 type Marks = { wore: Map<string, string>; next: () => string };
 
 /**
@@ -431,12 +433,28 @@ function shape(d: Document, blocks: Element[], key: string, own: string, heavy: 
 // ── Tables ──
 
 const plainAlign = (e: Element) => all(e, "[align]").forEach((x) => x.removeAttribute("align"));
-function tables(d: Document, heavy: boolean, marks: Marks) {
+/** On a form: the names of one row and the small empty cells beside them are a choice to tick, as Word's own request forms have it. */
+function choice(d: Document, tb: HTMLTableElement, cells: HTMLTableCellElement[]): boolean {
+  const words = cells.map((c) => squash(c.textContent!));
+  if (tb.rows.length > 1 || words.every(Boolean) || !cells.some((c, i) => words[i] && /border[a-z-]*:\s*none/i.test(styleOf(c)))) return false;
+  const p = d.createElement("p");
+  p.append(words.map((w, i) => (w ? `${words.slice(0, i).some(Boolean) ? "        " : ""}${w}` : !i || words[i - 1] ? " ☐" : "")).join("").trim());
+  if (tb.getAttribute("align") === "center" || tb.parentElement?.getAttribute("align") === "center") p.setAttribute("align", "center");
+  tb.replaceWith(p);
+  return true;
+}
+/** How tall most rows stand in Word, in millimetres. */
+function rowHeight(rows: HTMLTableRowElement[]): number {
+  const mm = rows.map((r) => Math.round((parseFloat(/(?:^|;)\s*height:\s*([\d.]+)pt/i.exec(styleOf(r))?.[1] ?? "") || 0) * 3.528) / 10);
+  return mm.sort((a, b) => mm.filter((x) => x === b).length - mm.filter((x) => x === a).length || a - b)[0] ?? 0;
+}
+function tables(d: Document, heavy: boolean, marks: Marks, form: boolean) {
   for (const tb of all(d, "table") as HTMLTableElement[]) {
     const rows = Array.from(tb.rows);
     if (!rows.length) continue;
     const cellsOf = (r: HTMLTableRowElement) => Array.from(r.cells);
     for (const c of rows.flatMap(cellsOf)) c.replaceChildren(...shape(d, blocksOf(d, c), "", "", heavy, marks));
+    if (form && choice(d, tb, cellsOf(rows[0]))) continue;
     const width = Math.max(...rows.map((r) => cellsOf(r).reduce((n, c) => n + c.colSpan, 0)));
     const whole = rows.find((r) => r.cells.length === width);
     if (whole) {
@@ -449,9 +467,19 @@ function tables(d: Document, heavy: boolean, marks: Marks) {
       const sum = w.reduce((a, b) => a + b, 0);
       if (sum) tb.setAttribute("data-cols", w.map((x) => ((x / sum) * 100).toFixed(2)).join(","));
     }
-    const top = rows[0], filled = cellsOf(top).filter((c) => c.textContent!.trim());
-    if (rows.length < 2 || filled.length < 2 || !(top.parentElement!.localName === "thead" || filled.every(allBold))) continue;
-    for (const c of cellsOf(top)) {
+    const named = (r: HTMLTableRowElement, least: number) => {
+      const filled = cellsOf(r).filter((c) => c.textContent!.trim());
+      return filled.length >= least && (r.parentElement!.localName === "thead" || filled.every(allBold));
+    };
+    if (form) {
+      const high = rowHeight(rows.slice(1));
+      if (high) tb.setAttribute("data-high", String(Math.max(ROW_MM[0], Math.min(ROW_MM[1], high))));
+    }
+    if (rows.length < 2 || !named(rows[0], 2)) continue;
+    // A form may name its columns in two rows, the second under a heading that is merged across.
+    let heads = 1;
+    while (form && heads < rows.length - 1 && cellsOf(rows[0]).some((c) => c.rowSpan > heads || c.colSpan > 1) && named(rows[heads], 1)) heads += 1;
+    for (const c of rows.slice(0, heads).flatMap(cellsOf)) {
       const th = d.createElement("th");
       for (const a of ["colspan", "rowspan"]) if (c.hasAttribute(a)) th.setAttribute(a, c.getAttribute(a)!);
       th.append(...c.childNodes);
@@ -529,8 +557,8 @@ export async function readPaste(html: string, rtf: string, into: string, keep: K
     do last += 1; while (taken.has(`w${last}`));
     return `w${last}`;
   } };
+  tables(d, heavy, marks, into === "form");
   const blocks = blocksOf(d, d.body);
-  tables(d, heavy, marks);
   const lostIn = (...parts: Element[]) => parts.reduce((n, x) => n + x.querySelectorAll(".lostpic").length, 0);
   const box = (list: Element[]) => {
     const x = d.createElement("div");
@@ -543,7 +571,7 @@ export async function readPaste(html: string, rtf: string, into: string, keep: K
     const title = titleOf(e);
     return title ? [{ i, ...title }] : [];
   });
-  if (into && into !== "body" && new Set(cuts.map((c) => c.key)).size > 1) {
+  if (into && !isFree(into) && new Set(cuts.map((c) => c.key)).size > 1) {
     const parts: Record<string, HTMLElement> = {};
     let forms: string[] = [];
     cuts.forEach((c, k) => {
@@ -563,7 +591,7 @@ export async function readPaste(html: string, rtf: string, into: string, keep: K
     return { html: "", parts, forms, wore: marks.wore, tracked: told(own), lost: lostIn(...Object.values(parts)) };
   }
   // One section with its title: the title is the template's own.
-  const titled = into !== "body" && blocks.length > 1 && cuts.length === 1 && !cuts[0].i;
+  const titled = !isFree(into) && blocks.length > 1 && cuts.length === 1 && !cuts[0].i;
   const whole = box(shape(d, titled ? blocks.slice(1) : blocks, into, titled ? cuts[0].own : "", heavy, marks));
   // A part of a text is put among lines that have numbers of their own, so what it wore in Word says nothing here.
   all(whole, "[data-id]").forEach((e) => e.removeAttribute("data-id"));

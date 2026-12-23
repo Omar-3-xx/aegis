@@ -641,7 +641,7 @@ describe("the screens", () => {
     attachDraftFile(w.db, w.controller, issue.id, storePdf(w, `${document.code} draft`));
     sendForReview(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
     const review = await goThere(w.reviewer);
-    expect(review).toContain(`href="/documents/${document.code}"`);
+    expect(review).toContain(`href="/documents/${document.code}/review"`);
     expect(words(review)).toContain("Handling of returned goods");
 
     // A paper address with no year asks which plan, and lists the plans; a year with no plan is still not here.

@@ -61,16 +61,14 @@ export type Opened = { revision: number; text: Rich; from: "unsaved" | "saved" |
 /** The text as the writing page opens it, for a person who may write it. Nothing is held or written here. */
 export function openText(db: Db, user: User, issueId: number): Opened {
   const { issue, doc } = needWritable(db, user, issueId);
-  const kind = writtenKind(doc.type);
-  if (kind === "Form") throw new AegisError("A form is written on its own page.");
   const row = issue.status === "draft" ? rowOf(db, issueId) : undefined;
   const base = latestSopText(db, issueId)?.sha256 ?? null;
   if (row?.content) return { revision: row.revision, text: JSON.parse(row.content) as Rich, from: "unsaved", base, unsaved: { by: getUser(db, row.content_by!)!.name, at: row.content_at! } };
   const start = startingText(db, issue);
-  return { revision: row?.revision ?? 0, text: onItsPages(start.text, kind), from: start.from, base, unsaved: null };
+  return { revision: row?.revision ?? 0, text: onItsPages(start.text, writtenKind(doc.type), doc.title), from: start.from, base, unsaved: null };
 }
-/** A text on its pages: as it was written there, or brought onto them from the boxes of before with every word it has. */
-export const onItsPages = (text: SopText, kind: RichKind): Rich => text.rich ?? asRich(richFrom(text, kind));
+/** A text on its pages: as it was written there, or brought onto them from the boxes of before with every word it has. `title` is its document's. */
+export const onItsPages = (text: SopText, kind: RichKind, title: string): Rich => text.rich ?? asRich(richFrom(text, kind, title));
 
 /** What a window has on its page: the text as it was kept at `revision`, on the saved version `base`. */
 export type Seen = { revision?: unknown; base?: unknown };
@@ -116,7 +114,7 @@ const movedOn = (doc: DocumentRow, issue: IssueRow) => (issue.status === "in_rev
 /** The words of a browser, checked: the shape of the template, and only pictures AEGIS has. */
 function readWords(db: Db, doc: DocumentRow, rich: unknown): Rich {
   try {
-    const tree = readRich(rich, writtenKind(doc.type) as RichKind);
+    const tree = readRich(rich, writtenKind(doc.type));
     const known = picturesOf(db, doc.id);
     if (picturesIn(tree).some((sha) => !known.has(sha))) throw new AegisError("A picture in the text did not reach AEGIS. Take it out and put it in again.");
     return asRich(tree);
@@ -137,7 +135,7 @@ export function keepWords(db: Db, user: User, issueId: number, input: { tab: unk
     if (!row || row.tab !== own) take(db, user, issueId, own, now.toISOString());
     if ((row?.revision ?? 0) !== input.revision) throw new NotKept("behind", behind(doc));
     const text = readWords(db, doc, input.text), json = JSON.stringify(text);
-    const last = latestSopText(db, issueId), says = last ? JSON.stringify(onItsPages(last.text, text.attrs?.kind as RichKind)) : null;
+    const last = latestSopText(db, issueId), says = last ? JSON.stringify(onItsPages(last.text, text.attrs?.kind as RichKind, doc.title)) : null;
     const at = now.toISOString(), ahead = json !== says;
     db.prepare("UPDATE sop_drafts SET revision = revision + 1, seen_at = ?, content = ?, content_by = ?, content_at = ? WHERE issue_id = ?")
       .run(at, ahead ? json : null, ahead ? user.id : null, ahead ? at : null, issueId);

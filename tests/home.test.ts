@@ -217,6 +217,7 @@ describe("GEN-06 How to", () => {
     expect(ids(w.reviewer)).toEqual(["review", "read", "not-mine", "find", "my-copy", "report", "forgot", "planned", "audit", "change"]);
     // Every task there is belongs to somebody: Quality reads all but the answer of Pharmacovigilance, which is theirs alone (RP-06).
     expect(howToFor(w.controller, true).map((h) => h.id)).toEqual(HOW_TO.map((h) => h.id).filter((id) => id !== "safety"));
+    expect(ids(w.reviewer)).not.toContain("answer");
     grantRole(w.db, w.admin, w.reviewer.id, "qppv", "The Qualified Person for Pharmacovigilance.");
     expect(ids(w.fresh(w.reviewer))).toContain("safety");
     // Whoever has a team is shown what is only for a team (TR-25); nobody else is.

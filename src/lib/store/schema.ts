@@ -14,6 +14,7 @@ import { SEALS } from "./seal-schema.ts";
 import { TRAINING_TESTS } from "./test-schema.ts";
 import { MESSAGES } from "./message-schema.ts";
 import { PV_ROLES, REPORTS, userRolesTable } from "./report-schema.ts";
+import { NOTES } from "./note-schema.ts";
 import { PASSES } from "./pass-schema.ts";
 import { WRITING } from "./writing-schema.ts";
 
@@ -22,7 +23,7 @@ import { WRITING } from "./writing-schema.ts";
  * YYYY-MM-DD on the Cairo calendar. Every rule that protects the record is ALSO a trigger here, so it holds
  * against a direct edit of the file, not only through the application.
  */
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 export const ROLES = [
   "system_admin",
@@ -637,6 +638,8 @@ ${PASSES}
 ${MESSAGES}
 
 ${REPORTS}
+
+${NOTES}
 `;
 
 /**
@@ -793,4 +796,7 @@ PRAGMA legacy_alter_table = OFF;
 ${ADMIN_NOT_APPROVER}
 ${REPORTS}
 `,
+  // 29: DC-40 to DC-43, comments on the line itself. Two new tables: the comments of a review, each beside the words it is on,
+  // and what the author did about each; and one rule more on sending for review: every comment was answered. No record is touched.
+  29: NOTES,
 };

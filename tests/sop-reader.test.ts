@@ -99,6 +99,12 @@ describe("any document is read for the template (DC-26)", () => {
     expect(slidesText(PPTX)).toBe("Slide 1\nDocument control\n- Every SOP has an owner\n\nSlide 2\nSecond slide\n| Role | Duty |\n\nSlide 3\nTenth slide");
   });
 
+  it("DC-26 what AEGIS could not read of a Word file is listed with what Claude placed", async () => {
+    const { ask } = fakeClaude({ purpose: "Keep at ≤ 8 [?]" });
+    const file = zip({ "[Content_Types].xml": "<Types/>", "word/document.xml": `<w:document ${W}><w:body><w:p><w:r><w:t xml:space="preserve">Keep at </w:t></w:r><w:r><w:sym w:font="Symbol" w:char="F0A3"/></w:r><w:r><w:t xml:space="preserve"> 8 </w:t></w:r><w:r><w:sym w:font="Wingdings" w:char="F04A"/></w:r></w:p></w:body></w:document>` });
+    expect((await readAnyDocument(file, "loose.docx", "SOP", ask)).checks).toEqual([expect.stringMatching(/^A sign of a picture font could not be read/)]);
+  });
+
   it("DC-26 a CSV file and a web page keep their tables; nothing that runs is read", () => {
     expect(csvText('Term,Meaning\nQA,"Quality, Assurance"\n\n"say ""hi""",x')).toBe('| Term | Meaning |\n| QA | Quality, Assurance |\n| say "hi" | x |');
     const page = htmlText("<html><head><title>t</title><style>p{}</style></head><body><script>alert(1)</script><h1>Coding &amp; review</h1><ul><li>One</li><li>Two</li></ul><table><tr><th>Code</th><th>Meaning</th></tr><tr><td>QA</td><td>Quality</td></tr></table></body></html>");

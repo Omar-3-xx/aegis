@@ -28,7 +28,7 @@ export const HOW_TO: HowTo[] = [
       { en: "Is the SOP already in a file (Word, PDF, a scan or a photo, Excel, PowerPoint)? Press «Read a file», choose it and press «Read the file». Compare the list under it with the file, then press «Save».", ar: "لو التعليمة موجودة في ملف (Word أو PDF أو صورة أو سكان أو Excel أو PowerPoint)، اضغط «Read a file» واختر الملف واضغط «Read the file». راجع القائمة اللي تحته مع الملف، وبعدها اضغط «Save»." },
       { en: "Write on the page as it will be printed, in English. AEGIS writes every number and keeps every word while you type; «Save» makes a version of it. What you copy from Word is pasted with its headings, lists, tables and pictures.", ar: "اكتب على الصفحة كما ستُطبع، بالإنجليزية. يكتب النظام كل الأرقام ويحفظ كل كلمة وأنت تكتب، وزر «Save» يجعلها نسخة محفوظة. والمنسوخ من Word يُلصق بعناوينه وقوائمه وجداوله وصوره." },
       { en: "Press «To finish» to see what is not complete, and where it is. When nothing is left that stops the review, press the code of the SOP at the top of the page. The next step is there.", ar: "اضغط «To finish» لترى ما لم يكتمل ومكانه. وعندما لا يبقى ما يمنع المراجعة، اضغط كود التعليمة في أعلى الصفحة، وستجد الخطوة التالية هناك." },
-      { en: "Press «Write it in AEGIS» beside each form. If a form is already written in Word, save it as a PDF and press «Attach».", ar: "اضغط «Write it in AEGIS» بجانب كل نموذج. ولو النموذج مكتوب على Word، احفظه PDF واضغط «Attach»." },
+      { en: "Press «Write it in AEGIS» beside each form. If a form is already written in Word, press «Read a file» there and choose it, compare it with the file and press «Save».", ar: "اضغط «Write it in AEGIS» بجانب كل نموذج. ولو النموذج مكتوب على Word، اضغط «Read a file» هناك واختره، ثم قارنه بالملف واضغط «Save»." },
       { en: "Tick who reviews it and press «Send for review». The forms go with the SOP.", ar: "حدّد من سيراجعها واضغط «Send for review». النماذج تذهب مع التعليمة." },
     ],
   },
@@ -80,8 +80,18 @@ export const HOW_TO: HowTo[] = [
     id: "review", href: "/", waiting: "review", en: "Review a draft", ar: "مراجعة مسودة", for: (u) => has(u, "reviewer", "quality_approver", "document_controller"),
     steps: [
       { en: "It is on your Home. Press «Review».", ar: "تجدها في صفحتك الرئيسية. اضغط «Review|مراجعة»." },
-      { en: "Read the SOP and its forms.", ar: "اقرأ التعليمة ونماذجها." },
-      { en: "Choose «No comments», or «I have comments» and write them. Press «Record my review».", ar: "اختر «No comments|لا توجد ملاحظات»، أو «I have comments|عندي ملاحظات» واكتب ملاحظاتك، ثم اضغط «Record my review|تسجيل ردي»." },
+      { en: "Read it on its pages. To comment on a line, press the line and write beside it. For the whole document, press «On the whole document».", ar: "اقرأها على صفحاتها. لكتابة ملاحظة على سطر، اضغط على السطر واكتب بجانبه. ولملاحظة على الوثيقة كلها اضغط «On the whole document|على الوثيقة كلها»." },
+      { en: "Its forms are at the top of the page, after «Reviewed with it:». Read each one the same way.", ar: "نماذجها في أعلى الصفحة بعد «Reviewed with it:|تُراجع معها:». اقرأ كل نموذج بالطريقة نفسها." },
+      { en: "Your comments are saved as you write, and nobody reads them before you send them. Press «Send my comments», or «I have no comments». One answer goes for all of it.", ar: "ملاحظاتك تُحفظ أولًا بأول، ولا يقرؤها أحد قبل أن ترسلها. اضغط «Send my comments|إرسال ملاحظاتي»، أو «I have no comments|لا توجد ملاحظات». رد واحد يكفي للوثيقة ونماذجها." },
+      { en: "If it comes to you again, the page opens on «What changed»: what was done about each of your comments, and what else changed. «The whole text» is one press away.", ar: "إذا عادت إليك مرة أخرى، تفتح الصفحة على «What changed|ما تغيّر»: ما تم في كل ملاحظة، وما تغيّر غيرها. وللنص كاملًا اضغط «The whole text|النص كله»." },
+    ],
+  },
+  {
+    id: "answer", href: "/documents", waiting: "comments", en: "Answer the comments of the reviewers", ar: "الرد على ملاحظات المراجعين", for: controller,
+    steps: [
+      { en: "It is on your Home. Press «Answer», then «Answer the comments on the page».", ar: "تجدها في صفحتك الرئيسية. اضغط «Answer»، ثم «Answer the comments on the page»." },
+      { en: "Each comment stands beside its line. Change the line and press «Changed», or press «No change, because…» and write why.", ar: "كل ملاحظة تقف بجانب سطرها. عدّل السطر ثم اضغط «Changed»، أو اضغط «No change, because…» واكتب السبب." },
+      { en: "When every comment is answered, press «Send back to the reviewer». AEGIS makes the paper again, and the same people read what changed.", ar: "بعد الرد على كل الملاحظات اضغط «Send back to the reviewer». يعد النظام النسخة الورقية من جديد، ويقرأ نفس المراجعين ما تغيّر." },
     ],
   },
   {
