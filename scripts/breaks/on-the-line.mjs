@@ -18,7 +18,7 @@ const B = [
   ["12 a comment stays at the place it had in an older text", NO, "if (now && line) db.prepare(\"UPDATE review_notes SET text_sha256", "if (false) db.prepare(\"UPDATE review_notes SET text_sha256", T, "DC-40"],
   ["13 the comments of an answer that a change ended are lost", NO, "if (before?.kind === \"cancelled\") {", "if (false) {", T, "DC-40"],
   ["14 comments not sent yet are lost when the document returns", NO, "AND responded_at IS NULL AND id <> ?)", "AND responded_at IS NULL AND id <> ? AND 0)", T, "DC-40"],
-  ["15 a comment does not follow a line that was moved", LI, "(now.get(was) ?? moved(was))", "now.get(was)", T, "DC-40"],
+  ["15 a comment does not follow a line that was moved", LI, "(now.get(was) ?? moved(was) ?? again(was))", "(now.get(was) ?? again(was))", T, "DC-40"],
   ["16 a comment falls off a line whose words changed", LI, "return best < 0 ? whole :", "return best < 0 ? null :", T, "DC-40"],
   ["17 a drag over two lines is on both", LI, "const from = Math.max(at.from, line.from + 1), to = Math.min(at.to, line.to - 1);", "const from = Math.max(at.from, line.from + 1), to = at.to;", T, "DC-40"],
   ["18 anyone answers a comment", NO, "if (!(can(user, \"manageDocuments\") || issue.author_id === user.id)) throw", "if (false) throw", T, "DC-41"],
@@ -41,6 +41,8 @@ const B = [
   ["35 the second reading shows a comment on a line that is gone as if it were there", NO, "out.set(n.id, same ? { from: same.from, to: same.to } : null);", "out.set(n.id, null);", T, "DC-42|DC-40"],
   ["36 a reading is recorded each time the page is loaded", NO, "if (!known) recordPrint(", "recordPrint(", T, "DC-11"],
   ["37 a reading of somebody who is not asked is recorded as a review", NO, "if (!issue || !doc || !askedOf(db, issueId, user.id)) return false;", "if (!issue || !doc) return false;", T, "DC-11"],
+  ["38 a comment falls off a line that was written again where it stands", LI, "(now.get(was) ?? moved(was) ?? again(was))", "(now.get(was) ?? moved(was))", T, "DC-40"],
+  ["39 a comment goes to another line that moved up into its place", LI, " && !went.some((g) => g !== l && alike(g, c) >= 0.5) ? c : undefined;", " ? c : undefined;", T, "DC-40"],
 ];
 // node scripts/breaks/on-the-line.mjs 7,38 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

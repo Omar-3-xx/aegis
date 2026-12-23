@@ -700,6 +700,8 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
     },
     marks(list, on) {
       putMarks(view, list, on);
+      // At once: a card without its place stands at the head of the page, and the first letter typed in it would scroll there.
+      tellSpots();
       dirty();
     },
     toMark(id) {

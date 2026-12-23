@@ -143,6 +143,9 @@ function assertComplete(db: Db, issueId: number, reviewerIds: number[]) {
   if (parent) throw new AegisError(`${doc.code} is sent with its ${parent.type === "SOP" ? "SOP" : parent.type.toLowerCase()}. Open ${parent.code} and send them together.`);
   const left = stillToDo(db, issueId);
   if (left.text.length) throw new AegisError(`Still to write in ${doc.code}: ${left.text.join("; ")}.`);
+  // Written, and changed since: it is not the form that is missing, only the last words in it are not saved.
+  const open = left.forms.filter((p) => unsavedWords(db, p.issue.id));
+  if (open.length) throw new AegisError(`The last words in ${open.map(nameOf).join(", ")} are not saved yet. Open ${open.length === 1 ? "it" : "each one"} and press Save first.`);
   if (left.forms.length) throw new AegisError(`Write ${left.forms.map(nameOf).join(", ")} in AEGIS, or attach its PDF, first. A form goes for review with its SOP.`);
   // DC-41: whoever sends it, no comment goes unanswered.
   const unanswered = leftToAnswer(db, issueId);

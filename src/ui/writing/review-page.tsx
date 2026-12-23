@@ -101,7 +101,9 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
     for (const s of spots) out.set(s.part, (out.get(s.part) ?? 0) + 1);
     return out;
   }, [spots]);
-  const all = [code, ...together.map((t) => t.code)].join(say(", ", "، "));
+  const others = together.length, all = others
+    ? say(`${answer.code} and the ${others === 1 ? "document" : countOf(others, "document")} reviewed with it`, `${inside(answer.code)} و${countAr(others, "وثيقة واحدة", "وثيقتين", "وثائق", "وثيقة")} معها`)
+    : say(answer.code, inside(answer.code));
 
   async function leave(to: string) {
     if (!(await mine.flush())) return tell(say("One comment is not saved yet. Save it or delete it first.", "توجد ملاحظة لم تُحفظ. احفظها أو احذفها أولًا."));
@@ -112,12 +114,12 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
     if (outcome === "no_comments" && n) return tell(say(`You wrote ${countOf(n, "comment")}. Send ${n === 1 ? "it" : "them"}, or delete ${n === 1 ? "it" : "them"} first.`, `كتبت ${comments(say, n)}. أرسلها، أو احذفها أولًا.`));
     if (!(await ask(outcome === "comments"
       ? {
-          title: say(`Send your ${countOf(n, "comment")} on ${all}?`, `إرسال ${comments(say, n)} على ${inside(all)}؟`), go: true,
+          title: say(`Send your ${countOf(n, "comment")} on ${all}?`, `إرسال ${comments(say, n)} على ${all}؟`), go: true,
           text: say("This is your answer. The author reads each comment on its line and answers it. Once sent, a comment is not changed.", "هذا هو ردك. يقرأ الكاتب كل ملاحظة على سطرها ويرد عليها. بعد الإرسال لا تتغير الملاحظة."),
           no: say("Not yet", "ليس الآن"), yes: say("Send", "إرسال"),
         }
       : {
-          title: say(`No comments on ${all}?`, `لا توجد ملاحظات على ${inside(all)}؟`), go: true,
+          title: say(`No comments on ${all}?`, `لا توجد ملاحظات على ${all}؟`), go: true,
           text: say("This is your answer: you read it, and it can go on as it is.", "هذا هو ردك: قرأتها، ويمكن أن تمضي كما هي."),
           no: say("Not yet", "ليس الآن"), yes: say("Record it", "تسجيل الرد"),
         }))) return;
@@ -153,10 +155,10 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
     <div className="wp" ref={layer} lang={lang} dir="ltr">
       <header className="wp-top">
         <a className="wp-back" href={`/documents/${answer.code}`} onClick={(e) => (e.preventDefault(), void leave(`/documents/${answer.code}`))}>
-          <span aria-hidden="true">←</span> {code}
+          <span aria-hidden="true">←</span> {answer.code}
         </a>
         <div className="wp-name">
-          <h1 lang="en">{title}</h1>
+          <h1 lang="en">{code === answer.code ? title : `${code} ${title}`}</h1>
           <p dir="auto">
             <em>{say(`In review, issue ${issueNo}.`, `تحت المراجعة، الإصدار ${issueNo}.`)}</em> {say(`Answer by ${due}`, `الرد قبل ${due}`)}
           </p>

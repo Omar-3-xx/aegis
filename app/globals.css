@@ -2475,6 +2475,10 @@ form[data-filled="claude"] {
   color: var(--grey);
   text-decoration: line-through;
 }
+/* The words taken out and the words put in their place never read as one word. */
+.cmp del + ins {
+  margin-inline-start: 5px;
+}
 @media (max-width: 640px) {
   .cmp li {
     grid-template-columns: 1fr;

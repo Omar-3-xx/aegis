@@ -182,27 +182,43 @@ export function placeIn(lines: Line[], at: Span): (Span & { line: Line }) | null
 }
 
 /**
- * Where the places of one text stand in another: on the same line when it is still there, on the same words when the line
- * still has them, and nowhere (null) when the line itself was taken out.
+ * Where the places of one text stand in another: on the same line when it is still there or was written again where it
+ * stood, on the same words when the line still has them, and nowhere (null) when the line itself was taken out.
  */
 export function follow(a: Line[], b: Line[], places: Span[]): (Span | null)[] {
-  const now = new Map<Line, Line>(), came: Line[] = [];
-  for (const r of compareParas(a, b)) {
-    if (r.kind === "same") now.set(r.was, r.para);
-    else if (r.kind === "changed") now.set(r.from, r.to);
-    else if (r.kind === "added") came.push(r.para);
+  const now = new Map<Line, Line>(), stood = new Map<Line, Line>(), went: Line[] = [], came: Line[] = [];
+  let out: Line[] = [], put: Line[] = [];
+  for (const r of [...compareParas(a, b), null]) {
+    if (r?.kind === "removed") out.push(r.para);
+    else if (r?.kind === "added") put.push(r.para);
+    else {
+      // As many lines came in one place as went from it: a short cell is often written again with none of its words.
+      if (out.length === put.length) out.forEach((l, i) => stood.set(l, put[i]));
+      went.push(...out);
+      came.push(...put);
+      out = [];
+      put = [];
+      if (r?.kind === "same") now.set(r.was, r.para);
+      else if (r) now.set(r.from, r.to);
+    }
   }
+  const alike = (l: Line, c: Line) => (c.heading === l.heading && c.node.type === l.node.type ? likeness(l.text, c.text) : 0);
   // A line that was moved, or that came back beside new ones, is found by its words.
   const moved = (l: Line) => {
     let best: Line | undefined, most = 0.5;
     for (const c of came) {
-      const like = c.heading === l.heading && c.node.type === l.node.type ? likeness(l.text, c.text) : 0;
+      const like = alike(l, c);
       if (like >= most && (like > most || !best)) (best = c), (most = like);
     }
     return best;
   };
+  // The line that stands where this one stood, unless it is another line of before that moved there.
+  const again = (l: Line) => {
+    const c = stood.get(l);
+    return c && c.heading === l.heading && c.node.type === l.node.type && !went.some((g) => g !== l && alike(g, c) >= 0.5) ? c : undefined;
+  };
   return places.map((p) => {
-    const was = lineAt(a, p.from, p.to), is = was && (now.get(was) ?? moved(was));
+    const was = lineAt(a, p.from, p.to), is = was && (now.get(was) ?? moved(was) ?? again(was));
     if (!was || !is) return null;
     const whole = { from: is.from, to: is.to };
     if (p.from === was.from && p.to === was.to) return whole;

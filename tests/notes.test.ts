@@ -119,6 +119,11 @@ describe("the lines of a text (DC-40)", () => {
     expect(now(withStep("7.1.3. Close the door.", ""), "door")).toBeNull();
     const moved = { ...FULL, procedure: [{ heading: "Reading", text: "7.1.1. Read the fridge at 9:00.\n7.1.2. Write the reading in the log." }, { heading: "Telling Quality", text: "7.2.1. Tell Quality at once when it is above 8 C.\n7.2.2. Close the door." }] };
     expect(now(moved, "door")).toEqual(["7.2.2", "door"]);
+    // A cell written again with none of its words is still that cell; a line that moved up into the place of another is not the other.
+    const cells = withStep("| 9:00 | 4 C |", "| Every morning | Five degrees |");
+    expect(now(cells, "4 C")).toEqual(["a table in 7.1", "Five degrees"]);
+    expect(now({ ...FULL, responsibilities: [{ ...FULL.responsibilities[0], role: "Pharmacist on duty" }] }, "QA Specialist")).toEqual(["a table in Responsibilities", "Pharmacist on duty"]);
+    expect(now(withStep("\n7.1.3. Close the door.", "", withStep("Write the reading in the log.", "Close the door.")), "log")).toBeNull();
   });
 });
 

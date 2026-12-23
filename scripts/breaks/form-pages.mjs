@@ -31,6 +31,7 @@ const B = [
   ["24 a form of one page goes over onto a second", PG, "text: 251, body: 150 }", "text: 251, body: 145 }", W, "DC-43"],
   ["25 the words over lines to write on stay behind them", PG, "keep: !!after(el)?.matches(\".wls\") });", "keep: false });", W, "DC-43"],
   ["26 the release before cannot open a form saved on its pages", "src/lib/sop-text.ts", "rich?.attrs?.kind === \"Form\" ? { ...text, pages: rich }", "rich?.attrs?.kind === \"form\" ? { ...text, pages: rich }", T, "DC-43"],
+  ["27 a form whose last words are not saved is asked for as a form nobody wrote", "src/lib/pack.ts", "if (open.length) throw", "if (false) throw", T, "DC-43"],
 ];
 // node scripts/breaks/form-pages.mjs 7,19 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

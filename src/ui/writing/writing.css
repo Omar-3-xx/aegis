@@ -20,6 +20,7 @@
   color: var(--ink);
   font-family: var(--tech);
   font-size: 14.5px;
+  font-variant-numeric: lining-nums;
   line-height: 1.4;
 }
 .wp [hidden],
@@ -570,6 +571,7 @@ span.wp-hint {
 }
 .nt-card {
   position: absolute;
+  scroll-margin-top: 44px;
   right: 16px;
   left: 16px;
   padding: 11px 13px 12px;
@@ -591,8 +593,9 @@ span.wp-hint {
 }
 .nt-by {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 10px;
+  gap: 0 10px;
   margin-bottom: 3px;
 }
 .nt-by b,
@@ -600,7 +603,7 @@ span.wp-hint {
   font-weight: 600;
 }
 .nt-by span {
-  text-align: right;
+  text-align: end;
 }
 .nt-by .to {
   color: var(--sig);
@@ -786,6 +789,10 @@ span.wp-hint {
   color: var(--grey);
   font-size: 14px;
 }
+.nt-old .where::first-letter,
+.nt-said::first-letter {
+  text-transform: uppercase;
+}
 .nt-old .wp-act {
   margin-top: 11px;
 }
@@ -812,6 +819,9 @@ span.wp-hint {
 }
 .cmp-line del {
   color: var(--grey);
+}
+.cmp-line del + ins {
+  margin-inline-start: 5px;
 }
 
 /* ── The foot, a message and a question ── */

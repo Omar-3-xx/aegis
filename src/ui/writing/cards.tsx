@@ -17,16 +17,19 @@ export function Beside({ desk, head, tools, cards, spots, on, choose, show, hide
   desk: RefObject<HTMLElement | null>; head: ReactNode; tools?: ReactNode; cards: Card[]; spots: Spot[]; on: string | null; choose: (id: string) => void; show: string; hide: string;
 }) {
   const side = useRef<HTMLElement>(null), top = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), far = useRef<SVGSVGElement>(null), near = useRef<SVGSVGElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [here, setHere] = useState({ on, y: 0 });
+  // Where the reader was when this card was opened. One that is on no line, or not measured yet, is written there and not at the head of the first page.
+  if (here.on !== on) setHere({ on, y: desk.current?.scrollTop ?? 0 });
   const at = new Map(spots.map((s) => [s.id, s]));
   // The comments on the whole document first, then each one in the order of the text.
-  const order = cards.map((c, i) => ({ c, i, y: at.get(c.id)?.y ?? -1 })).sort((a, b) => a.y - b.y || a.i - b.i).map((x) => x.c);
+  const order = cards.map((c, i) => ({ c, i, y: at.get(c.id)?.y ?? (c.id === on ? here.y : -1) })).sort((a, b) => a.y - b.y || a.i - b.i).map((x) => x.c);
 
   const place = useCallback(() => {
     const box = desk.current, aside = side.current;
     if (!box || !aside || !list.current || !top.current) return;
     const els = Array.from(list.current.children) as HTMLElement[], h = els.map((e) => e.offsetHeight), first = top.current.offsetHeight + EDGE;
-    const spot = els.map((e) => at.get(e.dataset.card!)), want = spot.map((s) => (s ? Math.max(first, s.y - 28) : first)), tops: number[] = [];
+    const spot = els.map((e) => at.get(e.dataset.card!)), tops: number[] = [];
+    const want = spot.map((s, k) => (s ? Math.max(first, s.y - 28) : first + (els[k].dataset.card === on ? here.y : 0)));
     const down = (from: number) => {
       for (let i = from; i < els.length; i += 1) tops[i] = Math.max(want[i], i ? tops[i - 1] + h[i - 1] + GAP : first);
     };
@@ -48,7 +51,7 @@ export function Beside({ desk, head, tools, cards, spots, on, choose, show, hide
     });
     far.current?.firstElementChild?.setAttribute("d", out.join(""));
     near.current?.firstElementChild?.setAttribute("d", into.join(""));
-  }, [desk, spots, on, cards]);
+  }, [desk, spots, on, here, cards]);
   useLayoutEffect(place);
   // A card grows while somebody writes in it.
   const again = useRef(place);
@@ -61,8 +64,9 @@ export function Beside({ desk, head, tools, cards, spots, on, choose, show, hide
   useEffect(() => {
     if (!on) return;
     setOpen(true);
-    if (matchMedia(NARROW).matches) list.current?.querySelector(`[data-card="${CSS.escape(on)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [on]);
+    // The whole of the card, its buttons too: the paper moves only as far as that needs.
+    list.current?.querySelector(`[data-card="${CSS.escape(on)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [on, !!on && at.has(on)]);
 
   return (
     <>
@@ -76,8 +80,9 @@ export function Beside({ desk, head, tools, cards, spots, on, choose, show, hide
         <svg className="nt-near" ref={near} aria-hidden="true"><path /></svg>
         <div className="nt-cards" ref={list}>
           {order.map((c) => (
-            // A press anywhere on a card opens it; its words and buttons are reached with Tab.
-            <div key={c.id} data-card={c.id} className={`nt-card ${c.tone}${c.id === on ? " on" : ""}${at.has(c.id) ? "" : " gone"}`} onFocus={() => c.id !== on && choose(c.id)} onClick={() => c.id !== on && choose(c.id)}>
+            // A press anywhere on a card opens it; its words and buttons are reached with Tab. A press opens it only when it ends: opened when
+            // it begins, the card above folds up, the button is gone from under the finger, and the next words go into the text.
+            <div key={c.id} data-card={c.id} className={`nt-card ${c.tone}${c.id === on ? " on" : ""}${at.has(c.id) ? "" : " gone"}`} onFocus={(e) => c.id !== on && e.target.matches(":focus-visible") && choose(c.id)} onClick={() => c.id !== on && choose(c.id)}>
               {c.node}
             </div>
           ))}

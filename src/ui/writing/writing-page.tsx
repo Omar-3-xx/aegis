@@ -227,7 +227,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
       setPanel(null);
       answers.choose(open);
       editor.current?.toMark(open);
-      return say(answers.left.length === 1 ? "This comment is still to answer." : `${countOf(answers.left.length, "comment")} are still to answer. This is the first.`);
+      return say(answers.left.length === 1 ? "This comment is still to answer." : `${countOf(answers.left.length, "comment")} are still to answer. This is one of them.`);
     }
     const rest = others.filter((o) => o.left);
     if (rest.length) return say(`Answer the comments in ${list(rest.map((o) => o.code))} first.`);
@@ -333,7 +333,7 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
         <div className="wp-told" role="status">
           <p>
             {answers.left.length ? `${countOf(answers.count, "comment")}. Answer ${answers.count === 1 ? "it" : "each one"}${came.back ? ", then send it back" : ""}.` : answers.count ? "Every comment here is answered." : came.boxes.length ? "The comments are on the whole document. Answer them when you send it back." : "There are no comments on this one."}
-            {came.from ? ` It goes back from the page of ${came.from}.` : came.back ? "" : " Document Control sends it back."}
+            {came.from ? `${where.ahead && !answers.left.length ? " Press Save: it" : " It"} goes back from the page of ${came.from}.` : came.back ? "" : " Document Control sends it back."}
           </p>
           {came.others.length ? (
             <span className="nt-with">

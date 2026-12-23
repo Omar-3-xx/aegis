@@ -11,7 +11,7 @@ import { reviewedTogether, whatIsReadTogether } from "../src/lib/review-round.ts
 import { asForm, asRich, docOf, emptyRich, formOf, MAX_LINES, plainOf, readRich, richFrom, richSchema, toFinish, type Rich } from "../src/lib/rich.ts";
 import { partsOf } from "../src/lib/sop-check.ts";
 import { latestSopText, makeSopPdf, missingParts, normaliseSopText, saveSopText, sopFacts, sopTextHash, type SopText } from "../src/lib/sop-text.ts";
-import { hold, openText, saveWords } from "../src/lib/sop-writing.ts";
+import { hold, keepWords, openText, saveWords } from "../src/lib/sop-writing.ts";
 import { zipWrite } from "../src/lib/word.ts";
 import { paperPieces, sopPaperHtml } from "../src/paper/paper.ts";
 import { headRows, insertBox, insertLines, insertRule, insertSpace, moreLines, moveBy, sizeSpace, turnSheet, typeAfter } from "../src/ui/writing/commands.ts";
@@ -264,6 +264,11 @@ describe("the paper of a form (DC-43)", () => {
     const first = asRich(richFrom(formText(`Read by ${DOTS(80)}\n${DOTS(400)}\n| Time | Reading |\n| | |`), "Form"));
     write(first);
     expect(stillToDo(w.db, issue.id)).toMatchObject({ text: [], forms: [] });
+    // Changed since and not saved: it is asked for by what is missing, the press on Save, and not as a form nobody wrote.
+    keepWords(w.db, w.author, id, { tab, revision: hold(w.db, w.author, id, tab, {}).revision, text: asRich(richFrom(formText("Read by night"), "Form")) });
+    const [open] = stillToDo(w.db, issue.id).forms;
+    expect(() => sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY)).toThrow(`The last words in ${open.doc.code} ${open.doc.title} are not saved yet. Open it and press Save first.`);
+    write(first);
     for (const i of [issue.id, id]) await paper(w, i, [w.reviewer.id]);
     sendPack(w.db, w.controller, issue.id, [w.reviewer.id], TODAY);
 

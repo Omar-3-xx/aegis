@@ -84,7 +84,7 @@ function One({ n, on, busy, bad, writing, changed, write, stop, answer }: {
   return (
     <>
       <By name={n.reviewer} state={n.answer ? (n.answer.kind === "changed" ? "Changed" : "Not changed") : <i className="to">To answer</i>} />
-      {n.place ? <p className="nt-said">{n.place}: {n.said}</p> : null}
+      <p className="nt-said">{n.place ? `${n.place}: ${n.said}` : "On the whole document"}</p>
       <p className="nt-words" dir="auto" tabIndex={0}>{n.comment}</p>
       {writing ? (
         <Because key={writing.kind} id={n.id} ask={writing.ask} first={n.answer?.kind === writing.kind ? n.answer.words : ""} must={writing.kind === "no_change" || writing.ask.includes("Where")} busy={busy} save={(words) => answer(writing.kind, words)} stop={stop} />
