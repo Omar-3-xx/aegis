@@ -38,7 +38,7 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<typeof impo
 const { attachExternal } = await import("../src/lib/training.ts");
 const { listWordCopy } = await import("../src/lib/exports.ts");
 const { modulesFor } = await import("../src/server/modules.ts");
-const { docxPart, effectiveDocument, makeWorld, TODAY } = await import("./helpers.ts");
+const { docxPart, documentInReview, effectiveDocument, makeWorld, TODAY } = await import("./helpers.ts");
 const { openCapa } = await import("../src/lib/capa.ts");
 const { recordEvent } = await import("../src/lib/audit.ts");
 const { actorOf } = await import("../src/lib/users.ts");
@@ -256,6 +256,47 @@ describe("the screens", () => {
     const hrefs = (runReport(w.db, w.approver, "register", "", TODAY)?.rows ?? []).map((r) => r.href);
     expect(hrefs).toContain(`/documents/${document.code}`);
     expect(hrefs.join(" ")).not.toContain("/navigator/document/");
+  });
+
+  it("DC-22 DC-24 a draft's page offers to correct its title and to delete it in plain view, with no section to open first", async () => {
+    const w = await makeWorld();
+    const { createDocument, openRevision } = await import("../src/lib/documents.ts");
+    const { default: DocumentPage } = await import("../app/(app)/documents/[code]/page.tsx");
+    const page = (u: User, code: string) => screen(w.db, u, DocumentPage, { params: Promise.resolve({ code }), searchParams: Promise.resolve({}) });
+    /** How many closed sections stand between the reader and this option: 0 is in plain view, null is not on the page. */
+    const behind = (html: string, option: string) => {
+      const [before, ...more] = html.split(`<summary>${option}</summary>`);
+      expect(more.length, `${option} is on the page once at most`).toBeLessThan(2);
+      return more.length ? before.split("<details").length - before.split("</details>").length - 1 : null;
+    };
+    const seen = async (u: User, code: string) => {
+      const html = await page(u, code);
+      return [behind(html, "Correct the title"), behind(html, "Delete this draft")];
+    };
+
+    const { document } = createDocument(w.db, w.controller, {
+      type: "SOP", department: "QA", title: "Handling of returned goods", processOwner: "Quality Assurance", retention: "standard", authorId: w.author.id, requestRef: "QAS001-F01 request 2026-002",
+    });
+    // Document Control and its author have both; the Quality Approver deletes, and does not correct a title.
+    expect(await seen(w.controller, document.code)).toEqual([0, 0]);
+    expect(await seen(w.author, document.code)).toEqual([0, 0]);
+    expect(await seen(w.approver, document.code)).toEqual([null, 0]);
+    // The Inspector does not open a draft at all.
+    await expect(page(w.inspector, document.code)).rejects.toThrow("404");
+    // They stand right under the next step, before everything that is folded away.
+    const html = await page(w.controller, document.code);
+    const at = ['class="next"', "<summary>Correct the title</summary>", "<summary>Delete this draft</summary>", 'class="fold"'].map((x) => html.indexOf(x));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+
+    // Under review the title is still corrected; the draft is opened for changes before it is deleted.
+    const review = documentInReview(w, { title: "Cleaning of the sample store" });
+    expect(await seen(w.controller, review.document.code)).toEqual([0, null]);
+    expect(await seen(w.reviewer, review.document.code)).toEqual([null, null]);
+    // Approved once, its title is on a signed paper and it is never deleted, also while a later issue is a draft.
+    const live = effectiveDocument(w, { title: "Keeping of samples" });
+    openRevision(w.db, w.controller, live.document.code, w.author.id, "The summer rule is added.");
+    expect(await seen(w.controller, live.document.code)).toEqual([null, null]);
   });
 
   it("PC-01 PC-04 a printed copy is named with its issue: copy 01 of the old issue and copy 01 of the new one are told apart on the same page", async () => {

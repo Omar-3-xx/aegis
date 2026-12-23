@@ -139,6 +139,27 @@ export default async function DocumentPage({ params, searchParams }: { params: P
     </details>
   ) : null;
 
+  // DC-22: until it is approved for the first time, its title can be corrected.
+  const retitle = open && seeOpen && (open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id) && neverApproved ? (
+    <details className="panel">
+      <summary>Correct the title</summary>
+      <ActionForm action={correctTitleAction.bind(null, doc.code, open.id)}>
+        <label className="fld">
+          <span>Title</span>
+          <input name="title" defaultValue={doc.title} minLength={3} maxLength={200} required />
+          <small>Until {doc.code} is approved for the first time. The old title stays in the audit trail.</small>
+        </label>
+        <label className="fld">
+          <span>Reason for the correction</span>
+          <input name="reason" minLength={5} required />
+        </label>
+        <button className="btn" type="submit">
+          Correct the title
+        </button>
+      </ActionForm>
+    </details>
+  ) : null;
+
   const changes = (controller || quality) && !doc.cancelled ? (
     <Section title="Changes to this document">
       {!open ? (
@@ -178,10 +199,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <Link href={`/documents/ask?code=${doc.code}&end=1`}>Ask for its end</Link>: a document is cancelled with a request, and its forms with it.
         </p>
       ) : null}
-      {deletion}
     </Section>
-  ) : deletion ? (
-    <Section title="Changes to this document">{deletion}</Section>
   ) : null;
 
   const statusOf = (s: string) => say(STATUS_LABELS[s as keyof typeof STATUS_LABELS], STATUS_AR[s] ?? s);
@@ -238,6 +256,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       {kept ? <p className="note">{say(`${parent!.code} is cancelled. This one stays in use, for ${kept.code} ${kept.title}.`, `أُلغيت ${inside(parent!.code)}. هذا النموذج ما زال ساريًا، ويُستخدم مع ${inside(`${kept.code} ${kept.title}`)}.`)}</p> : null}
 
       {open && seeOpen ? <NextStep store={store} user={user} doc={doc} issue={open} lang={lang} /> : null}
+
+      {/* DC-22, DC-24: both stand in plain view under the next step; nobody opens a section to find them. */}
+      {retitle || deletion ? (
+        <div className="on-draft" lang="en" dir="ltr">
+          {retitle}
+          {deletion}
+        </div>
+      ) : null}
 
       {turn ? (
         <section className="first turn" id="review">
@@ -543,26 +569,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   </label>
                   <button className="btn" type="submit">
                     Attach
-                  </button>
-                </ActionForm>
-              </details>
-            ) : null}
-
-            {(open.status === "draft" || open.status === "in_review") && (controller || open.author_id === user.id) && neverApproved ? (
-              <details className="panel">
-                <summary>Correct the title</summary>
-                <ActionForm action={correctTitleAction.bind(null, doc.code, open.id)}>
-                  <label className="fld">
-                    <span>Title</span>
-                    <input name="title" defaultValue={doc.title} minLength={3} maxLength={200} required />
-                    <small>Until {doc.code} is approved for the first time. The old title stays in the audit trail.</small>
-                  </label>
-                  <label className="fld">
-                    <span>Reason for the correction</span>
-                    <input name="reason" minLength={5} required />
-                  </label>
-                  <button className="btn" type="submit">
-                    Correct the title
                   </button>
                 </ActionForm>
               </details>

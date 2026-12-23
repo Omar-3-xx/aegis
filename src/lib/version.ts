@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.78.0",
+    releasedOn: "2026-12-23",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Two things that can still be done to a draft stand in plain view on its page. Correct the title and Delete this draft are now side by side right under the next step, and no section is opened to find them: until now both were inside Details and history, where Quality looked and did not find them. Each is shown to the same people as before and asks for the same reason: the title until the document is approved for the first time, the deletion while it is a draft that was never approved. The writing page is as it was (DC-22, DC-24).",
+  },
+  {
     version: "1.77.0",
     releasedOn: "2026-12-23",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

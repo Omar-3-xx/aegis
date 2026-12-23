@@ -204,7 +204,7 @@
     },
     "DC-22": {
       "method": "test",
-      "meets": "The writing page (Document control) and the document page, Details and history: Correct the title (correctTitle in src/lib/documents.ts), Document Control or the author of the open issue only, with a reason, audited with the old and the new title; refused once any issue of the document is approved, also while a later issue is open."
+      "meets": "The writing page (Details) and the document page, in plain view under the next step: Correct the title (correctTitle in src/lib/documents.ts), Document Control or the author of the open issue only, with a reason, audited with the old and the new title; refused once any issue of the document is approved, also while a later issue is open."
     },
     "DC-23": {
       "method": "test",
@@ -212,7 +212,7 @@
     },
     "DC-24": {
       "method": "test",
-      "meets": "Delete this draft, on the writing page and on the document page (deleteDraft, canDeleteDraft and wasDeleted in src/lib/documents.ts): the author, Document Control or the Quality Approver, with a reason; its forms and appendices go with it; its issues Cancelled and its code retired, Draft deleted audited; left out of the master list (registerFor) unless Deleted drafts is asked for; refused while under review and once approved (DC-14 cancels)."
+      "meets": "Delete this draft, on the writing page (Details) and on the document page, in plain view under the next step (deleteDraft, canDeleteDraft and wasDeleted in src/lib/documents.ts): the author, Document Control or the Quality Approver, with a reason; its forms and appendices go with it; its issues Cancelled and its code retired, Draft deleted audited; left out of the master list (registerFor) unless Deleted drafts is asked for; refused while under review and once approved (DC-14 cancels)."
     },
     "DC-25": {
       "method": "test",

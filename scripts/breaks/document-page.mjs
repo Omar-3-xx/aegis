@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 const S = "tests/screens.test.ts";
 const ONE = "NV-03 DC-08 DC-11 a document has one page";
 const PAGE = "app/(app)/documents/[code]/page.tsx";
+const VIEW = "DC-22 DC-24 a draft's page";
 const B = [
   ["The Navigator's preview leads to the document's page, read there", "app/(app)/navigator/page.tsx", `if (typeof doc === "string" && doc.trim()) redirect(`, `if (false) redirect(`, S, ONE],
   ["The Navigator's record of a document leads to its page", "app/(app)/navigator/document/[code]/page.tsx", "redirect(`/documents/${", "redirect(`/navigator?doc=${", S, ONE],
@@ -18,6 +19,12 @@ const B = [
   ["A read is recorded as a read, never a print", "src/lib/documents.ts", `what === "read" ? "Document read on its page" : `, "", S, ONE],
   ["A read stays out of the journal of changes", "src/lib/journal.ts", `"Document read on its page", `, "", S, ONE],
   ["A report row leads to the document's page", "src/lib/reports.ts", "return registerFor(db, u).filter((r) => !dept || r.department === dept).map((r) => ({\n        href: `/documents/${r.code}`,", "return registerFor(db, u).filter((r) => !dept || r.department === dept).map((r) => ({\n        href: `/navigator/document/${r.code}`,", S, ONE],
+  // 1.78.0: what can still be done to a draft stands in plain view, for the same people as before.
+  ["Correcting the title is not inside a section to open first", PAGE, `          {retitle}\n`, `          <details>{retitle}</details>\n`, S, VIEW],
+  ["Deleting the draft is not inside a section to open first", PAGE, `          {deletion}\n`, `          <details>{deletion}</details>\n`, S, VIEW],
+  ["The title is offered only to Document Control and the author", PAGE, `&& (controller || open.author_id === user.id) && neverApproved ? (`, `&& neverApproved ? (`, S, VIEW],
+  ["The title is not offered once the document was approved", PAGE, `&& (controller || open.author_id === user.id) && neverApproved ? (`, `&& (controller || open.author_id === user.id) ? (`, S, VIEW],
+  ["Deleting is not offered while the draft is under review", "src/lib/documents.ts", `if (!open || open.status !== "draft" || underReview(db, doc)) return false;`, `if (!open) return false;`, S, VIEW],
 ];
 let bad = 0;
 for (const [name, file, from, to, test, filter] of B) {
