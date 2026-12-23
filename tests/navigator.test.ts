@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyChain } from "../src/lib/audit.ts";
-import { currentBroadcasts, setBroadcast, withdrawBroadcast } from "../src/lib/broadcasts.ts";
+import { currentBroadcasts } from "../src/lib/broadcasts.ts";
 import { recentChanges } from "../src/lib/changes.ts";
 import { parseQuery, queryString, readFileTexts, removeSearch, savedSearches, saveSearch, searchDocuments, type SearchQuery } from "../src/lib/doc-search.ts";
 import { attachDraftFile, cancelDocument, createDocument, getIssue, issuesSeenBy, openRevision, opensDocument, recordApproval, recordPeriodicReview, recordReview, registerFor, reviewsOf, sendForReview } from "../src/lib/documents.ts";
@@ -13,20 +13,19 @@ import { allFeedback, answerFeedback, giveFeedback } from "../src/lib/feedback.t
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { journalOf } from "../src/lib/journal.ts";
 import {
-  addQuickLink, clearRecent, codesIn, createFolder, draftForFile, editFolder, favourites, findFolder, KEEP_RECENT, linkDocument, navigatorTree, noteViewed, quickLinks, recentlyViewed,
-  removeFolder, removeQuickLink, setFavourite, setPreset, unlinkDocument, visibleDocuments, type TreeDocument, type TreeFolder,
+  addQuickLink, clearRecent, codesIn, draftForFile, favourites, findFolder, folderPath, KEEP_RECENT, navigatorTree, noteViewed, quickLinks, recentlyViewed,
+  removeQuickLink, setFavourite, visibleDocuments, type TreeDocument, type TreeFolder,
 } from "../src/lib/navigator.ts";
 import { exportReport, reportsFor, runReport } from "../src/lib/reports.ts";
 import { homeFor } from "../src/lib/home.ts";
 import { screensFor } from "../src/lib/screens.ts";
 import { openDb } from "../src/lib/store/db.ts";
 import { MIGRATIONS, SCHEMA, SCHEMA_VERSION } from "../src/lib/store/schema.ts";
-import { addReminder, clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
+import { clearItems, todoFor, waitingCount } from "../src/lib/todo.ts";
 import { addToMatrix } from "../src/lib/training.ts";
-import { approve, auditActions, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, type World, NOBODYS_JOB } from "./helpers.ts";
+import { CAN } from "../src/lib/users.ts";
+import { approve, beforeSchema7, documentInReview, effectiveDocument, lastAudit, makeWorld, shapeOf, storePdf, TODAY, written, type World, NOBODYS_JOB } from "./helpers.ts";
 
-const EVERYONE = { roles: [], jobTitles: [] };
-const WHY = "Asked for by Quality.";
 
 /** The tree as plain lines, so a test says exactly what a person sees. */
 function outline(tree: TreeFolder[]): string[] {
@@ -131,8 +130,8 @@ describe("NV-01 the folder tree", () => {
     }
     for (const u of [w.inspector, w.rep, w.controller]) expect(opensDocument(w.db, u, released.id)).toBe(true);
     expect(opensDocument(w.db, w.rep, document.id)).toBe(true);
-    const id = createFolder(w.db, w.controller, "", "Inspection room", EVERYONE, WHY);
-    for (const code of [document.code, appendix.code, released.code]) linkDocument(w.db, w.controller, id, code);
+    const id = written.folder(w.db, "", "Inspection room");
+    for (const code of [document.code, appendix.code, released.code]) written.link(w.db, id, code);
     const linked = (u: World["rep"]) => runReport(w.db, u, "folders", "", TODAY)!.rows.map((r) => r.cells[2]);
     expect(linked(w.controller)).toEqual([[document.code, appendix.code, released.code].sort().join(", ")]);
     expect(linked(w.inspector)).toEqual([[document.code, released.code].sort().join(", ")]);
@@ -156,51 +155,40 @@ describe("NV-01 the folder tree", () => {
   });
 });
 
-describe("NV-02 Document Control's own folders", () => {
-  it("NV-02 only Document Control adds, changes and removes folders, with a reason, and each is audited", async () => {
+describe("NV-02 the folders Document Control made, and the batch upload", () => {
+  it("NV-02 no folder is added, changed or removed and no document is linked any more: the way to write one is gone", async () => {
+    const library = await import("../src/lib/navigator.ts");
+    for (const gone of ["createFolder", "editFolder", "removeFolder", "linkDocument", "unlinkDocument"]) expect(library, gone).not.toHaveProperty(gone);
+    // What still reads a folder made before is there, so the test above proves something.
+    for (const kept of ["navigatorTree", "folderPath", "folderAccess", "accessText"]) expect(library, kept).toHaveProperty(kept);
+  });
+
+  it("NV-02 a folder made before release 1.77.0 is still shown with its name and its place, and the store never deletes it", async () => {
     const w = await makeWorld();
-    for (const u of [w.rep, w.approver, w.inspector]) expect(() => createFolder(w.db, u, "dept:QA", "Daily forms", EVERYONE, WHY)).toThrow(/role does not allow/);
-    expect(() => createFolder(w.db, w.controller, "dept:QA", "Daily forms", EVERYONE, "")).toThrow(/reason/);
-    expect(() => createFolder(w.db, w.controller, "kind:QA:SOP", "Daily forms", EVERYONE, WHY)).toThrow(/A folder goes under/);
-    expect(() => createFolder(w.db, w.controller, "dept:QA", "sops", EVERYONE, WHY)).toThrow(/already makes/);
-    const id = createFolder(w.db, w.controller, "dept:QA", "Daily forms", EVERYONE, WHY);
-    expect(lastAudit(w.db)).toMatchObject({ action: "Folder added", entity_ref: "Quality Assurance / Daily forms", reason: WHY });
-    expect(() => createFolder(w.db, w.controller, "dept:QA", "daily FORMS", EVERYONE, WHY)).toThrow(/already a folder/);
-    editFolder(w.db, w.controller, id, "Forms in daily use", { roles: ["reviewer"], jobTitles: ["Medical Representative"] }, WHY);
-    expect(lastAudit(w.db)).toMatchObject({ action: "Folder changed", before_json: JSON.stringify({ name: "Daily forms", seenBy: "Everyone" }), after_json: JSON.stringify({ name: "Forms in daily use", seenBy: "Reviewer, Medical Representative" }) });
-    expect(() => editFolder(w.db, w.controller, id, "Forms in daily use", { roles: ["reviewer"], jobTitles: ["Medical Representative"] }, WHY)).toThrow(/Nothing is different/);
-    removeFolder(w.db, w.controller, id, "Not used any more.");
-    expect(lastAudit(w.db)).toMatchObject({ action: "Folder removed", entity_ref: "Quality Assurance / Forms in daily use" });
-    expect(w.db.prepare("SELECT removed FROM nav_folders WHERE id = ?").get(id)).toEqual({ removed: 1 });
+    effectiveDocument(w);
+    const id = written.folder(w.db, "dept:QA", "Daily forms");
+    written.link(w.db, id, "QAS001");
+    expect(folderPath(w.db, id)).toBe("Quality Assurance / Daily forms");
+    expect(findFolder(navigatorTree(w.db, w.rep), `own:${id}`)?.path).toEqual(["Quality Assurance", "Daily forms"]);
     expect(() => w.db.prepare("DELETE FROM nav_folders").run()).toThrow(/never deleted/);
     expect(verifyChain(w.db).ok).toBe(true);
   });
 
-  it("NV-02 a link puts a document in a second place without copying it, and a folder with links cannot be removed", async () => {
+  it("NV-02 a link made before shows a document in a second place without copying it", async () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
-    const id = createFolder(w.db, w.controller, "", "Inspection room", EVERYONE, WHY);
+    const id = written.folder(w.db, "", "Inspection room");
     expect(findFolder(navigatorTree(w.db, w.rep), `own:${id}`)).toBeNull();
-    linkDocument(w.db, w.controller, id, "qas001");
+    written.link(w.db, id, "qas001");
     expect(outline(navigatorTree(w.db, w.rep))).toEqual(["Quality Assurance", "Quality Assurance/SOPs", "Quality Assurance/SOPs/QAS001", "Inspection room", "Inspection room/QAS001"]);
-    expect(() => linkDocument(w.db, w.controller, id, "QAS001")).toThrow(/already in this folder/);
-    expect(() => linkDocument(w.db, w.controller, id, "QAS999")).toThrow(/No document/);
-    expect(() => linkDocument(w.db, w.rep, id, "QAS001")).toThrow(/role does not allow/);
-    expect(() => removeFolder(w.db, w.controller, id, WHY)).toThrow(/still holds links/);
-    unlinkDocument(w.db, w.controller, id, "QAS001");
-    expect(lastAudit(w.db)).toMatchObject({ action: "Document link removed" });
     expect(visibleDocuments(w.db, w.rep).map((d) => d.code)).toEqual([document.code]);
-    const inner = createFolder(w.db, w.controller, `own:${id}`, "Day one", EVERYONE, WHY);
-    expect(() => removeFolder(w.db, w.controller, id, WHY)).toThrow(/still holds folders/);
-    removeFolder(w.db, w.controller, inner, WHY);
-    removeFolder(w.db, w.controller, id, WHY);
   });
 
   it("NV-02 a folder counts a document once, however many of its folders show it", async () => {
     const w = await makeWorld();
     effectiveDocument(w);
-    const pack = createFolder(w.db, w.controller, "dept:QA", "Inspection pack", EVERYONE, WHY);
-    linkDocument(w.db, w.controller, pack, "QAS001");
+    const pack = written.folder(w.db, "dept:QA", "Inspection pack");
+    written.link(w.db, pack, "QAS001");
     const tree = navigatorTree(w.db, w.rep);
     expect(findFolder(tree, "dept:QA")?.folder.folders.map((f) => [f.name, f.count])).toEqual([["SOPs", 1], ["Inspection pack", 1]]);
     expect(findFolder(tree, "dept:QA")?.folder.count).toBe(1);
@@ -210,9 +198,9 @@ describe("NV-02 Document Control's own folders", () => {
     const w = await makeWorld();
     effectiveDocument(w);
     const draft = createDocument(w.db, w.controller, { type: "SOP", department: "SA", title: "Samples", processOwner: "Sales", retention: "standard", authorId: w.author.id, requestRef: "R-1" });
-    const id = createFolder(w.db, w.controller, "dept:SA", "Field force", { roles: [], jobTitles: ["medical representative"] }, WHY);
-    linkDocument(w.db, w.controller, id, "QAS001");
-    linkDocument(w.db, w.controller, id, draft.document.code);
+    const id = written.folder(w.db, "dept:SA", "Field force", { roles: [], jobTitles: ["medical representative"] });
+    written.link(w.db, id, "QAS001");
+    written.link(w.db, id, draft.document.code);
     const key = `own:${id}`;
     expect([...codesIn(findFolder(navigatorTree(w.db, w.rep), key)!.folder)]).toEqual(["QAS001"]);
     expect(findFolder(navigatorTree(w.db, w.dm), key)).toBeNull();
@@ -286,17 +274,14 @@ describe("NV-04 shortcuts", () => {
     expect(favourites(w.db, w.rep)).toEqual([]);
   });
 
-  it("NV-04 a quick link for everyone is set by Document Control, audited, and shown once", async () => {
+  it("NV-04 no quick link is set for everyone any more, and one set before is shown once to each person, who cannot take it out", async () => {
     const w = await makeWorld();
     effectiveDocument(w);
-    expect(() => setPreset(w.db, w.rep, "kind:QA:SOP", true)).toThrow(/role does not allow/);
+    expect(await import("../src/lib/navigator.ts")).not.toHaveProperty("setPreset");
     addQuickLink(w.db, w.rep, "kind:QA:SOP");
-    setPreset(w.db, w.controller, "kind:QA:SOP", true);
-    expect(lastAudit(w.db)).toMatchObject({ action: "Quick link set for everyone" });
+    written.quickLinkForEveryone(w.db, "kind:QA:SOP");
     removeQuickLink(w.db, w.rep2, "kind:QA:SOP");
     for (const u of [w.rep, w.rep2]) expect(quickLinks(w.db, u, navigatorTree(w.db, u))).toMatchObject([{ key: "kind:QA:SOP", preset: true }]);
-    setPreset(w.db, w.controller, "kind:QA:SOP", false);
-    expect(quickLinks(w.db, w.rep2, navigatorTree(w.db, w.rep2))).toEqual([]);
   });
 
   it(`NV-04 keeps the last ${KEEP_RECENT} documents viewed, newest first`, async () => {
@@ -345,8 +330,9 @@ describe("NV-05 To Do", () => {
     const w = await makeWorld();
     const { document } = effectiveDocument(w);
     addToMatrix(w.db, w.approver, "Medical Representative", document.id, "Needed for the job.", TODAY);
-    expect(() => addReminder(w.db, w.rep, "Ask about QAS001", "", "2026-12-13", TODAY)).toThrow(/already passed/);
-    const reminder = addReminder(w.db, w.rep, "Ask about QAS001", "Before the visit.", "2026-12-20", TODAY);
+    // No reminder is written any more (release 1.77.0): one written before stays until its owner removes it.
+    expect(await import("../src/lib/todo.ts")).not.toHaveProperty("addReminder");
+    const reminder = written.reminder(w.db, w.rep, "Ask about QAS001", "Before the visit.", "2026-12-20");
     const items = todoFor(w.db, w.rep, TODAY);
     expect(waitingCount(items, TODAY)).toBe(1);
     expect(waitingCount(items, "2026-12-20")).toBe(2);
@@ -522,17 +508,16 @@ describe("NV-09 feedback", () => {
 });
 
 describe("NV-10 broadcasts", () => {
-  it("NV-10 is shown to everyone between its dates, and only withdrawn, never changed", async () => {
+  it("NV-10 no message is set for everyone any more, and one set before is shown between its dates, never changed and never deleted", async () => {
     const w = await makeWorld();
-    expect(() => setBroadcast(w.db, w.rep, "Audit on Sunday.", TODAY, TODAY, TODAY)).toThrow(/role does not allow/);
-    expect(() => setBroadcast(w.db, w.controller, "Audit on Sunday.", "2026-12-20", "2026-12-15", TODAY)).toThrow(/before the first/);
-    const id = setBroadcast(w.db, w.controller, "Audit on Sunday.", "2026-12-15", "2026-12-20", TODAY);
+    const library = await import("../src/lib/broadcasts.ts");
+    for (const gone of ["setBroadcast", "withdrawBroadcast", "allBroadcasts"]) expect(library, gone).not.toHaveProperty(gone);
+    expect(CAN).not.toHaveProperty("broadcast");
+    written.broadcast(w.db, w.controller, "Audit on Sunday.", "2026-12-15", "2026-12-20");
     expect([TODAY, "2026-12-15", "2026-12-20", "2026-12-21"].map((d) => currentBroadcasts(w.db, d).length)).toEqual([0, 1, 1, 0]);
+    expect(currentBroadcasts(w.db, "2026-12-16")).toMatchObject([{ message: "Audit on Sunday.", set_by_name: w.controller.name }]);
     expect(() => w.db.prepare("UPDATE broadcasts SET message = 'x'").run()).toThrow(/never changed/);
     expect(() => w.db.prepare("DELETE FROM broadcasts").run()).toThrow(/never deleted/);
-    withdrawBroadcast(w.db, w.approver, id, "The audit moved.");
-    expect(currentBroadcasts(w.db, "2026-12-16")).toEqual([]);
-    expect(auditActions(w.db).slice(-2)).toEqual(["Broadcast set", "Broadcast withdrawn"]);
   });
 });
 

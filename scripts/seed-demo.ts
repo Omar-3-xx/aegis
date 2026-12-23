@@ -16,7 +16,6 @@ import {
   attachDraftFile, createDocument, getDocument, openRevision, recordApproval, recordPeriodicReview, recordReview, reviewsOf, sendForReview,
   type DocType, type Retention,
 } from "../src/lib/documents.ts";
-import { setBroadcast } from "../src/lib/broadcasts.ts";
 import { destroyCopies, issueCopy, issueSamePlaces, loseCopy, receiveCopy, recordCopyPrint, returnCopies } from "../src/lib/copy-work.ts";
 import { approvePlan, closeCapa, openCapa, recordCheck, savePlan, submitPlan, type CapaInput, type PlanInput } from "../src/lib/capa.ts";
 import { assess, assessmentsOf, classifyChange, decideChange, proposeChange, screenChange, submitChange, type ChangeInput } from "../src/lib/change-control.ts";
@@ -54,7 +53,7 @@ import {
 } from "../src/lib/deviation-work.ts";
 import { CHECK_KEYS, RECEIPT_KEYS } from "../src/lib/release.ts";
 import { checkReceipt, decideRelease, finishChecklist, intoStock, nameDelegate, openRelease, recordStep as releaseStep, saveChecklist, type ReleaseInput } from "../src/lib/release-work.ts";
-import { createFolder, linkDocument, setFavourite, setPreset, visibleDocuments } from "../src/lib/navigator.ts";
+import { setFavourite, visibleDocuments } from "../src/lib/navigator.ts";
 import { nearTitles } from "../src/lib/near-titles.ts";
 import { saveSopAction } from "../src/lib/action-links.ts";
 import { ask, decideRequest, getRequest, startRequest, startWith } from "../src/lib/sop-requests.ts";
@@ -69,7 +68,6 @@ import { pageOf } from "../src/lib/month-pages.ts";
 import { lookForGaps, openGaps, sayOfGap } from "../src/lib/gaps.ts";
 import { dossierOf } from "../src/lib/dossier.ts";
 import { giveFile, keepFile, nextFileNumber } from "../src/lib/inspection.ts";
-import { addReminder } from "../src/lib/todo.ts";
 import { prepareOverdueNotices } from "../src/lib/late-training.ts";
 import { addToMatrix, confirmRead, trainingOf } from "../src/lib/training.ts";
 import { markAttempt, recordRetraining, startAttempt } from "../src/lib/training-attempts.ts";
@@ -345,18 +343,12 @@ await confirmAll("DEMO-005", [pvs001]);
 await confirmAll("DEMO-004", [qas001]);
 prepareOverdueNotices(db, today);
 
-// ── The Navigator: folders that link, a quick link and a message for everyone, and feedback on both sides ──
-const pack = createFolder(db, nadia, "dept:QA", "Inspection pack", { roles: [], jobTitles: [] }, "The papers an inspector asks for first.");
-for (const code of [qas001, qas002, pvs001]) linkDocument(db, nadia, pack, code);
-const pvDesk = createFolder(db, nadia, "dept:PV", "Safety desk", { roles: [], jobTitles: ["Pharmacovigilance Officer"] }, "Daily work of the safety desk only.");
-linkDocument(db, nadia, pvDesk, pvs001);
-setPreset(db, nadia, "dept:QA", true);
+// ── The Navigator: a favourite, and feedback on both sides. No folder, quick link or message for everyone, and no
+// reminder, is written any more (release 1.77.0), so the demonstration has none, as the real system has none. ──
 setFavourite(db, nadia, qas001, true);
-setBroadcast(db, nadia, "AEGIS is on trial. The signed paper original is the official record.", today, addDays(today, 30));
 const asked = giveFeedback(db, who("DEMO-009"), pvs001, "Please add the weekend telephone number of the safety desk to Section 3.");
 answerFeedback(db, nadia, asked, "Agreed. It goes into issue 02, which opens in January.");
 giveFeedback(db, who("DEMO-007"), qas002, "Section 3: does the one month start on the joining date or on the first field day?");
-addReminder(db, nadia, "Ask HR for the new job titles", "For the training matrix.", addDays(today, 7));
 await readFileTexts(db, files);
 
 // ── The Issue Manager: the proposed start, two fictional companies and three issues at different points ──

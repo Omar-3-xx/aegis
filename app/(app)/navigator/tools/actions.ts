@@ -1,36 +1,12 @@
 "use server";
 
 import { AegisError } from "@/lib/audit";
-import { setBroadcast, withdrawBroadcast } from "@/lib/broadcasts";
 import { attachDraftFile } from "@/lib/documents";
 import { publicMessage } from "@/lib/errors";
-import { draftForFile, setPreset } from "@/lib/navigator";
+import { draftForFile } from "@/lib/navigator";
 import { assertCan } from "@/lib/users";
 import { act, text, type ActState } from "@/server/act";
 import { keepUpload } from "@/server/files";
-
-// NV-10
-export async function broadcastAction(_: ActState, form: FormData): Promise<ActState> {
-  return act("/navigator/tools/broadcasts", (store, user) => {
-    setBroadcast(store, user, text(form, "message"), text(form, "from"), text(form, "to"));
-    return "Set. Everyone sees it above the Navigator on those days.";
-  });
-}
-
-export async function withdrawAction(id: number, _: ActState, form: FormData): Promise<ActState> {
-  return act("/navigator/tools/broadcasts", (store, user) => {
-    withdrawBroadcast(store, user, Number(id), text(form, "reason"));
-    return "Withdrawn. It stays in the record.";
-  });
-}
-
-// NV-04
-export async function addPresetAction(_: ActState, form: FormData): Promise<ActState> {
-  return act("/navigator/tools/presets", (store, user) => {
-    setPreset(store, user, text(form, "folder"), true);
-    return "It is now a quick link for everyone who can see the folder.";
-  });
-}
 
 /** NV-02: each PDF goes to the open Draft whose code its name carries. One that fits none, or is refused, is named and left out. */
 export async function batchAction(_: ActState, form: FormData): Promise<ActState> {

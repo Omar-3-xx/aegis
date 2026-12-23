@@ -230,7 +230,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
         ) : null}
       </div>
       <p className="acts small">
-        <Link href="/navigator/to-do/reminder">{say("Remind me of something", "ذكّرني بشيء")}</Link>
         <Link href="/navigator/to-do">{say("The whole list, by date", "القائمة كاملة بالتواريخ")}</Link>
         {mayAsk(store, user, "new") ? <Link href="/documents/ask">{say("Ask for an SOP", "طلب SOP")}</Link> : null}
         {safety ? <Link href={safety.href}>{safety.label}</Link> : null}

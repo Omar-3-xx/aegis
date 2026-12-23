@@ -34,9 +34,9 @@ const { ask, decideRequest } = await import("../src/lib/sop-requests.ts");
 const { cairoDay, cairoMinute } = await import("../src/lib/time.ts");
 const { sendReport } = await import("../src/lib/report.ts");
 const { sortReport } = await import("../src/lib/report-sort.ts");
-const { addReminder, todoFor } = await import("../src/lib/todo.ts");
+const { todoFor } = await import("../src/lib/todo.ts");
 const { addToMatrix, confirmRead, trainingOf } = await import("../src/lib/training.ts");
-const { effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, stripProtection, TODAY } = await import("./helpers.ts");
+const { effectiveDocument, givePassword, makeWorld, PASSWORD, storePdf, stripProtection, TODAY, written: writtenBefore } = await import("./helpers.ts");
 type World = Awaited<ReturnType<typeof makeWorld>>;
 
 /** What became of the four reports each of them sent, in this order; whoever sent none opens those of the representative. */
@@ -59,7 +59,6 @@ type Page = { default: (props: never) => Promise<unknown> };
 const PAGES: Record<string, [() => Promise<Page>, (w: World, u: User) => { params?: Record<string, string>; searchParams?: Record<string, string> }]> = {
   Home: [() => import("../app/(app)/page.tsx") as Promise<Page>, () => ({})],
   "To Do": [() => import("../app/(app)/navigator/to-do/page.tsx") as Promise<Page>, () => ({})],
-  Reminder: [() => import("../app/(app)/navigator/to-do/reminder/page.tsx") as Promise<Page>, () => ({})],
   Report: [() => import("../app/(app)/report/page.tsx") as Promise<Page>, () => ({})],
   "A report just sent": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Unread"), searchParams: { sent: "1" } })],
   "A report nobody read yet": [() => import("../app/(app)/report/[number]/page.tsx") as Promise<Page>, (w, u) => ({ params: reportOf(w, u, "Unread") })],
@@ -126,7 +125,8 @@ async function busy() {
     planned: false, title: "The fridge was left open", details: "It stood open for an hour.", department: "SA", ownerId: w.controller.id, number: "", ownRef: "", issueId: null, origin: "internal", type: "procedure", foundAt: cairoMinute(`${TODAY}T08:00:00.000Z`),
     happenedOn: "", finder: "Ahmed Samir, Medical Representative", against: "QAS015, Storage", immediate: "The door was closed.", registered: "no", maker: "", extRef: "", lasted: "", highest: "", lowest: "", condition: "", reason: "", startsAt: "", lasts: "", controls: "", batches: [],
   }, `${TODAY}T09:00:00.000Z`);
-  addReminder(w.db, w.rep, "Ask about QAS001", "", TODAY, TODAY);
+  // A reminder written before release 1.77.0: none is written any more, and it stays until its owner removes it.
+  writtenBefore.reminder(w.db, w.rep, "Ask about QAS001", "", TODAY);
   // Four reports of each of them: one of harm nobody read yet, one answered, one somebody looks into, and one whose record is closed.
   for (const u of [w.rep, w.reviewer, w.dm]) {
     const [, answered, looked, ended] = SENT.map((name, n) => {
@@ -207,6 +207,17 @@ describe("GEN-16 an employee's own pages are in Arabic", () => {
     const home = await open(w, w.rep, "Home");
     for (const own of ["The fridge was left open", "Ask about QAS001"]) expect(home).toContain(`<bdi>${own}</bdi>`);
     expect(home).toContain("Preparation and control of SOPs</bdi>");
+  });
+
+  it("NV-10 NV-05 a message for everyone and a reminder written before release 1.77.0 are still shown, and no page offers to write another", async () => {
+    const w = await busy();
+    writtenBefore.broadcast(w.db, w.controller, "The audit is on Sunday.", "2026-01-01", "2999-12-31");
+    for (const u of [w.rep, w.controller, w.approver]) expect(await open(w, u, "Home", "en"), u.name).toContain("The audit is on Sunday.");
+    for (const page of ["Home", "To Do"]) {
+      const html = await open(w, w.rep, page, "en");
+      expect(html, page).toContain("Ask about QAS001");
+      expect(html, page).not.toMatch(/navigator\/to-do\/reminder|navigator\/tools\/broadcasts|New reminder/);
+    }
   });
 
   it("GEN-16 GEN-14 who has a piece of work and the day it is due are read as two things, never one run of words", async () => {

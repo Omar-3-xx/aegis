@@ -87,9 +87,8 @@ export const wholeOf = (user: User): Door[] => (isOfQuality(user)
 /** Everything a person may open that has no line of its own in the bar: under Records, or in Administration for whoever runs the system. */
 export function alsoHere(user: User): Door[] {
   const inBar = new Set(placesFor(user).map((p) => p.href));
-  return screensFor(user).filter((s) => !inBar.has(s.href) && s.href !== "/backup").map(door).concat(broadcastDoor(user), reportsDoor(user));
+  return screensFor(user).filter((s) => !inBar.has(s.href) && s.href !== "/backup").map(door).concat(reportsDoor(user));
 }
-const broadcastDoor = (user: User): Door[] => (can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", label: "Broadcasts", about: "A short message everyone sees on Home" }] : []);
 const reportsDoor = (user: User): Door[] => (can(user, "readEveryIssue") ? [{ href: "/navigator/reports", label: "Reports and figures", about: "Ready-made lists, to print or to take away" }] : []);
 
 /** GEN-16: Administration, for whoever runs the system: everything that has no work of its own waiting on Home. */
@@ -103,10 +102,10 @@ export function administrationOf(user: User): { title: string; doors: Door[] }[]
       doors: [
         ...(can(user, "readOpenIssues") ? [{ href: "/navigator/reports/in-progress", label: "On their way", about: "Every issue being written, reviewed or signed" }] : []),
         ...(can(user, "readAllIssues") ? [{ href: "/navigator/reports/review-due", label: "To review again", about: "Documents whose review day is near" }, { href: "/documents/copies", label: "Printed copies", about: "Every numbered copy, and who keeps it" }] : []),
-        ...(controller ? [{ href: "/navigator/tools/batch", label: "Batch upload", about: "Attach several draft files at once" }, { href: "/navigator/folder", label: "New folder", about: "In the document tree, for everyone or for some" }, { href: "/navigator/tools/presets", label: "Quick links for everyone", about: "The folders at the top of the tree" }] : []),
+        ...(controller ? [{ href: "/navigator/tools/batch", label: "Batch upload", about: "Attach several draft files at once" }] : []),
       ],
     },
-    { title: "The system", doors: [...has("/system"), ...has("/backup"), ...broadcastDoor(user)] },
+    { title: "The system", doors: [...has("/system"), ...has("/backup")] },
     { title: "The proof", doors: [...has("/audit"), ...has("/compliance"), ...reportsDoor(user)] },
   ].filter((g) => g.doors.length);
 }

@@ -1153,7 +1153,7 @@
     {
       "id": "NV-02",
       "group": "Document Navigator",
-      "text": "Document Control shall add, rename and remove folders and link a document into them, each with a reason and an audit record. A link shall be to the document, never a copy of it. A folder may be limited to roles or job titles; limiting it shall never open a document to anyone. Several draft files shall be uploaded at once, each to the open Draft whose code is in its name.",
+      "text": "Several draft files shall be uploaded at once, each to the open Draft whose code is in its name. No folder shall be added, renamed or removed, and no document linked into one, any more. A folder or a link made before shall still be shown as it was: a link is to the document, never a copy of it, and a folder limited to roles or job titles shall never open a document to anyone.",
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Medium",
       "depth": "Scripted",
@@ -1175,7 +1175,7 @@
     {
       "id": "NV-04",
       "group": "Document Navigator",
-      "text": "Each person shall keep their own favourite documents and quick links to folders, and see the last documents they opened. Document Control may set a quick link for everyone. A shortcut shall never open what its owner may not see.",
+      "text": "Each person shall keep their own favourite documents and quick links to folders, and see the last documents they opened. No quick link shall be set for everyone any more; one set before shall still be shown. A shortcut shall never open what its owner may not see.",
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Low",
       "depth": "Verified",
@@ -1185,7 +1185,7 @@
     {
       "id": "NV-05",
       "group": "Document Navigator",
-      "text": "The system shall show each person one To Do list: what waits for them, what waits for others and who has it, notices and their own reminders, with the due date and what is late. Work shall leave the list only when it is done, or when it is passed to another person under GEN-15.",
+      "text": "The system shall show each person one To Do list: what waits for them, what waits for others and who has it, and notices, with the due date and what is late. Work shall leave the list only when it is done, or when it is passed to another person under GEN-15. No reminder of a person's own shall be written any more; one written before shall stay on the list until its owner removes it.",
       "source": "QAS001 (review within the set days); QAS002 (training by its due date)",
       "criticality": "Medium",
       "depth": "Scripted",
@@ -1241,12 +1241,12 @@
     {
       "id": "NV-10",
       "group": "Document Navigator",
-      "text": "Document Control or a System Administrator shall be able to show a short message to everyone between two dates. It shall be withdrawn with a reason, never changed.",
+      "text": "No message shall be set for everyone any more: what everyone must know reaches them as a document that takes effect, which each person reads and signs. A message set before shall still be shown between its two dates, and shall never be changed or deleted.",
       "source": "Human Resources request, 15/12/2026",
       "criticality": "Low",
       "depth": "Verified",
       "risks": [],
-      "riskNote": "A message on the screen changes no record. Showing and withdrawing it are written to the audit trail (AT-01, R-02), with the reason."
+      "riskNote": "A message on the screen changes no record. None is set any more; one set before stands in the audit trail (AT-01, R-02), and the store refuses to change or delete it."
     },
     {
       "id": "NV-11",

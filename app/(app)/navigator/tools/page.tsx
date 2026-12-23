@@ -1,36 +1,7 @@
-import Link from "next/link";
-import { can } from "@/lib/users";
-import { requireUser } from "@/server/context";
-import { No, Section } from "@/ui/bar";
-import { Table } from "@/ui/ui";
+import { redirect } from "next/navigation";
+import { opensNow } from "@/lib/closed";
 
-export const metadata = { title: "Tools" };
-
-export default async function Tools() {
-  const user = await requireUser();
-  const rows = [
-    ...(can(user, "manageDocuments")
-      ? [
-          { href: "/navigator/folder", name: "New Folder", about: "Add a folder to the Navigator, for everyone or for some roles and job titles." },
-          { href: "/navigator/tools/presets", name: "Quick Links for All", about: "Choose the folders that are quick links for everyone." },
-          { href: "/navigator/tools/batch", name: "Batch Upload", about: "Attach several draft PDFs at once. Each goes to the document whose code is in its name." },
-        ]
-      : []),
-    ...(can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", name: "Broadcasts", about: "Show a short message to everyone above the Navigator." }] : []),
-    { href: "/navigator/to-do/reminder", name: "New reminder", about: "A reminder for yourself, on the day you choose." },
-  ];
-  return (
-    <Section title="Tools">
-      <Table
-        rows={rows.map((r, i) => ({ ...r, no: i + 1 }))}
-        keyOf={(r) => r.href}
-        empty=""
-        columns={[
-          { label: "No.", width: "4rem", cell: (r) => <No n={r.no} /> },
-          { label: "Tool", width: "32%", cell: (r) => <Link href={r.href}><b>{r.name}</b></Link> },
-          { label: "What it does", cell: (r) => r.about },
-        ]}
-      />
-    </Section>
-  );
+/** Closed in 1.77.0: the one tool that is left, the batch upload, opens in its place. It is in Administration too. */
+export default function Closed(): never {
+  redirect(opensNow("/navigator/tools"));
 }

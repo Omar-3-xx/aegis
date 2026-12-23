@@ -1,14 +1,7 @@
-import { notFound } from "next/navigation";
-import { reportsFor } from "@/lib/reports";
-import { db, requireUser } from "@/server/context";
-import ReportPage from "../../../reports/[id]/page";
+import { redirect } from "next/navigation";
+import { opensNow } from "@/lib/closed";
 
-export const metadata = { title: "Issue Report" };
-
-/** IM-11: a report of the Issue Manager, opened from its own menu. The same screen as in the Navigator's Reports. */
-export default async function IssueReport(props: Parameters<typeof ReportPage>[0]) {
-  const user = await requireUser();
-  const { id } = await props.params;
-  if (!reportsFor(db(), user, "Issue Manager").some((r) => r.id === id)) notFound();
-  return ReportPage(props);
+/** IM-11: a report of the Issue Manager opens in the Reports, where it always was as well. */
+export default async function Closed({ params }: { params: Promise<{ id: string }> }): Promise<never> {
+  redirect(opensNow("/navigator/issues/reports/[id]", (await params).id));
 }

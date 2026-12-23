@@ -1,15 +1,15 @@
-import { AegisError, audit, requireReason } from "./audit.ts";
-import { canSeeIssue, codeWithVersion, getDocument, STATUS_LABELS, type DocType, type DocumentRow, type IssueStatus } from "./documents.ts";
-import { tx, type Db } from "./store/db.ts";
-import { ROLES } from "./store/schema.ts";
+import { AegisError } from "./audit.ts";
+import { canSeeIssue, codeWithVersion, STATUS_LABELS, type DocType, type DocumentRow, type IssueStatus } from "./documents.ts";
+import type { Db } from "./store/db.ts";
 import { nowIso } from "./time.ts";
-import { actorOf, assertCan, can, ROLE_LABELS, type Role, type User } from "./users.ts";
+import { can, ROLE_LABELS, type Role, type User } from "./users.ts";
 
 /**
  * The Navigator (NV-01 to NV-04): the folder tree every person browses the controlled documents by. The tree is made
  * from the register each time it is shown, so it can never disagree with it: department, then kind of document, then
- * the document with its forms and appendices. Document Control adds folders of its own beside them and links documents
- * into them; a document is stored once and never copied or moved.
+ * the document with its forms and appendices. A folder Document Control made of its own before release 1.77.0, and a
+ * document linked into it, are still shown; none is made or linked any more (step 11 of the approved design). A
+ * document is stored once and never copied or moved.
  *
  * What a person sees is decided by canSeeIssue (DC-09) and by nothing here: a folder can hide itself, it can never
  * show a document its reader may not open.
@@ -166,13 +166,7 @@ export function codesIn(folder: Pick<TreeFolder, "docs" | "folders">): Set<strin
   return out;
 }
 
-// ── NV-02: Document Control's own folders ──
-
-function folderRow(db: Db, id: number): FolderRow {
-  const row = db.prepare("SELECT * FROM nav_folders WHERE id = ? AND removed = 0").get(id) as FolderRow | undefined;
-  if (!row) throw new AegisError("That folder is not there any more.");
-  return row;
-}
+// ── NV-02: the folders Document Control made before release 1.77.0. None is added, changed or removed any more: they are read as they stand. ──
 
 /** The full name of one of Document Control's folders, for the audit trail: Quality Assurance / Forms in daily use. */
 export function folderPath(db: Db, id: number): string {
@@ -183,130 +177,18 @@ export function folderPath(db: Db, id: number): string {
   return `${(db.prepare("SELECT name FROM departments WHERE code = ?").get(row.department) as { name: string }).name} / ${row.name}`;
 }
 
-function checkName(name: string): string {
-  const text = name.replace(/\s+/g, " ").trim();
-  if (text.length < 2) throw new AegisError("Please give the folder a name.");
-  if (text.length > 80) throw new AegisError("A folder name is at most 80 characters.");
-  return text;
-}
-
-function checkAccess(access: FolderAccess): FolderAccess {
-  const roles = [...new Set(access.roles)].sort();
-  if (roles.some((r) => !ROLES.includes(r))) throw new AegisError("Unknown role.");
-  return { roles, jobTitles: [...new Set(access.jobTitles.map((t) => t.trim()).filter(Boolean))].sort() };
-}
-
 export function accessText(a: FolderAccess): string {
   const who = [...a.roles.map((r) => ROLE_LABELS[r]), ...a.jobTitles];
   return who.length ? who.join(", ") : "Everyone";
 }
 
-function sameNameBeside(db: Db, name: string, parentId: number | null, department: string | null, exceptId = 0) {
-  if (db.prepare("SELECT 1 FROM nav_folders WHERE removed = 0 AND id <> ? AND parent_id IS ? AND department IS ? AND name = ? COLLATE NOCASE").get(exceptId, parentId, department, name)) {
-    throw new AegisError("There is already a folder with that name here.");
-  }
-  if (department && parentId === null && KIND_FOLDERS.some((k) => k.name.toLowerCase() === name.toLowerCase())) {
-    throw new AegisError("AEGIS already makes a folder with that name here.");
-  }
-}
-
-function writeAccess(db: Db, folderId: number, access: FolderAccess) {
-  db.prepare("DELETE FROM nav_folder_access WHERE folder_id = ?").run(folderId);
-  const put = db.prepare("INSERT INTO nav_folder_access (folder_id, kind, value) VALUES (?, ?, ?)");
-  for (const r of access.roles) put.run(folderId, "role", r);
-  for (const t of access.jobTitles) put.run(folderId, "job_title", t);
-}
-
-/** `under` is a department (dept:QA), one of Document Control's folders (own:7), or "" for the top of the tree. */
-export function createFolder(db: Db, controller: User, under: string, name: string, access: FolderAccess, reason: string): number {
-  assertCan(controller, "manageDocuments");
-  const why = requireReason(reason);
-  const clean = checkName(name);
-  const who = checkAccess(access);
-  let parentId: number | null = null;
-  let department: string | null = null;
-  const own = /^own:(\d+)$/.exec(under);
-  const dept = /^dept:([A-Z]{2})$/.exec(under);
-  if (own) parentId = folderRow(db, Number(own[1])).id;
-  else if (dept && db.prepare("SELECT 1 FROM departments WHERE code = ?").get(dept[1])) department = dept[1];
-  else if (under) throw new AegisError("A folder goes under a department, under another of your folders, or at the top.");
-  sameNameBeside(db, clean, parentId, department);
-  return tx(db, () => {
-    const at = nowIso();
-    const id = Number(db.prepare("INSERT INTO nav_folders (parent_id, department, name, created_at) VALUES (?, ?, ?, ?)").run(parentId, department, clean, at).lastInsertRowid);
-    writeAccess(db, id, who);
-    const path = folderPath(db, id);
-    audit(db, actorOf(controller), { action: "Folder added", entity: "folder", ref: path, summary: `Folder ${path} added to the Navigator.`, after: { name: clean, seenBy: accessText(who) }, reason: why }, at);
-    return id;
-  });
-}
-
-export function editFolder(db: Db, controller: User, id: number, name: string, access: FolderAccess, reason: string) {
-  assertCan(controller, "manageDocuments");
-  const why = requireReason(reason);
-  const row = folderRow(db, id);
-  const clean = checkName(name);
-  const who = checkAccess(access);
-  const before = { name: row.name, seenBy: accessText(checkAccess(folderAccess(db, id))) };
-  const after = { name: clean, seenBy: accessText(who) };
-  if (before.name === after.name && before.seenBy === after.seenBy) throw new AegisError("Nothing is different, so nothing was changed.");
-  sameNameBeside(db, clean, row.parent_id, row.department, id);
-  const path = folderPath(db, id);
-  tx(db, () => {
-    db.prepare("UPDATE nav_folders SET name = ? WHERE id = ?").run(clean, id);
-    writeAccess(db, id, who);
-    audit(db, actorOf(controller), { action: "Folder changed", entity: "folder", ref: path, summary: `Folder ${path} changed.`, before, after, reason: why });
-  });
-}
-
-/** An empty folder is taken out of the tree; its record stays. The documents linked into it are never touched. */
-export function removeFolder(db: Db, controller: User, id: number, reason: string) {
-  assertCan(controller, "manageDocuments");
-  const why = requireReason(reason);
-  folderRow(db, id);
-  if (db.prepare("SELECT 1 FROM nav_folders WHERE parent_id = ? AND removed = 0").get(id)) throw new AegisError("This folder still holds folders. Remove them first.");
-  if (db.prepare("SELECT 1 FROM nav_links l JOIN documents d ON d.id = l.document_id WHERE l.folder_id = ? AND d.cancelled = 0").get(id)) throw new AegisError("This folder still holds links to documents. Remove the links first.");
-  const path = folderPath(db, id);
-  tx(db, () => {
-    db.prepare("UPDATE nav_folders SET removed = 1 WHERE id = ?").run(id);
-    db.prepare("DELETE FROM nav_quick_links WHERE target = ?").run(`own:${id}`);
-    audit(db, actorOf(controller), { action: "Folder removed", entity: "folder", ref: path, summary: `Folder ${path} removed from the Navigator. No document was touched.`, reason: why });
-  });
-}
-
-export function linkDocument(db: Db, controller: User, folderId: number, code: string) {
-  assertCan(controller, "manageDocuments");
-  folderRow(db, folderId);
-  const doc = getDocument(db, code);
-  if (!doc) throw new AegisError("No document has that code.");
-  if (doc.cancelled) throw new AegisError("This document is cancelled. Its code is retired.");
-  if (db.prepare("SELECT 1 FROM nav_links WHERE folder_id = ? AND document_id = ?").get(folderId, doc.id)) throw new AegisError(`${doc.code} is already in this folder.`);
-  const path = folderPath(db, folderId);
-  tx(db, () => {
-    db.prepare("INSERT INTO nav_links (folder_id, document_id, added_at) VALUES (?, ?, ?)").run(folderId, doc.id, nowIso());
-    audit(db, actorOf(controller), { action: "Document linked to a folder", entity: "folder", ref: path, summary: `${doc.code} ${doc.title} linked into ${path}.`, after: { document: doc.code } });
-  });
-}
-
-export function unlinkDocument(db: Db, controller: User, folderId: number, code: string) {
-  assertCan(controller, "manageDocuments");
-  folderRow(db, folderId);
-  const doc = getDocument(db, code);
-  if (!doc || !db.prepare("SELECT 1 FROM nav_links WHERE folder_id = ? AND document_id = ?").get(folderId, doc.id)) throw new AegisError("That document is not linked into this folder.");
-  const path = folderPath(db, folderId);
-  tx(db, () => {
-    db.prepare("DELETE FROM nav_links WHERE folder_id = ? AND document_id = ?").run(folderId, doc.id);
-    audit(db, actorOf(controller), { action: "Document link removed", entity: "folder", ref: path, summary: `The link to ${doc.code} was taken out of ${path}. The document itself is unchanged.`, before: { document: doc.code } });
-  });
-}
-
-// ── NV-04: a person's own shortcuts. They are not records, so they are not in the audit trail; a preset is. ──
+// ── NV-04: a person's own shortcuts. They are not records, so they are not in the audit trail. A quick link that was set for everyone before 1.77.0 stays; none is set any more. ──
 
 export const KEEP_RECENT = 20;
 
 export type QuickLink = { key: string; name: string; path: string; preset: boolean };
 
-/** The person's own quick links and the presets Document Control set for everyone, only to folders this person sees. */
+/** The person's own quick links and those that were set for everyone, only to folders this person sees. */
 export function quickLinks(db: Db, user: User, tree: TreeFolder[]): QuickLink[] {
   const rows = db.prepare("SELECT user_id, target FROM nav_quick_links WHERE user_id = ? OR user_id IS NULL ORDER BY user_id IS NOT NULL, id").all(user.id) as { user_id: number | null; target: string }[];
   const out: QuickLink[] = [];
@@ -328,20 +210,6 @@ export function addQuickLink(db: Db, user: User, key: string): string {
 
 export function removeQuickLink(db: Db, user: User, key: string) {
   db.prepare("DELETE FROM nav_quick_links WHERE user_id = ? AND target = ?").run(user.id, key);
-}
-
-/** A quick link for everyone who can see the folder. Document Control sets it; nobody can take it out of their own list. */
-export function setPreset(db: Db, controller: User, key: string, on: boolean) {
-  assertCan(controller, "manageDocuments");
-  const found = findFolder(navigatorTree(db, controller), key);
-  if (!found) throw new AegisError("That folder is not in the Navigator.");
-  const path = found.path.join(" / ");
-  if (!!db.prepare("SELECT 1 FROM nav_quick_links WHERE user_id IS NULL AND target = ?").get(key) === on) return;
-  tx(db, () => {
-    if (on) db.prepare("INSERT INTO nav_quick_links (user_id, target, added_at) VALUES (NULL, ?, ?)").run(key, nowIso());
-    else db.prepare("DELETE FROM nav_quick_links WHERE user_id IS NULL AND target = ?").run(key);
-    audit(db, actorOf(controller), { action: on ? "Quick link set for everyone" : "Quick link for everyone removed", entity: "folder", ref: path, summary: `${path} is ${on ? "now" : "no longer"} a quick link for everyone who can see it.` });
-  });
 }
 
 export type Shortcut = { code: string; shownCode: string; title: string; at: string };

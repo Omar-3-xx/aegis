@@ -102,9 +102,6 @@ Object.assign(SAME, {
   "Signed. The copy is in use, and you keep it.": "تم التوقيع. النسخة الآن مستخدمة، وهي عندك.",
   "Tick the notifications or reminders to remove.": "اختر ما تريد إزالته أولًا.",
   "Work that waits for you leaves the list when it is done. Only notifications and reminders can be removed.": "العمل المطلوب منك يخرج من القائمة عندما يتم. يمكنك إزالة الجديد والتذكيرات فقط.",
-  "Please say what to remind you of.": "اكتب بماذا نذكّرك.",
-  "Please give the day of the reminder.": "اختر يوم التذكير.",
-  "That day has already passed.": "هذا اليوم مضى بالفعل.",
   // PC-04: what the page of a printed copy says first
   "This is a copy of the issue in use.": "هذه نسخة من الإصدار الساري.",
   "This is a copy of an old issue. Do not work from it. Hand it to Document Control.": "هذه نسخة من إصدار قديم. لا تعمل بها، وسلّمها إلى ضبط الوثائق.",
