@@ -326,6 +326,59 @@ describe("the screens", () => {
     expect(page.match(/Copy 01(?!, issue)/g)).toBeNull();
   });
 
+  it("PC-05 PC-10 AC-07 a System Administrator reads every printed copy, and is offered nothing there that only Quality records", async () => {
+    const w = await makeWorld();
+    const { approve, givePassword, PASSWORD, storePdf } = await import("./helpers.ts");
+    const { issueCopy, recordCopyPrint, receiveCopy, returnCopies } = await import("../src/lib/copy-work.ts");
+    const { attachDraftFile, openRevision, recordReview, reviewsOf, sendForReview } = await import("../src/lib/documents.ts");
+    const { document, issue } = effectiveDocument(w);
+    await givePassword(w, w.rep);
+    const T0 = "2026-12-14T08:00:00.000Z";
+    const inUse = async (place: string) => {
+      const c = issueCopy(w.db, w.controller, issue.id, { department: "QA", place, holderId: w.rep.id }, T0);
+      recordCopyPrint(w.db, w.controller, c.id, "", T0);
+      return receiveCopy(w.db, w.fresh(w.rep), c.id, PASSWORD, T0);
+    };
+    const [out, back] = [await inUse("Stores"), await inUse("Lab")];
+    const next = openRevision(w.db, w.controller, document.code, w.author.id, "Adds a step.");
+    attachDraftFile(w.db, w.controller, next.id, storePdf(w, `${document.code} issue 02`));
+    sendForReview(w.db, w.controller, next.id, [w.reviewer.id], TODAY);
+    recordReview(w.db, w.reviewer, reviewsOf(w.db, next.id)[0].id, "no_comments", "", whatIsReadTogether(w.db, next.id));
+    approve(w, next.id, TODAY, "2026-12-13", TODAY);
+    returnCopies(w.db, w.controller, [back.id], TODAY, "", T0);
+
+    const { default: Copies } = await import("../app/(app)/documents/[code]/copies/page.tsx");
+    const { default: OneCopy } = await import("../app/(app)/documents/copies/[id]/page.tsx");
+    const shown = async (u: User) => {
+      const list = await screen(w.db, u, Copies, { params: Promise.resolve({ code: document.code }) });
+      const ones = [await screen(w.db, u, OneCopy, { params: Promise.resolve({ id: String(out.id) }) }), await screen(w.db, u, OneCopy, { params: Promise.resolve({ id: String(back.id) }) })];
+      return { list, ones, all: [list, ...ones].join(" ") };
+    };
+    const theirs = ["Record that they are back", "Record that they are destroyed", "Record that it is back", "Report it lost", "Record that it is destroyed"];
+    for (const u of [w.controller, w.approver]) {
+      const { list, all } = await shown(u);
+      for (const act of theirs) expect(words(all), `${u.name}: ${act}`).toContain(act);
+      expect(list).toContain('href="/documents/copies/scan"');
+      expect(list).toContain('href="/documents/copies/scan?mode=destroy"');
+    }
+    const { list, ones, all } = await shown(w.admin);
+    for (const act of theirs) expect(words(all), act).not.toContain(act);
+    expect(all).not.toContain("/documents/copies/scan");
+    // Still to read: the copy that is out, who keeps it, and the one that came back.
+    expect(words(list)).toContain("Collect the old copies");
+    expect(words(list)).toContain("Ahmed Samir");
+    expect(ones.map((html) => words(html).includes("Kept by Ahmed Samir"))).toEqual([true, true]);
+  });
+
+  it("RL-12 AC-07 the statement of non-conforming stock is offered on the register to those who may open it, and to nobody else", async () => {
+    const w = await makeWorld();
+    const { default: Register } = await import("../app/(app)/navigator/nonconformance/page.tsx");
+    const { reportsFor } = await import("../src/lib/reports.ts");
+    const offered = async (u: User) => (await screen(w.db, u, Register, { searchParams: Promise.resolve({}) })).includes('href="/navigator/reports/nonconforming-stock"');
+    for (const u of [w.controller, w.approver, w.inspector, w.admin]) expect([u.name, await offered(u), reportsFor(w.db, u).some((r) => r.id === "nonconforming-stock")]).toEqual([u.name, true, true]);
+    for (const u of [w.rep, w.dm, w.reviewer]) expect([u.name, await offered(u), reportsFor(w.db, u).some((r) => r.id === "nonconforming-stock")]).toEqual([u.name, false, false]);
+  });
+
   it("PC-10 the scan page adds each paper to the pile, says what is recorded and what is still out, and opens to Quality only", async () => {
     const w = await makeWorld();
     const { approve, givePassword, PASSWORD, storePdf } = await import("./helpers.ts");
@@ -772,12 +825,19 @@ describe("the screens", () => {
     // On a phone the head is one line, the mark and the person, and the places stand under the thumb, in rows a finger can hit.
     const { readFileSync } = await import("node:fs");
     const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-    const phone = css.slice(css.indexOf("/* GEN-05: on a phone the head"));
-    const narrow = phone.slice(phone.indexOf("@media (max-width: 720px) {"), phone.indexOf("@media (max-width: 560px) {"));
+    const phone = css.slice(css.indexOf("/* GEN-05: on a phone, and on a tablet held upright, the head"));
+    const narrow = phone.slice(phone.indexOf("@media (max-width: 900px) {"), phone.indexOf("@media (max-width: 560px) {"));
     expect(narrow).toContain(".bar-in {\n    padding: 0 14px;\n    min-height: 52px;");
     expect(narrow).toContain(".brand-sub,\n  .bar .nav,\n  .who .rep,\n  .who .out {\n    display: none;");
     expect(narrow).toContain(".thumbbar {\n    display: flex;\n    position: fixed;");
     expect(narrow).toContain("min-height: 56px;");
+    // Where the places stand in the bar, the mark keeps the room for its name on two lines, and a long name of a person is cut short
+    // instead: with the five places of Quality, a tablet held upright showed AEGIS as a column of letters (1.78.1).
+    expect(css).toContain(".bar .brand {\n  flex-shrink: 100000;\n  min-width: 170px;\n}");
+    expect(css).toMatch(/\n\.who \{[^}]*min-width: 0;/);
+    expect(css).toMatch(/\n\.who \.me \{[^}]*min-width: 0;/);
+    expect(css).toMatch(/\n\.who \.me b \{[^}]*text-overflow: ellipsis;/);
+    expect(narrow).toContain(".bar .brand {\n    flex: none;\n    min-width: 0;\n  }");
     // And the name of a copy breaks only between the copy and its issue, never inside either, rather than push the page sideways.
     expect(phone).toContain(".id {\n    white-space: normal;");
     const { createElement } = await import("react");

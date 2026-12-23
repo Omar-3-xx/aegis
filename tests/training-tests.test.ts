@@ -424,7 +424,8 @@ describe("TR-18 certificates", () => {
   it("TR-18 it is seen by its owner, the manager, Quality and the Inspector, and by nobody else", async () => {
     const { w } = await certified();
     const [{ number }] = listCertificates(w.db, w.rep);
-    for (const u of [w.rep, w.dm, w.controller, w.approver, w.inspector]) {
+    // A System Administrator holds Quality's rights but approving (AC-07), so reads it as Quality does.
+    for (const u of [w.rep, w.dm, w.controller, w.approver, w.inspector, w.admin]) {
       expect(getCertificate(w.db, u, number), u.name).not.toBeNull();
       expect(listCertificates(w.db, u), u.name).toHaveLength(1);
     }

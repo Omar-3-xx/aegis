@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { copiesOf, inView, needsReviewStamp, placesBefore, seesCopies, whyNotIssue, type CopyRow } from "@/lib/copies";
-import { codeWithVersion, effectiveIssue, getDocument, pad } from "@/lib/documents";
+import { codeWithVersion, effectiveIssue, getDocument, opensDocument, pad } from "@/lib/documents";
 import { num, departments } from "@/lib/settings";
 import { cairoDay, showDate } from "@/lib/time";
 import { can } from "@/lib/users";
@@ -25,8 +25,10 @@ export default async function CopiesOfDocument({ params }: { params: Promise<{ c
   const doc = getDocument(store, decodeURIComponent((await params).code));
   if (!doc) notFound();
   if (!seesCopies(user)) redirect("/documents/copies");
+  // Its copies open to whoever may open the document itself (DC-09).
+  if (!opensDocument(store, user, doc.id)) notFound();
   const controller = can(user, "manageCopies");
-  const quality = can(user, "manageIssues");
+  const quality = can(user, "takeBackCopies");
   const issue = effectiveIssue(store, doc.id);
   const all = copiesOf(store, doc.id);
   const now = all.filter((c) => c.issue_id === issue?.id && inView(c, "out"));

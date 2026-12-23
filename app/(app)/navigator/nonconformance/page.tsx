@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { isQuality } from "@/lib/quality-record";
 import { listReports, stockSaid, STAGES } from "@/lib/nonconformance";
+import { can } from "@/lib/users";
 import { db, requireUser } from "@/server/context";
 import { RELEASES } from "@/server/modules";
 import { readAsked, RecordLog, type Asked } from "@/ui/quality-list";
@@ -27,8 +28,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       add={isQuality(user) ? "Report a non-conformance" : null}
     >
       <p>
-        Whoever finds that a product fails a requirement sets it apart and reports it the same working day. The month is reviewed with the <Link href={`${RELEASES}?review=1`}>release report</Link>.{" "}
-        <Link href="/navigator/reports/nonconforming-stock">Statement of non-conforming stock</Link>
+        Whoever finds that a product fails a requirement sets it apart and reports it the same working day. The month is reviewed with the <Link href={`${RELEASES}?review=1`}>release report</Link>.
+        {can(user, "readEveryIssue") ? <> <Link href="/navigator/reports/nonconforming-stock">Statement of non-conforming stock</Link></> : null}
       </p>
     </RecordLog>
   );

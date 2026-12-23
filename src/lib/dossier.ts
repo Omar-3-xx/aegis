@@ -41,8 +41,8 @@ export type Dossier = { about: "document" | "person"; id: number; issue: number 
 export const readsFiles = (user: User): boolean => can(user, "readAllIssues") && can(user, "readAudit");
 /** Only Quality makes the paper and gives it (IN-03, IN-04). */
 export const makesFiles = (user: User): boolean => readsFiles(user) && isQuality(user);
-/** Whoever makes files makes them of everybody but themselves; the Inspector reads whose record they may read. */
-const readsPerson = (db: Db, user: User, person: User): boolean => person.id !== user.id && (makesFiles(user) || canSeeRecordOf(db, user, person));
+/** A file is never about whoever reads it, and only about a person whose training record they may read. */
+const readsPerson = (db: Db, user: User, person: User): boolean => person.id !== user.id && canSeeRecordOf(db, user, person);
 
 /** What a file can be about: every document that is or was in use, and every person whose record this one may read. */
 export function fileChoices(db: Db, user: User): { documents: { id: number; label: string }[]; people: { id: number; label: string }[] } {
@@ -63,7 +63,7 @@ export function dossierOf(db: Db, user: User, about: About, today = cairoDay()):
     return doc && issue ? documentFile(db, doc, issue, today) : null;
   }
   const person = getUser(db, about.person);
-  return person && readsPerson(db, user, person) ? personFile(db, user, person, today) : null;
+  return person && readsPerson(db, user, person) ? personFile(db, person, today) : null;
 }
 
 const part = (p: Pick<FilePart, "key" | "title" | "says"> & Partial<FilePart>): FilePart => ({ missing: [], papers: [], columns: [], rows: [], href: null, ...p });
@@ -278,8 +278,8 @@ function personTrail(db: Db, person: User, certificates: string[]): { rows: Audi
   return { rows: all.filter(sure), doubtful };
 }
 
-function personFile(db: Db, viewer: User, person: User, today: string): Dossier {
-  const rows = trainingOf(db, person.id), href = canSeeRecordOf(db, viewer, person) ? `/training/record/${encodeURIComponent(person.hr_id)}` : null;
+function personFile(db: Db, person: User, today: string): Dossier {
+  const rows = trainingOf(db, person.id), href = `/training/record/${encodeURIComponent(person.hr_id)}`;
   const kept = rows.filter((r) => r.kind !== "correction"), counted = kept.filter((r) => r.status !== "superseded");
   const induction = counted.filter((r) => r.kind === "induction"), inducted = induction.find((r) => r.status === "done");
   const isRead = (r: TrainingRow) => r.kind !== "induction" && r.kind !== "external";
