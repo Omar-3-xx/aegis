@@ -2962,7 +2962,7 @@
       "text": "AEGIS shall give Phoenix the fixed days of audits, of inspections by the Authority and of the approved training plan, with the people each of them needs, so that a request for leave on such a day is seen by whoever decides it. An audit of ours shall be given only once its notice is sent, and why it is held shall not be said. A day that was cancelled or withdrawn shall not be given.",
       "source": "Owner's decision, 24/12/2026 (integration list, items 71 and 72)",
       "criticality": "Low",
-      "depth": "Scripted",
+      "depth": "Full",
       "risks": [
         "R-107"
       ]
