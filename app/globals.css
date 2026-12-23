@@ -1637,6 +1637,22 @@ section.next {
   display: grid;
   gap: 14px;
 }
+/* DC-22, DC-24: what can still be done to a draft, side by side under its next step. */
+.on-draft {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px;
+  align-items: start;
+  margin: -12px 0 26px;
+}
+.on-draft > details.panel {
+  border: 1px solid var(--hair);
+  background: var(--white);
+  padding: 10px 14px;
+}
+.on-draft p {
+  margin: 0;
+}
 .next-do {
   font-family: var(--serif);
   font-weight: 400;
