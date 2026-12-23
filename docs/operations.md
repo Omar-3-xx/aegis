@@ -155,7 +155,7 @@ the paper carries.
 
 ## Every night (after midnight, Cairo time)
 
-`node scripts/daily.ts`: the effective-date switch, the Effective copies still missing (below), the staff link and who is told of its changes (below), the 1 July refresher, overdue notices (TR-09: once to the line manager, and once more to Quality a week later), set-up codes that
+`node scripts/daily.ts`: the effective-date switch, the Effective copies still missing (below), the staff link and who is told of its changes (below), the 1 July refresher, overdue notices (TR-09: once to the line manager, and once more to Quality a week later), the page of the month and what is missing (both below), set-up codes that
 expired unused (a notice to every System Administrator, once per code), the scans read for the search (NV-11, with
 Claude's key), the audit-chain check, the seals of locked
 records, the check of every stored file, the free space on the disk, the backup, and on Sundays (or after 7 days without one) the restore test. A failed step alerts
@@ -173,6 +173,13 @@ the System Administrators and the others still run. Each result is in the audit 
   signature, and that day is its effective date. The next step makes every Effective copy still missing: the one of an issue
   that waited, printed again with its real date, and any the approval could not make because the printing program did not
   start. A failed copy names its document in the server log; the document itself is in use and is opened as the signed original.
+
+- **The page of the month** (MN-01 to MN-04, release 1.76.0) is made in the night of the first working day of each month, for
+  the month before. Nights that were missed skip no month: the next one makes every page that is owed. A page nobody signed
+  in five working days goes to the Chief Executive Officer as it stands. The working days need the holidays of the new year
+  on the System screen before it begins.
+- **What is missing** (GP-01, GP-02) is looked for every Sunday, or on the next night when a Sunday was missed; a role nobody
+  holds, every night. It sends nothing: each kind is a line in the list of one person who can mend it.
 
 - **The audit chain** runs before the backup, and the live chain must still reach the last record of every backup kept on
   the host. On its own the chain cannot see records cut off its end; the backups still hold them.
