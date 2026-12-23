@@ -9,7 +9,7 @@ import { splitListItem } from "prosemirror-schema-list";
 import { EditorState, NodeSelection, Selection, type Command } from "prosemirror-state";
 import { addRowAfter, addRowBefore, deleteTable, fixTables, isInTable, mergeCells, selectedRect, splitCell, tableEditing } from "prosemirror-tables";
 import { EditorView } from "prosemirror-view";
-import { follow as followLines, lineAt, linesIn, wordsOf } from "@/lib/lines";
+import { follow as followLines, lineAt, lineSaying, linesIn, wordsOf } from "@/lib/lines";
 import { asForm, asRich, idsIn, linkSteps, NOTHING, richSchema, toFinish, type Rich, type ToFinish } from "@/lib/rich";
 import { chrome, flowPages, furnish, GAP_MM, MM, sheetOf, type Measured } from "@/paper/pages.mjs";
 import type { PaperPieces } from "@/paper/paper";
@@ -713,7 +713,7 @@ export function openEditor(desk: HTMLElement, host: HTMLElement, setup: Setup): 
       return at && line ? wordsOf(line, at, n) : null;
     },
     toLine(line) {
-      const at = typeof line === "string" ? linesIn(view.state.doc, numbersIn(view.state)).find((l) => l.text === line)?.from : line;
+      const at = typeof line === "string" ? lineSaying(linesIn(view.state.doc, numbersIn(view.state)), line)?.from : line;
       goNear(view, at ?? null);
       return at !== undefined && at !== null;
     },

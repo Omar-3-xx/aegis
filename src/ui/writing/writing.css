@@ -13,7 +13,8 @@
   --told: #f7e4df;
   position: fixed;
   inset: 0;
-  z-index: 50;
+  /* Over the places at the foot of a phone too: the foot of this page and its comments stand there. */
+  z-index: 51;
   display: flex;
   flex-direction: column;
   background: var(--white);
@@ -950,6 +951,13 @@ span.wp-hint {
   .wp-top {
     padding: 8px 10px;
   }
+  .wp-top .wp-name {
+    flex: 1 1 60%;
+  }
+  /* The page and its size are what a hand needs at the foot of a phone. */
+  .wp-foot > .at ~ span:not(.sp) {
+    display: none;
+  }
   p.wp-hint {
     display: none;
   }
@@ -980,6 +988,10 @@ span.wp-hint {
   }
   .nt-desk:has(.nt-pdf) .nt-side {
     bottom: 0;
+  }
+  /* They are on the lines of the text, so what changed is read without them. */
+  .nt-desk[inert] .nt-side {
+    display: none;
   }
   .nt-side:not([data-open]) .nt-cards {
     display: none;

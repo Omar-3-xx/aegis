@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 const CM = "src/lib/compare.ts", PG = "app/(app)/documents/[code]/compare/page.tsx";
 const T1 = "tests/compare.test.ts", T2 = "tests/screens.test.ts", F = "DC-28";
 const B = [
-  ["1 unlike paragraphs are paired as changed", "src/lib/lines.ts", "likeness(dels[j].text, ins[j].text) < 0.4) break;", "likeness(dels[j].text, ins[j].text) < 0) break;", T1, F],
+  ["1 unlike paragraphs are paired as changed", "src/lib/lines.ts", "likeness(was, now) < 0.4) break;", "likeness(was, now) < 0) break;", T1, F],
   ["2 a heading is paired with a paragraph", "src/lib/lines.ts", "if (dels[j].heading !== ins[j].heading || likeness(", "if (likeness(", T1, F],
   ["3 an issue the person may not read is offered", CM, 'i.status !== "cancelled" && canSeeIssue(user, i, isReviewerOf(db, user.id, i.id))', 'i.status !== "cancelled"', T1, F],
   ["4 the words of a changed paragraph are not joined", "src/lib/lines.ts", "if (last && last.kind === kind) last.text += text;", "if (false) last.text += text;", T1, F],

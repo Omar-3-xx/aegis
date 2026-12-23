@@ -4,7 +4,7 @@ import { readFile, sha256 } from "./files.ts";
 import { wordAsText } from "./sop-import.ts";
 import { pdfWords } from "./sop-reader.ts";
 import { draftSource } from "./pack.ts";
-import { compareParas, type Para, type Row } from "./lines.ts";
+import { compareParas, saidOnce, type Para, type Row } from "./lines.ts";
 import { reviewedTogether, type Reviewed } from "./review-round.ts";
 import { headingNo, partNo } from "./rich.ts";
 import { NUMBERED } from "./sop-format.ts";
@@ -110,7 +110,7 @@ export async function compareIssues(db: Db, dir: string, user: User, code: strin
   const [fromText, toText] = [await issueText(db, dir, from), await issueText(db, dir, to)];
   const rows = fromText.from && toText.from ? compareParas(fromText.paras, toText.paras) : [];
   const counts = {
-    changed: rows.filter((r) => r.kind === "changed" && !r.to.heading).length,
+    changed: saidOnce(rows).filter((r) => r.kind === "changed" && !r.to.heading).length,
     added: rows.filter((r) => r.kind === "added" && !r.para.heading).length,
     removed: rows.filter((r) => r.kind === "removed" && !r.para.heading).length,
   };

@@ -147,7 +147,7 @@ export function ReviewPage({ lang, me, code, title, issueId, issueNo, answer, du
   const show = (line: number | string) => {
     setView("text");
     requestAnimationFrame(() => {
-      if (!editor.current?.toLine(line)) tell(say("This line is not in the text now.", "هذا السطر ليس في النص الآن."));
+      if (!editor.current?.toLine(line)) tell(say("AEGIS could not find this line on the page. Look for it in the text.", "لم يُعثر على هذا السطر في الصفحة. ابحث عنه في النص."));
     });
   };
 
@@ -298,7 +298,7 @@ function Second({ s, back, me, say, show, whole }: { s: SecondReading; back: num
         ) : null}
         {s.old.length ? (
           <section>
-            {h(say(`Your ${countOf(s.old.length, "comment")}, and what was done`, `${comments(say, s.old.length)}، وما تم فيها`))}
+            {h(say(`Your ${s.old.length === 1 ? "comment" : countOf(s.old.length, "comment")}, and what was done`, `${comments(say, s.old.length)}، وما تم فيها`))}
             <ol>
               {s.old.map((o) => (
                 <li key={o.id} className="nt-old">

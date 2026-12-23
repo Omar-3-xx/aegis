@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 // Comments on the line itself, DC-40 to DC-42: each part is broken on purpose, its test is run, the file is restored, and
 // the test must FAIL.
-const NO = "src/lib/review-notes.ts", NS = "src/lib/store/note-schema.ts", LI = "src/lib/lines.ts", PA = "src/lib/pack.ts", DO = "src/lib/documents.ts", T = "tests/notes.test.ts";
+const NO = "src/lib/review-notes.ts", NS = "src/lib/store/note-schema.ts", LI = "src/lib/lines.ts", PA = "src/lib/pack.ts", DO = "src/lib/documents.ts", T = "tests/notes.test.ts", C = "tests/compare.test.ts";
 const B = [
   ["1 someone who is not asked writes a comment", NO, "r.reviewer_id === userId && !r.responded_at", "!r.responded_at", T, "DC-40"],
   ["2 a comment is written on a text that changed meanwhile", NO, "if (!pages || pages.sha256 !== input.text) throw", "if (!pages) throw", T, "DC-40"],
@@ -43,6 +43,11 @@ const B = [
   ["37 a reading of somebody who is not asked is recorded as a review", NO, "if (!issue || !doc || !askedOf(db, issueId, user.id)) return false;", "if (!issue || !doc) return false;", T, "DC-11"],
   ["38 a comment falls off a line that was written again where it stands", LI, "(now.get(was) ?? moved(was) ?? again(was))", "(now.get(was) ?? moved(was))", T, "DC-40"],
   ["39 a comment goes to another line that moved up into its place", LI, " && !went.some((g) => g !== l && alike(g, c) >= 0.5) ? c : undefined;", " ? c : undefined;", T, "DC-40"],
+  ["40 a column put in a table is a change in each of its rows", LI, "return first ? [{ ...r, table: true }] : [];", "return [{ ...r, table: true }];", C, "DC-28"],
+  ["41 a word moved to another cell is hidden behind a new column", LI, "if (a.length !== b.length || a.some(", "if (false && a.some(", C, "DC-28"],
+  ["42 the rows of a table are compared with their bars", LI, "const sameWords = (a: string, b: string) => a === b || (", "const sameWords = (a: string, b: string) => a === b || (false && ", C, "DC-28"],
+  ["43 the count of the changes counts each row of the table", "src/lib/compare.ts", "changed: saidOnce(rows).filter(", "changed: rows.filter(", C, "DC-28"],
+  ["44 a changed row of a table is said to be nowhere on the page", LI, "return said === want;", "return false;", T, "DC-42"],
 ];
 // node scripts/breaks/on-the-line.mjs 7,38 runs only those, to finish a run that was cut.
 const only = (process.argv[2] ?? "").split(",").filter(Boolean);

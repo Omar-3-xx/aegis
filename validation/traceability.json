@@ -228,7 +228,7 @@
     },
     "DC-28": {
       "method": "test",
-      "meets": "Worked out each time the comparison is opened, from the issues the person may see (DC-09): the shortest edit between the two lists of paragraphs, with a like paragraph that was taken out and put back shown as changed, word by word. Nothing is stored."
+      "meets": "Worked out each time the comparison is opened, from the issues the person may see (DC-09): the shortest edit between the two lists of paragraphs, with a like paragraph that was taken out and put back shown as changed, word by word. A row of a table is matched by the words of its cells, so a column put in is told once for the table, and a word moved to another cell is told by itself (saidOnce in src/lib/lines.ts). Nothing is stored."
     },
     "DC-29": {
       "method": "test",

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import type { Para, Piece, Row } from "@/lib/lines";
+import { countOf } from "@/lib/words";
+import { readsAs, saidOnce, type Para, type Piece, type Row } from "@/lib/lines";
 
+const EMPTY = "An empty row of the table";
 const KIND_WORD = { changed: "Changed", added: "Put in", removed: "Taken out", same: "" } as const;
 
 /** A line with the words that went and the words that came. */
@@ -25,7 +27,7 @@ function Text({ para, children }: { para: Para; children: ReactNode }) {
 export function Changes({ rows, all, show }: { rows: Row[]; all: boolean; show?: { label: string; go: (para: Para) => void } }) {
   let section = "";
   const items: ReactNode[] = [];
-  rows.forEach((r, n) => {
+  (all ? rows : saidOnce(rows)).forEach((r, n) => {
     const para = r.kind === "changed" ? r.to : r.para;
     const where = section;
     if (para.heading && r.kind !== "removed") section = `${para.no ? `${para.no} ` : ""}${para.text}`;
@@ -35,22 +37,27 @@ export function Changes({ rows, all, show }: { rows: Row[]; all: boolean; show?:
         <span className="k">{KIND_WORD[r.kind]}</span>
         <div>
           {!all && where && !para.heading ? <span className="where">{where}</span> : null}
-          {r.kind === "changed" ? (
+          {r.kind === "changed" && r.cells && r.table ? (
+            <span>
+              The table has {countOf(r.cells[1], "column")} now. It had {r.cells[0]}.
+            </span>
+          ) : r.kind === "changed" ? (
             <Text para={r.to}>
               <Pieces pieces={r.pieces} />
+              {r.cells ? <span className="small muted"> {all && r.cells[0] !== r.cells[1] ? `${countOf(r.cells[1], "cell")} now, ${r.cells[0]} before.` : "The same words, in other cells of the row."}</span> : null}
             </Text>
           ) : r.kind === "added" ? (
             <Text para={r.para}>
-              <ins>{r.para.text}</ins>
+              <ins>{readsAs(r.para.text) || EMPTY}</ins>
             </Text>
           ) : r.kind === "removed" ? (
             <Text para={r.para}>
-              <del>{r.para.text}</del>
+              <del>{readsAs(r.para.text) || EMPTY}</del>
             </Text>
           ) : (
-            <Text para={r.para}>{r.para.text}</Text>
+            <Text para={r.para}>{readsAs(r.para.text) || EMPTY}</Text>
           )}
-          {show && r.kind !== "removed" ? (
+          {show && r.kind !== "removed" && readsAs(para.text) ? (
             <button type="button" className="go" onClick={() => show.go(para)}>
               {show.label}
             </button>

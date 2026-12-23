@@ -1,5 +1,6 @@
 import type { Node } from "prosemirror-model";
 import { hasTail, isEmpty, linesMark, NOTHING, numbersOf, richSchema, textOf, type Numbers } from "./rich.ts";
+import { TABLE_ROW, tableCells } from "./sop-format.ts";
 
 /**
  * The lines of a text and what became of each one. The comparison of two issues (DC-28), what changed since a reviewer
@@ -56,12 +57,20 @@ export function diff<T>(a: T[], b: T[], eq: (x: T, y: T) => boolean = (x, y) => 
 
 /** A piece of a changed paragraph: words kept, taken out or put in. */
 export type Piece = { kind: "same" | "del" | "ins"; text: string };
-/** One row of the comparison. A changed paragraph carries its words; an added or removed one only its text. */
+/**
+ * One row of the comparison. A changed paragraph carries its words; an added or removed one only its text. `cells` is on a row
+ * of a table whose words are all the same and stand in other cells: how many cells it had, and how many it has. `table` is on the
+ * row that speaks for its whole table (saidOnce).
+ */
 export type Row<P extends Para = Para> =
   | { kind: "same"; para: P; was: P }
   | { kind: "added"; para: P }
   | { kind: "removed"; para: P }
-  | { kind: "changed"; from: P; to: P; pieces: Piece[] };
+  | { kind: "changed"; from: P; to: P; pieces: Piece[]; cells?: [number, number]; table?: true };
+
+/** What a line says to a person: a row of a table is written "| a | | b |", and an empty cell in it says nothing. */
+export const readsAs = (text: string) => (TABLE_ROW.test(text) ? tableCells(text).filter(Boolean).join(" | ") : text);
+const sameWords = (a: string, b: string) => a === b || (TABLE_ROW.test(a) && TABLE_ROW.test(b) && readsAs(a) === readsAs(b));
 
 const words = (s: string) => s.split(/(\s+)/).filter(Boolean);
 
@@ -87,11 +96,15 @@ function likeness(a: string, b: string): number {
 
 /** Paragraph by paragraph; a paragraph taken out where a like one comes in is shown as changed, word by word. */
 export function compareParas<P extends Para>(a: P[], b: P[]): Row<P>[] {
-  const ops = diff(a, b, (x, y) => x.text === y.text && x.heading === y.heading);
+  // A column put in a table changes every row of it and the words of one. The rows are matched by their words, so each is told for what it is.
+  const ops = diff(a, b, (x, y) => x.heading === y.heading && sameWords(x.text, y.text));
   const rows: Row<P>[] = [];
   for (let i = 0; i < ops.length; ) {
     if (ops[i].op === "same") {
-      rows.push({ kind: "same", para: ops[i].b!, was: ops[i].a! });
+      const was = ops[i].a!, now = ops[i].b!, words = readsAs(now.text);
+      rows.push(was.text === now.text
+        ? { kind: "same", para: now, was }
+        : { kind: "changed", from: was, to: now, pieces: words ? [{ kind: "same", text: words }] : [], cells: [tableCells(was.text).length, tableCells(now.text).length] });
       i += 1;
       continue;
     }
@@ -100,13 +113,30 @@ export function compareParas<P extends Para>(a: P[], b: P[]): Row<P>[] {
     // Paired in order while they are alike; the rest is removed or added.
     let j = 0;
     for (; j < Math.min(dels.length, ins.length); j += 1) {
-      if (dels[j].heading !== ins[j].heading || likeness(dels[j].text, ins[j].text) < 0.4) break;
-      rows.push({ kind: "changed", from: dels[j], to: ins[j], pieces: wordPieces(dels[j].text, ins[j].text) });
+      const [was, now] = [readsAs(dels[j].text), readsAs(ins[j].text)];
+      if (dels[j].heading !== ins[j].heading || likeness(was, now) < 0.4) break;
+      rows.push({ kind: "changed", from: dels[j], to: ins[j], pieces: wordPieces(was, now) });
     }
     for (const p of dels.slice(j)) rows.push({ kind: "removed", para: p });
     for (const p of ins.slice(j)) rows.push({ kind: "added", para: p });
   }
   return rows;
+}
+
+/** The comparison as a person reads it: a column put in a table is one change, said once, and not again for each of its rows. */
+export function saidOnce<P extends Para>(rows: Row<P>[]): Row<P>[] {
+  // Which column of the table is which now, as its rows show it. A row that says otherwise had its words moved, so it is told by itself.
+  let told = "", now = new Map<number, number>(), was = new Map<number, number>();
+  return rows.flatMap((r): Row<P>[] => {
+    if (!TABLE_ROW.test((r.kind === "changed" ? r.to : r.para).text)) told = "";
+    if (r.kind !== "changed" || !r.cells || r.cells[0] === r.cells[1]) return [r];
+    const [a, b] = [r.from, r.to].map((p) => tableCells(p.text).flatMap((c, i) => (c ? [i] : [])));
+    const first = told !== r.cells.join();
+    if (first) (told = r.cells.join()), (now = new Map()), (was = new Map());
+    if (a.length !== b.length || a.some((from, i) => (now.get(from) ?? b[i]) !== b[i] || (was.get(b[i]) ?? from) !== from)) return [r];
+    a.forEach((from, i) => (now.set(from, b[i]), was.set(b[i], from)));
+    return first ? [{ ...r, table: true }] : [];
+  });
 }
 
 // ── The lines of a text written on its pages ──
@@ -157,6 +187,19 @@ export function linesIn(doc: Node, n: Numbers = numbersOf(doc)): Line[] {
     });
   });
   return out;
+}
+
+const spoken = (s: string) => (s.match(/[\p{L}\p{N}]+/gu) ?? []).join("");
+/** The line that says these words, as the comparison writes them: a line, the first cell of a row of a table, or the first line of a section named by them. */
+export function lineSaying(lines: Line[], text: string): Line | undefined {
+  const exact = lines.find((l) => l.text === text);
+  if (exact) return exact;
+  const want = spoken(text);
+  return (want ? lines.find((_, i) => {
+    let said = "";
+    for (let j = i; j < lines.length && said.length < want.length && want.startsWith(said); j += 1) said += spoken(lines[j].text);
+    return said === want;
+  }) : undefined) ?? lines.find((l) => l.place === text);
 }
 
 /** The line a place stands in. */

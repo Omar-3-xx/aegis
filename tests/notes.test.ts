@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getIssue, latestRound, openIssue, reviewsOf } from "../src/lib/documents.ts";
-import { follow, lineAt, linesIn, placeIn } from "../src/lib/lines.ts";
+import { writtenParas } from "../src/lib/compare.ts";
+import { follow, lineAt, lineSaying, linesIn, placeIn } from "../src/lib/lines.ts";
 import { createWithForms, needsReply, recordPackReview, requestSigned, returnPack, sendBack, sendPack } from "../src/lib/pack.ts";
 import {
   afterReview, answerNote, changeNote, commentsOn, deleteNote, leftToAnswer, notesOf, pagesOf, placeNotes, readLines, recordReading, sentNotes, settledNotes, unsentNotes, writeNote, type Note,
@@ -381,6 +382,14 @@ describe("each comment is answered on its line (DC-41)", () => {
 });
 
 describe("the second reading shows what became of each comment (DC-42)", () => {
+  it("DC-42 every change that is listed leads to its line on the page, a row of a table and a duty beside its role too", () => {
+    const lines = linesIn(richFrom(FULL, "SOP")), found = (text: string) => lineSaying(lines, text)?.text;
+    // Only the name of a section whose first line has a number of its own is not a line.
+    expect(writtenParas(FULL).map((p) => p.text).filter((t) => !found(t))).toEqual(["Procedure"]);
+    expect(["QA Specialist: - Reads the fridge", "| Time | Reading |", "| 9:00 | | 4 C |", "Scope", "Reading", "Read the fridge at 9:00."].map(found)).toEqual(["QA Specialist", "Time", "9:00", "Every sample fridge.", "Reading", "Read the fridge at 9:00."]);
+    expect(["Read the fridge at 10:00.", "| | |", "| 9:00 | 5 C |"].map(found)).toEqual([undefined, undefined, undefined]);
+  });
+
   it("DC-42 each comment with its answer, the line as it was and the line as it is now", async () => {
     const w = await makeWorld(), r = await underReview(w);
     const a = note(w, r.id, "8 C", "The limit is 8 degrees Celsius."), b = note(w, r.id, "door", "Which door?"), c = note(w, r.id, "log", "Name the form.");
