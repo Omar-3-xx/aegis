@@ -829,6 +829,48 @@ form:has(input[name="finished"]:checked) .to-save {
   font-size: 34px;
   line-height: 1.1;
 }
+/* Each figure of the month opens the list it was counted from. */
+.fig > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.fig > a:hover b,
+.fig > a[aria-current="true"] span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.month .figs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 620px) {
+  .month .figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.month-h h2 {
+  margin: 4px 0 6px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(26px, 3.2vw, 36px);
+  line-height: 1.15;
+}
+.month-h em {
+  color: var(--sig);
+}
+.month-h {
+  margin: 26px 0 16px;
+}
+details.more > summary {
+  cursor: pointer;
+  color: var(--grey);
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+details.more[open] > form {
+  margin: 8px 0 4px;
+}
 .figs.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -949,7 +991,14 @@ form:has(input[name="finished"]:checked) .to-save {
   display: none;
 }
 
+/* What is folded on the screen, whole on paper. */
+.onpaper {
+  display: none;
+}
 @media print {
+  .onpaper {
+    display: revert;
+  }
   @page {
     size: A4;
     margin: 14mm 12mm;

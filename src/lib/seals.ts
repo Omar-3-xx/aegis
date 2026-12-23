@@ -56,6 +56,8 @@ const LOCKED: Spec[] = [
   { kind: "au_findings ended", table: "au_findings", where: "t.closed_at IS NOT NULL OR t.struck_at IS NOT NULL" },
   ...["au_events", "cp_events", "dv_events", "rc_events", "br_events", "nc_events"].map(struck),
   { kind: "ar_reviews closed", table: "ar_reviews", where: "t.closed_at IS NOT NULL" },
+  { kind: "month_pages signed", table: "month_pages", where: "t.signed_at IS NOT NULL" },
+  { kind: "gaps_found mended", table: "gaps_found", where: "t.mended_at IS NOT NULL" },
   { kind: "ar_lines of a closed review", table: "ar_lines", where: "(SELECT r.closed_at FROM ar_reviews r WHERE r.id = t.review_id) IS NOT NULL" },
 ];
 
@@ -76,6 +78,7 @@ const PARTS: Spec[] = [
     kind: "cc_changes approved", table: "cc_changes", where: "t.decided_on IS NOT NULL",
     cols: ["record_id", "type", "today_is", "reason", "external", "class", "class_reason", "risk", "decided_on", "decided_by", "decision", "conditions", "takes_effect", "authority"],
   },
+  { kind: "month_pages kept", table: "month_pages", where: "t.figures IS NOT NULL", cols: ["month", "made_on", "made_at", "due_on", "figures", "frozen_at", "passed_at"] },
   {
     kind: "training_plans approved", table: "training_plans", where: "t.status IN ('approved', 'closed')",
     cols: ["approved_by", "approved_at", "approval_statement", "prepared_by", "year", "scope"],

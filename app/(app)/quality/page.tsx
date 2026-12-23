@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { qualityLists, startsFor } from "@/lib/home";
-import { alsoHere, hasAdministration, isOfQuality } from "@/lib/screens";
+import { alsoHere, hasAdministration, isOfQuality, wholeOf } from "@/lib/screens";
 import { db, requireUser } from "@/server/context";
 import { PageHead, Section } from "@/ui/ui";
 
@@ -42,6 +42,18 @@ export default async function Quality() {
           </li>
         ))}
       </ul>
+      {wholeOf(user).length ? (
+        <Section title="All of it together">
+          <nav className="starts" aria-label="All of it together" style={{ marginTop: 0 }}>
+            {wholeOf(user).map((d) => (
+              <Link key={d.href} href={d.href}>
+                <b>{d.label}</b>
+                <span>{d.about}</span>
+              </Link>
+            ))}
+          </nav>
+        </Section>
+      ) : null}
       {/* Whoever runs the system has these in Administration. */}
       {isOfQuality(user) && !hasAdministration(user) ? (
         <Section title="Behind the records">

@@ -3,6 +3,7 @@ import { capaReady, ceoLeft, findingName, GRADES, isInspection, PART_OF, settleA
 import { addEvent, addFinding, answerFinding, approveReport, auditing, closeAudit, closeFinding, confirmIndependent, finishReport, mayCheck, open, recordStep, saveReport, standing, type AnswerInput, type FindingInput } from "./audit-work.ts";
 import { openAnsweredCapa, type Source } from "./capa.ts";
 import type { DocumentInput } from "./issue-manager.ts";
+import { ceosOf } from "./heads.ts";
 import { lines, worker } from "./issue-setup.ts";
 import { getRecord, tell } from "./quality-record.ts";
 import { moment } from "./quality-steps.ts";
@@ -23,15 +24,13 @@ import { actorOf, getUser, listUsers, type User } from "./users.ts";
 
 type Part = Given["part"];
 export type Recipient = { user: User; part: Part };
-/** The title exactly, so that nobody of that office is taken for the person who holds it. */
-const CEO = /^(chief executive officer|ceo|c\.e\.o\.?|chief executive officer \(ceo\))$/i;
 const active = (u: User | null): u is User => !!u && u.status === "active";
 
 /** Everyone the papers of an audit are for, by the accounts AEGIS has. Who heads the area, who that person answers to, the Chief Executive Officer and, for pharmacovigilance, the QPPV. */
 export function recipientsOf(db: Db, line: Pick<AuditLine, "audit">): Recipient[] {
   const { audit: a } = line;
   const head = a.auditee_id ? getUser(db, a.auditee_id) : null;
-  const ceo = listUsers(db).filter((u) => active(u) && CEO.test(u.job_title.trim()));
+  const ceo = ceosOf(listUsers(db));
   const boss = head?.manager_hr_id ? (db.prepare("SELECT id FROM users WHERE hr_id = ?").get(head.manager_hr_id) as { id: number } | undefined) : undefined;
   const management = boss ? getUser(db, boss.id) : null;
   return [

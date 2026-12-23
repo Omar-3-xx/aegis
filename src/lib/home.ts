@@ -12,7 +12,7 @@ import type { Db } from "./store/db.ts";
 import { addDays, cairoDay, daysBetween } from "./time.ts";
 import { todoFor, type TodoItem } from "./todo.ts";
 import { can, type User } from "./users.ts";
-import { countOf } from "./words.ts";
+import { countOf, inWords } from "./words.ts";
 
 export type Start = { href: string; name: string; about: string; ar?: { name: string; about: string } };
 
@@ -128,7 +128,7 @@ export type HomeLists = {
 const VERBS: Record<string, string> = {
   "req-decide": "Read and decide", "req-start": "Start it", "periodic-owner": "Answer", periodic: "Decide",
   review: "Review", draft: "Write", send: "Send", comments: "Answer", settle: "Decide", replace: "Choose", unlock: "Unlock", back: "Give it", effect: "Decide", signature: "Confirm", paper: "Make it", "held-day": "Record it", "test-failed": "Arrange it", approve: "Sign and scan", feedback: "Answer", held: "Decide",
-  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "cp-review": "Review", "au-review": "Review", "au-summary": "Write", "au-word": "Confirm", "br-review": "Review", "br-hold": "Decide", "dv-review": "Review",
+  "test-write": "Write", "test-approve": "Read and sign", "qa-verify": "Verify", "qa-assess": "Assess", "qa-time": "Decide", "au-summary": "Write", "au-word": "Confirm", "month-sign": "Read and sign", "month-give": "Record it", gaps: "See them", "br-hold": "Decide", 
   "report-sort": "Sort it", safety: "Read and answer", "safety-call": "Call them", "safety-ceo": "Confirm", "safety-case": "Write it", "safety-nobody": "See the roles",
   "pc-sign": "Sign for it", "pc-print": "Print", "pc-new": "Print", "pc-collect": "Collect", "pc-destroy": "Record it", "pc-stamp": "Stamp",
 };
@@ -154,11 +154,10 @@ export function homeFor(db: Db, user: User, today = cairoDay()): HomeLists {
   };
 }
 
-const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 /** "Three things to do." and "أمامك 3 أشياء.": the second half of the headline of Home. */
 export function howMany(lang: Lang, n: number): string {
   if (lang === "ar") return n ? `أمامك ${countAr(n, "شيء واحد", "شيئان", "أشياء", "شيئًا")}.` : "لا شيء مطلوب منك الآن.";
-  return n ? `${n < NUMBERS.length ? countOf(n, "thing").replace(/^\d/, (d) => NUMBERS[Number(d)]) : countOf(n, "thing")} to do.` : "Nothing waits for you.";
+  return n ? `${inWords(n, "thing")} to do.` : "Nothing waits for you.";
 }
 
 /** When a piece of work is due, in words; null when nothing says. */

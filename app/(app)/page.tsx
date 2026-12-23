@@ -3,7 +3,10 @@ import { dateIn, inside, VERBS_AR, weekdayIn, type Lang, type Say } from "@/lib/
 import { currentBroadcasts } from "@/lib/broadcasts";
 import { dueForReview, getDocument, isReviewerOf, openIssue } from "@/lib/documents";
 import { dueWords, greetedAs, homeFor, howMany, onTheRoad, reportedBy, STATIONS, type Reported, type Task } from "@/lib/home";
+import { isCeo } from "@/lib/heads";
 import { canRaise } from "@/lib/issue-workflow";
+import { pagesForCeo } from "@/lib/month-pages";
+import { isQuality } from "@/lib/quality-record";
 import { readingOf, readsOnly, safetyDoor } from "@/lib/screens";
 import { cairoDay, cairoHour, showDate } from "@/lib/time";
 import { mayAsk } from "@/lib/sop-requests";
@@ -16,6 +19,8 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
 import { ActionForm } from "@/ui/client";
+import { InspectionPage } from "@/ui/inspection-page";
+import { MonthPaper } from "@/ui/month-page";
 import { titleOf, told } from "@/ui/told";
 import { InLang, Section, Table, Tag } from "@/ui/ui";
 import { removeItemsAction } from "./navigator/to-do/actions";
@@ -71,12 +76,27 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   // CM-02: the Inspector reads, so their Home is where to look, under whatever still waits for them (their own training).
   const reads = readsOnly(user);
   const safety = safetyDoor(user);
+  // MN-05: the page of the month is the Home of the Chief Executive Officer: the last one that was signed, or went to them unsigned.
+  const ceo = isCeo(user) && !isQuality(user);
+  const month = ceo ? pagesForCeo(store)[0] : null;
+  const greeting = head(reads && !now.length ? "What would you like to read?" : howMany(lang, now.length));
 
   return (
     <InLang lang={lang} className="home">
+      {ceo ? (
+        <>
+          {greeting}
+          {cast}
+          {month ? (
+            <MonthPaper store={store} user={user} page={month} f={month.figures!} onHome />
+          ) : (
+            <p className="note">{say("The page of each month reaches you here once the Quality Approver has read and signed it.", "تصلك هنا صفحة كل شهر بعد أن يقرأها مسؤول اعتماد الجودة ويوقّعها.")}</p>
+          )}
+        </>
+      ) : null}
       <div className={waiting.length || road.length ? "split" : "col"}>
         <div>
-          {head(reads && !now.length ? "What would you like to read?" : howMany(lang, now.length))}
+          {ceo ? null : greeting}
           {reviewed ? (
             <p className="note" role="status">
               {say("Your review of ", "تم تسجيل مراجعتك للوثيقة ")}
@@ -86,7 +106,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
               {say(" is recorded. Everyone has answered, and it went back to its author with the comments.", ". اكتملت ردود المراجعين، وعادت الوثيقة إلى كاتبها بالملاحظات.")}
             </p>
           ) : null}
-          {cast}
+          {ceo ? null : cast}
           {first ? <First task={first} {...words} /> : null}
           {others.length ? <Work rows={others.slice(0, SHOWN - 1)} {...words} /> : null}
           {now.length > SHOWN ? (
@@ -96,6 +116,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
             </details>
           ) : null}
 
+          {reads ? (
+            <Section title="Show me that it was done">
+              <InspectionPage store={store} user={user} asked={{}} onHome />
+            </Section>
+          ) : null}
           {reads ? (
             <nav className="starts" aria-label="What to read">
               {readingOf(user).map((d) => (

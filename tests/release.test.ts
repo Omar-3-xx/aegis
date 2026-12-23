@@ -548,7 +548,7 @@ describe("RL-11 RL-12 the disposition and the close", () => {
     expect(repeatsOf(w.db, second)).toEqual(["NCR-2026-001"]);
     expect(() => reviewReport(w.db, w.rep, "Read.", {}, h(9))).toThrow(/role does not allow/);
     reviewReport(w.db, w.controller, "Read with the QA Manager; EGPI's rejection goes to its next audit.", n, h(9));
-    expect(lastReview(w.db)).toMatchObject({ on: TODAY, by: "Mona Adel", due: "2027-01-14" });
+    expect(lastReview(w.db)).toMatchObject({ on: TODAY, by: "Mona Adel", due: "2027-01-10" });
   });
 
   it("RL-12 what waits on a person is in their To Do", async () => {

@@ -93,6 +93,8 @@ export const answerSaid = (a: { safety_case: 0 | 1 | null; serious: 0 | 1 | null
 /** The answer that stands, whoever wrote it: serious, or not. */
 export const isSerious = (q: Question): boolean => (q.by_hand ? q.by_hand_said === ANSWERS.serious : !!q.serious);
 export const tellsCeo = (q: Question): boolean => isSerious(q) && !q.ceo_at;
+/** Nobody told them yet, here or on the complaint it became. */
+export const ceoToTell = (db: Db, q: Question): boolean => tellsCeo(q) && !(q.complaint_id !== null && !!db.prepare("SELECT 1 FROM cp_events WHERE record_id = ? AND kind = 'ceo_told' AND struck_at IS NULL").get(q.complaint_id));
 export const wantsNumber = (q: Question): boolean => !q.by_hand && !!q.safety_case && !q.case_no;
 
 /** Each time one of them opened it, and each time Quality called them, the first one first. */

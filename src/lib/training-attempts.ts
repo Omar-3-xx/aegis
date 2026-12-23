@@ -287,6 +287,10 @@ export function listCertificates(db: Db, viewer: User, q = ""): Certificate[] {
   ).all(everyone, viewer.id, viewer.hr_id, like, like, like, like).map((c) => withValidity(db, c as Omit<Certificate, "valid_until">));
 }
 
+/** Every certificate of one person, the newest first. Whoever asks has read already whose record they may open. */
+export const certificatesOf = (db: Db, userId: number): Certificate[] =>
+  db.prepare(`${CERTIFICATE} WHERE c.user_id = ? ORDER BY c.id DESC`).all(userId).map((c) => withValidity(db, c as Omit<Certificate, "valid_until">));
+
 export function certificateOf(db: Db, trainingId: number): string | null {
   return (db.prepare("SELECT number FROM tt_certificates WHERE training_id = ?").get(trainingId) as { number: string } | undefined)?.number ?? null;
 }

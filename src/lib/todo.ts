@@ -10,23 +10,26 @@ import { sopOfAction } from "./request-links.ts";
 import { periodicLines, requestLines, throughSop } from "./requests-todo.ts";
 import { isBegun } from "./sop-writing.ts";
 import { QUIET_DAYS, requestsOfIssue } from "./sop-requests.ts";
+import { GAP_ORDER, GAPS, mendsGap, openGaps, type GapKind } from "./gaps.ts";
+import { monthSaid } from "./month-days.ts";
+import { pages, toGiveByHand } from "./month-pages.ts";
 import { canGiveFeedback, myFeedback, waitingFeedback } from "./feedback.ts";
 import { issueName, issueNumber, listIssues, missingToClear } from "./issue-manager.ts";
 import { actionsOf, whyNotClose } from "./issue-workflow.ts";
 import { capaLine } from "./capa.ts";
 import { AREAS, changeLine, myAssessments, type ChangeLine } from "./change-control.ts";
 import { APPROVER, isOpenAction, isQuality, KIND, listRecords, QUALITY, recordHref, stateName, weightOf, type Kind, type Next, type QaAction, type QaRecord } from "./quality-record.ts";
-import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, reviewDue, withPv } from "./complaint.ts";
+import { dutyWith as complaintWith, isMine as complaintMine, listComplaints, withPv } from "./complaint.ts";
 import { programmeDuties } from "./audit-plan.ts";
 import { canNow, dutyWith as ncWith, isMine as ncMine, listReports } from "./nonconformance.ts";
-import { dutyWith as dvWith, isMine as dvMine, listDeviations, reviewDue as dvReviewDue } from "./deviation.ts";
-import { dutyWith as releaseWith, holdsStanding, isMine as releaseMine, listReleases, reviewDue as releaseReviewDue } from "./release.ts";
+import { dutyWith as dvWith, isMine as dvMine, listDeviations } from "./deviation.ts";
+import { dutyWith as releaseWith, holdsStanding, isMine as releaseMine, listReleases } from "./release.ts";
 import { aboutAudit, isMine as auditMine, listAudits, noticeDue, STEPS as AUDIT_STEPS, stepOpen, wordWithNotice, type AuditDuty, type StepKind as AuditStep } from "./audit-record.ts";
 import type { Duty } from "./quality-steps.ts";
 import { dutyWith, isMine, lastMock, listRecalls } from "./recall.ts";
 import { checkDue, checksDue } from "./recall-contacts.ts";
 import { lineOf, notesOf, reportsBy, sortsOf, standingOf, waitingReports } from "./report.ts";
-import { answerSaid, answersOf, callKey, pvPeople, pvSignsIn, questionKey, questionsToFinish, readsSafety, tellsCeo, toCall, waitingQuestions, waitsSince, wantsNumber, whoHasIt } from "./safety.ts";
+import { answerSaid, answersOf, callKey, pvPeople, pvSignsIn, questionKey, questionsToFinish, readsSafety, ceoToTell, toCall, waitingQuestions, waitsSince, wantsNumber, whoHasIt } from "./safety.ts";
 import { yearToWrite } from "./holidays.ts";
 import { openDesk, passedTo, type Hands, type Owner } from "./one-owner.ts";
 import type { Db } from "./store/db.ts";
@@ -50,13 +53,13 @@ export const TODO_LABELS: Record<TodoGroup, string> = { incoming: "Incoming", ou
 export const TODO_LABELS_AR: Record<TodoGroup, string> = { incoming: "المطلوب منك", outgoing: "عند غيرك", notifications: "جديد", reminders: "تذكيراتك" };
 /** The part of AEGIS a line comes from, for whoever reads it in Arabic. */
 export const MODULE_AR: Record<TodoItem["module"], string> = {
-  Documents: "الوثائق", Training: "التدريب", "Staff link": "قائمة الموظفين", Access: "الحسابات", Issues: "المشاكل", CAPA: "CAPA", Changes: "التغييرات", Complaints: "الشكاوى", Recalls: "الاسترجاع", Audits: "التدقيق", Releases: "التشغيلات", "Non-conformance": "عدم المطابقة", Deviations: "الانحرافات", Reports: "البلاغات", Safety: "اليقظة الدوائية", System: "النظام", Reminders: "تذكيراتك",
+  Documents: "الوثائق", Training: "التدريب", "Staff link": "قائمة الموظفين", Access: "الحسابات", Issues: "المشاكل", CAPA: "CAPA", Changes: "التغييرات", Complaints: "الشكاوى", Recalls: "الاسترجاع", Audits: "التدقيق", Releases: "التشغيلات", "Non-conformance": "عدم المطابقة", Deviations: "الانحرافات", Reports: "البلاغات", Month: "الشهر", Safety: "اليقظة الدوائية", System: "النظام", Reminders: "تذكيراتك",
 };
 
 export type TodoItem = {
   key: string;
   group: TodoGroup;
-  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reports" | "Safety" | "System" | "Reminders";
+  module: "Documents" | "Training" | "Staff link" | "Access" | "Issues" | "CAPA" | "Changes" | "Complaints" | "Recalls" | "Audits" | "Releases" | "Non-conformance" | "Deviations" | "Reports" | "Safety" | "Month" | "System" | "Reminders";
   title: string;
   detail: string;
   href: string;
@@ -69,8 +72,8 @@ export type TodoItem = {
   clearable: boolean;
   /** GEN-06: harm to a patient stands before everything, then a real recall. */
   first: 0 | 1 | 2;
-  /** MS-03: a step that protects nobody by itself waits for the message of the morning; one that comes back on a new day under the same name is told on that day. */
-  tells?: "wait" | "day";
+  /** MS-03: a step that protects nobody by itself waits for the message of the morning; one that comes back on a new day under the same name is told on that day; what is missing in AEGIS itself is on Home and never told (GP-01). */
+  tells?: "wait" | "day" | "never";
   /** MS-03: it is sent to the Authority, so its last day is told at once. */
   authority?: true;
   /** GEN-14: whose it may be, when it is not one person's alone. */
@@ -240,6 +243,8 @@ export function allWorkOf(db: Db, user: User, today = cairoDay(), now = momentOf
   releasesToDo(db, user, today, add);
   deviationsToDo(db, user, today, add);
   accessToDo(db, user, today, add);
+  monthToDo(db, user, today, add);
+  gapsToDo(db, user, add);
 
   if (canGiveFeedback(user)) {
     for (const f of myFeedback(db, user.id)) {
@@ -316,6 +321,34 @@ export function todoFor(db: Db, user: User, today = cairoDay(), now = momentOf(t
     list.push({ ...work, key: `back:${p.id}`, title: `${holder.name}: ${work.title}`, detail: `${holder.name} says it is not theirs. Give it to the right person, or send it back`, note: p.reason, href: `/not-mine?item=back:${p.id}`, opens: work.key.startsWith("training:") ? "/training/matrix" : work.href.replace(/\/review$/, ""), since: p.at, hands: undefined, sender: undefined });
   }
   return list;
+}
+
+/** MN-03, MN-04: the page of a month to read and sign, and the one the Chief Executive Officer cannot open for themselves. */
+function monthToDo(db: Db, user: User, today: string, add: Add) {
+  if (!isQuality(user)) return;
+  for (const p of pages(db).filter((x) => !x.signed_at)) {
+    const base = { module: "Month" as const, title: `The month: ${monthSaid(p.month)}`, href: `/month/${p.month}`, due: p.due_on, since: p.made_at, on: ["month", p.month] as [string, string], hands: { right: "approveQuality" } as Hands };
+    const key = `month-sign:${p.month}`;
+    if (can(user, "approveQuality")) add({ ...base, key, group: "incoming", detail: `Read what is late and what came back, and sign${p.passed_at ? ". It went on to the Chief Executive Officer unsigned" : ""}` });
+    else if (p.due_on < today) add({ ...base, key: `month-wait:${p.month}`, group: "outgoing", ...withWhom(key, "the Quality Approver", "to read and sign it") });
+  }
+  for (const p of toGiveByHand(db)) {
+    add({
+      key: `month-give:${p.month}${p.signed_at ? "" : ":unsigned"}`, group: "incoming", module: "Month", title: `The month: ${monthSaid(p.month)}`, detail: "Print it, give it to the Chief Executive Officer, who cannot sign in, and write how", href: `/month/${p.month}#ceo`, due: null, since: (p.signed_at ?? p.passed_at)!,
+      on: ["month", p.month], hands: { right: "manageIssues", first: [p.signed_by], on: ["month", p.month] },
+    });
+  }
+}
+
+const GAP_MODULE: Record<GapKind, TodoItem["module"]> = { sops: "Training", titles: "Training", passwords: "Access", roles: "Access", forms: "Documents" };
+/** GP-01: what is missing, one line for each kind, with whoever can mend it. It stays until it is mended, and no message is sent. */
+function gapsToDo(db: Db, user: User, add: Add) {
+  if (!isQuality(user)) return;
+  const open = openGaps(db);
+  for (const kind of GAP_ORDER.filter((k) => mendsGap(user, k))) {
+    const these = open.filter((g) => g.kind === kind), g = GAPS[kind];
+    if (these.length) add({ key: `gaps:${kind}`, group: "incoming", module: GAP_MODULE[kind], title: g.title, detail: `${countOf(these.length, g.one, g.many)}. ${g.why}`, href: `/gaps#${kind}`, due: null, since: these[0].found_at, hands: { right: g.right }, tells: "never" });
+  }
 }
 
 /** The access review comes into the System Administrators' list this many days before it is due. */
@@ -530,8 +563,7 @@ function safetyToDo(db: Db, user: User, now: string, add: Add) {
   for (const q of questionsToFinish(db)) {
     const since = (q.by_hand ?? q.answered_at) as string;
     const base = { module: "Safety" as const, href: `/safety/${q.id}`, since, on: ["safety", q.ref] as [string, string] };
-    const told = q.complaint_id !== null && !!db.prepare("SELECT 1 FROM cp_events WHERE record_id = ? AND kind = 'ceo_told' AND struck_at IS NULL").get(q.complaint_id);
-    if (tellsCeo(q) && !told && can(user, "approveQuality")) add({ ...base, key: `safety-ceo:${q.id}`, group: "incoming", title: `${q.ref} Tell the Chief Executive Officer`, detail: `${q.by_hand ? "Pharmacovigilance" : q.answerer} says it is a safety case, and serious`, due: cairoDay(since), first: 0, urgent: true, hands: { right: "approveQuality", on: base.on } });
+    if (ceoToTell(db, q) && can(user, "approveQuality")) add({ ...base, key: `safety-ceo:${q.id}`, group: "incoming", title: `${q.ref} Tell the Chief Executive Officer`, detail: `${q.by_hand ? "Pharmacovigilance" : q.answerer} says it is a safety case, and serious`, due: cairoDay(since), first: 0, urgent: true, hands: { right: "approveQuality", on: base.on } });
     if (pv && wantsNumber(q)) add({ ...base, key: `safety-case:${q.id}`, group: "incoming", title: `${q.ref} The number of the safety case`, detail: "Write its number in the safety database, when it has one", due: null, hands: { right: "answerSafety", first: [q.answered_by], on: base.on } });
   }
   newsOfSafety(db, user, now, add);
@@ -625,9 +657,6 @@ function complaintsToDo(db: Db, user: User, today: string, add: Add) {
     skip: (d, _, r) => withPv(r, d),
     tells: (d) => (CAN_WAIT.cp.includes(d.key) ? "wait" : undefined),
   }, today, add);
-  if (!can(user, "manageIssues")) return;
-  const due = reviewDue(db);
-  if (due && due <= today) add({ key: `cp-review:${due}`, group: "incoming", module: "Complaints", title: "The monthly review of the Complaint Log", detail: "Read what is open, what is late and what came back", href: `${KIND.complaint.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["complaint-log", "monthly review"] } });
 }
 
 /** RL-01 to RL-12: what each batch and each non-conformance report waits for; and Quality is told when the month's report is due. */
@@ -648,9 +677,6 @@ function releasesToDo(db: Db, user: User, today: string, add: Add) {
       add({ key: `br-hold:${h.id}`, group: "incoming", module: "Releases", title: `${h.number} ${h.title}`, detail: `On hold since ${showDate(cairoDay(h.at))}: lift the hold, or report it on a non-conformance report`, href: `${KIND.release.path}/${h.number}?tab=stock`, due: null, since: h.at, urgent: true, hands: { right: "approveQuality", on: ["release", h.number] } });
     }
   }
-  if (!can(user, "manageIssues")) return;
-  const due = releaseReviewDue(db);
-  if (due && due <= today) add({ key: `br-review:${due}`, group: "incoming", module: "Releases", title: "The monthly report of releases and non-conformances", detail: "Report the batches released, rejected and held, and the reports open, to the QA Manager", href: `${KIND.release.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["release-register", "monthly report"] } });
 }
 
 /** DV-02 to DV-12: what each deviation waits for, in the list of the person whose part it is; and Quality is told when the log is to be read. */
@@ -659,9 +685,6 @@ function deviationsToDo(db: Db, user: User, today: string, add: Add) {
     module: "Deviations", key: "dv", owner: "who follows it for Quality", since: (r) => r.dev.found_at, mine: dvMine, who: dvWith, signs: (d) => d.part === "approver", first: (r) => (r.class?.class === "critical" ? 0 : 2),
     tells: (d) => (CAN_WAIT.dv.includes(d.key) ? "wait" : undefined),
   }, today, add);
-  if (!can(user, "manageIssues")) return;
-  const due = dvReviewDue(db);
-  if (due && due <= today) add({ key: `dv-review:${due}`, group: "incoming", module: "Deviations", title: "The monthly review of the Deviation Log", detail: "Read what is open, what is late, its trends and what came back", href: `${KIND.deviation.path}?review=1`, due, since: `${due}T00:00:00.000Z`, hands: { right: "manageIssues", on: ["deviation-log", "monthly review"] } });
 }
 
 const EVERY_FEW_DAYS = new Set(["daily", "weekly"]);

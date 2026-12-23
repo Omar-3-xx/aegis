@@ -5,9 +5,11 @@ import { createDocument, getIssue, jobTitlesOf, recordApproval, recordReview, re
 import { confirmSignature, decideEffect, signatureToConfirm, unsigned } from "../src/lib/effect-day.ts";
 import { filesDir, storeFile } from "../src/lib/files.ts";
 import { whatIsReadTogether } from "../src/lib/review-round.ts";
+import { addHoliday } from "../src/lib/holidays.ts";
 import { prepareStore } from "../src/lib/setup.ts";
 import { MESSAGES } from "../src/lib/store/message-schema.ts";
 import { NOTES } from "../src/lib/store/note-schema.ts";
+import { MONTHS_AND_FILES } from "../src/lib/store/month-schema.ts";
 import { REQUESTS } from "../src/lib/store/request-schema.ts";
 import { TEST_WRITERS } from "../src/lib/store/writer-schema.ts";
 import { PV_ROLES, REPORTS } from "../src/lib/store/report-schema.ts";
@@ -35,9 +37,16 @@ import { zipRead } from "../src/lib/word.ts";
 import { codeAt, newSecret } from "../src/lib/auth/totp.ts";
 import { actorOf, bootstrapAdmin, createUser, getUser, grantRole, issueSetupCode, listUsers, secondFactorNeed, setPasswordWithCode, type Role, type User } from "../src/lib/users.ts";
 
+/** The schema as it was before 33: no page of a month, nothing kept of what is missing, and no inspection file (MN, GP, IN). */
+export function beforeSchema33(sql: string): string {
+  const out = sql.replace(MONTHS_AND_FILES, "");
+  if (out.includes("month_pages") || out.includes("gaps_found") || out.includes("inspection_files")) throw new Error("beforeSchema33 left part of schema 33 behind.");
+  return out;
+}
+
 /** The schema as it was before 32: nobody asked for an SOP in AEGIS, and no action was tied to one (DC-44 to DC-49, CA-10, CA-11). */
 export function beforeSchema32(sql: string): string {
-  const out = sql.replace(REQUESTS, "");
+  const out = beforeSchema33(sql).replace(REQUESTS, "");
   if (out.includes("sop_requests") || out.includes("capa_counts")) throw new Error("beforeSchema32 left part of schema 32 behind.");
   return out;
 }
@@ -323,6 +332,9 @@ export function effectiveDocument(w: World, opts: DocOptions = {}) {
   const { document, issue } = documentInReview(w, opts);
   return { document, issue: approve(w, issue.id) };
 }
+
+/** The official holidays of 2027 are written, so nothing of the store itself is late in January. The day is far from every date of a test. */
+export const nextHolidays = (w: World) => void addHoliday(w.db, w.admin, { from: "2027-12-24", to: "", name: "A day of the test suite" }, TODAY);
 
 export function auditActions(db: Db): string[] {
   return (db.prepare("SELECT action FROM audit_events ORDER BY seq").all() as { action: string }[]).map((r) => r.action);

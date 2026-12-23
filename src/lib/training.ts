@@ -184,7 +184,7 @@ export function matrixDocuments(db: Db): { id: number; code: string; title: stri
 /** Job titles with no documents, and documents with no job title, for Quality's review of the matrix (RA-001, R-13). */
 export function matrixGaps(db: Db) {
   const titles = (db.prepare(
-    `SELECT DISTINCT u.job_title FROM users u WHERE u.status = 'active' AND u.job_title <> '' AND NOT EXISTS (SELECT 1 FROM matrix m WHERE m.job_title = u.job_title) ORDER BY 1`,
+    `SELECT DISTINCT u.job_title FROM users u WHERE u.status = 'active' AND u.job_title <> '' AND NOT EXISTS (SELECT 1 FROM matrix m JOIN documents d ON d.id = m.document_id WHERE m.job_title = u.job_title AND d.cancelled = 0) ORDER BY 1`,
   ).all() as { job_title: string }[]).map((r) => r.job_title);
   const documents = db.prepare(
     `SELECT d.code, d.title FROM documents d WHERE d.cancelled = 0 AND EXISTS (SELECT 1 FROM issues i WHERE i.document_id = d.id AND i.status = 'effective')
@@ -249,7 +249,7 @@ export function onMover(db: Db, userId: number, today = cairoDay()): { given: nu
       `SELECT t.id, t.title FROM training t WHERE t.user_id = ? AND t.status = 'open' AND t.kind IN ('issue', 'joiner', 'mover', 'refresher') AND t.document_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM matrix m WHERE m.document_id = t.document_id AND m.job_title = ?) ORDER BY t.id`,
     ).all(user.id, user.job_title) as { id: number; title: string }[]);
-    for (const t of old) db.prepare("UPDATE training SET status = 'superseded' WHERE id = ? AND status = 'open'").run(t.id);
+    for (const t of old) db.prepare("UPDATE training SET status = 'superseded', reason = ? WHERE id = ? AND status = 'open'").run(`They moved to ${user.job_title}`, t.id);
     let count = 0;
     for (const d of needed) {
       if (hasOpenOrDone(db, user.id, d.issue_id)) continue;

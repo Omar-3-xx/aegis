@@ -7,7 +7,7 @@ import { cancelCapa, openCapa } from "../src/lib/capa.ts";
 import {
   closeComplaint, classify, coverByCapa, decideComplaint, editComplaint, finishReport, logComplaint, openComplaint, recordStep, reviewLog, saveFindings, strikeStep, withdrawComplaint, withdrawStops, type ClassifyInput, type ComplaintInput, type DecideInput, type StepInput,
 } from "../src/lib/complaint-work.ts";
-import { closeMissing, complaintLine, dutyWith, FINDING_KEYS, isMine, keptUntil, lastReview, listComplaints, productsKnown, reviewOf, stepOpen, STEPS, type ComplaintLine, type StepKind } from "../src/lib/complaint.ts";
+import { closeMissing, complaintLine, dutyWith, FINDING_KEYS, isMine, keptUntil, lastReview, listComplaints, productsKnown, reviewDue, reviewOf, stepOpen, STEPS, type ComplaintLine, type StepKind } from "../src/lib/complaint.ts";
 import { addHoliday } from "../src/lib/holidays.ts";
 import { changeOwner, evidenceOf, getRecord, journalOfRecord, listRecords, seenRecord, weightOf, writeNote } from "../src/lib/quality-record.ts";
 import { joinTeam, leaveTeam } from "../src/lib/quality-steps.ts";
@@ -666,17 +666,16 @@ describe("CP-08 CP-09 the log, its review and To Do", () => {
     const again = start(w);
     sorted(w, again);
     expect(lastReview(w.db)).toBeNull();
-    const due = (day: string) => todoFor(w.db, w.fresh(w.controller), day).find((t) => t.key.startsWith("cp-review"));
-    expect(due(addDays(TODAY, 20))).toBeUndefined();
-    expect(due(addDays(TODAY, 32))).toMatchObject({ module: "Complaints", due: "2027-01-14" });
+    // MN-03: it is read with the page of the month, so it has no line of its own in anybody's list.
+    expect(reviewDue(w.db)).toBe("2027-01-10");
+    expect(todoFor(w.db, w.fresh(w.controller), "2027-01-20").some((t) => t.key.startsWith("cp-review"))).toBe(false);
     expect(() => reviewLog(w.db, w.rep, "All read.", h(2))).toThrow(/role does not allow/);
     expect(() => reviewLog(w.db, w.controller, "", h(2))).toThrow(/what the review found/);
     const found = reviewOf(listComplaints(w.db, w.controller, { view: "all" }, h(31 * 24)));
     expect(found).toEqual({ open: 2, late: ["CMP-2026-002", "CMP-2026-001"], overThirty: ["CMP-2026-002", "CMP-2026-001"], repeated: ["CMP-2026-002 (after CMP-2026-001)"] });
     reviewLog(w.db, w.controller, "Broken tablets came back. A CAPA follows.", h(31 * 24));
-    expect(lastReview(w.db)).toEqual({ on: "2027-01-14", by: "Mona Adel", due: "2027-02-14" });
-    expect(due("2027-02-13")).toBeUndefined();
-    expect(due("2027-02-14")).toMatchObject({ due: "2027-02-14" });
+    expect(lastReview(w.db)).toEqual({ on: "2027-01-14", by: "Mona Adel", due: "2027-02-08" });
+    expect(reviewDue(w.db)).toBe("2027-02-08");
   });
 
   it("CP-04 CP-09 a duty is in the list of the person whose part it is, and Quality logs what nobody logged", async () => {

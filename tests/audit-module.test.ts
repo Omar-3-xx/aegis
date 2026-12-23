@@ -686,12 +686,13 @@ describe("AU-10 the logs, the review and the year", () => {
     const w = await makeProgramme();
     expect(reviewDue(w.db)).toBeNull();
     const id = sent(w, ["major"]);
-    expect(reviewDue(w.db)).toBe("2027-01-16");
-    expect(todoFor(w.db, w.controller, "2027-01-16").some((t) => t.title.includes("Audit Finding and CAPA Log"))).toBe(true);
+    // MN-03: it is read with the page of the month, so it has no line of its own in anybody's list.
+    expect(reviewDue(w.db)).toBe("2027-01-10");
+    expect(todoFor(w.db, w.controller, "2027-01-16").some((t) => t.title.includes("Audit Finding and CAPA Log"))).toBe(false);
     expect(reviewOf(w.db, listAudits(w.db, w.controller, { view: "all" }, on("2027-01-20")), "2027-01-20")).toMatchObject({ open: 1, findings: 1, late: [numberOf(w, id)] });
     expect(() => reviewLog(w.db, w.rep, "All is well.", h(70))).toThrow();
     reviewLog(w.db, w.controller, "One finding waits for its answer.", on("2027-01-16"));
-    expect(lastReview(w.db)).toMatchObject({ on: "2027-01-16", by: "Mona Adel", due: "2027-02-16" });
+    expect(lastReview(w.db)).toMatchObject({ on: "2027-01-16", by: "Mona Adel", due: "2027-02-08" });
     expect(searchAudit(w.db, { action: "Audit Log reviewed" })[0].summary).toContain("1 findings open in 1 audits");
   });
 
@@ -1496,11 +1497,10 @@ describe("AU-10 and AU-11 the clocks, the lists and the reports", () => {
     expect(planOf(w.db, 2028)).toMatchObject({ strategy: "Pharmacovigilance every year.", room: "Two weeks in June.", qppv: "" });
   });
 
-  it("AU-10 the review is asked for on its day, and not before", async () => {
+  it("AU-10 the review of the log is no duty of its own: it is read with the page of the month", async () => {
     const w = await makeProgramme();
     sent(w, []);
-    expect(programmeDuties(w.db, "2027-01-15")).toEqual([]);
-    expect(programmeDuties(w.db, "2027-01-16").map((d) => d.key)).toEqual(["review:2027-01-16"]);
+    expect(programmeDuties(w.db, "2027-01-20")).toEqual([]);
     expect(readsProgramme(w.inspector)).toBe(true);
     expect(readsProgramme(w.rep)).toBe(false);
   });
@@ -1914,12 +1914,12 @@ describe("AU-07 to AU-10 who is asked, and when", () => {
     expect(getRecord(w.db, gone)!.state).toBe("withdrawn");
   });
 
-  it("AU-10 the next review is a month after the last one", async () => {
+  it("AU-10 the next review is with the page of the month its last one is in", async () => {
     const w = await makeProgramme();
     sent(w, []);
-    expect(reviewDue(w.db)).toBe("2027-01-16");
-    reviewLog(w.db, w.controller, "Nothing open and nothing late.", on("2026-12-20"));
-    expect(reviewDue(w.db)).toBe("2027-01-20");
+    expect(reviewDue(w.db)).toBe("2027-01-10");
+    reviewLog(w.db, w.controller, "Nothing open and nothing late.", on("2027-01-05"));
+    expect(reviewDue(w.db)).toBe("2027-02-08");
   });
 });
 

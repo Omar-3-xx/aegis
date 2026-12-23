@@ -200,8 +200,8 @@ const nearDay = (today: string) => [addDays(today, SOON_DAYS), addWorkingDays(to
 
 // ── The morning ──
 
-/** What a person has to do: what waits for them, and their own reminders whose day has come. */
-const toDo = (list: TodoItem[], today: string) => list.filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today));
+/** What a person has to do: what waits for them, and their own reminders whose day has come. What is missing in AEGIS itself is on Home, and is told to nobody (GP-01). */
+const toDo = (list: TodoItem[], today: string) => list.filter((i) => i.tells !== "never").filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today));
 /** News that is worth a message by itself: what AEGIS told this person, a certificate that ends, and what became of their report. */
 const newsOf = (list: TodoItem[], from: string) => list.filter((i) => i.group === "notifications" && /^(notice|cert-|report-)/.test(i.key) && cairoDay(i.since) >= from);
 

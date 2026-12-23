@@ -1,4 +1,5 @@
 import { mayWrite } from "./issue-manager.ts";
+import { readAgainBy } from "./month-days.ts";
 import { APPROVER, isEnded, isQuality, listRecords, QUALITY, runs, type Next, type QaRecord, type RecordFilter, type State } from "./quality-record.ts";
 import { capasNaming, keptFor, mayRecord, teamOf, type Duty, type Member, type Part } from "./quality-steps.ts";
 import { CAUSE_KEYS } from "./store/deviation-schema.ts";
@@ -425,16 +426,16 @@ export function trendOf(rows: DvLine[], from: string, to: string, today = cairoD
   return t;
 }
 
-/** The last review of the log, and the day the next one is due: a month after it, or after the first deviation. */
+/** The last review of the log, and the day the next one is due: with the page of the month it is in, or the first deviation (MN-03). */
 export function lastReview(db: Db): { on: string; by: string; due: string } | null {
   const row = db.prepare("SELECT at, actor_name FROM audit_events WHERE entity = 'deviation-log' AND action = 'Deviation Log reviewed' ORDER BY seq DESC LIMIT 1").get() as { at: string; actor_name: string } | undefined;
-  return row ? { on: cairoDay(row.at), by: row.actor_name, due: addMonths(cairoDay(row.at), 1) } : null;
+  return row ? { on: cairoDay(row.at), by: row.actor_name, due: readAgainBy(db, cairoDay(row.at)) } : null;
 }
 export function reviewDue(db: Db): string | null {
   const last = lastReview(db);
   if (last) return last.due;
   const { first } = db.prepare("SELECT MIN(opened_on) AS first FROM qa_records WHERE kind = 'deviation'").get() as { first: string | null };
-  return first ? addMonths(first, 1) : null;
+  return first ? readAgainBy(db, first) : null;
 }
 
 /**

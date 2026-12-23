@@ -92,7 +92,7 @@ const B = [
   ["77 what they did before it was sorted is lost", SO, "      carryPv(db, user, id, p, now);\n", "", S, "RP-06 what they did"],
   ["78 the earlier answer stands beside the later one", CW, "  if (kind === \"pv_answer\") strikeAnswer(db, user, id, now);\n", "", S, "RP-06 what they did"],
   ["79 Quality writes the answer while they can sign in", CW, "  if (kind === \"pv_answer\" && line.asked && pvSignsIn(pvPeople(db))) throw", "  if (false) throw", S, "RP-06 what they did"],
-  ["80 nobody is asked to tell the Chief Executive Officer", TD, "    if (tellsCeo(q) && !told && can(user, \"approveQuality\")) add(", "    if (false && !told) add(", S, "RP-06 a serious case"],
+  ["80 nobody is asked to tell the Chief Executive Officer", TD, "    if (ceoToTell(db, q) && can(user, \"approveQuality\")) add(", "    if (false) add(", S, "RP-06 a serious case"],
   ["81 anybody writes that the Chief Executive Officer was told", SW, "  assertCan(user, \"approveQuality\");\n", "", S, "RP-06 a serious case"],
   ["82 the number of a case is written over", SW, "  if (q.case_no) throw", "  if (false) throw", S, "RP-06 a serious case"],
   ["83 the answer on a report kept with an earlier one reaches nobody", SW, "standingOf(db, reportById(db, q.report_id as number) as Report).record;", "null;", S, "RP-06 RP-04 whoever"],

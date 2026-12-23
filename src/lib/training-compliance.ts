@@ -14,7 +14,7 @@ export type Tally = { due: number; done: number; onTime: number; open: number; p
 
 type Row = {
   user_id: number; name: string; hr_id: string; job_title: string; department: string | null; manager_hr_id: string | null;
-  kind: string; status: "open" | "done"; due_on: string; done_at: string | null; code: string | null; doc_title: string | null;
+  kind: string; title: string; status: "open" | "done"; due_on: string; done_at: string | null; code: string | null; doc_title: string | null;
 };
 
 const KINDS: Record<string, string> = {
@@ -43,15 +43,26 @@ function worstFirst<T extends Tally & { label: string }>(list: T[]): T[] {
   return list.sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101) || b.open - a.open || a.label.localeCompare(b.label));
 }
 
-export function trainingCompliance(db: Db, opts: { year: number; today?: string; managerHrId?: string }) {
-  const today = opts.today ?? cairoDay();
-  const rows = db.prepare(
-    `SELECT t.user_id, u.name, u.hr_id, u.job_title, u.department, u.manager_hr_id, t.kind, t.status, t.due_on, t.done_at, d.code, d.title AS doc_title
+/** Every piece of training that was due by today, in one year or in one month (MN-02): what every figure of it is counted from. */
+function dueRows(db: Db, period: string, today: string, managerHrId?: string): Row[] {
+  return db.prepare(
+    `SELECT t.user_id, u.name, u.hr_id, u.job_title, u.department, u.manager_hr_id, t.kind, t.title, t.status, t.due_on, t.done_at, d.code, d.title AS doc_title
      FROM training t JOIN users u ON u.id = t.user_id LEFT JOIN documents d ON d.id = t.document_id
      WHERE u.status = 'active' AND t.kind NOT IN ('correction', 'external') AND t.status IN ('open', 'done')
-       AND substr(t.due_on, 1, 4) = ? AND (t.status = 'done' OR t.due_on < ?)
-       ${opts.managerHrId ? "AND u.manager_hr_id = ? COLLATE NOCASE" : ""}`,
-  ).all(...(opts.managerHrId ? [String(opts.year), today, opts.managerHrId] : [String(opts.year), today])) as Row[];
+       AND substr(t.due_on, 1, ?) = ? AND (t.status = 'done' OR t.due_on < ?)
+       ${managerHrId ? "AND u.manager_hr_id = ? COLLATE NOCASE" : ""} ORDER BY t.due_on, u.name, t.id`,
+  ).all(...[period.length, period, today, ...(managerHrId ? [managerHrId] : [])]) as Row[];
+}
+
+/** MN-02: the training that was due in one month: the figure, and every piece it is counted from. */
+export function trainingOfMonth(db: Db, month: string, today = cairoDay()): Tally & { rows: { who: string; what: string; due: string; done: string | null }[] } {
+  const rows = dueRows(db, month, today);
+  return { ...tally(rows), rows: rows.map((r) => ({ who: r.name, what: r.title, due: r.due_on, done: r.done_at ? cairoDay(r.done_at) : null })) };
+}
+
+export function trainingCompliance(db: Db, opts: { year: number; today?: string; managerHrId?: string }) {
+  const today = opts.today ?? cairoDay();
+  const rows = dueRows(db, String(opts.year), today, opts.managerHrId);
 
   const byPerson = worstFirst([...group(rows, (r) => String(r.user_id))].map(([, list]) => ({
     label: list[0].name, hrId: list[0].hr_id, jobTitle: list[0].job_title, department: list[0].department ?? "", ...tally(list),

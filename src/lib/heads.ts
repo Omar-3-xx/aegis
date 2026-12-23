@@ -1,3 +1,4 @@
+import { CEO_TITLES } from "./store/month-schema.ts";
 import type { User } from "./users.ts";
 
 /**
@@ -13,3 +14,9 @@ export function headOf(users: User[], department: string): User | null {
   const leads = top.filter((h) => working.some((u) => u.manager_hr_id?.toLowerCase() === h.hr_id.toLowerCase()));
   return top.length === 1 ? top[0] : leads.length === 1 ? leads[0] : null;
 }
+
+/** The title exactly, so that nobody of that office is taken for the person who holds it. */
+const CEO = new Set<string>(CEO_TITLES);
+/** Whether this person is the Chief Executive Officer. No role says so: the staff list does. */
+export const isCeo = (user: Pick<User, "job_title" | "status">): boolean => user.status === "active" && CEO.has(user.job_title.trim().toLowerCase());
+export const ceosOf = (users: User[]): User[] => users.filter(isCeo);

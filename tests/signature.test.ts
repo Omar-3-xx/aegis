@@ -14,6 +14,9 @@ import { FINDING_KEYS } from "../src/lib/complaint.ts";
 import { decideMinor, decideStock, endChange } from "../src/lib/small-path.ts";
 import { closeDeviation, decideBatch } from "../src/lib/deviation-work.ts";
 import { closeReport, dispose } from "../src/lib/nonconformance-work.ts";
+import { printOf, settleMonths, signMonth } from "../src/lib/month.ts";
+import { figuresOf } from "../src/lib/month-figures.ts";
+import { pageOf } from "../src/lib/month-pages.ts";
 import { noticesFor } from "../src/lib/notices.ts";
 import { getRecord, saveAction } from "../src/lib/quality-record.ts";
 import { closeRecall, decideRecall } from "../src/lib/recall-work.ts";
@@ -26,7 +29,7 @@ import { addDays, addHours, cairoMinute, showDate } from "../src/lib/time.ts";
 import {
   accessEvents, actorOf, can, createSession, createUser, getUser, grantRole, issueSetupCode, revokeRole, sessionUser, setPasswordWithCode, signIn, systemAdminCount, unlockOnHost,
 } from "../src/lib/users.ts";
-import { auditActions, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, PASSWORD, TODAY, type World } from "./helpers.ts";
+import { auditActions, documentInReview, effectiveDocument, givePassword, lastAudit, makeWorld, nextHolidays, PASSWORD, TODAY, type World } from "./helpers.ts";
 
 // This file tests the signature itself, so it takes away the stand-in that tests/setup.ts gives every other file.
 vi.unmock("../src/lib/signature.ts");
@@ -111,8 +114,9 @@ describe("electronic signatures", () => {
       ["a minor change, reviewed and closed", () => endChange(w.db, u, 1, "", TODAY)],
       ["an audit whose evidence is read at its end", () => endAudit(w.db, u, 1, { notes: {}, conclusion: "" })],
       ["a complaint and its CAPA, decided", () => decideWithCapa(w.db, u, 1, { justified: "yes", reason: "", stock: "none", recall: "not_needed", ceo: "", at: "" }, { how: "open", ownerId: 0, priority: "", capa: "" })],
+      ["the page of the month", () => signMonth(w.db, u, "2026-12", { note: "", shown: "" })],
     ];
-    expect(steps).toHaveLength(23);
+    expect(steps).toHaveLength(24);
     for (const [what, step] of steps) expect(step, what).toThrow(/This step is signed\. Enter your own password to sign it\./);
     // A signature is the signer's own: one person's password never signs another person's step.
     await givePassword(w, w.approver);
@@ -140,6 +144,26 @@ describe("electronic signatures", () => {
     expect(auditActions(w.db).slice(before).filter((a) => a === "Electronic signature")).toHaveLength(1);
     expect(lastAudit(w.db)).toMatchObject({ action: "Electronic signature", entity: "complaint", entity_ref: "CMP-2026-001" });
     expect(lastAudit(w.db).summary).toBe("Youssef Kamal signed with their own password: decision on the complaint CMP-2026-001, and its CAPA.");
+  });
+
+  it("AC-12 MN-03 the page of the month is signed with the approver's own password, and a wrong one signs nothing", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(`${TODAY}T10:00:00.000+02:00`));
+      const w = await makeWorld();
+      await givePassword(w, w.approver);
+      nextHolidays(w);
+      vi.setSystemTime(new Date("2027-01-03T10:00:00.000+02:00"));
+      settleMonths(w.db);
+      const sign = () => signMonth(w.db, w.fresh(w.approver), "2026-12", { note: "", shown: printOf(figuresOf(w.db, "2026-12")) });
+      await expect(signed(w.db, w.fresh(w.approver), WRONG, sign)).rejects.toThrow("That password is not right. Nothing was signed.");
+      expect(pageOf(w.db, "2026-12")!.signed_at).toBeNull();
+      await signed(w.db, w.fresh(w.approver), PASSWORD, sign);
+      expect(pageOf(w.db, "2026-12")).toMatchObject({ signer: "Youssef Kamal" });
+      expect(lastAudit(w.db)).toMatchObject({ entity: "month", entity_ref: "2026-12", summary: "Youssef Kamal signed with their own password: the page of December 2026 was read, with the logs of complaints, deviations, audits and releases." });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("AC-12 a signed step is kept with its signature record, which names the signer, the time and the meaning; a wrong password signs nothing", async () => {
@@ -215,6 +239,14 @@ describe("electronic signatures", () => {
     // Overdue training on another SOP does not stop this one, and a record without an SOP is not touched.
     expect(lateTraining(w.db, w.approver.id, "change", addDays(dueDay, 1))).toEqual([]);
     expect(lateTraining(w.db, w.approver.id, "anything else", addDays(dueDay, 1))).toEqual([]);
+
+    // The page of the month is the review of four logs: the training on the SOP of any of them holds it, and this one does not (MN-03).
+    expect(lateTraining(w.db, w.approver.id, "month", addDays(dueDay, 1))).toEqual([]);
+    documentInReview(w, { title: "Quality SOP 8" });
+    const complaints = documentInReview(w, { title: "Product complaints" });
+    expect(complaints.document.code).toBe("QAS009");
+    w.db.prepare("INSERT INTO training (user_id, document_id, issue_id, kind, title, assigned_at, due_on, status) VALUES (?, ?, ?, 'issue', 'Product complaints', ?, ?, 'open')").run(w.rep.id, complaints.document.id, complaints.issue.id, `${TODAY}T08:00:00.000Z`, dueDay);
+    expect(lateTraining(w.db, w.rep.id, "month", addDays(dueDay, 1))).toEqual([{ title: "Product complaints", due_on: dueDay }]);
 
     // Overdue: the step refuses, and nothing of it is kept.
     const id = capaForApproval(w);

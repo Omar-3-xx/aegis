@@ -58,7 +58,7 @@ const RECORDS: Record<string, string> = {
   "navigator/deviations/[number]": recordsOf("deviation"), "navigator/nonconformance/[number]": recordsOf("nonconformance"), "navigator/recall/[number]": recordsOf("recall"), "navigator/release/[number]": recordsOf("release"),
   "navigator/document/[code]": "SELECT code AS v FROM documents",
   "navigator/issues/[id]": "SELECT id AS v FROM im_issues",
-  "report/[number]": "SELECT number AS v FROM reports", "safety/[id]": "SELECT id AS v FROM safety_questions",
+  "month/[month]": "SELECT month AS v FROM month_pages", "report/[number]": "SELECT number AS v FROM reports", "safety/[id]": "SELECT id AS v FROM safety_questions",
   "people/access-review/[id]": "SELECT id AS v FROM ar_reviews",
   "people/[id]": "SELECT id AS v FROM users",
   "training/attempt/[id]": "SELECT id AS v FROM tt_attempts", "training/certificate/[number]": "SELECT number AS v FROM tt_certificates", "training/plan/[id]": "SELECT id AS v FROM training_plans",
@@ -71,6 +71,8 @@ const ASKED: Record<string, string> = {
   "navigator/link": "SELECT 'folder=' || id AS v FROM nav_folders",
   "documents/ask": "SELECT 'code=' || code AS v FROM documents UNION ALL SELECT 'end=1&code=' || code FROM documents",
   "documents/requests": "SELECT 'all=1' AS v",
+  "month": "SELECT 'list=' || value AS v FROM json_each('[\"open\",\"late\",\"closed\",\"training\"]')",
+  "inspection": "SELECT 'doc=' || id AS v FROM documents UNION ALL SELECT 'person=' || id FROM users UNION ALL SELECT 'file=' || number FROM inspection_files",
   "opening": "SELECT 'link=/documents/' || code || '/paper' AS v FROM documents LIMIT 1",
 };
 /** Old addresses that only lead to the screen that took their place, so nobody is ever shown them. */

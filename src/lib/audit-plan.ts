@@ -1,7 +1,7 @@
 import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { draftedAfter, draftedSaid } from "./claude-draft.ts";
-import { auditLine, findingName, GRADES, inTime, listed, monthName, notIndependent, reviewDue, settleAudit, type AuditLine, type Grade } from "./audit-record.ts";
+import { auditLine, findingName, GRADES, inTime, listed, monthName, notIndependent, settleAudit, type AuditLine, type Grade } from "./audit-record.ts";
 import { lines, oneOf, wholeNumber, words, worker } from "./issue-setup.ts";
 import { APPROVER, getRecord, isQuality, KIND, openRecordFor, QUALITY, tell, type QaRecord } from "./quality-record.ts";
 import { tx, type Db } from "./store/db.ts";
@@ -416,8 +416,6 @@ export function programmeDuties(db: Db, today = cairoDay()): ProgrammeDuty[] {
   if (last && !summaryOf(db, last.year)) out.push({ key: `summary:${last.year}`, what: `The summary of the audits of ${last.year}`, detail: "Write it, and give it to the Chief Executive Officer", due: `${year}-01-31`, who: QUALITY, href: at(last.year), mine: isQuality });
   const now = all.find((p) => p.year === year && p.approved_at);
   for (const g of now ? uncovered(db, now) : []) out.push({ key: `due:${year}:${g.area_id}`, what: `An audit of ${g.area}`, detail: `It is due in ${year}, and the plan has none for it`, due: `${year}-12-31`, who: APPROVER, href: at(year), mine: approves });
-  const review = reviewDue(db);
-  if (review && review <= today) out.push({ key: `review:${review}`, what: "The monthly review of the Audit Finding and CAPA Log", detail: "Read what is open and what is late", due: review, who: QUALITY, href: `${KIND.audit.path}?review=1`, mine: isQuality });
   return out;
 }
 
