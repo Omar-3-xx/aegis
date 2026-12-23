@@ -8,7 +8,6 @@ import { CHANGES } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ChangeFields } from "@/ui/change-fields";
 import { ActionForm } from "@/ui/client";
-import { CarryIn } from "@/ui/what-is-this";
 import { Send, Short } from "@/ui/quality-forms";
 import { proposeAction } from "../../quality-actions";
 
@@ -25,12 +24,11 @@ export default async function NewChange({ searchParams }: { searchParams: Promis
     <Section title="Propose a change">
       <p>
         {issue ? `It starts from ${issueName(issue)}, and both records name each other. ` : ""}
-        Nothing is changed before it is approved. When only a document changes, use <Link href="/navigator/changes">Document Changes</Link>. A departure that happens once is a deviation: <Link href="/navigator/deviations/new">report it as a deviation</Link>. Its number will be {nextNumber(store, "change", cairoDay())}.
+        Nothing is changed before it is approved. When only a document changes, use <Link href="/navigator/changes">Document Changes</Link>. Something went wrong already? <Link href="/report">Report it</Link>. Its number will be {nextNumber(store, "change", cairoDay())}.
       </p>
       <ActionForm action={proposeAction}>
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <ChangeFields store={store} start={issue ? { title: issue.subject, details: "" } : undefined} />
-        <CarryIn />
         {isQuality(user) ? (
           <details className="panel">
             <summary>It already has a number in the paper log</summary>

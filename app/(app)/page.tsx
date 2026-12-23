@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { dateIn, VERBS_AR, weekdayIn, type Lang, type Say } from "@/lib/arabic";
+import { dateIn, inside, VERBS_AR, weekdayIn, type Lang, type Say } from "@/lib/arabic";
 import { currentBroadcasts } from "@/lib/broadcasts";
 import { dueForReview, getDocument, isReviewerOf, openIssue } from "@/lib/documents";
-import { dueWords, greetedAs, homeFor, howMany, onTheRoad, reportedBy, STATIONS, type Task } from "@/lib/home";
+import { dueWords, greetedAs, homeFor, howMany, onTheRoad, reportedBy, STATIONS, type Reported, type Task } from "@/lib/home";
 import { canRaise } from "@/lib/issue-workflow";
-import { readingOf, readsOnly } from "@/lib/screens";
+import { readingOf, readsOnly, safetyDoor } from "@/lib/screens";
 import { cairoDay, cairoHour, showDate } from "@/lib/time";
 import type { TodoItem } from "@/lib/todo";
 import { isManagerOfAnyone, overdue } from "@/lib/training";
@@ -69,6 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const words = { lang, say, today };
   // CM-02: the Inspector reads, so their Home is where to look, under whatever still waits for them (their own training).
   const reads = readsOnly(user);
+  const safety = safetyDoor(user);
 
   return (
     <InLang lang={lang} className="home">
@@ -124,7 +125,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
                       <bdi>{r.title}</bdi>
                     </Link>
                     <span className="t">
-                      <bdi>{r.number}</bdi> · {r.open ? (r.who === user.name ? say("With you", "عندك") : say(`With ${r.who}`, `عند \u2068${r.who}\u2069`)) : say(`Closed ${showDate(r.ended)}`, `انتهى في ${dateIn(lang, r.ended!)}`)}
+                      <bdi>{r.number}</bdi> · {r.open ? withWhom(r, user, say) : say(`${r.state} ${showDate(r.ended)}`, `${r.state === "Answered" ? "تم الرد في" : "انتهى في"} ${dateIn(lang, r.ended!)}`)}
                     </span>
                   </li>
                 ))}
@@ -205,12 +206,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       <p className="acts small">
         <Link href="/navigator/to-do/reminder">{say("Remind me of something", "ذكّرني بشيء")}</Link>
         <Link href="/navigator/to-do">{say("The whole list, by date", "القائمة كاملة بالتواريخ")}</Link>
+        {safety ? <Link href={safety.href}>{safety.label}</Link> : null}
       </p>
     </InLang>
   );
 }
 
 type In = { lang: Lang; say: Say; today: string };
+
+/** RP-07: who has the next step of what was reported. Until somebody of Quality takes it, Quality as a whole has it. */
+const withWhom = (r: Reported, user: User, say: Say) => (!r.who ? say("With Quality", "عند الجودة") : r.who === user.name ? say("With you", "عندك") : say(`With ${r.who}`, `عند ${inside(r.who)}`));
 
 const verb = (lang: Lang, v: string) => (lang === "ar" ? (VERBS_AR[v] ?? VERBS_AR.Open) : v);
 

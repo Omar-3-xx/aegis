@@ -8,9 +8,10 @@ import {
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import {
-  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type QaRecord,
+  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type FromReport, type QaRecord,
 } from "./quality-record.ts";
 import { expiryOf, moment, PARTS, short } from "./quality-steps.ts";
+import { saidThere } from "./report.ts";
 import { tx, type Db } from "./store/db.ts";
 import { addMonths, cairoDay, fromCairo, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
@@ -37,7 +38,7 @@ const reading = (v: string, what: string) => {
   return n;
 };
 
-function checkFacts(input: FactsInput, planned: boolean, now: string, old: { found_at: string } | null = null) {
+function checkFacts(input: FactsInput, planned: boolean, now: string, old: { found_at: string } | null = null, from: FromReport | null = null) {
   const origin = oneOf(input.origin, ORIGINS, "where it happened");
   const type = oneOf(input.type, TYPES, "what kind of deviation it is");
   if (input.registered !== "yes" && input.registered !== "no") throw new AegisError("Please say whether it touches a registered detail of a product.");
@@ -67,7 +68,7 @@ function checkFacts(input: FactsInput, planned: boolean, now: string, old: { fou
       reason: lines(input.reason, "why it is needed", 5, 4000), startsAt, lasts: words(input.lasts, "how long it lasts, or which batches it covers", 1, 200), controls,
     };
   }
-  const foundAt = moment(input.foundAt, "when it was found", now);
+  const foundAt = from?.at ?? moment(input.foundAt, "when it was found", now);
   const happenedOn = input.happenedOn.trim() || cairoDay(foundAt);
   if (!isDay(happenedOn)) throw new AegisError("Please give the day it happened.");
   if (happenedOn > cairoDay(foundAt)) throw new AegisError("It happened on or before the day it was found.");
@@ -105,27 +106,31 @@ function ownerOf(db: Db, id: number) {
 const recordInput = (input: Pick<DeviationInput, "title" | "details" | "department" | "ownRef">, ownerId: number, issueId: number | null) =>
   ({ title: input.title, details: input.details, touches: "", department: input.department, site: "", ownRef: input.ownRef, ownerId, issueId });
 
-/** Whoever finds it reports it the same day, with what was done at once and the batches it touches. A planned one is asked for before it happens. */
-export function openDeviation(db: Db, user: User, input: DeviationInput, now = nowIso()): number {
+/**
+ * Whoever finds it reports it the same day, with what was done at once and the batches it touches. A planned one is asked for
+ * before it happens. One that Quality sorts out of a report (`from`) was found by whoever reported it (RP-04).
+ */
+export function openDeviation(db: Db, user: User, input: DeviationInput, now = nowIso(), from: FromReport | null = null): number {
   if (!mayWrite(user)) throw new AegisError("The Inspector role reads only.");
   const owner = ownerOf(db, input.ownerId);
   const row = checkRecord(db, user, recordInput(input, owner.id, isQuality(user) ? input.issueId : null), LABELS);
-  const planned = !!input.planned;
-  const f = checkFacts(input, planned, now);
+  const planned = !!input.planned && !from;
+  const f = checkFacts(input, planned, now, null, from);
+  const openedAt = from?.at ?? now;
   const listed = input.batches.filter((b) => b.product.trim() || b.batch.trim() || b.quantity.trim() || b.expiry.trim());
   if (listed.length > BATCH_ROWS * 5) throw new AegisError("Please list the batches in groups. More are added on the deviation itself.");
   const batches = listed.map(checkBatch);
   if (batches.some((b, i) => batches.findIndex((x) => sameBatch(x, b)) !== i)) throw new AegisError("Each batch is listed once.");
-  const number = isQuality(user) && input.number.trim() ? keptNumber(db, input.number, /^DEV-\d{4}-\d{3}$/, "DEV-2026-001") : nextNumber(db, "deviation", cairoDay(now));
+  const number = isQuality(user) && input.number.trim() ? keptNumber(db, input.number, /^DEV-\d{4}-\d{3}$/, "DEV-2026-001") : nextNumber(db, "deviation", cairoDay(openedAt));
   return tx(db, () => {
-    const id = addRecord(db, user, "deviation", number, planned ? "approval" : "classify", row, cairoDay(now), now);
+    const id = addRecord(db, from?.by ?? user, "deviation", number, planned ? "approval" : "classify", row, cairoDay(openedAt), openedAt);
     db.prepare(
       `INSERT INTO dv_deviations (record_id, planned, origin, type, found_at, happened_on, finder, against, immediate, registered, maker, ext_ref, lasted, highest, lowest, condition, reason, starts_at, lasts, controls)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(id, planned ? 1 : 0, f.origin, f.type, f.foundAt, f.happenedOn, f.finder, f.against, f.immediate, f.registered ? 1 : 0, f.maker, f.extRef, f.lasted, f.highest, f.lowest, f.condition, f.reason, f.startsAt, f.lasts, f.controls);
     for (const b of batches) db.prepare("INSERT INTO dv_batches (record_id, product, batch, quantity, expiry, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, b.product, b.batch, b.quantity, b.expiry, now, user.id);
     tell(db, actorOf(user), id, planned ? "Planned deviation asked for" : "Deviation reported", `${row.title}. ${planned ? `It is to start on ${showTime(f.startsAt)}.` : f.immediate}${batches.length ? ` Batches: ${batchesSaid(batches)}.` : ""}`, {
-      after: { title: row.title, details: row.details, department: row.department, ...factsSaid(f), batches: batchesSaid(batches), owner: row.owner.name },
+      after: { title: row.title, details: from ? `As ${from.number} says.` : row.details, department: row.department, ...factsSaid(f), batches: batchesSaid(batches), owner: row.owner.name, ...(from ? { report: from.number } : {}) },
     }, now);
     tellIssue(db, user, row.issueId, `${number} opened for this issue`, now);
     return id;
@@ -145,13 +150,14 @@ export function editDeviation(db: Db, user: User, id: number, input: FactsInput 
   const before = { title: r.title, details: r.details, department: r.department, ...factsSaid(was) };
   const after = { title: row.title, details: row.details, department: row.department, ...factsSaid(f) };
   if (JSON.stringify(before) === JSON.stringify(after)) throw new AegisError("Nothing was changed.");
+  const there = saidThere(db, id);
   tx(db, () => {
     db.prepare("UPDATE qa_records SET title = ?, details = ?, department = ?, own_ref = ? WHERE id = ?").run(row.title, row.details, row.department, row.ownRef, id);
     db.prepare(
       `UPDATE dv_deviations SET origin = ?, type = ?, found_at = ?, happened_on = ?, finder = ?, against = ?, immediate = ?, registered = ?, maker = ?, ext_ref = ?, lasted = ?, highest = ?, lowest = ?, condition = ?,
        reason = ?, starts_at = ?, lasts = ?, controls = ? WHERE record_id = ?`,
     ).run(f.origin, f.type, f.foundAt, f.happenedOn, f.finder, f.against, f.immediate, f.registered ? 1 : 0, f.maker, f.extRef, f.lasted, f.highest, f.lowest, f.condition, f.reason, f.startsAt, f.lasts, f.controls, id);
-    tell(db, actorOf(user), id, "Part A corrected", why, { before, after, reason: why }, now);
+    tell(db, actorOf(user), id, "Part A corrected", why, { before: { ...before, details: there(before.details) }, after: { ...after, details: there(after.details) }, reason: why }, now);
   });
 }
 

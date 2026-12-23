@@ -8,7 +8,6 @@ import { db, requireUser } from "@/server/context";
 import { NONCONFORMANCE } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
-import { CarryIn } from "@/ui/what-is-this";
 import { StartFromFile } from "@/ui/fill-from-file";
 import { MoreRows } from "@/ui/issue-forms";
 import { Send, Short } from "@/ui/quality-forms";
@@ -17,7 +16,7 @@ import { openReportAction } from "../actions";
 
 export const metadata = { title: "Report a non-conformance" };
 
-/** RL-09: whoever finds that a product fails a requirement sets it apart and reports it the same working day. */
+/** RL-09: Quality opens a report it found itself, and whoever receives a delivery opens one from its batch file; everyone else reports what they saw (RP-01). */
 export default async function NewReport({ searchParams }: { searchParams: Promise<{ release?: string; issue?: string }> }) {
   const user = await requireUser();
   if (!mayWrite(user)) redirect(NONCONFORMANCE);
@@ -26,6 +25,7 @@ export default async function NewReport({ searchParams }: { searchParams: Promis
   const p = await searchParams;
   const releaseId = Number(p.release);
   const release = Number.isInteger(releaseId) && releaseId > 0 ? seenRecord(store, user, "release", releaseId) : null;
+  if (!quality && !release) redirect("/report");
   const b = release ? batchOf(store, release.id) : null;
   const issueNo = Number(p.issue);
   const issue = quality && Number.isInteger(issueNo) && issueNo > 0 ? seenIssue(store, user, issueNo) : null;
@@ -48,7 +48,6 @@ export default async function NewReport({ searchParams }: { searchParams: Promis
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <StartFromFile skip={["owner", "number"]} />
         <ReportFields store={store} release={release?.number} start={b ?? undefined} asks="new" />
-        <CarryIn details="failed" />
         <h3>The stock set apart</h3>
         <MoreRows
           add="Add another batch"

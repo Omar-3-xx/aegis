@@ -5,10 +5,12 @@ import { LATE_A_WEEK, LATE_IN_TEAM, notice, STAFF_CHANGES, told, wasTold } from 
 import { openDesk, signsIn } from "./one-owner.ts";
 import { tx, type Db } from "./store/db.ts";
 import { isDelegate } from "./release.ts";
+import { waitingReports } from "./report.ts";
+import { callKey, pvPeople, questionKey, questionsToFinish, toCall, waitingQuestions, whoHasIt } from "./safety.ts";
 import type { MessageKind, MessageStep } from "./store/message-schema.ts";
 import { addDays, addWorkingDays, cairoDay, cairoMinute, isWorkingDay, nowIso, showDate } from "./time.ts";
 import { todoFor, type TodoItem } from "./todo.ts";
-import { actorOf, assertCan, getUser, has, hasArabic, listUsers, PRIVILEGED, type User } from "./users.ts";
+import { actorOf, assertCan, getUser, has, hasArabic, isPv, listUsers, PRIVILEGED, type User } from "./users.ts";
 import { countOf } from "./words.ts";
 
 /**
@@ -42,8 +44,11 @@ const LATE_MINUTES = 15;
 const UNOPENED_HOURS = 2;
 /** When a look last ended is written this often: Phoenix calls fifteen minutes without one a fault. */
 const LOOKED_MINUTES = 4;
-/** The records whose work can be urgent, as the audit trail names them too. */
-const RECORDS = ["complaint", "deviation", "recall", "change", "audit", "nonconformance"].map((k) => `'${k}'`).join(", ");
+/** The records whose work can be urgent, and beside them a report and the question to Pharmacovigilance, as the audit trail names them. */
+const KINDS = ["complaint", "deviation", "recall", "change", "audit", "nonconformance"];
+const quoted = (names: string[]) => names.map((k) => `'${k}'`).join(", ");
+const RECORDS = quoted(KINDS);
+const WATCHED = quoted([...KINDS, "report", "safety"]);
 /** Phoenix reads every five minutes. An hour without a read is told to the System Administrators. */
 export const QUIET_MINUTES = 60;
 
@@ -71,11 +76,12 @@ export function reaches(user: Pick<User, "hr_id" | "manager_hr_id" | "roles" | "
 /**
  * AC-17: why a person may not choose their password from Phoenix, or nothing. Whoever controls documents, approves, or
  * administers AEGIS sets a password with a code and their authenticator, as before (AC-04); so does, with a code, whoever
- * decides batches as the QA delegate, and the Inspector, who reads every record.
+ * decides batches as the QA delegate, Pharmacovigilance, whose signed answer nobody else can give, and the Inspector, who
+ * reads every record.
  */
 export function whyNotFromPhoenix(db: Db, user: Pick<User, "id" | "hr_id" | "manager_hr_id" | "roles" | "status" | "locked">, to: string[]): string | null {
   if (has(user, ...PRIVILEGED)) return "Your role sets its password with a set-up code from a System Administrator and an authenticator, not from Phoenix.";
-  if (has(user, "inspector") || isDelegate(db, user.id)) return "Your role sets its password with a set-up code from a System Administrator, not from Phoenix.";
+  if (has(user, "inspector") || isPv(user) || isDelegate(db, user.id)) return "Your role sets its password with a set-up code from a System Administrator, not from Phoenix.";
   if (!reaches(user, to)) return "AEGIS is not open to you from Phoenix yet.";
   return user.locked ? "Your account is locked after wrong passwords. A System Administrator unlocks it first." : null;
 }
@@ -196,8 +202,8 @@ const nearDay = (today: string) => [addDays(today, SOON_DAYS), addWorkingDays(to
 
 /** What a person has to do: what waits for them, and their own reminders whose day has come. */
 const toDo = (list: TodoItem[], today: string) => list.filter((i) => i.group === "incoming" || (i.group === "reminders" && i.due !== null && i.due <= today));
-/** News that is worth a message by itself: what AEGIS told this person, and a certificate that ends. */
-const newsOf = (list: TodoItem[], from: string) => list.filter((i) => i.group === "notifications" && /^(notice|cert-)/.test(i.key) && cairoDay(i.since) >= from);
+/** News that is worth a message by itself: what AEGIS told this person, a certificate that ends, and what became of their report. */
+const newsOf = (list: TodoItem[], from: string) => list.filter((i) => i.group === "notifications" && /^(notice|cert-|report-)/.test(i.key) && cairoDay(i.since) >= from);
 
 /** News is told since the last morning that was prepared and read, so a silence of a week loses none of it; never further back than ten days. */
 function newsFrom(link: Link, today: string): string {
@@ -220,7 +226,7 @@ export async function prepareMorning(db: Db, now = Date.now()): Promise<number> 
   const late = new Map<number, string[]>();
   const desk = openDesk(db);
   await forEach(people, failed, (u) => {
-    const list = todoFor(db, u, today);
+    const list = todoFor(db, u, today, at);
     for (const i of toDo(list, today)) {
       const hands = i.sender ?? i.hands;
       if (!hands || !i.due || i.due >= today) continue;
@@ -284,8 +290,8 @@ export async function tellNow(db: Db, now = Date.now()): Promise<number> {
   // Read before the lists: what is recorded meanwhile is looked at in the next minute.
   const seq = (db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM audit_events").get() as { n: number }).n;
   const seen = () => db.prepare("UPDATE phoenix_link SET looked_to = ?, looked_on = CASE WHEN ? THEN ? ELSE looked_on END WHERE id = 1").run(seq, morning ? 1 : 0, today);
-  // Harm and recalls stand in the first three, and what is owed to the Authority in all of them: with none open, nothing can wait.
-  if (!db.prepare(`SELECT 1 FROM qa_records WHERE closed_at IS NULL AND kind IN (${RECORDS}) LIMIT 1`).get()) {
+  // Harm and recalls stand in the first three, and what is owed to the Authority in all of them: with none open, and no report or question waiting, nothing can wait.
+  if (!db.prepare(`SELECT 1 FROM qa_records WHERE closed_at IS NULL AND kind IN (${RECORDS}) LIMIT 1`).get() && !waitingReports(db).length && !waitingQuestions(db).length && !questionsToFinish(db).length) {
     seen();
     return 0;
   }
@@ -293,7 +299,7 @@ export async function tellNow(db: Db, now = Date.now()): Promise<number> {
   const failed: Failed = [];
   let written = 0;
   await forEach(active(db), failed, (u) => {
-    const found = todoFor(db, u, today).flatMap((i) => atOnce(i, today, morning).map((why) => ({ i, ...why })));
+    const found = todoFor(db, u, today, at).flatMap((i) => atOnce(i, today, morning).map((why) => ({ i, ...why })));
     for (const kind of ["harm", "recall", "authority"] as const) {
       if (!found.some((x) => x.kind === kind)) continue;
       written += tx(db, () => {
@@ -318,6 +324,19 @@ export async function tellNow(db: Db, now = Date.now()): Promise<number> {
   return written;
 }
 
+/**
+ * RP-05: a question to Pharmacovigilance comes before the deputy, and its call before Quality, by the hour alone: no line is
+ * written then. So it is asked each minute whether anyone who has it now was never told.
+ */
+function safetyMoved(db: Db, at: string): boolean {
+  const waiting = waitingQuestions(db);
+  if (!waiting.length) return false;
+  const people = pvPeople(db);
+  const told_ = (item: string) => !!db.prepare("SELECT 1 FROM message_steps WHERE item = ? AND step = 'now' LIMIT 1").get(item);
+  const toQuality = () => openDesk(db).hands({ right: "manageIssues" }).length > 0;
+  return waiting.some((q) => whoHasIt(q, people, at).some((u) => !wasTold(db, u.id, questionKey(q), "now")) || (toCall(q, people, at) && !told_(callKey(q)) && toQuality()));
+}
+
 const minutesOf = (now: number) => {
   const time = cairoMinute(nowIso(now)).split("T")[1];
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -334,9 +353,9 @@ export async function lookOnce(db: Db, now = Date.now()): Promise<{ now: number;
     const today = cairoDay(now);
     // A new line in one of these, or a person who can no longer act, is all that can bring such work before someone.
     const moved = !!db.prepare(
-      `SELECT 1 FROM audit_events WHERE seq > ? AND (entity IN (${RECORDS}) OR (entity = 'user' AND action NOT IN ('Failed sign-in', 'Set-up code refused', 'Way in from Phoenix refused'))) LIMIT 1`,
+      `SELECT 1 FROM audit_events WHERE seq > ? AND (entity IN (${WATCHED}) OR (entity = 'user' AND action NOT IN ('Failed sign-in', 'Set-up code refused', 'Way in from Phoenix refused'))) LIMIT 1`,
     ).get(link.looked_to);
-    if (moved || (minutesOf(now) >= MORNING && link.looked_on !== today)) done.now = await tellNow(db, now);
+    if (moved || (minutesOf(now) >= MORNING && link.looked_on !== today) || safetyMoved(db, nowIso(now))) done.now = await tellNow(db, now);
     if (inTheDay(now) && isWorkingDay(today) && link.prepared_on !== today) {
       tellQuiet(db, now);
       done.morning = await prepareMorning(db, now);
@@ -383,7 +402,7 @@ function tellFailed(db: Db, failed: Failed, now: number) {
 
 /** Whether any of the work an urgent message was about still waits for this person. */
 const stillWaits = (db: Db, user: User, work: string[], now: number) => {
-  const keys = new Set(todoFor(db, user, cairoDay(now)).filter((i) => i.group === "incoming").map((i) => i.key));
+  const keys = new Set(todoFor(db, user, cairoDay(now), nowIso(now)).filter((i) => i.group === "incoming").map((i) => i.key));
   return work.some((k) => keys.has(k));
 };
 

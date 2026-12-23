@@ -1,4 +1,4 @@
-import { can, type User } from "./users.ts";
+import { can, isPv, type User } from "./users.ts";
 
 /**
  * GEN-06: how each part of AEGIS works, read under the tasks on the one help page, How to. The ease-of-use audit of
@@ -18,8 +18,31 @@ export const HELP: HelpPart[] = [
       { term: "The first thing", text: "Home shows one thing to do first: harm to a patient, then a recall, then what is late and what is soonest. The others follow, one line each, with one button that goes straight to the work." },
       { term: "One person for each piece of work", text: "Work that several people may do is given to one of them. The others see it under «With others», with the name." },
       { term: "Not yours", text: "Press «Not mine» under it, and say why. Where several people may do it, you may choose one of them. Its due day does not change, and AEGIS keeps who said it and why. Harm to a patient stays with you too, until one of you does it." },
-      { term: "What you reported", text: "Home shows who has it now, until a month after it is closed." },
+      { term: "What you reported", text: "Home shows who has it now, until a month after it ends. A report you sent is one line, whatever Quality opened from it." },
       { term: "The language", text: "An employee's own pages are in Arabic. Press English at the top to read them in English, and Arabic to go back. The records, and the pages of Quality, are in English." },
+    ],
+  },
+  {
+    id: "reports", title: "Reports",
+    lines: [
+      { term: "One door", text: "Whatever went wrong is reported with «Report it»: a complaint, bad stock, a mistake at work, a patient who was unwell. There are four short questions, in Arabic or in English, and nobody is asked what kind of problem it is." },
+      { term: "Your words", text: "They stay exactly as you wrote them, with their number and the time. What you remember later is added under them with «I forgot something»." },
+      { term: "When a line is cut", text: "What you write is kept on your own device until it is sent, and a report that is sent twice is one report. Who was hurt, a number to call and the photo are never kept on the device." },
+      { term: "Somebody was unwell or hurt", text: "Say yes, or that you are not sure. Pharmacovigilance is asked the moment you send it, before Quality has read it. If the answer is no and your words name a sign of harm, AEGIS asks you once more." },
+      { term: "Who reads it", text: "You, Quality, the Inspector, Pharmacovigilance when it was asked, and whoever works on the record it became. The person's number to call is read by you, Quality, the Inspector and Pharmacovigilance only." },
+      { term: "Sorting it", text: "A person of Quality reads it the same working day and says three things: what it is, how serious, and who follows it. AEGIS opens the record with the words of the report in it and the photo as evidence. A report that is none of these is answered, and one that repeats an earlier one is kept with it.", for: (u) => can(u, "readEveryIssue") },
+      { term: "Waiting again", text: "A report waits again when its record is withdrawn, or when somebody adds to it after it was answered or kept with another.", for: (u) => can(u, "readEveryIssue") },
+    ],
+  },
+  {
+    id: "safety-questions", title: "Safety questions", for: (u) => isPv(u) || can(u, "readEveryIssue"),
+    lines: [
+      { term: "What is asked", text: "One question: is this a safety case? AEGIS asks it when a report says that somebody was unwell or hurt, or may have been, and when Quality sorts one as critical." },
+      { term: "Who has it", text: "The QPPV from the first minute. The deputy has it too from five in the afternoon, or four hours after it was sent, whichever is later, and at once when the QPPV cannot sign in." },
+      { term: "Nobody opened it", text: "After two hours, or at once when nobody of Pharmacovigilance can sign in, Quality calls them and writes whom they spoke to." },
+      { term: "The answer", text: "Only the QPPV or the deputy answers, and signs it. Quality does not wait for it to go on. A later answer is written under the earlier one, with why." },
+      { term: "A serious case", text: "The Chief Executive Officer is told the same day, and a Quality Approver writes that it was done." },
+      { term: "The safety database", text: "The case itself is worked there, as today. AEGIS keeps its number." },
     ],
   },
   {
@@ -32,7 +55,7 @@ export const HELP: HelpPart[] = [
       { term: "Its review", text: "Every document is reviewed at set intervals. Its page shows the date of the next review." },
       { term: "A print", text: "A print or a saved copy says For Information, with your name and the time. Only a numbered printed copy is worked from." },
       { term: "Something unclear or wrong", text: "Open the document and press «Give feedback» to tell Document Control. The answer comes to your To Do list." },
-      { term: "An adverse event", text: "It is never reported through a document's feedback. Tell Pharmacovigilance the same working day." },
+      { term: "An adverse event", text: "It is never reported through a document's feedback. Press «Report it» and say that somebody was unwell or hurt: Pharmacovigilance has it at once." },
       { term: "A folder of your own", text: "It holds links. The document stays in its department, kept once, and the link always opens the Effective issue.", for: controller },
     ],
   },
@@ -63,18 +86,18 @@ export const HELP: HelpPart[] = [
     id: "deviations", title: "Deviations",
     lines: [
       { term: "What it is", text: "A departure from an approved procedure or standard: found after it happened, or planned before it happens." },
-      { term: "When you find one", text: "Make it safe first: stop the work, and hold and label any batch it touches. Report it the same working day; one found on a Friday or a Saturday by the end of Sunday." },
+      { term: "When you find one", text: "Make it safe first: stop the work, and hold and label any batch it touches. Press «Report it» the same working day; one found on a Friday or a Saturday by the end of Sunday." },
       { term: "Its class", text: "A Quality Approver classifies it by its risk within one working day: minor, major or critical. The Chief Executive Officer is told of a critical one within 24 hours." },
       { term: "The batches", text: "Every batch it touches is held at once, and stays held until it is decided on: released, kept on hold until more data come, returned or destroyed." },
       { term: "How it ends", text: "It is investigated to its root cause in proportion to its risk, corrected, its CAPA settled and every batch decided on. It closes within 15 calendar days if it is minor, 30 if it is major or critical." },
-      { term: "A planned deviation", text: "Ask for it first, with «Ask for a planned deviation». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
+      { term: "A planned deviation", text: "Ask for it first: «Report it», then «Ask to do it differently once». A Quality Approver approves it with its class, or refuses it, on its Approval tab. Nothing of it is done before it is approved." },
     ],
   },
   {
     id: "nonconformance", title: "Non-conformance",
     lines: [
       { term: "What it is", text: "A product, a batch or a delivery that fails a requirement, found at receipt, in storage, on return or anywhere else." },
-      { term: "When you find one", text: "Set it apart first, labelled Not for sale, in its area. Report it the same working day." },
+      { term: "When you find one", text: "Set it apart first, labelled Not for sale, in its area. Press «Report it» the same working day." },
       { term: "The risk", text: "A Quality Approver assesses it, and holds any other stock it may touch." },
       { term: "The stock", text: "Within thirty days of the report the QA Manager decides what happens to it. Damaged or expired stock is kept no more than a year." },
       { term: "How it ends", text: "The decision is carried out, the quantities are reconciled, its CAPA is settled, and it is closed." },
@@ -83,8 +106,8 @@ export const HELP: HelpPart[] = [
   {
     id: "complaints", title: "Complaints",
     lines: [
-      { term: "New complaint", text: "Anybody who hears one writes it the same day, in the words of the person who complains: «Report it», then «Report a complaint». It goes to Quality at once, and Home shows you who has it, under «What you reported»." },
-      { term: "Somebody was harmed, or it did not work", text: "Say so in the complaint, and tell Pharmacovigilance the same day too." },
+      { term: "When you hear one", text: "Press «Report it» the same day, and write it in the words of the person who complains. Quality has it at once, and Home shows you who follows it, under «What you reported»." },
+      { term: "Somebody was harmed, or it did not work", text: "Say so in the report. Pharmacovigilance is asked at once, and the complaint shows their answer." },
       { term: "The sample", text: "Ask for the pack and what is left in it. Keep it sealed in a bag with the date and the name of the person who gave it. Nobody opens it, tests it or throws it away." },
       { term: "What to tell them", text: "That it is received, its number, and when to expect an answer. Never a cause, a fault or a result before the investigation." },
       { term: "Clock", text: "Everything that is due, by when and with whom, from the minute it was received. If you are in its team, the steps of your part come to your To Do list." },
@@ -144,7 +167,7 @@ export const HELP: HelpPart[] = [
     id: "issue-manager", title: "The Issue Manager",
     lines: [
       { term: "What it is for", text: "A problem with no log of its own: a quality problem, or a problem with a supplier or a service. A complaint, a deviation, a non-conformance and the rest each have their own log." },
-      { term: "Report a problem", text: "Press «Report it», then «Report a problem»: choose the kind, say what happened, and it goes to the person who handles it." },
+      { term: "Raising one", text: "Press «New issue» in the Issue Manager, choose the kind and say what happened. It goes to the person who handles it. Anything that went wrong with a product, a procedure or a patient is reported with «Report it»." },
       { term: "Issues", text: "The issues you raised, handle, have an action in, or that are shared with your department. Quality sees every issue." },
       { term: "Journal", text: "Everything that happened to an issue, with who, when and who it was passed to. An entry is never changed or deleted." },
       { term: "Workflow", text: "The actions of an issue, one step at a time. Yours comes to your To Do list with its due date." },

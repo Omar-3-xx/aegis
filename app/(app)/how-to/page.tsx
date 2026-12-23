@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Lang } from "@/lib/arabic";
 import { helpFor } from "@/lib/help";
-import { canReport, homeFor } from "@/lib/home";
+import { homeFor } from "@/lib/home";
 import { howToFor } from "@/lib/how-to";
 import { isManagerOfAnyone } from "@/lib/training";
 import { can } from "@/lib/users";
@@ -61,7 +61,7 @@ export default async function HowTo({ searchParams }: { searchParams: Promise<{ 
   const store = db();
   const { lang, say } = await speakTo(user);
   const arabic = lang === "ar";
-  const tasks = howToFor(user, canReport(store, user), isManagerOfAnyone(store, user) || can(user, "manageTraining"));
+  const tasks = howToFor(user, isManagerOfAnyone(store, user) || can(user, "manageTraining"));
   // The soonest item of each task that waits for this person now: its «Go there» opens it.
   const now = homeFor(store, user).now;
   const itemOf = (kind?: string) => (kind ? now.find((i) => i.key.startsWith(`${kind}:`)) : undefined);

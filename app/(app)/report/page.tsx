@@ -1,48 +1,50 @@
 import Link from "next/link";
+import { productsKnown } from "@/lib/deviation";
 import { startsFor } from "@/lib/home";
-import { HARM_FIRST, HARM_FIRST_AR } from "@/lib/harm-words";
-import { hasClaude } from "@/lib/sop-reader";
-import { whatIsThisAction } from "@/server/claude-draft";
+import { cairoDay } from "@/lib/time";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
+import { ReportForm } from "@/ui/report-form";
 import { InLang, PageHead } from "@/ui/ui";
-import { WhatIsThis } from "@/ui/what-is-this";
+import { sendReportAction } from "./actions";
 
 export const metadata = { title: "Report it" };
 
-/** GEN-06, GEN-16: the one door for everything a person may report. What Quality opens itself is on Records. */
+/** RP-01, GEN-16: the one door for whatever went wrong. Four short questions; what kind of problem it is, Quality says. */
 export default async function Report() {
   const user = await requireUser();
   const { lang, say } = await speakTo(user);
-  const doors = startsFor(db(), user).report;
+  const { report, ask } = startsFor(user);
+  if (!report.length) {
+    return (
+      <InLang lang={lang} className="col">
+        <PageHead eyebrow="Report it" title="What happened?" lead="The Inspector role reads only." />
+      </InLang>
+    );
+  }
   return (
     <InLang lang={lang} className="col">
       <PageHead
         eyebrow={say("Report it", "إبلاغ")}
         title={
           <>
-            {say("What happened?", "ماذا حدث؟")} <em>{say("Choose the nearest.", "اختر الأقرب.")}</em>
+            {say("What happened?", "ماذا حدث؟")} <em>{say("In your own words.", "بكلماتك.")}</em>
           </>
         }
+        lead={say("Four short questions. You do not need to know what kind of problem it is.", "أربعة أسئلة قصيرة. لا يلزم أن تعرف نوع المشكلة.")}
       />
-      <p className="note" role="note">
-        <b>{say("Was a patient unwell or hurt?", "هل تعب مريض أو أصابه ضرر؟")}</b> {say(HARM_FIRST, HARM_FIRST_AR)}
-      </p>
-      {doors.length ? (
-        <>
-          <nav className="starts" aria-label={say("What happened?", "ماذا حدث؟")}>
-            {doors.map((d) => (
-              <Link key={d.href} href={d.href}>
-                <b>{say(d.name, d.ar?.name ?? d.name)}</b>
-                <span>{say(d.about, d.ar?.about ?? d.about)}</span>
-              </Link>
-            ))}
-          </nav>
-          <WhatIsThis action={whatIsThisAction} claude={hasClaude()} lang={lang} />
-        </>
-      ) : (
-        <p className="lead">The Inspector role reads only.</p>
-      )}
+      <ReportForm lang={lang} me={user.id} today={cairoDay()} products={productsKnown(db())} send={sendReportAction} />
+      <section className="sec">
+        <h2 className="sh">{say("Nothing went wrong?", "لم يحدث خطأ؟")}</h2>
+        <ul className="lines">
+          {ask.map((a) => (
+            <li key={a.href}>
+              <Link href={a.href}>{say(a.name, a.ar?.name ?? a.name)}</Link>
+              <span className="t">{say(a.about, a.ar?.about ?? a.about)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </InLang>
   );
 }

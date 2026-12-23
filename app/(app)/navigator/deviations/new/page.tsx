@@ -8,7 +8,6 @@ import { db, requireUser } from "@/server/context";
 import { DEVIATIONS } from "@/server/modules";
 import { Section } from "@/ui/bar";
 import { ActionForm } from "@/ui/client";
-import { CarryIn } from "@/ui/what-is-this";
 import { BatchFields, ClassTable, DeviationFields } from "@/ui/deviation-parts";
 import { StartFromFile } from "@/ui/fill-from-file";
 import { MoreRows } from "@/ui/issue-forms";
@@ -19,7 +18,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return { title: (await searchParams).planned === "1" ? "Ask for a planned deviation" : "Report a deviation" };
 }
 
-/** DV-01: whoever finds a departure makes it safe and reports it the same day. DV-04: a planned deviation is asked for before it happens. */
+/** DV-01: Quality opens a deviation it found itself; everyone else reports what happened (RP-01). DV-04: anybody asks for a planned one before it happens. */
 export default async function NewDeviation({ searchParams }: { searchParams: Promise<{ planned?: string; issue?: string }> }) {
   const user = await requireUser();
   if (!mayWrite(user)) redirect(DEVIATIONS);
@@ -27,6 +26,7 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
   const quality = isQuality(user);
   const p = await searchParams;
   const planned = p.planned === "1";
+  if (!planned && !quality) redirect("/report");
   const issueNo = Number(p.issue);
   const issue = quality && Number.isInteger(issueNo) && issueNo > 0 ? seenIssue(store, user, issueNo) : null;
   return (
@@ -34,7 +34,7 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
       {planned ? (
         <p>
           A planned deviation is a temporary, deliberate departure from a procedure, for a set time or set batches. A Quality Approver approves it before it starts. A change to a registered detail is never a planned deviation: it goes
-          through change control. <Link href={`${DEVIATIONS}/new`}>It has already happened: report it</Link>
+          through change control. <Link href={quality ? `${DEVIATIONS}/new` : "/report"}>It has already happened: report it</Link>
         </p>
       ) : (
         <p>
@@ -54,7 +54,6 @@ export default async function NewDeviation({ searchParams }: { searchParams: Pro
         {issue ? <input type="hidden" name="issue" value={issue.id} /> : null}
         <StartFromFile skip={["owner", "number", "finder"]} />
         <DeviationFields store={store} planned={planned} asks="new" />
-        {planned ? null : <CarryIn />}
         <h3>The batches it touches</h3>
         <p className="small muted">Each batch it touches is held at once, labelled and set apart. Leave the row empty when it touches no batch.</p>
         <MoreRows add="Add another batch" rows={Array.from({ length: BATCH_ROWS }, (_, n) => <BatchFields key={n} store={store} no={n} />)} />

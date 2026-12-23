@@ -10,6 +10,7 @@ const QUERY = String.raw`(?:\?[A-Za-z0-9%+=&._~*'()!,:@/-]{0,800})?`;
 const COMES_BACK = [
   /^\/files\/[1-9]\d{0,8}\/(?:file|scan|approved)$/,
   /^\/files\/(?:attached|evidence)\/[1-9]\d{0,8}$/,
+  /^\/files\/report\/[0-9a-f]{64}$/,
   /^\/files\/copies\/\d{1,9}(?:-\d{1,9}){0,99}$/,
   /^\/documents\/[A-Za-z0-9-]{2,40}\/paper$/,
   new RegExp(String.raw`^/navigator/reports/[a-z0-9-]{1,40}/csv${QUERY}$`),

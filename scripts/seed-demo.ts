@@ -37,6 +37,10 @@ import {
 } from "../src/lib/audit-work.ts";
 import { actionsOfRecord, askExtension, getRecord, reportAction, saveAction, verifyAction, type Kind } from "../src/lib/quality-record.ts";
 import { contacts, saveContact as saveRecallContact } from "../src/lib/recall-contacts.ts";
+import { reportByNumber, sendReport, type SendInput } from "../src/lib/report.ts";
+import { sortReport, type SortInput } from "../src/lib/report-sort.ts";
+import { questionOnReport } from "../src/lib/safety.ts";
+import { answerSafety, openSafety } from "../src/lib/safety-work.ts";
 import { HAZARD_KEYS } from "../src/lib/recall.ts";
 import { dvLine } from "../src/lib/deviation.ts";
 import { joinTeam } from "../src/lib/quality-steps.ts";
@@ -88,8 +92,8 @@ const SPECS: Spec[] = [
   { hrId: "DEMO-002", name: "Karim Fathy", title: "IT Specialist", dept: "Information Technology", roles: ["system_admin"], manager: "DEMO-001" },
   { hrId: "DEMO-003", name: "Nadia Samir", title: "QA Specialist", dept: "Quality Assurance", roles: ["document_controller"], manager: "DEMO-004" },
   { hrId: "DEMO-004", name: "Hossam Ibrahim", title: "Quality Assurance Manager", dept: "Quality Assurance", roles: ["quality_approver"] },
-  { hrId: "DEMO-005", name: "Laila Mansour", title: "Pharmacovigilance Officer", dept: "Pharmacovigilance", roles: ["reviewer"] },
-  { hrId: "DEMO-006", name: "Youssef Hamdy", title: "Regulatory Affairs Specialist", dept: "Registration and Regulatory Affairs", roles: ["reviewer"] },
+  { hrId: "DEMO-005", name: "Laila Mansour", title: "Pharmacovigilance Officer", dept: "Pharmacovigilance", roles: ["reviewer", "qppv"] },
+  { hrId: "DEMO-006", name: "Youssef Hamdy", title: "Regulatory Affairs Specialist", dept: "Registration and Regulatory Affairs", roles: ["reviewer", "qppv_deputy"] },
   { hrId: "DEMO-007", name: "Salma Nabil", title: "Medical Representative", dept: "Sales", roles: [], manager: "DEMO-009" },
   { hrId: "DEMO-008", name: "Tarek Zaki", title: "Medical Representative", dept: "Sales", roles: [], manager: "DEMO-009" },
   { hrId: "DEMO-009", name: "Rania Fouad", title: "District Manager", dept: "Sales", roles: [] },
@@ -520,7 +524,7 @@ openCapa(db, nadia, {
 } satisfies CapaInput, addDays(today, -84));
 await sign(hossam, () => closeRecall(db, hossam, letter, "Every pack is accounted for, and the returned stock was destroyed. The drawing is now sent by Document Control only.", addCairoDays(letterAt, 45)));
 
-// ── Complaints: one closed, one to be answered, one being investigated with a recall, and one just passed on ──
+// ── Complaints: one closed, one to be answered, and one being investigated with a recall ──
 const complaintStart = {
   ownRef: "", issueId: null, ownerId: nadia.id, number: "", channel: "phone", fromKind: "pharmacy", fromName: "Demonstration Pharmacy", fromContact: "000 100 0010", strength: "500 mg", batch: "DEMO-24", expiry: "09/2028", maker: "Demonstration Pharmaceuticals", found: "On opening the pack, at the pharmacy", safety: "none",
   safetyDetail: "", sample: "here", urgent: false, receiverId: 0, passedAt: "",
@@ -578,10 +582,44 @@ told(palePacks, nadia, "held", addHours(paleAt, 2), { detail: "The stock of the 
 told(palePacks, nadia, "maker_told", addHours(paleAt, 3));
 told(palePacks, nadia, "sample_received", addHours(paleAt, 5), { detail: "Two opened packs, sealed in a bag and kept in the retained samples room." });
 saveFindings(db, nadia, palePacks, { examined: "Two opened packs, by Quality Assurance.", records: "The batch record and its tests: the strength is within its limits." }, addHours(paleAt, 6));
-openComplaint(db, who("DEMO-007"), {
-  ...complaintStart, title: "A patient says the tablets did not work", details: "A pharmacist told me that a patient took the tablets for five days and felt no change.", product: "Demonstration product A", sample: "coming", channel: "person", found: "At the pharmacy, when the patient came back", safety: "no_effect", safetyDetail: "No change after five days. The patient went back to the doctor.",
-  receivedAt: cairoMinute(addHours(clockNow, -1)),
-} satisfies ComplaintInput, clockNow);
+
+// ── The one door (RP-01 to RP-07): a question that was answered, a rash that became a complaint, the same rash told twice, and two of today ──
+let sends = 0;
+const report = (hrId: string, at: string, words: string, more: Partial<SendInput> = {}) => {
+  const sent = sendReport(db, who(hrId), {
+    draft: `demonstration-${++sends}`, words, harm: "no", sure: true, again: true, who: "", phone: "", product: "Demonstration product A", batch: "", noProduct: false, happenedOn: cairoDay(at), place: "", photo: null, ...more,
+  }, at);
+  if (sent.kind !== "sent") throw new Error(`The report was not sent: ${sent.kind}.`);
+  return reportByNumber(db, sent.number)!;
+};
+const sortStart = {
+  way: "answer", level: "", words: "", joined: "", seen: 0, title: "", ownerId: nadia.id, product: "", batch: "", fromKind: "pharmacy", sample: "none", safety: "none", against: "", department: "", registered: "", type: "", hold: "", holdNote: "", lasted: "", highest: "", lowest: "", condition: "",
+  stage: "", placed: "", quantity: "", unit: "",
+} satisfies SortInput;
+const pvSays = (p: { id: number }, at: string, answer: { answer: string; serious: string; reason: string; caseNo: string }) => {
+  const q = questionOnReport(db, p.id)!.id;
+  openSafety(db, laila, q, addHours(at, -1));
+  return sign(laila, () => answerSafety(db, laila, q, { ...answer, seen: 0 }, at));
+};
+
+const askedAt = daysAgo(20);
+const expired = report("DEMO-008", askedAt, "A pharmacy asked me how to send back packs that are past their expiry date. Whom do they call?", { product: "", noProduct: true, place: "Nasr City" });
+sortReport(db, nadia, expired.number, { ...sortStart, words: "They call the distributor that sold them the packs. It collects expired packs every month and gives them a receipt." }, addHours(askedAt, 2));
+
+const rashAt = daysAgo(3);
+const rash = report("DEMO-007", rashAt, "A pharmacist told me that a patient had a rash on both arms after the second tablet, and stopped taking them.", { harm: "yes", who: "A woman of about forty", phone: "000 100 0011", batch: "DEMO-24", place: "Nasr City" });
+await pvSays(rash, addHours(rashAt, 2), { answer: "yes", serious: "no", reason: "", caseNo: "DEMO-PV-19" });
+const rashRecord = sortReport(db, nadia, rash.number, { ...sortStart, way: "complaint", level: "major", words: "A patient was unwell after the tablets, and got better.", title: "A rash after the second tablet", product: rash.product, batch: rash.batch, safety: "harm" }, addHours(rashAt, 3)).record!.id;
+told(rashRecord, nadia, "ack", addHours(rashAt, 4), { detail: "By phone. The pharmacy keeps the pack." });
+classify(db, hossam, rashRecord, { defect: "quality_other", class: "moderate", reason: "One patient, not serious, and no fault seen in the pack.", hold: "no", authority: "no", authorityWhy: "Pharmacovigilance reports the case itself.", at: cairoMinute(addHours(rashAt, 5)) }, addHours(rashAt, 5));
+
+const againAt = daysAgo(2);
+const rashAgain = report("DEMO-009", againAt, "The doctor of the same street told me about a patient with a rash after our tablets.", { harm: "yes", who: "A woman of about forty", batch: "DEMO-24", place: "Nasr City" });
+await pvSays(rashAgain, addHours(againAt, 2), { answer: "no", serious: "", reason: `The same patient as ${rash.number}. Her case is already there.`, caseNo: "" });
+sortReport(db, nadia, rashAgain.number, { ...sortStart, way: "joined", joined: rash.number }, addHours(againAt, 3));
+
+report("DEMO-008", addHours(clockNow, -3), "ثلاث عبوات في الصيدلية ملصقها باهت، وتاريخ الصلاحية لا يُقرأ. طلبت من الصيدلي ألا يبيعها.", { product: "Demonstration product B", batch: "DEMO-18", place: "مدينة نصر" });
+report("DEMO-007", addHours(clockNow, -1), "A pharmacist told me that a patient took the tablets for five days and felt no change. He went back to his doctor.", { harm: "unsure", who: "A man of about sixty", place: "Heliopolis" });
 
 const pale = openRecall(db, nadia, {
   ...recallStart, type: "voluntary", source: "complaint", sourceRef: getRecord(db, palePacks)!.number, foundOn: cairoDay(openedAt), title: "Paler tablets in one batch", details: "Two pharmacies reported tablets paler than usual in batch DEMO-24.", product: "Demonstration product A", strength: "500 mg",

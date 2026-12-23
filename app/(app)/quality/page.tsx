@@ -6,11 +6,11 @@ import { PageHead, Section } from "@/ui/ui";
 
 export const metadata = { title: "Records" };
 
-/** GEN-06, GEN-16: one page for what went wrong and what should change: what to start, then the eight logs with what is open in each. */
+/** GEN-06, GEN-16: one page for what went wrong and what should change: what to start, then what people reported, the safety questions and the eight logs, with what is open in each. */
 export default async function Quality() {
   const user = await requireUser();
   const store = db();
-  const starts = startsFor(store, user).quality;
+  const starts = startsFor(user).quality;
   const lists = qualityLists(store, user);
   return (
     <>
@@ -21,7 +21,6 @@ export default async function Quality() {
             What went wrong, <em>what should change.</em>
           </>
         }
-        lead="An adverse event is not reported here. Tell Pharmacovigilance the same working day."
       />
       {starts.length ? (
         <nav className="starts" aria-label="Start something">

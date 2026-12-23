@@ -10,6 +10,7 @@ import {
 import { withdrawStops } from "@/lib/nonconformance-work";
 import { issueName, seenIssue } from "@/lib/issue-manager";
 import { isApprover, isEnded, isQuality, recordByNumber, recordHref, runs, seenRecord, stateName } from "@/lib/quality-record";
+import { levelOf } from "@/lib/report-sort";
 import { nowIso, showDate, showTime } from "@/lib/time";
 import { can } from "@/lib/users";
 import { countOf } from "@/lib/words";
@@ -23,6 +24,7 @@ import { ActionForm } from "@/ui/client";
 import { AttachFields, Pick, Reason } from "@/ui/issue-forms";
 import { Choose, EvidencePart, JournalPart, Lines, Long, Missing, options, OwnerForm, RecordHead, Send, Short } from "@/ui/quality-forms";
 import { RefreshButton } from "@/ui/refresh";
+import { cameFrom, SortedAs } from "@/ui/report-parts";
 import { DispositionTable, quantityOf, ReportFields, reportRoad, StockFields } from "@/ui/release-parts";
 import { Clock, clock, StrikeForm, TeamPart, When, Written } from "@/ui/step-parts";
 import { Facts, Table } from "@/ui/ui";
@@ -137,7 +139,8 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
               ["Follows it for Quality", r.owner],
               ...(n.release && n.release_id ? [["Its batch release", seenRecord(store, user, "release", n.release_id) ? <Link key="b" href={`${RELEASES}/${n.release}`}>{n.release}</Link> : n.release] as [string, ReactNode]] : []),
               ...(n.links ? [["Linked to", n.links] as [string, ReactNode]] : []),
-              ...(r.own_ref ? [["Another reference", r.own_ref] as [string, ReactNode]] : []),
+              ...(r.own_ref && r.own_ref !== levelOf(store, r.id)?.report ? [["Another reference", r.own_ref] as [string, ReactNode]] : []),
+              ...cameFrom(store, user, r.id),
               ...(issue ? [["From the Issue Manager", <Link key="i" href={`/navigator/issues/${issue.id}`}>{issueName(issue)}: {issue.subject}</Link>] as [string, ReactNode]] : []),
             ]}
           />
@@ -225,6 +228,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
     return (
       <Section title="Assess It" tools={<RefreshButton />}>
         <p>How serious it is for patients, and whether other stock may fail the same way. A suspected falsified product, or a defect that may need a recall, is raised under the recall guideline at once.</p>
+        <SortedAs db={store} recordId={r.id} />
         {approver ? (
           <ActionForm action={assessAction.bind(null, r.id)} confirm="Record the assessment? It is never rewritten.">
             <Long name="risk" label="The risk to patients" rows={3} required />

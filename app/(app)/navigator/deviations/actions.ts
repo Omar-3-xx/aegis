@@ -8,7 +8,7 @@ import {
   classify, closeDeviation, coverByCapa, decideBatch, editDeviation, extendDue, finishInvestigation, holdBatch, nameLead, openDeviation, recordStep, refusePlanned, reviewLog, saveBatch, saveInvestigation, strikeStep,
   withdrawDeviation,
 } from "@/lib/deviation-work";
-import { keepReportedFrom, keepTitleSuggested, recordFor } from "@/lib/quality-record";
+import { keepReportedFrom, recordFor } from "@/lib/quality-record";
 import { tx } from "@/lib/store/db";
 import { actorOf } from "@/lib/users";
 import { act, id, text, type ActState } from "@/server/act";
@@ -37,7 +37,6 @@ export async function openDeviationAction(_: ActState, form: FormData): Promise<
     const record = tx(store, () => {
       const made = openDeviation(store, user, { ...factsInput(form), planned: text(form, "planned") === "yes", ownerId: id(form, "owner"), number: text(form, "number"), issueId: id(form, "issue") || null, batches });
       if (source) keepReportedFrom(store, user, made, source.doc, source.filledWith);
-      keepTitleSuggested(store, user, made, draftedWith(form, "title"));
       return made;
     });
     redirect(hrefOf(store, record));

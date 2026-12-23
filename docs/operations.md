@@ -233,6 +233,22 @@ AEGIS never writes to Phoenix (SL-01). It keeps the lines it prepared, and Phoen
   one active person of the department whose line manager is not in it, or, of several, the one who manages others there.
   When the list does not show one, the administrators are told so.
 
+## The one door, and Pharmacovigilance (RP-01 to RP-07, release 1.71.0)
+
+Everybody reports with one button, and Quality sorts it the same working day. Nothing has to be set for that part.
+
+- **Two roles must be given by a System Administrator** on the People screen, right after the release is installed: the
+  QPPV and the deputy. AEGIS gives them to nobody by itself. While neither can sign in, a report of harm goes straight to
+  Quality with "Call them now", and only then do the System Administrators read on Home that the role is missing.
+- **The clock** starts when the report is sent: the QPPV has it at once, the deputy as well from the end of that day or
+  after four hours, whichever is later, and Quality calls them when nobody opened it for two hours. Harm that is told
+  later starts the two hours again. The three times are in `src/lib/safety.ts`, and the words that can mean harm in
+  `src/lib/harm-words.ts`.
+- **In Phoenix** they are told only from the first choice of people on the Staff link screen on.
+- **What is private**: who was hurt and whom to call are read by whoever wrote them, Quality, the Inspector,
+  Pharmacovigilance and whoever follows the complaint it became. The rest of a product team does not see
+  them, on the screen or on paper. The audit trail says only on which report they stand, and they are in every backup.
+
 ## Official holidays (GEN-13, release 1.66.0)
 
 A System Administrator writes the holidays of each year on the System screen from the list the Cabinet announces; from

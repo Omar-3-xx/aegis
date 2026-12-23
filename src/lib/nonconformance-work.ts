@@ -8,9 +8,10 @@ import {
   type Investigation, type NcLine, type Report, type StepKind,
 } from "./nonconformance.ts";
 import {
-  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type QaRecord,
+  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type FromReport, type QaRecord,
 } from "./quality-record.ts";
 import { expiryOf, moment, PARTS, short } from "./quality-steps.ts";
+import { saidThere } from "./report.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, nowIso, showTime } from "./time.ts";
 import { actorOf, type User } from "./users.ts";
@@ -59,14 +60,17 @@ function ownerOf(db: Db, id: number) {
 }
 
 /** Adds the report and its stock, and lets it take a hold that stands on the same batch. */
-function addReport(db: Db, user: User, number: string, row: ReturnType<typeof checkRecord>, f: Facts, foundAt: string, stock: ReturnType<typeof checkStock>[], now: string): number {
-  const id = addRecord(db, user, "nonconformance", number, "assess", row, cairoDay(now), now);
+function addReport(db: Db, user: User, number: string, row: ReturnType<typeof checkRecord>, f: Facts, foundAt: string, stock: ReturnType<typeof checkStock>[], now: string, from: FromReport | null = null): number {
+  const openedAt = from?.at ?? now;
+  const id = addRecord(db, from?.by ?? user, "nonconformance", number, "assess", row, cairoDay(openedAt), openedAt);
   db.prepare("INSERT INTO nc_reports (record_id, found_at, finder_id, stage, product, strength, maker, failed, against, placed, release_id, links) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
-    id, foundAt, user.id, f.stage, f.product, f.strength, f.maker, f.failed, f.against, f.placed, f.releaseId, f.links,
+    id, foundAt, from?.by.id ?? user.id, f.stage, f.product, f.strength, f.maker, f.failed, f.against, f.placed, f.releaseId, f.links,
   );
   for (const s of stock) db.prepare("INSERT INTO nc_lines (record_id, batch, quantity, unit, expiry, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, s.batch, s.quantity, s.unit, s.expiry, now, user.id);
-  tell(db, actorOf(user), id, "Non-conformance reported", `${STAGES[f.stage]}: ${f.product}. ${f.failed} Set apart: ${stockSaid(stock)}. ${PLACES[f.placed]}.`, {
-    after: { ...factsSaid(f), stock: stockSaid(stock), foundAt, owner: row.owner.name },
+  // RP-02: the words of a report stay on it and on this record. The audit trail says where they are.
+  const failed = from ? `As ${from.number} says.` : f.failed;
+  tell(db, actorOf(user), id, "Non-conformance reported", `${STAGES[f.stage]}: ${f.product}. ${failed} Set apart: ${stockSaid(stock)}. ${PLACES[f.placed]}.`, {
+    after: { ...factsSaid({ ...f, failed }), stock: stockSaid(stock), foundAt, owner: row.owner.name, ...(from ? { report: from.number } : {}) },
   }, now);
   if (f.releaseId) {
     const hold = db.prepare("SELECT id FROM br_holds WHERE record_id = ? AND lifted_at IS NULL AND ncr_id IS NULL").get(f.releaseId) as { id: number } | undefined;
@@ -75,19 +79,22 @@ function addReport(db: Db, user: User, number: string, row: ReturnType<typeof ch
   return id;
 }
 
-/** Whoever finds it reports it the same working day, with the stock it sets apart. Quality may keep a paper number. */
-export function openReport(db: Db, user: User, input: ReportInput, now = nowIso()): number {
+/**
+ * Whoever finds it reports it the same working day, with the stock it sets apart. Quality may keep a paper number. One that
+ * Quality sorts out of a report (`from`) was found by whoever reported it (RP-04).
+ */
+export function openReport(db: Db, user: User, input: ReportInput, now = nowIso(), from: FromReport | null = null): number {
   if (!mayWrite(user)) throw new AegisError("The Inspector role reads only.");
   const owner = ownerOf(db, input.ownerId);
   const row = checkRecord(db, user, { title: input.title, details: input.failed, touches: "", department: "QA", site: "", ownRef: input.ownRef, ownerId: owner.id, issueId: isQuality(user) ? input.issueId : null }, LABELS);
   const f = checkFacts(db, input);
-  const foundAt = moment(input.foundAt, "when it was found", now);
+  const foundAt = from?.at ?? moment(input.foundAt, "when it was found", now);
   if (!input.stock.length) throw new AegisError("Please list the stock it sets apart: each batch and its quantity.");
   const stock = input.stock.map(checkStock);
   if (new Set(stock.map((s) => s.batch.toUpperCase())).size < stock.length) throw new AegisError("Each batch is listed once.");
-  const number = isQuality(user) && input.number.trim() ? keptNumber(db, input.number, /^NCR-\d{4}-\d{3}$/, "NCR-2026-001") : nextNumber(db, "nonconformance", cairoDay(now));
+  const number = isQuality(user) && input.number.trim() ? keptNumber(db, input.number, /^NCR-\d{4}-\d{3}$/, "NCR-2026-001") : nextNumber(db, "nonconformance", cairoDay(from?.at ?? now));
   return tx(db, () => {
-    const id = addReport(db, user, number, row, f, foundAt, stock, now);
+    const id = addReport(db, user, number, row, f, foundAt, stock, now, from);
     tellIssue(db, user, row.issueId, `${number} opened for this issue`, now);
     return id;
   });
@@ -115,12 +122,13 @@ export function editReport(db: Db, user: User, id: number, input: FactsInput & {
   const before = { title: r.title, ...factsSaid(oldFacts(line.report)), foundAt: line.report.found_at };
   const after = { title: row.title, ...factsSaid(f), foundAt };
   if (JSON.stringify(before) === JSON.stringify(after)) throw new AegisError("Nothing was changed.");
+  const there = saidThere(db, id);
   tx(db, () => {
     db.prepare("UPDATE qa_records SET title = ?, details = ?, own_ref = ? WHERE id = ?").run(row.title, row.details, row.ownRef, id);
     db.prepare("UPDATE nc_reports SET found_at = ?, stage = ?, product = ?, strength = ?, maker = ?, failed = ?, against = ?, placed = ?, release_id = ?, links = ? WHERE record_id = ?").run(
       foundAt, f.stage, f.product, f.strength, f.maker, f.failed, f.against, f.placed, f.releaseId, f.links, id,
     );
-    tell(db, actorOf(user), id, "Report corrected", why, { before, after, reason: why }, now);
+    tell(db, actorOf(user), id, "Report corrected", why, { before: { ...before, failed: there(before.failed) }, after: { ...after, failed: there(after.failed) }, reason: why }, now);
   });
 }
 

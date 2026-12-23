@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { AegisError, audit, recordEvent, requireReason, SYSTEM, type Actor } from "./audit.ts";
 import { checkPasswordRules, hashPassword, needsRehash, verifyPassword } from "./auth/password.ts";
 import { matchStep, newSecret } from "./auth/totp.ts";
+import { PV_ROLES } from "./store/report-schema.ts";
 import { ROLES } from "./store/schema.ts";
 import { tx, type Db } from "./store/db.ts";
 import { alertAdmins } from "./notices.ts";
@@ -21,6 +22,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   reviewer: "Reviewer",
   employee: "Employee",
   inspector: "Inspector (read only)",
+  qppv: "QPPV",
+  qppv_deputy: "Deputy QPPV",
 };
 
 /**
@@ -138,10 +141,15 @@ export const CAN = {
   readCompliance: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
   /** DC-18: the export right. Word copies are uncontrolled, so only the roles that already read every issue hold it. */
   exportCopies: ["quality_approver", "document_controller", "inspector", "system_admin"] as Role[],
+  /** RP-06: whether something is a safety case. Pharmacovigilance alone, as the database asks (report-schema.ts). */
+  answerSafety: [...PV_ROLES] as Role[],
 };
 
-/** GEN-16: who may read AEGIS in Arabic: everyone but Quality, the administrators and the Inspector. */
-export const hasArabic = (user: Pick<User, "roles" | "status">): boolean => !has(user, "system_admin", "document_controller", "quality_approver", "inspector");
+/** RP-06: the QPPV and the deputy. Only they say whether something is a safety case. */
+export const isPv = (user: Pick<User, "roles" | "status"> | null): boolean => has(user, ...CAN.answerSafety);
+
+/** GEN-16: who may read AEGIS in Arabic: everyone but Quality, Pharmacovigilance, the administrators and the Inspector. */
+export const hasArabic = (user: Pick<User, "roles" | "status">): boolean => !has(user, "system_admin", "document_controller", "quality_approver", "inspector", ...PV_ROLES);
 
 export function can(user: User | null, what: keyof typeof CAN): boolean {
   return has(user, ...CAN[what]);

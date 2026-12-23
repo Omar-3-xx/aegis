@@ -1,5 +1,5 @@
 import { canRaise } from "./issue-workflow.ts";
-import { can, has, type User } from "./users.ts";
+import { can, has, isPv, type User } from "./users.ts";
 
 /**
  * GEN-06: the everyday tasks, step by step, in English and in Arabic. The words in «» are the words on the screen. On the
@@ -124,38 +124,47 @@ export const HOW_TO: HowTo[] = [
     ],
   },
   {
-    id: "problem", href: "/navigator/issues/new", en: "Report a problem", ar: "الإبلاغ عن مشكلة", for: canRaise,
+    id: "report", href: "/report", en: "Report anything that went wrong", ar: "الإبلاغ عن أي شيء غير مضبوط", for: canRaise,
     steps: [
-      { en: "Press «Report it», then «Report a problem», and choose the kind.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a problem|مشكلة في العمل»، واختر النوع." },
-      { en: "Say what happened, where and when. Facts only, and never a patient's name.", ar: "اكتب ما حدث وأين ومتى. وقائع فقط، ولا تكتب اسم أي مريض." },
-      { en: "Press «Raise the issue». It goes to the person who handles it.", ar: "اضغط «Raise the issue». تصل المشكلة إلى المسؤول عنها." },
-      { en: "An adverse event is not reported here: tell Pharmacovigilance the same working day.", ar: "الأعراض الجانبية لا يُبلَّغ عنها هنا: أبلغ إدارة اليقظة الدوائية في نفس يوم العمل." },
+      { en: "Make it safe first. Bad stock in your hands: set it apart, with a label that says Not for sale. A mistake at work: stop the work.", ar: "أولًا امنع الضرر. منتج غير سليم عندك: اعزله وضع عليه ملصقًا يمنع بيعه. خطأ في العمل: أوقف العمل." },
+      { en: "A complaint, a damaged pack, a mistake at work, a patient who was unwell: press «Report it», on every page. You do not need to know what kind of problem it is.", ar: "شكوى، أو عبوة تالفة، أو خطأ في العمل، أو مريض تعب: اضغط «Report it|إبلاغ» من أي صفحة. لا يلزم أن تعرف نوع المشكلة." },
+      { en: "Say in your own words what you saw or heard, in Arabic or in English. Add a photo of the pack if you can. Never write a patient's name.", ar: "اكتب بكلماتك ما رأيته أو سمعته، بالعربي أو بالإنجليزي. أضف صورة للعبوة إن أمكن. لا تكتب اسم أي مريض." },
+      { en: "Say whether anyone was unwell or hurt. If the answer is yes, or you are not sure, Pharmacovigilance has it the moment you send it.", ar: "اختر هل تعب أحد أو أصابه ضرر. إن كانت الإجابة نعم، أو كنت غير متأكد، يصل البلاغ إلى اليقظة الدوائية لحظة إرساله." },
+      { en: "Name the product with the batch on the pack, and the day and the place. Press «Send it», the same day.", ar: "اكتب المنتج ورقم التشغيلة من على العبوة، ويوم حدوثه ومكانه. اضغط «Send it|إرسال» في اليوم نفسه." },
+      { en: "Give the number to whoever told you. Home shows who has it now, under «What you reported», and the answer when there is one.", ar: "أعطِ رقم البلاغ لمن أبلغك. صفحتك الرئيسية تبيّن عند من هو الآن، تحت «What you reported|ما أبلغت عنه»، ثم الرد عندما يصل." },
     ],
   },
   {
-    id: "complaint", href: "/navigator/complaints/new", en: "Report a complaint", ar: "الإبلاغ عن شكوى", for: canRaise,
+    id: "forgot", href: "/", en: "Add something you forgot to a report", ar: "إضافة شيء نسيته إلى بلاغ", for: canRaise,
     steps: [
-      { en: "Press «Report it», then «Report a complaint».", ar: "اضغط «Report it|إبلاغ»، ثم «Report a complaint|شكوى»." },
-      { en: "Give the product, the batch number if you know it, and the problem in their words.", ar: "اكتب اسم المنتج ورقم التشغيلة إن عرفته، والمشكلة كما قالوها." },
-      { en: "Say whether anybody was harmed. If so, tell Pharmacovigilance today as well.", ar: "حدّد هل تضرر أحد. إن حدث ضرر فأبلغ إدارة اليقظة الدوائية اليوم أيضًا." },
-      { en: "Press «Pass it to Quality». Home shows you who has it now, under «What you reported».", ar: "اضغط «Pass it to Quality». صفحتك الرئيسية تبيّن عند من هي الآن، تحت «What you reported|ما أبلغت عنه»." },
+      { en: "On Home, under «What you reported», press the report.", ar: "في صفحتك الرئيسية، تحت «What you reported|ما أبلغت عنه»، اضغط على البلاغ." },
+      { en: "Press «I forgot something», write it and press «Add it». What you sent first stays as it was.", ar: "اضغط «I forgot something|نسيت شيئًا» واكتبه، ثم اضغط «Add it|إضافة». ما أرسلته أولًا يبقى كما هو." },
     ],
   },
   {
-    id: "nonconformance", href: "/navigator/nonconformance/new", en: "Report a damaged or wrong product", ar: "الإبلاغ عن منتج تالف أو غير مطابق", for: canRaise,
+    id: "sort-report", href: "/reports", waiting: "report-sort", en: "Sort a report", ar: "فرز بلاغ", for: (u) => can(u, "manageIssues"),
     steps: [
-      { en: "Set it apart first: label it Not for sale and move it to its area.", ar: "اعزل المنتج أولًا: ضع عليه ملصق 'غير صالح للبيع' وانقله إلى منطقته." },
-      { en: "Press «Report it», then «Report a non-conformance». Say what failed, and give the batch with its quantity; «Add another batch» adds the next one.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a non-conformance|منتج أو شحنة غير مطابقة». اكتب ما الذي لم يطابق، وسجّل التشغيلة وكميتها؛ وزر «Add another batch» يضيف التشغيلة التالية." },
-      { en: "Press «Report it», the same working day. Quality decides what happens to the stock.", ar: "اضغط «Report it» في يوم العمل نفسه. تقرر الجودة مصير المخزون." },
+      { en: "It is on your Home, the same working day. Press «Sort it».", ar: "تجده في صفحتك الرئيسية في يوم العمل نفسه. اضغط «Sort it»." },
+      { en: "Give three answers: what it is, how serious, and who follows it. AEGIS suggests the first, and you decide.", ar: "أجب عن ثلاثة أسئلة: ما هو، وما درجة خطورته، ومن يتابعه. يقترح النظام الأول، والقرار لك." },
+      { en: "Answer the few boxes the record needs and press the button. AEGIS opens the record with the words of the report already in it, and its photo as evidence.", ar: "أكمل الخانات القليلة التي يحتاجها السجل واضغط الزر. يفتح النظام السجل وفيه كلمات البلاغ، والصورة دليل فيه." },
+      { en: "It is none of these? Write the answer, and the person reads it. The same as an earlier one? Keep it with that one.", ar: "ليس أيًّا منها؟ اكتب الرد، وسيقرؤه صاحب البلاغ. تكرار لبلاغ سابق؟ ضمّه إليه." },
     ],
   },
   {
-    id: "deviation", href: "/navigator/deviations/new", en: "Report a deviation", ar: "الإبلاغ عن انحراف", for: canRaise,
+    id: "safety", href: "/safety", waiting: "safety", en: "Answer a safety question", ar: "الرد على سؤال اليقظة الدوائية", for: isPv,
     steps: [
-      { en: "First do what keeps it safe: stop the work, and hold and label any batch it touches.", ar: "أولًا افعل ما يحمي المنتج: أوقف العمل، واحجز أي تشغيلة متأثرة وضع عليها ملصقًا." },
-      { en: "Press «Report it», then «Report a deviation». Say what happened, what it departs from, and what you did at once.", ar: "اضغط «Report it|إبلاغ»، ثم «Report a deviation|انحراف عن الإجراء». اكتب ما حدث، وعن أي إجراء انحرف، وما فعلته فورًا." },
-      { en: "Press «Report it» the same working day. Quality classifies it within one working day.", ar: "اضغط «Report it» في يوم العمل نفسه. تصنّفه الجودة خلال يوم عمل واحد." },
-      { en: "A change you plan on purpose is asked for first, with «Ask for a planned deviation», and done only once it is approved.", ar: "أي انحراف مخطط له يُطلب أولًا من «Ask for a planned deviation»، ولا يُنفَّذ إلا بعد الموافقة عليه." },
+      { en: "It is the first thing on your Home, from the minute it was sent. Press «Read and answer».", ar: "هو أول شيء في صفحتك الرئيسية من لحظة إرساله. اضغط «Read and answer»." },
+      { en: "Read what was said, and call for what is missing: beside it are the four things a case needs.", ar: "اقرأ ما قيل، واتصل لتستكمل الناقص: بجانبه الأشياء الأربعة التي تحتاجها الحالة." },
+      { en: "Answer whether it is a safety case, and if so whether it is serious. Sign with your own password: «Sign the answer».", ar: "أجب هل هي حالة سلامة دوائية، وإن كانت كذلك فهل هي خطيرة. وقّع بكلمة المرور الخاصة بك: «Sign the answer»." },
+      { en: "Work the case in the safety database as today, and write its number here when it has one.", ar: "تابع الحالة في قاعدة بيانات السلامة كالمعتاد، واكتب رقمها هنا عندما تأخذ رقمًا." },
+    ],
+  },
+  {
+    id: "planned", href: "/navigator/deviations/new?planned=1", en: "Ask to do something differently once", ar: "طلب استثناء مؤقت", for: canRaise,
+    steps: [
+      { en: "Ask before it starts: press «Report it», then «Ask to do it differently once».", ar: "اطلب قبل البدء: اضغط «Report it|إبلاغ»، ثم «Ask to do it differently once|طلب استثناء مؤقت»." },
+      { en: "Say what will be done differently, why, for how long or for which batch, and what keeps it safe.", ar: "اكتب ما الذي سيتم بطريقة مختلفة، ولماذا، ولأي مدة أو أي تشغيلة، وما الذي يحافظ على السلامة." },
+      { en: "Wait for the approval. Nothing of it is done before it.", ar: "انتظر الموافقة. لا يُنفَّذ شيء منه قبلها." },
     ],
   },
   {
@@ -176,6 +185,6 @@ export const HOW_TO: HowTo[] = [
   },
 ];
 
-/** The tasks of this person's role. Reporting a problem is shown once Quality has set it up (`reporting`), and those of a team to whoever has one. */
-export const howToFor = (user: User, reporting = true, team = false): HowTo[] =>
-  HOW_TO.filter((h) => (staff(user) ? (!h.for || h.for(user)) && (reporting || h.id !== "problem") && (team || !h.team) : h.id === "find"));
+/** The tasks of this person's role, and those of a team for whoever has one. */
+export const howToFor = (user: User, team = false): HowTo[] =>
+  HOW_TO.filter((h) => (staff(user) ? (!h.for || h.for(user)) && (team || !h.team) : h.id === "find"));

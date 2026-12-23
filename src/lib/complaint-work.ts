@@ -2,15 +2,17 @@ import { signature } from "./signature.ts";
 import { AegisError, audit, requireReason } from "./audit.ts";
 import { draftedAfter, draftedSaid, withDrafted } from "./claude-draft.ts";
 import {
-  CHANNELS, CLASSES, classesOf, closeMissing, COMPLAINERS, complaintLine, decisionsOf, DEFECTS, FINDING_KEYS, FINDINGS, findingsMissing, KINDS, listComplaints, mayInvestigate, mayWriteStep, RECALLING, reviewOf, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
-  type Complaint, type ComplaintLine, type Findings, type StepKind,
+  answersAgain, asksPv, CHANNELS, CLASSES, classesOf, closeMissing, COMPLAINERS, complaintLine, decisionsOf, DEFECTS, FINDING_KEYS, FINDINGS, findingsMissing, KINDS, listComplaints, mayInvestigate, mayWriteStep, RECALLING, reviewOf, SAFETY, SAMPLES, stepLabel, stepOpen, STEPS, STOCK,
+  type Complaint, type ComplaintEvent, type ComplaintLine, type Findings, type StepKind,
 } from "./complaint.ts";
 import { mayWrite, readyDocument, type DocumentInput } from "./issue-manager.ts";
 import { lines, oneOf, words, worker } from "./issue-setup.ts";
 import { PARTS, expiryOf, moment, short } from "./quality-steps.ts";
 import {
-  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type QaRecord, type RecordInput,
+  addRecord, approverOf, checkRecord, endRecord, getRecord, isEnded, isQuality, keepEvidence, keptNumber, nextNumber, openRecordFor, recordByNumber, runs, setState, STATES, tell, tellIssue, type FromReport, type QaRecord, type RecordInput,
 } from "./quality-record.ts";
+import { saidThere } from "./report.ts";
+import { ANSWERS, answersOf, askSafety, pvPeople, pvSignsIn, writeStep } from "./safety.ts";
 import { tx, type Db } from "./store/db.ts";
 import { cairoDay, isDay, nowIso, showDate, showTime } from "./time.ts";
 import { actorOf, assertCan, type User } from "./users.ts";
@@ -48,23 +50,29 @@ const factsSaid = (c: Facts) => ({
   product: [c.product, c.strength].filter(Boolean).join(", "), batch: c.batch, expiry: c.expiry, manufacturer: c.maker, from: COMPLAINERS[c.from], name: c.name, contact: c.contact, channel: CHANNELS[c.channel], found: c.found, safety: SAFETY[c.safety], safetyDetail: c.safetyDetail,
   sample: SAMPLES[c.sample], urgent: !!c.urgent,
 });
+/** RP-02: what the report holds of the person is not said a second time in the audit trail. */
+const quiet = <T extends { details: string; contact: string; safetyDetail: string }>(x: T, there: (text: string) => string): T => ({ ...x, details: there(x.details), contact: there(x.contact), safetyDetail: there(x.safetyDetail) });
 const oldFacts = (c: Complaint): Facts => ({
   channel: c.channel, from: c.from_kind, name: c.from_name, contact: c.from_contact, product: c.product, strength: c.strength, batch: c.batch, expiry: c.expiry, maker: c.maker, found: c.found, safety: c.safety, safetyDetail: c.safety_detail, sample: c.sample, urgent: c.urgent,
 });
 const asRecord = (input: Pick<ComplaintInput, "title" | "details" | "ownRef" | "ownerId" | "issueId">): RecordInput => ({ ...input, touches: "", department: "QA", site: "" });
 
-/** Anybody who works at Sato passes a complaint on, and owns it until Quality logs it. Quality logs its own at once. */
-export function openComplaint(db: Db, user: User, input: ComplaintInput, now = nowIso()): number {
+/**
+ * Anybody who works at Sato passes a complaint on, and owns it until Quality logs it. Quality logs its own at once. One that
+ * Quality sorts out of a report (`from`) was received by whoever reported it, when they sent it (RP-04).
+ */
+export function openComplaint(db: Db, user: User, input: ComplaintInput, now = nowIso(), from: FromReport | null = null): number {
   if (!mayWrite(user)) throw new AegisError("The Inspector role reads only.");
   const quality = isQuality(user);
   const row = checkRecord(db, user, asRecord({ ...input, ownerId: quality ? input.ownerId : user.id, issueId: quality ? input.issueId : null }), LABELS);
   const c = checkFacts(input);
-  const receivedAt = moment(input.receivedAt, "its receipt", now);
-  const receiver = quality && input.receiverId && input.receiverId !== user.id ? worker(db, input.receiverId, "who received it") : user;
-  const passedAt = quality && input.passedAt ? moment(input.passedAt, "its arrival at Quality", now, receivedAt) : now;
-  const number = quality && input.number.trim() ? keptNumber(db, input.number, /^CMP-\d{4}-\d{3}$/, "CMP-2026-001") : nextNumber(db, "complaint", cairoDay(now));
+  const receivedAt = from?.at ?? moment(input.receivedAt, "its receipt", now);
+  const receiver = from?.by ?? (quality && input.receiverId && input.receiverId !== user.id ? worker(db, input.receiverId, "who received it") : user);
+  const passedAt = from?.at ?? (quality && input.passedAt ? moment(input.passedAt, "its arrival at Quality", now, receivedAt) : now);
+  const openedAt = from?.at ?? now;
+  const number = quality && input.number.trim() ? keptNumber(db, input.number, /^CMP-\d{4}-\d{3}$/, "CMP-2026-001") : nextNumber(db, "complaint", cairoDay(openedAt));
   return tx(db, () => {
-    const id = addRecord(db, user, "complaint", number, quality ? "classify" : "received", row, cairoDay(now), now);
+    const id = addRecord(db, from?.by ?? user, "complaint", number, quality ? "classify" : "received", row, cairoDay(openedAt), openedAt);
     db.prepare(
       `INSERT INTO cp_complaints (record_id, received_at, receiver_id, passed_at, channel, from_kind, from_name, from_contact, product, strength, batch, expiry, maker, found, safety, safety_detail, sample, urgent, logged_at, logged_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -72,8 +80,10 @@ export function openComplaint(db: Db, user: User, input: ComplaintInput, now = n
       id, receivedAt, receiver.id, passedAt > receivedAt ? passedAt : receivedAt, c.channel, c.from, c.name, c.contact, c.product, c.strength, c.batch, c.expiry, c.maker, c.found, c.safety, c.safetyDetail, c.sample, c.urgent, quality ? now : null, quality ? user.id : null,
     );
     tell(db, actorOf(user), id, quality ? "Complaint logged" : "Complaint passed to Quality", `${c.product}. ${row.title}. Received by ${receiver.name}, ${showTime(receivedAt)}.`, {
-      after: { title: row.title, details: row.details, receivedAt, receivedBy: receiver.name, ...factsSaid(c), ...(quality ? { owner: row.owner.name } : {}) },
+      after: { ...quiet({ title: row.title, details: row.details, receivedAt, receivedBy: receiver.name, ...factsSaid(c) }, (text) => (from && text ? `As ${from.number} says.` : text)), ...(quality ? { owner: row.owner.name } : {}), ...(from ? { report: from.number } : {}) },
     }, now);
+    // One that a report became is asked about there, when it is sorted.
+    if (c.safety !== "none" && !from) askSafety(db, { record: id }, number, "complaint", now);
     tellIssue(db, user, row.issueId, `${number} opened for this issue`, now);
     return id;
   });
@@ -99,6 +109,7 @@ export function logComplaint(db: Db, user: User, id: number, input: EditInput, n
     db.prepare("UPDATE cp_complaints SET logged_at = ?, logged_by = ? WHERE record_id = ?").run(now, user.id, id);
     db.prepare("UPDATE qa_records SET owner_id = ? WHERE id = ?").run(row.owner.id, id);
     tell(db, actorOf(user), id, "Complaint logged", `${row.owner.name} follows it to its end.`, { state: "classify", before: { title: r.title, details: r.details, ...factsSaid(oldFacts(line.complaint)) }, after: { title: row.title, details: row.details, ...factsSaid(c), owner: row.owner.name } }, now);
+    if (c.safety !== "none") askSafety(db, { record: id }, r.number, "complaint", now);
     settle(db, id, now);
   });
 }
@@ -115,10 +126,12 @@ export function editComplaint(db: Db, user: User, id: number, input: EditInput, 
   const before = { title: r.title, details: r.details, reference: r.own_ref, ...factsSaid(oldFacts(line.complaint)) };
   const after = { title: row.title, details: row.details, reference: row.ownRef, ...factsSaid(c) };
   if (JSON.stringify(before) === JSON.stringify(after)) throw new AegisError("Nothing was changed.");
+  const there = saidThere(db, id);
   if (line.complaint.safety !== "none" && c.safety === "none" && line.step("pv_told")) throw new AegisError("Pharmacovigilance was already told of it. Write its answer instead.");
   tx(db, () => {
     saveFacts(db, id, row, c);
-    tell(db, actorOf(user), id, "Facts corrected", why, { before, after, reason: why }, now);
+    tell(db, actorOf(user), id, "Facts corrected", why, { before: quiet(before, there), after: quiet(after, there), reason: why }, now);
+    if (c.safety !== "none") askSafety(db, { record: id }, r.number, "complaint", now);
     settle(db, id, now);
   });
 }
@@ -159,8 +172,11 @@ export function classify(db: Db, user: User, id: number, input: ClassifyInput, n
 
 // ── The steps (CP-04) ──
 
-/** `drafted` is the model when Claude drafted what the answer to the complainant says (GEN-11). */
-export type StepInput = { kind: string; at: string; ref: string; detail: string; untilOn: string; document: DocumentInput | null; drafted?: string | null };
+/**
+ * `drafted` is the model when Claude drafted what the answer to the complainant says (GEN-11). `answer` is which of the three
+ * answers Pharmacovigilance gave, when Quality writes it for them (RP-06).
+ */
+export type StepInput = { kind: string; at: string; ref: string; detail: string; untilOn: string; document: DocumentInput | null; drafted?: string | null; answer?: string };
 
 export function recordStep(db: Db, user: User, id: number, input: StepInput, now = nowIso()) {
   const { line } = open(db, user, id, now);
@@ -171,9 +187,13 @@ export function recordStep(db: Db, user: User, id: number, input: StepInput, now
     if (!s.many && line.step(kind)) throw new AegisError("That is already written. If it is wrong, strike it out first, with the reason.");
     throw new AegisError(s.after && !line.step(s.after) ? `Something comes before it: ${stepLabel(s.after).charAt(0).toLowerCase()}${stepLabel(s.after).slice(1)}.` : "That step cannot be written at this stage.");
   }
+  // RP-06: the answer is theirs alone. Quality writes it for them only while nobody of Pharmacovigilance can sign in.
+  if (kind === "pv_answer" && line.asked && pvSignsIn(pvPeople(db))) throw new AegisError("AEGIS asked Pharmacovigilance, and only Pharmacovigilance answers. The answer is written here by itself.");
   const before = { start: line.complaint.received_at, log: line.complaint.received_at, class: line.complaint.received_at, report: line.step("report")?.at, decision: line.decision?.at }[s.from];
-  const at = moment(input.at, "this step", now, (s.after && line.step(s.after)?.at) || before);
-  const ref = s.ref ? words(input.ref, s.ref.charAt(0).toLowerCase() + s.ref.slice(1), 2, 200) : "";
+  // Their answer stands for all the harm that was told, so it comes after the last of it.
+  const told = s.after ? line.step(s.after)?.at : undefined;
+  const at = moment(input.at, "this step", now, (kind === "pv_answer" && line.asked && [told ?? "", line.asked.harm_at].sort()[1]) || told || before);
+  const ref = kind === "pv_answer" && line.asked ? ANSWERS[oneOf(input.answer ?? "", ANSWERS, "what Pharmacovigilance answered")] : s.ref ? words(input.ref, s.ref.charAt(0).toLowerCase() + s.ref.slice(1), 2, 200) : "";
   const detail = s.detail && (s.asks || input.detail.trim()) ? lines(input.detail, s.detail.charAt(0).toLowerCase() + s.detail.slice(1), 2, 4000) : "";
   if (s.until && (!isDay(input.untilOn) || input.untilOn <= cairoDay(now))) throw new AegisError("Please give the new date, after today.");
   const until = s.until ? input.untilOn : null;
@@ -182,13 +202,46 @@ export function recordStep(db: Db, user: User, id: number, input: StepInput, now
     const drafted = kind === "replied" && detail ? input.drafted ?? null : null;
     const entry = tell(db, actorOf(user), id, s.label, withDrafted([showTime(at), ref, detail, until ? `New date: ${showDate(until)}` : ""].filter(Boolean).join(". "), drafted, user, "what the answer says"), { after: { at, ...(ref ? { reference: ref } : {}), ...(detail ? { detail } : {}), ...(until ? { until } : {}), ...(doc ? { document: doc.title } : {}), ...draftedAfter(drafted) } }, now);
     if (doc) keepEvidence(db, user, id, null, doc, entry, now);
+    if (answersAgain(line, kind)) strikeAnswer(db, user, id, now);
     addEvent(db, user, id, { kind, at, ref, detail, until }, entry, now);
+    // They were told by somebody, so nobody has to call them about it again. A form writes whole minutes: it stands to the end of that minute.
+    if (kind === "pv_told" && line.asked?.unheard_at) writeStep(db, line.asked.id, "called", user.id, nowIso(Math.min(Date.parse(at) + 59_999, Date.parse(now))), "Pharmacovigilance");
     settle(db, id, now);
   });
 }
 
+/**
+ * RP-06: what Pharmacovigilance did on its own question is written on the complaint too, inside that change: that it was
+ * told, and what it answered. A later answer strikes the earlier one out, which stays in sight. An ended complaint keeps
+ * what it said; the question itself has the rest.
+ */
+export function writePvStep(db: Db, user: User, id: number, kind: "pv_told" | "pv_answer", at: string, detail: string, now: string, ref = "") {
+  const r = getRecord(db, id) as QaRecord;
+  if (r.kind !== "complaint" || isEnded(r)) return;
+  const had = db.prepare("SELECT id, at FROM cp_events WHERE record_id = ? AND kind = ? AND struck_at IS NULL").all(id, kind) as { id: number; at: string }[];
+  if (kind === "pv_told" && had.length) return;
+  if (kind === "pv_answer") writePvStep(db, user, id, "pv_told", at, "", now);
+  if (kind === "pv_answer") strikeAnswer(db, user, id, now);
+  const entry = tell(db, actorOf(user), id, STEPS[kind].label, [showTime(at), ref, detail].filter(Boolean).join(". "), { after: { at, ...(ref ? { answer: ref } : {}), ...(detail ? { detail } : {}) } }, now);
+  addEvent(db, user, id, { kind, at, ref, detail }, entry, now);
+  settle(db, id, now);
+}
+
+const strikeAnswer = (db: Db, user: User, id: number, now: string) =>
+  db.prepare("UPDATE cp_events SET struck_at = ?, struck_by = ?, struck_reason = ? WHERE record_id = ? AND kind = 'pv_answer' AND struck_at IS NULL").run(now, user.id, "Pharmacovigilance answered again.", id);
+
 function addEvent(db: Db, user: User, id: number, e: { kind: string; at: string; ref?: string; detail?: string; until?: string | null }, entry: number, now: string) {
   db.prepare("INSERT INTO cp_events (record_id, kind, at, ref, detail, until_on, by_id, recorded_at, journal_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(id, e.kind, e.at, e.ref ?? "", e.detail ?? "", e.until ?? null, user.id, now, entry);
+}
+
+/**
+ * RP-06: once AEGIS asked Pharmacovigilance, that they were told and what they signed stand on their own question, and a
+ * complaint never says otherwise. Why such a step is not struck out, or null.
+ */
+export function pvStays(db: Db, line: Pick<ComplaintLine, "asked">, e: Pick<ComplaintEvent, "kind" | "at">): string | null {
+  if (line.asked && e.kind === "pv_told") return "AEGIS asked Pharmacovigilance, and that they were told stands on their question. It stays here too.";
+  if (line.asked && e.kind === "pv_answer" && answersOf(db, line.asked.id).some((a) => a.at === e.at)) return "Pharmacovigilance signed that answer, so it stays. Only they answer again.";
+  return null;
 }
 
 /** A step written by mistake is struck out and stays in sight. What stands on it goes first. */
@@ -199,6 +252,8 @@ export function strikeStep(db: Db, user: User, id: number, eventId: number, reas
   if (e.kind === "covered") approverOf(user, r, "takes that back");
   else if (!runs(user, r)) throw new AegisError("Only its owner, or Quality, strikes out a step.");
   if (e.kind === "report" && line.decision) throw new AegisError("It was decided on that report, so the report stays.");
+  const stays = pvStays(db, line, e);
+  if (stays) throw new AegisError(stays);
   const stands = (Object.keys(STEPS) as StepKind[]).find((k) => (STEPS[k].after === e.kind || (e.kind === "replied" && k === "sample_ended") || (e.kind === "report" && STEPS[k].from === "report")) && line.step(k));
   if (stands) throw new AegisError(`"${STEPS[stands].label}" stands on it. Strike that out first.`);
   const why = requireReason(reason);
@@ -322,10 +377,10 @@ export function closeComplaint(db: Db, user: User, id: number, conclusion: strin
 }
 
 /** Why it can no longer be withdrawn, or null. */
-export function withdrawStops(line: Pick<ComplaintLine, "class" | "step" | "complaint">): string | null {
+export function withdrawStops(line: Pick<ComplaintLine, "class" | "step" | "complaint" | "asked">): string | null {
   if (line.class?.class === "critical") return "A critical complaint goes on to its end.";
   if (line.step("authority") || line.step("maker_told")) return "Somebody outside was already told of it, so it goes on to its end.";
-  if (line.complaint.safety !== "none" && !line.step("pv_told")) return "It tells of harm, or of a product that did not work. First tell Pharmacovigilance.";
+  if (asksPv(line) && !line.step("pv_told")) return "It tells of harm, or of a product that did not work. First tell Pharmacovigilance.";
   return null;
 }
 /** A complaint passed on twice, or that is none, is withdrawn by Quality. It keeps its number and its reason. */

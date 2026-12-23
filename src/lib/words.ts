@@ -7,3 +7,6 @@ export function countOf(n: number, one: string, many = `${one}s`): string {
 export function namesOf(names: readonly string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
+
+/** A line somebody wrote, closed once: one that ends with a mark of its own, or was cut, gets no other. */
+export const withStop = (line: string): string => (/[.!?\u061f\u2026]$/u.test(line) ? line : `${line}.`);

@@ -164,3 +164,6 @@ export function addCairoDays(iso: string, days: number): string {
 
 /** The last minute of a day in Cairo. */
 export const endOfCairoDay = (day: string): string => fromCairo(`${day}T23:59`) ?? addHours(`${day}T20:59:00.000Z`, 0);
+
+/** The moment a list of that day is read at: now, when it is today, and the end of any other day. */
+export const momentOf = (day: string): string => (day === cairoDay() ? nowIso() : endOfCairoDay(day));

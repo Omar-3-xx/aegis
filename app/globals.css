@@ -32,6 +32,10 @@
   box-sizing: border-box;
   border-radius: 0 !important;
 }
+/* What a screen hides is hidden, whatever the layout of its box says. */
+[hidden] {
+  display: none !important;
+}
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -686,6 +690,7 @@ fieldset.plain {
 
 .msg {
   margin: 0;
+  scroll-margin-block: 100px;
   padding-block: 6px;
   padding-inline: 12px 0;
   border-inline-start: 2px solid var(--ok);
@@ -2569,5 +2574,355 @@ form[data-filled="claude"] {
   .cmp li {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+}
+
+/* ── The one door (RP-01 to RP-07): short questions with a number in front, and the question to Pharmacovigilance ── */
+.ask {
+  display: block;
+}
+.ask .row {
+  gap: 14px 18px;
+}
+.qs {
+  margin-top: 22px;
+  border-top: 1px solid var(--ink);
+}
+.qq {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  padding: 22px 0 24px;
+  border-bottom: 1px solid var(--hair);
+  scroll-margin-top: 80px;
+}
+.qq > .no {
+  font-family: var(--tech);
+  font-weight: 300;
+  font-stretch: 78%;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--sig);
+}
+.qq h2 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.25;
+}
+.qq .h {
+  margin: -6px 0 10px;
+  color: var(--grey);
+  font-size: 14px;
+}
+.qq.bad h2 {
+  color: var(--sig);
+}
+.ask :is(input, textarea, select) {
+  font-size: 16px;
+}
+.ask textarea {
+  min-height: 0;
+}
+.miss {
+  flex-basis: 100%;
+  margin: 8px 0 0;
+  color: var(--sig);
+  font-size: 14px;
+  font-weight: 600;
+}
+/* One answer out of a few: large enough for a thumb. The one chosen has a red edge, and its button is still read aloud. */
+.pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.pick.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* A fifth answer is not left alone at the start of its line. */
+.pick > label:nth-child(5):last-child {
+  grid-column: 1 / -1;
+}
+.pick label {
+  position: relative;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.pick label:hover {
+  border-color: var(--ink);
+}
+.pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pick label:has(:checked) {
+  border-color: var(--ink);
+  border-inline-start: 5px solid var(--sig);
+  padding-inline-start: 10px;
+}
+.pick label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pick small {
+  display: block;
+  margin-top: 2px;
+  color: var(--grey);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.red {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding-block: 4px;
+  padding-inline: 18px 0;
+  border-inline-start: 4px solid var(--sig);
+}
+.red p {
+  margin: 0;
+}
+.photo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+.photo img {
+  width: 118px;
+  height: 88px;
+  object-fit: cover;
+  border: 1px solid var(--hair);
+  background: var(--white);
+}
+.photo p {
+  margin: 0;
+}
+.photo .btn {
+  position: relative;
+}
+/* A file box behind its button: opened by the button, and still reached by the keyboard. */
+.unseen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.btn:has(.unseen:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.lnk {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--sig);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tick {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.fld .as {
+  padding: 9px 0;
+  font-size: 16px;
+}
+p.fld {
+  margin: 0;
+}
+input[type="tel"] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--white);
+  border: 1px solid var(--hair);
+  padding: 8px 10px;
+}
+/* A number is written from the left; the words that stand in its empty box are not. */
+[dir="rtl"] input[type="tel"]:not(:placeholder-shown) {
+  direction: ltr;
+  text-align: right;
+}
+.again {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--sig);
+  background: var(--white);
+}
+.again p {
+  margin: 0;
+}
+.again b {
+  color: var(--sig);
+}
+.kept {
+  min-height: 20px;
+  margin: 8px 0 0;
+  color: var(--ok);
+  font-size: 13.5px;
+}
+.send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  align-items: center;
+  margin-top: 18px;
+}
+.send .btn {
+  min-height: 46px;
+  padding-inline: 26px;
+  font-size: 15px;
+}
+.aft {
+  margin: 0;
+  color: var(--grey);
+  font-size: 14px;
+}
+.send .aft {
+  flex: 1 1 240px;
+}
+/* The number a report is given, as large as it is read out on the phone. */
+.given {
+  margin: 2px 0 0;
+  font-family: var(--tech);
+  font-weight: 300;
+  font-stretch: 80%;
+  font-size: 54px;
+  line-height: 1.1;
+  color: var(--sig);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] .given {
+  text-align: right;
+}
+.turn {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--ink);
+  background: var(--white);
+}
+.turn h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1.25;
+}
+.turn p {
+  margin: 0;
+}
+.turn > form {
+  max-width: none;
+}
+/* What a person wrote, larger than anything around it. */
+.words {
+  margin-top: 16px;
+  padding-inline-start: 18px;
+  border-inline-start: 2px solid var(--ink);
+}
+.words p {
+  margin: 0;
+}
+.words .said-by {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.shot {
+  margin: 12px 0 0;
+}
+.shot img {
+  display: block;
+  max-width: min(100%, 420px);
+  max-height: 420px;
+  border: 1px solid var(--hair);
+  background: var(--white);
+}
+.slot {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+/* The answer of Pharmacovigilance: what only a yes asks, and what only a no asks. */
+form:has(input[name="answer"]) .if-case,
+form:has(input[name="answer"]) .if-not-case {
+  display: none;
+}
+form:has(input[name="answer"][value="yes"]:checked) .if-case,
+form:has(input[name="answer"][value="no"]:checked) .if-not-case {
+  display: grid;
+  gap: 12px;
+}
+[lang="ar"] :is(.qq h2, .turn h2) {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .qq {
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding: 18px 0 20px;
+  }
+  .qq > .no {
+    font-size: 24px;
+  }
+  .pick.three label {
+    padding: 11px 8px;
+    text-align: center;
+  }
+  .pick.three label:has(:checked) {
+    padding-inline-start: 4px;
+  }
+  .send .btn,
+  .again .btn,
+  .turn .acts .btn {
+    width: 100%;
+  }
+  .given {
+    font-size: 40px;
+  }
+  .turn {
+    padding: 18px;
   }
 }

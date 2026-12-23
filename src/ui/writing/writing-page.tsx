@@ -144,7 +144,9 @@ export function WritingPage({ code, title, word, kind, issueId, issueNo, userId,
     };
     // The page opens one text: what the server sends later is taken up below, never by opening it again.
   }, []);
-  useEffect(() => editor.current?.setWriting(writing), [writing]);
+  useEffect(() => {
+    editor.current?.setWriting(writing);
+  }, [writing]);
   const paper = useRef({ pieces, forms });
   useEffect(() => {
     if (JSON.stringify(paper.current) === JSON.stringify({ pieces, forms })) return;

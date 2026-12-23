@@ -40,6 +40,8 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
   const say = sayIn(lang);
   const controller = can(user, "manageDocuments");
   const setUp = can(user, "readEveryIssue");
+  // RP-01: Quality opens a record in its own log. Everyone else reports what happened, and never has to know the log.
+  const reports = (label: string, href: string): ModuleLink[] => (isQuality(user) ? [{ href, label }] : canRaise(user) ? [{ href: "/report", label: "Report it" }] : []);
   const tools: ModuleLink[] = [
     ...(controller ? [{ href: "/navigator/folder", label: "New Folder" }, { href: "/navigator/tools/presets", label: "Quick Links for All" }, { href: "/navigator/tools/batch", label: "Batch Upload" }] : []),
     ...(can(user, "broadcast") ? [{ href: "/navigator/tools/broadcasts", label: "Broadcasts" }] : []),
@@ -96,7 +98,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
     {
       name: "Complaints", paths: [COMPLAINTS], record: { prefix: `${COMPLAINTS}/`, under: COMPLAINTS, close: COMPLAINTS },
       menu: [
-        ...(canRaise(user) ? [{ href: `${COMPLAINTS}/new`, label: "New complaint" }] : []),
+        ...reports("New complaint", `${COMPLAINTS}/new`),
         { href: COMPLAINTS, label: "Complaint Log" },
         ...(setUp ? [{ href: "/navigator/reports/complaint-figures", label: "Figures" }] : []),
       ],
@@ -124,7 +126,7 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
       menu: [
         ...(canRaise(user) ? [{ href: `${RELEASES}/new`, label: "Receive a batch" }] : []),
         { href: RELEASES, label: "Release Register" },
-        ...(canRaise(user) ? [{ href: `${NONCONFORMANCE}/new`, label: "Report a non-conformance" }] : []),
+        ...reports("Report a non-conformance", `${NONCONFORMANCE}/new`),
         { href: NONCONFORMANCE, label: "Non-conformance Register" },
         ...(isQuality(user) ? [{ href: `${RELEASES}/delegates`, label: "QA delegates" }] : []),
         ...(setUp ? [{ href: "/navigator/reports/release-figures", label: "Figures" }] : []),
@@ -133,7 +135,8 @@ export function modulesFor(db: Db, user: User, todo: TodoItem[], lang: Lang = "e
     {
       name: "Deviations", paths: [DEVIATIONS], record: { prefix: `${DEVIATIONS}/`, under: DEVIATIONS, close: DEVIATIONS },
       menu: [
-        ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new`, label: "Report a deviation" }, { href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a planned deviation" }] : []),
+        ...reports("Report a deviation", `${DEVIATIONS}/new`),
+        ...(canRaise(user) ? [{ href: `${DEVIATIONS}/new?planned=1`, label: "Ask for a planned deviation" }] : []),
         { href: DEVIATIONS, label: "Deviation Log" },
         ...(setUp ? [{ href: "/navigator/reports/deviation-figures", label: "Figures" }] : []),
       ],

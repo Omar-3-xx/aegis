@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { mayWrite } from "@/lib/issue-manager";
+import { isQuality } from "@/lib/quality-record";
 import { listReports, stockSaid, STAGES } from "@/lib/nonconformance";
 import { db, requireUser } from "@/server/context";
 import { RELEASES } from "@/server/modules";
@@ -24,7 +24,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       weightName="Where it was found"
       weightOf={(r) => STAGES[r.report.stage]}
       about={(r) => `${r.report.product}. ${stockSaid(r.stock) || "No stock listed"}. Found ${clock(r.report.found_at)}`}
-      add={mayWrite(user) ? "Report a non-conformance" : null}
+      add={isQuality(user) ? "Report a non-conformance" : null}
     >
       <p>
         Whoever finds that a product fails a requirement sets it apart and reports it the same working day. The month is reviewed with the <Link href={`${RELEASES}?review=1`}>release report</Link>.{" "}
