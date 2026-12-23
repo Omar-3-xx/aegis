@@ -557,7 +557,7 @@
     },
     "NV-01": {
       "method": "test",
-      "meets": "One tree built from the register for each person (src/lib/navigator.ts), on the one Documents page; every other screen keeps its address."
+      "meets": "One tree built from the register for each person (src/lib/navigator.ts), on the one Documents page; every other screen keeps its address, and the address of a screen that was closed opens the place its work went to (src/lib/closed.ts)."
     },
     "NV-02": {
       "method": "test",

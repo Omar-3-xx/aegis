@@ -178,7 +178,7 @@
     {
       "id": "GEN-16",
       "group": "General and operating model",
-      "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person could open before shall still be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, Pharmacovigilance, the System Administrators and the Inspector shall read English.",
+      "text": "The bar shall show each person only the places they use: Home, Documents, and, as their role allows, Records, Training and Administration. Every screen a person may open shall be reached from one of them. The pages an employee works on (Home, the documents and their printed copies, \"Report it\", \"Not mine\", their training and its test, and their account) shall be in Arabic, with a button that changes them to English and back; the texts of documents, the statement a person signs and the names of records shall stay as they were approved. Quality, Pharmacovigilance, the System Administrators and the Inspector shall read English.",
       "source": "Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 4); Owner's decision on the language, 22/12/2026; Owner's approval of the design, 22/12/2026 (AEGIS reassessment, Phase 7, step 6)",
       "criticality": "Low",
       "depth": "Full",
@@ -2306,7 +2306,7 @@
     },
     {
       "id": "RL-13",
-      "group": "Release and non-conformance",
+      "group": "Batch release",
       "text": "Stock found in receipt, in the store or on return, and not assessed yet, may be decided by a Quality Approver in one act, with one signature: the risk, the cause, what happens to the stock, and whether it needs a CAPA. A suspected falsified product, a recall and a batch that failed at release shall take the long path. When a disposition is carried out, how many of each batch shall be written as whole numbers, and AEGIS shall set them against what was set apart: equal quantities shall be reconciled with the closure, and a difference shall be named and shall stop the closure until a Quality Approver says why.",
       "source": "Owner's request, 23/12/2026 (\"okay why did u stop go ahead\"); step 7 of the approved design of 22 December 2026; QAS012 (non-conformance)",
       "criticality": "High",
