@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.79.0",
+    releasedOn: "2026-12-24",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Human Resources reads two things of AEGIS on their own screens in Phoenix. Beside the papers a leaver signs to be cleared stands what is still in that person's name: the printed copies to collect, each with its document, number and place, and the open records, actions, issues, documents being written and reviews that wait for a new owner, by number and due day (SL-08). A To Do list is empty from the day a person leaves, so this is read from the records themselves. A leaver with nothing is named as well, so that nothing is said only of somebody AEGIS looked at. And the fixed days of audits, inspections and the approved training plan are given with the people each needs, so that whoever decides a request for leave sees that it falls on one (SL-09); an audit is given only from its notice on, because before that the people audited do not know the day, and why it is held is not said. Phoenix asks with the token it reads the messages with, when somebody opens the screen, and keeps no copy. What a record is about is not in the answer, and nothing in AEGIS is written by it (SL-01). No schema change.",
+  },
+  {
     version: "1.78.1",
     releasedOn: "2026-12-24",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

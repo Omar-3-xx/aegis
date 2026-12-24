@@ -2945,6 +2945,29 @@
       ]
     },
     {
+      "id": "SL-08",
+      "group": "Staff link from Phoenix",
+      "text": "When Human Resources opens the list of leavers in Phoenix, AEGIS shall answer, for each person who has left or has a leaving day, which printed copies they still keep, with where each is, and which open records, actions, issues, documents being written and reviews still stand in their name, by number and due day. It shall name a leaver who has nothing, so that Phoenix never says \"nothing\" of a person AEGIS did not look at. It shall not say what a record is about. The answer shall be given only to Phoenix's own token, and giving it shall change nothing in AEGIS.",
+      "source": "Owner's decision, 24/12/2026 (integration list, items 71 and 72)",
+      "criticality": "Medium",
+      "depth": "Full",
+      "risks": [
+        "R-43",
+        "R-107"
+      ]
+    },
+    {
+      "id": "SL-09",
+      "group": "Staff link from Phoenix",
+      "text": "AEGIS shall give Phoenix the fixed days of audits, of inspections by the Authority and of the approved training plan, with the people each of them needs, so that a request for leave on such a day is seen by whoever decides it. An audit of ours shall be given only once its notice is sent, and why it is held shall not be said. A day that was cancelled or withdrawn shall not be given.",
+      "source": "Owner's decision, 24/12/2026 (integration list, items 71 and 72)",
+      "criticality": "Low",
+      "depth": "Full",
+      "risks": [
+        "R-107"
+      ]
+    },
+    {
       "id": "MS-01",
       "group": "Messages inside Phoenix",
       "text": "AEGIS shall prepare, for the people it is open to in Phoenix (MS-04), messages that Phoenix reads with its own token and shows to them inside Phoenix. AEGIS shall never write to Phoenix (SL-01). A message shall say how many things wait and by when, in the language of the person's pages, and shall name no patient, product, document or person. It shall lead to the one thing it is about, or to Home, and shall open only after sign-in and only for the person it is for. What was told, to whom, when, and the first time Phoenix took it and the person opened it shall be kept and shall never be changed or deleted.",
