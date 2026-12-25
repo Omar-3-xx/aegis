@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const T = "tests/guides.test.ts", W = "src/lib/guides.ts", HOME = "app/(app)/page.tsx", PAGE = "app/(app)/guide/[id]/page.tsx", FILE = "app/files/guide/[id]/route.ts", UI = "src/ui/guides.tsx";
-const WHOSE = "every role of AEGIS has its guide", BAND = "everyone finds their guides under the greeting", READ = "a guide is read in AEGIS with every step", PDF = "the PDF is given to whoever holds the role", PRINTED = "every PDF was printed from the words", DAYS = "the days a guide gives", BUTTON = "every button a guide names", SAME = "a guide is written the same way in both languages";
+const WHOSE = "every role of AEGIS has its guide", BAND = "everyone finds their guides under the greeting", READ = "a guide is read in AEGIS with every step", PDF = "the PDF is given to whoever holds the role", PRINTED = "every PDF was printed from the words", DAYS = "the days a guide gives", BUTTON = "every button a guide names", SAME = "a guide is written the same way in both languages", DOORS = "a line manager and an Inspector find each thing";
 const B = [
   ["Nobody is given the guide of a role they do not hold", W, `g.of === "employee" || has(user, g.of)`, "true", T, WHOSE],
   ["The line manager's guide is for whoever has people under them", W, `(g.of === "line manager" ? manages :`, `(g.of === "line manager" ? true :`, T, WHOSE],
@@ -22,6 +22,7 @@ const B = [
   ["A PDF printed before its words changed is found", W, "Take its short test, if it has one", "Take its test, if it has one", T, PRINTED],
   ["A button that is on no screen is found", W, "Press «Sort it», the same working day", "Press «Sort this out», the same working day", T, BUTTON],
   ["A number of days AEGIS does not count is found", "src/lib/settings.ts", `label: "Review comments due", unit: "working days", value: 5`, `label: "Review comments due", unit: "working days", value: 6`, T, DAYS],
+  ["A guide that sends a line manager to a place they do not have is found", W, "On your Home, open «Late training in your team»", "On «Training», see who is late", T, DOORS],
   ["A step that is in one language only is found", W, `, "أنت|أجب عن اختبارها إن وُجد"`, "", T, SAME],
 ];
 let bad = 0;

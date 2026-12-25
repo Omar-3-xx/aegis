@@ -24,8 +24,8 @@ const { CONFIRM_WORKING_DAYS } = await import("../src/lib/access-review.ts");
 const { fingerprintOf, guideFile, GUIDES, guidesFor, WORDS, YOU } = await import("../src/lib/guides.ts");
 const { PARAMETERS } = await import("../src/lib/settings.ts");
 const { grantRole, LOCK_AFTER, ROLE_LABELS } = await import("../src/lib/users.ts");
-const { isManagerOfAnyone } = await import("../src/lib/training.ts");
-const { makeWorld } = await import("./helpers.ts");
+const { addToMatrix, isManagerOfAnyone } = await import("../src/lib/training.ts");
+const { effectiveDocument, makeWorld, stripProtection, TODAY } = await import("./helpers.ts");
 type World = Awaited<ReturnType<typeof makeWorld>>;
 
 const as = (w: World, user: User | null, lang?: string) => Object.assign(signedIn, { store: w.db, user: user && w.fresh(user), lang });
@@ -142,6 +142,27 @@ describe("the guide of each role (GEN-06)", () => {
     const named = [...new Set(EDITIONS.flatMap(({ pages }) => pages.flatMap((p) => p.rows.flatMap((r) => [...r.steps, r.say]))).flatMap((s) => [...s.matchAll(/«([^»]+)»/g)].map((m) => m[1])))];
     expect(named.length).toBeGreaterThan(20);
     expect(named.filter((word) => !screens.includes(word))).toEqual([]);
+  });
+
+  it("GEN-06 GEN-16 TR-25 a line manager and an Inspector find each thing where their guide sends them, by the doors they have", async () => {
+    const w = await makeWorld();
+    addToMatrix(w.db, w.approver, "Medical Representative", effectiveDocument(w).document.id, "Needed for the job.", TODAY);
+    stripProtection(w.db);
+    w.db.prepare("UPDATE training SET due_on = '2026-01-04'").run();
+    const page = async (user: User, lang: string, load: () => Promise<{ default: unknown }>) => {
+      as(w, user, lang);
+      return renderToStaticMarkup(await ((await load()).default as (p: unknown) => Promise<never>)({ searchParams: Promise.resolve({}), params: Promise.resolve({}) }));
+    };
+    for (const [lang, late, own, leave] of [["en", "Late training in your team", "Your training", "Somebody is on leave"], ["ar", "تدريب متأخر في فريقك", "تدريبك", "أحد أعضاء الفريق في إجازة"]] as const) {
+      const guide = JSON.stringify(GUIDES.find((g) => g.id === "line-manager")![lang === "ar" ? "inArabic" : "pages"]);
+      for (const word of [late, own, leave]) expect(guide).toContain(`«${word}»`);
+      expect(await home(w, w.dm, lang)).toContain(`<summary>${late} (`);
+      expect(await page(w.dm, lang, () => import("../app/(app)/account/page.tsx"))).toMatch(new RegExp(`href="/training"[^>]*>(?:<[^>]+>)*${own}`));
+      expect(await page(w.dm, lang, () => import("../app/(app)/training/page.tsx"))).toContain(`<summary>${leave}</summary>`);
+    }
+    // The Inspector chooses and reads on their own Home, with no help from Quality.
+    expect(JSON.stringify(GUIDES.find((g) => g.id === "inspector"))).toContain("On your Home, choose a document or a person");
+    expect(await home(w, w.inspector)).toContain('<button class="btn" type="submit">Show it</button>');
   });
 
   it("GEN-06 GEN-16 a guide is written the same way in both languages: as many situations and steps, with the same steps for the reader", () => {
