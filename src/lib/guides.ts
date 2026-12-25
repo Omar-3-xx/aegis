@@ -5,8 +5,8 @@ import { has, type Role, type User } from "./users.ts";
 /**
  * GEN-06: what each role does in AEGIS, one straight line of steps for each situation. A person finds the guide of every role
  * they hold on Home, reads it in AEGIS or keeps it as a PDF. The words here are the only ones: the page shows them, and the
- * PDFs in src/guides are printed from them, so a step that changes on a screen is changed here, and its PDF printed again, in
- * the same release (a test compares the two).
+ * PDFs in src/guides are printed from them (QMS/_build Workflow per role/make-roles.mjs), so a step that changes on a screen is
+ * changed here, and its PDF printed again, in the same release (a test compares the two).
  *
  * A step is "WHO|what they do", and the reader is YOU (أنت). In `say`, **words** stand out and «words» are a button's own.
  */
@@ -28,7 +28,7 @@ export const GUIDES: Guide[] = [
     id: "inspector", of: "inspector", name: "Inspector", ar: "المفتش",
     pages: [{ title: ["Read everything,", "change nothing."], rows: [
       { t: "You want to look around", ar: "تريد أن تطّلع بنفسك", steps: ["YOU|Read the documents, in use and older", "YOU|Read the records and the training", "YOU|Read who did what, and when", "YOU|Print what you need"], say: "**You never see a draft,** and nothing you press changes a record." },
-      { t: "You want proof of one thing", ar: "تريد إثباتًا لشيء واحد", steps: ["YOU|Name one document, or one person", "QUALITY|Finds it under «For an inspection»", "QUALITY|Makes it one file, and gives it to you", "YOU|Read the file"], say: "**Is something missing?** It is written at the top of the file, and never hidden." },
+      { t: "You want proof of one thing", ar: "تريد إثباتًا لشيء واحد", steps: ["YOU|On your Home, choose a document or a person", "YOU|Press «Show it», and read the proof", "YOU|Want it as one file? Ask Quality", "QUALITY|Makes the file, and gives it to you", "YOU|Open the file on your Home"], say: "**Is something missing?** It is said first, on the page and in the file, and never hidden." },
     ] }],
   },
   {
