@@ -13,6 +13,7 @@ const COMES_BACK = [
   /^\/files\/report\/[0-9a-f]{64}$/,
   /^\/files\/request\/REQ-\d{4}-\d{3,6}$/,
   /^\/files\/inspection\/IF-\d{4}-\d{3,6}$/,
+  /^\/files\/guide\/[a-z-]{2,30}(?:\?download=1)?$/,
   /^\/files\/copies\/\d{1,9}(?:-\d{1,9}){0,99}$/,
   /^\/documents\/[A-Za-z0-9-]{2,40}\/paper$/,
   new RegExp(String.raw`^/navigator/reports/[a-z0-9-]{1,40}/csv${QUERY}$`),

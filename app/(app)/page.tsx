@@ -3,6 +3,7 @@ import { dateIn, inside, VERBS_AR, weekdayIn, type Lang, type Say } from "@/lib/
 import { currentBroadcasts } from "@/lib/broadcasts";
 import { dueForReview, getDocument, isReviewerOf, openIssue } from "@/lib/documents";
 import { dueWords, greetedAs, homeFor, howMany, onTheRoad, reportedBy, STATIONS, type Reported, type Task } from "@/lib/home";
+import { guidesFor } from "@/lib/guides";
 import { isCeo } from "@/lib/heads";
 import { canRaise } from "@/lib/issue-workflow";
 import { pagesForCeo } from "@/lib/month-pages";
@@ -19,6 +20,7 @@ import { countOf } from "@/lib/words";
 import { db, requireUser } from "@/server/context";
 import { speakTo } from "@/server/lang";
 import { ActionForm } from "@/ui/client";
+import { YourGuides } from "@/ui/guides";
 import { InspectionPage } from "@/ui/inspection-page";
 import { MonthPaper } from "@/ui/month-page";
 import { titleOf, told } from "@/ui/told";
@@ -80,6 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const ceo = isCeo(user) && !isQuality(user);
   const month = ceo ? pagesForCeo(store)[0] : null;
   const greeting = head(reads && !now.length ? "What would you like to read?" : howMany(lang, now.length));
+  const guides = <YourGuides guides={guidesFor(user, isManagerOfAnyone(store, user))} lang={lang} />;
 
   return (
     <InLang lang={lang} className="home">
@@ -87,6 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
         <>
           {greeting}
           {cast}
+          {guides}
           {month ? (
             <MonthPaper store={store} user={user} page={month} f={month.figures!} onHome />
           ) : (
@@ -107,6 +111,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
             </p>
           ) : null}
           {ceo ? null : cast}
+          {ceo ? null : guides}
           {first ? <First task={first} {...words} /> : null}
           {others.length ? <Work rows={others.slice(0, SHOWN - 1)} {...words} /> : null}
           {now.length > SHOWN ? (

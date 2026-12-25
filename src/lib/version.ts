@@ -32,6 +32,12 @@ export function changeRefProblems(list: readonly { version: string; changeRef: s
 
 export const RELEASES = [
   {
+    version: "1.80.0",
+    releasedOn: "2026-12-25",
+    changeRef: "None yet: built before validation (AEGIS-VP-001)",
+    notes: "Everyone finds the guide of their own work on their Home (GEN-06), right under the greeting: one line for each role they hold, with Open, which reads it in AEGIS, and Download, which keeps it as a PDF. There are nine guides: Employee, Line manager, Reviewer, Document Controller, Quality Approver, QPPV, Deputy QPPV, System Administrator and Inspector. Each shows, in plain words, one line of steps for each situation: a red box is the reader and a grey box is somebody else, with what happens when it does not go straight and how many days there are, and at its end fourteen words of AEGIS in plain language. Whoever holds several roles has the guide of each, a line manager is known by the staff list, and nobody is given the guide of a role that is not theirs. An employee, a line manager and a reviewer read theirs in Arabic, from right to left, until they choose English (GEN-16); a phone reads the steps downwards. The PDFs were printed from the very words the pages show, and a test finds one that was printed before its words changed, a button that is on no screen, and a number of days AEGIS does not count. A guide is no record: nothing is written when it is opened. No schema change.",
+  },
+  {
     version: "1.79.0",
     releasedOn: "2026-12-24",
     changeRef: "None yet: built before validation (AEGIS-VP-001)",

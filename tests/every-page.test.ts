@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { newSecret } from "../src/lib/auth/totp.ts";
 import { CLOSED, leadsToClosed, opensNow, type ClosedPage } from "../src/lib/closed.ts";
 import { effectiveIssue, getDocument, latestRound, openIssue } from "../src/lib/documents.ts";
+import { GUIDES } from "../src/lib/guides.ts";
 import { chooseWho, EVERYONE } from "../src/lib/messages.ts";
 import { enterFromPhoenix } from "../src/lib/phoenix-entry.ts";
 import { reportsFor } from "../src/lib/reports.ts";
@@ -54,6 +55,7 @@ const PAGES = screens().sort();
 const recordsOf = (kind: string) => `SELECT number AS v FROM qa_records WHERE kind = '${kind}'`;
 const RECORDS: Record<string, string> = {
   "documents/copies/[id]": "SELECT id AS v FROM pc_copies",
+  "guide/[id]": `SELECT value AS v FROM json_each('${JSON.stringify(GUIDES.map((g) => g.id))}')`,
   "documents/[code]": "SELECT code AS v FROM documents",
   "documents/requests/[number]": "SELECT number AS v FROM sop_requests",
   "navigator/audits/[number]": recordsOf("audit"), "navigator/capa/[number]": recordsOf("capa"), "navigator/change-control/[number]": recordsOf("change"), "navigator/complaints/[number]": recordsOf("complaint"),

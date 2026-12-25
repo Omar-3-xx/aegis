@@ -81,6 +81,7 @@ const PAGES: Record<string, [() => Promise<Page>, (w: World, u: User) => { param
   Copies: [() => import("../app/(app)/documents/copies/page.tsx") as Promise<Page>, () => ({})],
   Account: [() => import("../app/(app)/account/page.tsx") as Promise<Page>, () => ({})],
   "How to": [() => import("../app/(app)/how-to/page.tsx") as Promise<Page>, () => ({})],
+  "The guide of an employee": [() => import("../app/(app)/guide/[id]/page.tsx") as Promise<Page>, () => ({ params: { id: "employee" } })],
 };
 
 async function open(w: World, u: User, page: string, lang?: "en" | "ar"): Promise<string> {
