@@ -677,7 +677,7 @@ describe("the screens", () => {
 
     // Every word in «» is a word on a screen.
     const { globSync, readFileSync } = await import("node:fs");
-    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.endsWith("help.ts") && !f.endsWith("how-to.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
+    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.endsWith("help.ts") && !f.endsWith("how-to.ts") && !f.endsWith("guides.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
     for (const word of HELP.flatMap((p) => p.lines.flatMap((l) => [...l.text.matchAll(/«([^»]+)»/g)].map((m) => m[1])))) expect(screens.includes(word), word).toBe(true);
 
     // The Navigator's help sends to its part of How to, and the foot of every screen links there.

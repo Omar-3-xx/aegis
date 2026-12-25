@@ -27,7 +27,7 @@
     },
     "GEN-06": {
       "method": "test",
-      "meets": "Home: homeFor and reportedBy in src/lib/home.ts order the To Do list of NV-05 and name the step of each item (verbOf); app/(app)/page.tsx shows the first alone. \"Report it\": startsFor in src/lib/home.ts and app/(app)/report. How to: src/lib/how-to.ts, shown by role."
+      "meets": "Home: homeFor and reportedBy in src/lib/home.ts order the To Do list of NV-05 and name the step of each item (verbOf); app/(app)/page.tsx shows the first alone. \"Report it\": startsFor in src/lib/home.ts and app/(app)/report. How to: src/lib/how-to.ts, shown by role. The guide of each role: src/lib/guides.ts, on Home (src/ui/guides.tsx), on its own page (app/(app)/guide) and as a PDF printed from the same words (src/guides)."
     },
     "AC-01": {
       "method": "test",

@@ -199,7 +199,7 @@ describe("GEN-16 the places", () => {
 
 describe("GEN-06 How to", () => {
   it("GEN-06 every word in «» is a word on a screen, and each step is in both languages", () => {
-    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.includes("how-to.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
+    const screens = globSync("{app,src}/**/*.{ts,tsx}").filter((f) => !f.includes("how-to.ts") && !f.endsWith("guides.ts")).map((f) => readFileSync(f, "utf8")).join("\n");
     const quoted = (s: string) => [...s.matchAll(/«([^»]+)»/g)].map((m) => m[1]);
     expect(new Set(HOW_TO.map((h) => h.id)).size).toBe(HOW_TO.length);
     for (const h of HOW_TO) {
