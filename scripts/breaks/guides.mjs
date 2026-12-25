@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const T = "tests/guides.test.ts", W = "src/lib/guides.ts", HOME = "app/(app)/page.tsx", PAGE = "app/(app)/guide/[id]/page.tsx", FILE = "app/files/guide/[id]/route.ts", UI = "src/ui/guides.tsx";
-const WHOSE = "every role of AEGIS has its guide", BAND = "everyone finds their guides under the greeting", READ = "a guide is read in AEGIS with every step", PDF = "the PDF is given to whoever holds the role", PRINTED = "every PDF was printed from the words", DAYS = "the days a guide gives", BUTTON = "every button a guide names", SAME = "a guide is written the same way in both languages", DOORS = "a line manager and an Inspector find each thing";
+const WHOSE = "every role of AEGIS has its guide", BAND = "everyone finds their guides under the greeting", READ = "a guide is read in AEGIS with every step", PDF = "the PDF is given to whoever holds the role", PRINTED = "every PDF was printed from the words", DAYS = "the days a guide gives", BUTTON = "every button a guide names", SAME = "a guide is written the same way in both languages", DOORS = "everyone finds each thing where their guide sends them";
 const B = [
   ["Nobody is given the guide of a role they do not hold", W, `g.of === "employee" || has(user, g.of)`, "true", T, WHOSE],
   ["The line manager's guide is for whoever has people under them", W, `(g.of === "line manager" ? manages :`, `(g.of === "line manager" ? true :`, T, WHOSE],

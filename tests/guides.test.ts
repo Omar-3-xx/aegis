@@ -144,7 +144,7 @@ describe("the guide of each role (GEN-06)", () => {
     expect(named.filter((word) => !screens.includes(word))).toEqual([]);
   });
 
-  it("GEN-06 GEN-16 TR-25 a line manager and an Inspector find each thing where their guide sends them, by the doors they have", async () => {
+  it("GEN-06 GEN-16 TR-25 everyone finds each thing where their guide sends them, by the doors they have", async () => {
     const w = await makeWorld();
     addToMatrix(w.db, w.approver, "Medical Representative", effectiveDocument(w).document.id, "Needed for the job.", TODAY);
     stripProtection(w.db);
@@ -160,6 +160,19 @@ describe("the guide of each role (GEN-06)", () => {
       expect(await page(w.dm, lang, () => import("../app/(app)/account/page.tsx"))).toMatch(new RegExp(`href="/training"[^>]*>(?:<[^>]+>)*${own}`));
       expect(await page(w.dm, lang, () => import("../app/(app)/training/page.tsx"))).toContain(`<summary>${leave}</summary>`);
     }
+    // What is asked for before it happens stands behind «Report it», and a change to a document on the document.
+    for (const [lang, report, ...names] of [["en", "Report it", "Ask to do it differently once", "Propose a change"], ["ar", "إبلاغ", "طلب استثناء مؤقت", "اقتراح تغيير"]] as const) {
+      const guide = JSON.stringify(GUIDES.find((g) => g.id === "employee")![lang === "ar" ? "inArabic" : "pages"]);
+      const behind = await page(w.rep, lang, () => import("../app/(app)/report/page.tsx"));
+      for (const name of names) {
+        expect(guide).toMatch(new RegExp(`«${report}»[^«]*«${name}»`));
+        expect(behind, name).toContain(name);
+      }
+    }
+    as(w, w.admin);
+    const { default: Administration } = await import("../app/(app)/administration/page.tsx");
+    expect(JSON.stringify(GUIDES.find((g) => g.id === "system-administrator"))).toContain("open «Administration», then «Backup»");
+    expect(renderToStaticMarkup(await Administration())).toMatch(/href="\/backup"[^>]*>(?:<[^>]+>)*Backup/);
     // The Inspector chooses and reads on their own Home, with no help from Quality.
     expect(JSON.stringify(GUIDES.find((g) => g.id === "inspector"))).toContain("On your Home, choose a document or a person");
     expect(await home(w, w.inspector)).toContain('<button class="btn" type="submit">Show it</button>');
